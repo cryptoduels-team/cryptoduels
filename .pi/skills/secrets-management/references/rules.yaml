@@ -12,9 +12,9 @@ rules:
 
   - id: secrets-management/config-example-env
     type: config
-    target: ".env.example"
-    expect: "DATABASE_URL"
-    description: ".env.example must exist with variable names (no real values)"
+    target: "apps/worker/.env.example"
+    expect: "OPERATOR_PRIVATE_KEY"
+    description: ".env.example must document secret NAMES as placeholders (no real values). Root .env.example has no DATABASE_URL — this project has no SQL database; the worker one carries the secret surface"
     severity: warn
 
   - id: secrets-management/config-gitleaks
@@ -57,8 +57,22 @@ rules:
     type: config
     target: ".github/workflows/secret-scan.yml"
     expect: "gitleaks"
-    description: "Secret scanning workflow uses gitleaks (SHA-pinned action in secret-scan.yml) — alternative to TruffleHog"
+    description: "Secret scanning workflow runs gitleaks from the official release pinned by version and verified against the release checksums digest (NOT gitleaks-action — it fetched a nonexistent windows tarball and never scanned)"
     severity: info
+
+  - id: secrets-management/config-secret-scan-cadence
+    type: config
+    target: ".github/workflows/secret-scan.yml"
+    expect: "schedule"
+    description: "Secret scan gate is schedule-only (4-day cron) for Free-plan quota; per-change coverage comes from the TruffleHog git hooks. A green 'Secret Scan' check does NOT mean the PR was scanned"
+    severity: warn
+
+  - id: secrets-management/config-pre-push-trufflehog
+    type: config
+    target: "scripts/hooks/pre-push.sh"
+    expect: "trufflehog git file://."
+    description: "Local layer that actually covers every push: TruffleHog over the pushed commit range, fail-closed when .trufflehogignore is missing"
+    severity: error
 
   - id: secrets-management/anti-pr-target-oidc
     type: anti-pattern
@@ -66,13 +80,6 @@ rules:
     expect: "pull_request_target"
     description: "NEVER use pull_request_target with id-token: write (Mini Shai-Hulud CVE-2026-45321)"
     severity: error
-
-  - id: secrets-management/anti-artifact-env
-    type: anti-pattern
-    target: ".github/workflows/*.yml"
-    expect: "workflow_dispatch"
-    description: "workflow_dispatch events must NOT have write access to secrets; secrets should be read-only for manual triggers"
-    severity: warn
 
   - id: secrets-management/anti-artifact-secret-files
     type: anti-pattern

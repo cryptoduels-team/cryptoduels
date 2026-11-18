@@ -1,27 +1,57 @@
 # Reglas verificables — Skill: railway-general-knowledge
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Config source: .railway/railway.ts (IaC) — replaces deprecated railway.json
+# Config source: .railway/railway.ts (IaC, GA) — Config as Code (railway.json/railway.toml)
+# está deprecado con hard cutoff 2026-12-01. https://docs.railway.com/infrastructure-as-code
+# Verificado: 2026-11-18
 
 rules:
   - id: railway-general-knowledge/config-builder
     type: config
     target: ".railway/railway.ts"
-    expect: "buildCommand"
-    description: "Railway service build command is declared in the IaC service block (not via RAILPACK builder in railway.json)"
+    expect: "dockerfilePath"
+    description: "The worker builds from apps/worker/Dockerfile (Stockfish binary provisioning), declared in the IaC service block — not Railpack and not railway.json"
     severity: error
 
   - id: railway-general-knowledge/config-healthcheck
     type: config
     target: ".railway/railway.ts"
     expect: "healthcheck"
-    description: "Railway service must define healthcheck (e.g. /health)"
+    description: "Railway service must define healthcheck (liveness route: /healthz)"
     severity: warn
+
+  - id: railway-general-knowledge/iac-healthcheck-path
+    type: pattern
+    target: ".railway/railway.ts"
+    expect: 'healthcheck: "/healthz"'
+    description: "healthcheck must point at the liveness route served by apps/worker/src/health/server.ts (/healthz). Wiring /readyz there would restart the worker on load spikes."
+    severity: error
+
+  - id: railway-general-knowledge/iac-partial
+    type: config
+    target: ".railway/railway.ts"
+    expect: "export const partial"
+    description: "IaC file declares a stable partial name (slice ownership). Renaming the export does not transfer ownership — use `railway config partials`."
+    severity: warn
+
+  - id: railway-general-knowledge/iac-secret-preserve
+    type: pattern
+    target: ".railway/railway.ts"
+    expect: 'OPERATOR_PRIVATE_KEY: preserve\(\)'
+    description: "Secrets are declared with preserve() so their value never lives in git. Rotation is a dashboard/CLI operation, never a code change."
+    severity: error
+
+  - id: railway-general-knowledge/iac-healthcheck-exists
+    type: anti-pattern
+    target: ".railway/railway.ts"
+    expect: 'healthcheck: "/health"'
+    description: "Do NOT point the Railway healthcheck at /health — no such route exists; the worker serves /healthz (liveness) and /readyz (readiness)."
+    severity: error
 
   - id: railway-general-knowledge/config-draining
     type: config
     target: ".railway/railway.ts"
-    expect: '"drainingSeconds"'
+    expect: "drainingSeconds"
     description: "Worker service must have drainingSeconds configured (recommended: 30). drainingSeconds and restartPolicyType now implemented in .railway/railway.ts."
     severity: warn
 
@@ -63,8 +93,8 @@ rules:
   - id: railway-general-knowledge/health-endpoint
     type: config
     target: "apps/worker/src/health/server.ts"
-    expect: "status"
-    description: "Worker must expose GET /health returning {status: 'ok'}"
+    expect: "/healthz"
+    description: "Worker exposes /healthz returning {status:'ok'} (plus /readyz, /metricsz, /sloz)"
     severity: warn
 
   - id: railway-general-knowledge/anti-hardcode-port
@@ -98,7 +128,7 @@ rules:
   - id: railway-general-knowledge/iac-migration
     type: config
     target: ".railway/railway.ts"
-    expect: '"railway.com/infrastructure-as-code"'
-    description: "Config as Code sunsetting Dec 1 2026. CryptoDuels migrated to .railway/railway.ts (IaC SDK replaces railway.json)."
-    note: "iac-migration now complete — .railway/railway.ts implements the IaC SDK"
+    expect: "railway/iac"
+    description: "Config as Code (railway.json/toml) is deprecated with hard cutoff 2026-12-01; IaC .railway/railway.ts is GA and imports the SDK from 'railway/iac'. Migration complete in this repo."
+    note: "IaC is NOT applied during a deploy — `railway config plan` + `railway config apply` (or railwayapp/config@v1). Gate: scripts/check-railway-iac.mjs"
     severity: warn

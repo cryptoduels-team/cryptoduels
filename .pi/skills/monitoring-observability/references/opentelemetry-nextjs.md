@@ -8,10 +8,12 @@ OTel es el estandar **vendor-neutral** para emitir telemetria (logs, metrics, tr
 
 ## Setup Next.js 16 con `@vercel/otel`
 
-Next.js 16 trae built-in support via instrumentation hook. `@vercel/otel` envuelve la complejidad:
+Next.js 16 trae built-in support via instrumentation hook. `@vercel/otel` envuelve la complejidad.
+
+> **Estado en el repo (2026-11-18)**: `apps/web` **no** instala `@vercel/otel` ni tiene `instrumentation.ts`. Latest upstream: **2.3.0**, sin dependencias de runtime y con peers `@opentelemetry/api >=1.9.0 <2.0.0`, `api-logs/sdk-logs >=0.200.0 <0.300.0`, `resources/sdk-metrics/sdk-trace-base >=2.0.0 <3.0.0` ([package.json](https://unpkg.com/@vercel/otel@2.3.0/package.json)). El worker pinnea `api` 1.10.0, asi que el peer se cumple si algun dia se comparte. El snippet siguiente es la guia de instalacion, no codigo existente.
 
 ```bash
-pnpm add @vercel/otel @opentelemetry/api
+pnpm --filter web add @vercel/otel @opentelemetry/api
 ```
 
 ```typescript
@@ -25,37 +27,25 @@ export function register() {
 
 `@vercel/otel` detecta runtime (Node.js vs Edge) y configura exporters apropiados.
 
-## Setup Worker (Node.js 20+)
+## Setup Worker (Node 24) — patron real del repo
 
-```bash
-pnpm add @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node \
-         @opentelemetry/semantic-conventions
+El worker **ya esta instrumentado**: `apps/worker/src/infra/otel.ts` arranca `NodeSDK` (traces + metrics), `apps/worker/src/otel-bootstrap.ts` es el preload, y ambos se cargan con `node --import ./dist/otel-bootstrap.js dist/index.js` (script `start`).
+
+```jsonc
+// apps/worker/package.json — el --import va ANTES del proceso
+"start": "node --import ./dist/otel-bootstrap.js dist/index.js",
+"dev": "tsx --import ./src/otel-bootstrap.ts watch src/index.ts"
 ```
 
-```typescript
-// apps/worker/src/instrumentation.ts — load FIRST en index.ts
-import { NodeSDK } from '@opentelemetry/sdk-node'
-import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node'
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
-import { resourceFromAttributes } from '@opentelemetry/resources'
-import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic-conventions'
+Por que un entry point aparte y no un import arriba de `index.ts`: la instrumentacion parchea los hooks de carga de Node, asi que tiene que estar instalada **antes** de que `undici`/`http` (y por tanto viem) se importen. Un import dentro de `index.ts` llega cuando el grafo de modulos ya se resolvio y no mide nada.
 
-const sdk = new NodeSDK({
-  resource: resourceFromAttributes({
-    [ATTR_SERVICE_NAME]: 'cryptoduels-worker',
-    [ATTR_SERVICE_VERSION]: process.env.npm_package_version ?? 'dev',
-  }),
-  traceExporter: new OTLPTraceExporter({ url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT }),
-  instrumentations: [getNodeAutoInstrumentations({
-    '@opentelemetry/instrumentation-fs': { enabled: false }, // ruido
-  })],
-})
-sdk.start()
-```
+**Politica de fallo: fail-open.** Si la telemetria no arranca, el worker arranca igual — un proceso que liquida fondos no se cae porque su observador no puede conectar. `describeMisconfiguration()` reporta la variable mal formada y desactiva solo esa senal.
 
-## Semantic Conventions 1.41 — naming actual
+Packages pinneados hoy: `@opentelemetry/sdk-node` 0.223.0, `exporter-trace-otlp-proto` 0.223.0, `exporter-metrics-otlp-proto` 0.223.0, `instrumentation-http` 0.223.0, `sdk-metrics` 2.12.0, `api` 1.10.0, `pino-opentelemetry-transport` ^4.0.2. OTel JS core va por **3.1.1** (2026-11-09, [release](https://api.github.com/repos/open-telemetry/opentelemetry-js/releases/latest)); los paquetes `sdk-node`/exporters siguen su propia linea 0.22x — no alinear versiones a ojo entre ambos esquemas.
 
-`@opentelemetry/semantic-conventions` v1.41 (npm) tiene **dos entry points**:
+## Semantic Conventions 1.45.0 — naming actual
+
+`@opentelemetry/semantic-conventions` **1.45.0** (2026-11-02) tiene **dos entry points**:
 
 | Entry point | Estabilidad | Uso |
 |-------------|-------------|-----|
@@ -81,6 +71,22 @@ Deprecaciones notables a tener en cuenta:
 - `ATTR_HTTP_URL` → `ATTR_URL_FULL`
 - `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`
 - `ATTR_NET_PEER_NAME` → `ATTR_SERVER_ADDRESS`
+
+### Breaking changes de 1.45.0 que tocan a este repo
+
+Fuente: [release v1.45.0](https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.45.0) (2026-11-02). Si algun dia se instrumenta el RPC interno del worker (o el keeper habla gRPC), estas son las que rompen dashboards:
+
+| Antes | Despues |
+|---|---|
+| `rpc.request.metadata.<key>` | `rpc.request.header.<key>` |
+| `rpc.response.metadata.<key>` | `rpc.response.header.<key>` **o** `rpc.response.trailer.<key>` (segun si va antes o despues del payload) |
+| `db.client.connection.max` | `db.client.connection.limit` |
+| `faas.invocation_id` | `faas.invocation.id` |
+| `faas.time` | `faas.invocation.start_time` |
+
+Entidades eliminadas (`android`, `aws.ecs`, `gcp.gce`, `gcp.cloud_run`, `cloudfoundry.system` partida): irrelevantes para CryptoDuels — worker en Railway, sin FaaS ni cloud entities. Los spans RPC y las metricas de duracion de llamada pasaron a **stable** en esta version.
+
+El worker **no instala** `@opentelemetry/semantic-conventions` hoy: escribe atributos como strings propios (`action`, `op`, `op.outcome`). Estos nombres reservados solo aplican si se adopta el paquete — no inventes `ATTR_*` sin tenerlo instalado.
 
 ## Trace-connected structured logging
 
@@ -138,12 +144,12 @@ setInterval(() => {
 
 ## Limites de la observabilidad built-in de Vercel
 
-- **No hay end-to-end traces**: solo function-level timings, no se ve el lifecycle completo (middleware → DB → tercero)
-- **Platform lock-in**: logs/metrics quedan en Vercel
-- **Sin service correlation**: no se puede tracear cross-microservice
+- **No hay end-to-end traces**: solo function-level timings, no se ve el lifecycle completo (middleware -> worker -> Ronin)
+- **Sin service correlation**: el worker no corre en Vercel, asi que su latencia no aparece en ningun panel de Vercel
 - **Sin debug context fino**: no slow query breakdowns, no cache hit/miss
+- **El tab Monitoring ya no existe** (Pro: fin de noviembre 2025; Enterprise conserva la version deprecada). Lo que queda es Observability Query + Notebooks — https://vercel.com/docs/query/monitoring/
 
-→ Por eso para CryptoDuels (web + worker + Ronin) **OTel es necesario** mas alla de Vercel Analytics.
+→ Por eso para CryptoDuels (web + worker + Ronin) **OTel en el worker es la pieza que da la traza real**; Vercel Speed Insights/Analytics solo describen el navegador.
 
 ## Pino + OTel Bridge (trace-correlation automatica)
 
@@ -262,10 +268,10 @@ Overhead: ~80 bytes por mensaje (55 bytes `traceparent` + 25 bytes `tracestate`)
 ## Backends compatibles
 
 OTLP (estandar) → cualquiera de:
-- **Axiom** (free tier generoso: 500GB/mes — recomendado si se quiere vendor-agnostic barato)
-- **Honeycomb** (free tier: 20M events/mes — ideal para wide events + tail sampling)
+- **Axiom** — el elegido en el repo: datasets separados para logs, trazas y metricas, verificado contra la doc oficial el 2026-11-11 (`https://axiom.co/docs/send-data/opentelemetry`). Ojo: metrics usa la cabecera `x-axiom-metrics-dataset`, **no** `x-axiom-dataset`. Ver `docs/runbooks/performance-measurement.md`
+- **Honeycomb** (free tier: 20M events/mes — encaja con wide events + tail sampling)
 - **SigNoz** (open-source, self-hosted)
 - **Datadog**, **New Relic** (commercial, caros)
 - **Grafana Tempo** + **Loki** + **Mimir** (self-hosted)
 
-Para MVP de CryptoDuels: eleccion abierta — **Axiom** (precio) o **Honeycomb** (wide events nativos) con tiers gratuitos generosos son recomendaciones vendor-agnostic. Cuando tracing se implemente, cualquier backend OTLP compatible funciona.
+Los exporters leen las variables estandar de la spec (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` > `OTEL_EXPORTER_OTLP_ENDPOINT`), asi que cambiar de backend es cambiar variables de Railway, no codigo.

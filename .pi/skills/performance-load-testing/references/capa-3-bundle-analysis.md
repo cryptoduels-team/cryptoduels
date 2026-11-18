@@ -9,7 +9,7 @@
 | `@next/bundle-analyzer` (webpack) | Estable, output HTML inspectable. Default para CI y reportes. |
 | Turbopack Bundle Analyzer (Next 16.1+, **experimental**) | UI nativa con import tracing por ruta y filtro client/server. Solo dev local — no estable para CI todavía. |
 
-CryptoDuels usa Next 16.2.4 + Turbopack en dev. Para CI/budgets, mantener `@next/bundle-analyzer`.
+CryptoDuels usa Next 16.4.5 + Turbopack en dev. Para CI/budgets, mantener `@next/bundle-analyzer`.
 
 ### Setup
 
@@ -70,7 +70,9 @@ process.exit(violations > 0 ? 1 : 0)
 
 ## Capa 4: Playwright — Web Vitals en E2E
 
-Medir Core Web Vitals durante E2E existentes. `web-vitals` v5.3.0 latest (improved attribution data) via `addInitScript` (más fiable que `PerformanceObserver` raw para INP).
+Medir Core Web Vitals durante E2E existentes. `web-vitals` **6.2.3** (Soft Nav metrics, CrUX v2) via `addInitScript` (más fiable que `PerformanceObserver` raw para INP).
+
+> **Implementación real del repo**: `apps/web/scripts/measure-web-vitals.mjs` (`pnpm measure:vitals`) ya hace esto sin depender de CDN — Chromium vía Playwright (pin `@playwright/test` 1.65.0 en `apps/web/package.json`; latest 1.65.1), `PerformanceObserver` inyectado antes de cualquier script, y el dominio CDP `Network` para bytes. Mide LCP/CLS/TBT/INP + JS transferido, mediana de varias pasadas, por ruta. El patrón de abajo sigue sirviendo para asertar dentro de un test funcional.
 
 ```typescript
 // tests/e2e/helpers/web-vitals.ts
@@ -79,7 +81,7 @@ type WebVitals = { lcp: number|null; cls: number|null; inp: number|null; ttfb: n
 
 export async function attachWebVitals(page: Page) {
   await page.addInitScript(() => { (window as any).__vitals = { lcp:null, cls:null, inp:null, ttfb:null } })
-  await page.addInitScript({ url: 'https://unpkg.com/web-vitals@5/dist/web-vitals.iife.js' })  // v5.3.0+
+  await page.addInitScript({ url: 'https://unpkg.com/web-vitals@6/dist/web-vitals.iife.js' })  // 6.2.3
   await page.addInitScript(() => {
     const w = (window as any).webVitals
     w.onLCP((m: any) => { (window as any).__vitals.lcp = m.value })
@@ -107,7 +109,7 @@ test('lobby — Core Web Vitals', async ({ page }) => {
 })
 ```
 
-**Caveats v5 / lab:** `onINP` requiere interacción + `visibilitychange` (forzarlo en lab). Llamar `onLCP/onCLS/onINP` UNA vez por página (repetidas → leak). Lab vs field: Lighthouse CI (TBT ≈ INP proxy) + Vercel Speed Insights (campo real).
+**Caveats / lab:** `onINP` requiere interacción + `visibilitychange` (forzarlo en lab). Llamar `onLCP/onCLS/onINP` UNA vez por página (repetidas → leak). Lab vs field: Lighthouse CI (TBT ≈ INP proxy) + Vercel Speed Insights (campo real). Playwright 1.65: las acciones esperan `not inert`, el texto oculto ya no cuenta para accessible names (`getByRole` puede fallar) y las cookies siguen RFC 6265 estricto — relevante si un test de vitals depende de un selector por nombre accesible. [release](https://github.com/microsoft/playwright/releases/tag/v1.65.0)
 
 ## CI Integration (GitHub Actions)
 
@@ -115,52 +117,34 @@ test('lobby — Core Web Vitals', async ({ page }) => {
 
 | Entorno | Tests | Trigger |
 |---------|-------|---------|
-| PR / preview | Lighthouse + bundle check + k6 smoke (10 VUs × 30s) | pull_request |
-| Staging Railway | k6 full WS concurrent (100→1000 VUs) | nightly cron 03:00 UTC |
-| Producción | Vercel Speed Insights (campo real) + error tracking | continuo |
+| PR | `k6 inspect` sobre `tests/load/*.ts`; bundle check (`pnpm check:bundle`) manual | pull_request (`tests/load/**`, `apps/worker/**`) |
+| Staging Railway | `k6 run --once` smoke de `api-healthcheck` + `ws-message-flood` + `ws-reconnect-storm` | cron `0 4 */4 * *` + dispatch |
+| Producción | Vercel Speed Insights (campo real) + error tracking; solo probe HTTP read-only | continuo |
 
-**k6 smoke** en preview: baja carga, solo valida que el worker acepta conexiones y responde. No ejecutar full load test contra preview (Railway starter puede no aguantar 500 VUs).
+**k6 smoke** necesita un worker staging vivo y el secret `PERF_WS_URL`; no ejecutar full load test contra preview (Railway starter no aguanta 500 VUs).
 
 ```yaml
-# .github/workflows/performance.yml (estructura resumida)
+# .github/workflows/performance.yml — forma real (2026-11-18), no una propuesta
 on:
-  pull_request: { branches: [main] }
-  schedule: [{ cron: '0 3 * * *' }]  # nightly
+  pull_request: { branches: [main], paths: ['tests/load/**', 'apps/worker/**'] }
+  schedule: [{ cron: '0 4 */4 * *' }]   # cada 4 días: presupuesto de minutos del plan Free
+  workflow_dispatch:
 
 jobs:
-  # PR: Lighthouse + bundle check (jobs separados, mismo patrón: checkout → pnpm setup → build)
-  lighthouse:
-    if: github.event_name == 'pull_request'
-    # ... pnpm install → pnpm --filter web build → lhci autorun
-    # env: LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
+  validate:            # todos los eventos, sin secretos, sin red
+    - uses: grafana/setup-k6-action@v1   # SHA-pinned en el repo; sin pin de versión: instala stable 2.x
+    - run: for s in tests/load/*.ts; do k6 inspect "$s"; done
 
-  bundle-check:
-    if: github.event_name == 'pull_request'
-    # ... pnpm install → pnpm --filter web build → node apps/web/scripts/check-bundle-size.mjs
-
-  k6-smoke:
-    if: github.event_name == 'pull_request'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: grafana/setup-k6-action@v1   # instala k6 v2.2.x (v1.8.1 patch también disponible)
-      - run: k6 run tests/load/ws-concurrent.ts
-                --env WS_URL=${{ secrets.STAGING_WS_URL }} --env SMOKE=true
-                # SMOKE=true activa ramp reducido: 10 VUs × 30s
-                # --vus 10 --duration 30s (k6 2.1+ shortcut, funciona en 2.2.0)
-
-  k6-nightly:
-    if: github.event_name == 'schedule'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: grafana/setup-k6-action@v1  # instala k6 v2.2.x (v1.8.1 patch también disponible)
-      - run: |
-          k6 run tests/load/ws-concurrent.ts      --env WS_URL=${{ secrets.STAGING_WS_URL }}
-          k6 run tests/load/ws-matchmaking.ts     --env WS_URL=${{ secrets.STAGING_WS_URL }}
-          k6 run tests/load/ws-message-flood.ts   --env WS_URL=${{ secrets.STAGING_WS_URL }}
-          k6 run tests/load/ws-reconnect-storm.ts --env WS_URL=${{ secrets.STAGING_WS_URL }}
+  smoke:               # solo schedule + dispatch
+    if: github.event_name != 'pull_request'
+    - run: k6 run --once --env BASE_URL="$PERF_BASE_URL" --env HEALTH_PATH=/healthz tests/load/api-healthcheck.ts
+    - run: |            # lista explícita, NO glob ws-*.ts: matchmaking dejaría ghost players
+        for s in tests/load/ws-message-flood.ts tests/load/ws-reconnect-storm.ts; do
+          k6 run --once --env WS_URL="$PERF_WS_URL" --env ORIGIN="$PERF_ORIGIN" "$s"
+        done
 ```
 
-> Nota CI: type-check workflow en pausa por límites del free tier. k6 smoke en PR requiere worker staging activo (Railway preview URL).
+> `--once`, nunca `--vus/--duration`: esos flags reemplazan los scenarios del script y exigen un `default export` que los scripts no tienen (falla con `executor default: function 'default' not found in exports`).
 
 ## Anti-Patrones
 
@@ -217,4 +201,4 @@ pnpm dev // Dev server no representa produccion (no hay minificacion ni optimiza
 | Core Web Vitals — diagnóstico y optimización profunda | `core-web-vitals` |
 | Playwright E2E + Chromium CDP bridge con k6 browser tests | `playwright-best-practices` |
 
-Verificado: 2026-08-18
+Verificado: 2026-11-18

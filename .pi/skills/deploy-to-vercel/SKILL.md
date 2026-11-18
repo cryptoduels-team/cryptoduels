@@ -3,7 +3,8 @@ name: deploy-to-vercel
 description: Deploy applications and websites to Vercel. Use when the user requests deployment actions like "deploy my app", "deploy and give me the link", "push this live", or "create a preview deployment".
 metadata:
   author: vercel (adapted for CryptoDuels)
-  version: "4.4.1"
+  version: "4.5.0"
+verified: "2026-11-18"
 scope: root
 auto_invoke:
   - "Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\""
@@ -17,7 +18,8 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
-> Verificado: 2026-09-03. Deltas May 2026: (a) Next.js security release — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
+> Verificado: 2026-11-18. Deltas Nov 2026: (a) **Next.js 16.4.5** cierra los 7 advisories del 03-nov-2026 (todos `medium`) y ya cubre los críticos de oct-2026; **16.4.6** es el último stable en npm (09-nov) — `apps/web` pinnea 16.4.5 ([advisories](https://github.com/vercel/next.js/security/advisories)); (b) **Daemons** entra en Public Beta — solo producción, sin preview; se evalúa como alternativa al worker de Railway, **no se migra** (ver sección Daemons); (c) **Standard builds** pasan a usage-based billing para equipos **nuevos** (17-nov-2026), los existentes no cambian; (d) preset **pull-request-only** para preview builds (17-nov-2026) — recorta build minutes; (e) Speed Insights mide **soft navigations** por defecto (17-nov-2026).
+> Verificado: 2026-09-03. Deltas May 2026: (a) Next.js security release — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.mjs` cuando se define un bloque `images` custom; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
 > Aug 2026: **Next.js August 2026 Security Release** — 2 Critical CVEs (ver sección CVEs). **Speed Insights free tier** (Aug 25). **Vercel aplicaciones protegidas** de los CVEs de Aug 2026 sin acción requerida.
 > Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo pagás CPU activa, no I/O idle.
 > Aug 2026 (v58.4.4, 2026-07-30): **@vercel/passport** stable 1.0.0 (removido beta). **@vercel/client v18.2.3**: `.vercelignored` files no longer reintroduced via `filePathMap` en `vercel deploy --prebuilt` (seguridad — previene reintroducción de ignore-listed files). **@vercel/next@4.20.5** / **@vercel/build-utils@13.36.3**: per-function `maxConcurrency` propagation to Lambda groups — los límites de concurrencia configuranos en `vercel.toml` o `now.json` se propagan automaticamente a cada grupo Lambda generado por rutas de Next.js. **No breaking changes** para standard deploy workflow.
@@ -40,11 +42,16 @@ cryptoduels/              ← monorepo root
 | Setting | Value |
 |---------|-------|
 | **Root Directory** | `apps/web` |
-| **Build Command** | `cd ../.. && npx turbo run build --filter=web` |
-| **Install Command** | `pnpm install` (auto-detected from root) |
-| **Node.js Version** | 22 (required — v20 causes vague build errors) |
+| **Build Command** | No versionado. `apps/web/vercel.json` solo fija `installCommand`, así que Vercel usa su default detectado (`next build` en `apps/web`). Si se overridea a Turbo, usá `cd ../.. && pnpm exec turbo run build --filter=web` — **`npx` está prohibido por AGENTS.md** (un solo package manager, `pnpm dlx` para herramientas puntuales). |
+| **Install Command** | `corepack pnpm install --frozen-lockfile` (versionado en `apps/web/vercel.json`, no auto-detectado) |
+| **Node.js Version** | 24 (`engines.node: "24.x"` en la raíz y en `apps/web/package.json`) |
 
 > **One-click Node.js upgrade (Aug 2026)**: El dashboard de Vercel ahora permite a team owners y miembros subir cualquier proyecto con Node ≤20 a **Node 24** con un click. Si el proyecto ya define Node en `package.json`, ese debe actualizarse manualmente. Deployments existentes no se ven afectados. Ver: `https://vercel.com/d?to=%2F%5Bteam%5D%23upgrade-deprecated-nodejs-versions`
+
+> **El installCommand vive en `apps/web/vercel.json`** (único `vercel.json` del repo): fija `corepack pnpm install --frozen-lockfile`, crea un shim de pnpm y verifica la versión. Consecuencias operativas:
+> - Si `packageManager` (hoy `pnpm@12.5.1`) cambia, el shim de `vercel.json` **no** se actualiza solo: el path versionado ahí es `12.1.0`. Divergencia conocida, pendiente de decisión humana — no la "arregles" editando el lockfile ni el `packageManager`.
+> - `pnpm install` suelto en el dashboard **no** aplica; el dashboard no gana sobre el fichero. Para cambiarlo, se edita `apps/web/vercel.json`.
+> - El `--frozen-lockfile` replica el gate de CI: un lockfile desincronizado falla el deploy en vez de instalarse en silencio.
 
 > Why `cd ../..`? Vercel sets the working directory to `apps/web`. We must navigate to the monorepo root to run `turbo`, which reads `turbo.json` and resolves workspace dependencies.
 >
@@ -111,10 +118,20 @@ Our `proxy.ts` middleware generates a per-request nonce injected into CSP header
 
 - **All pages are dynamically rendered** — no static HTML shell at CDN edge.
 - `unsafe-eval` is allowed in dev/preview (for Turbopack HMR); **blocked in production**.
-- **Do NOT enable `cacheComponents: true`** in `next.config.ts` — nonce-based CSP and PPR/Cache Components are fundamentally incompatible (static shell scripts have no access to the per-request nonce). See `next-cache-components` skill for details.
-- **XSS en nonces (CVE-2026-44576)**: `next@16.2.6` incluye el fix. Cualquier versión anterior con CSP nonces + App Router es vulnerable.
+- **Do NOT enable `cacheComponents: true`** in `apps/web/next.config.mjs` — nonce-based CSP and PPR/Cache Components are fundamentally incompatible (static shell scripts have no access to the per-request nonce). See `next-cache-components` skill for details.
+- **XSS en nonces (CVE-2026-44576)**: `next@16.2.6` incluye el fix; el floor real hoy es **16.4.5** (ver `references/troubleshooting.md`). Cualquier versión anterior a 16.2.6 con CSP nonces + App Router es vulnerable.
 
 > **Routing Middleware sigue corriendo en Edge runtime** (V8, no Node.js APIs, 25s response timeout). Esto es lo que necesitamos para `proxy.ts` — Edge Functions standalone están deprecadas (Abr 2026), pero Routing Middleware NO lo está. No migrar `proxy.ts` a Node.js runtime.
+
+### PWA / Serwist: comportamiento distinto en Vercel
+
+`apps/web/next.config.mjs` **desactiva Serwist cuando `process.env.VERCEL` está definido** (`@serwist/next` usa brace-expansion CJS y rompe el bundler ESM de Next 16 en Vercel). Consecuencia operativa al deployar:
+
+- En Vercel el service worker **no se compila**: se sirve el `public/sw.js` prebuilt y commiteado. Un cambio en `src/sw.ts` **no** llega a producción hasta que alguien regenere y commitee `public/sw.js` con un build local.
+- En local sí compila desde `src/sw.ts` (salvo `NODE_ENV=development`). Por eso un `agent-browser` local puede ver un SW distinto al de preview.
+- Verificar tras un deploy que toque el SW: `vercel inspect <url>` + comprobar que el deployment incluye `public/sw.js` con la revisión nueva. Si el jugador sigue con el SW viejo, el fix es publicar un `sw.js` con bytes distintos (el navegador solo actualiza por diff).
+
+> Fuente primaria: `apps/web/next.config.mjs` (comentario y guard `if (!process.env.VERCEL)`).
 
 ### ECH — Encrypted Client Hello (Aug 2026)
 
@@ -179,9 +196,65 @@ Vercel ofrece dos tipos de build machines en Pro/Enterprise:
 | **Elastic** (default) | 14 vCPU / 25 GB | Builds grandes, monorepos pesados |
 | **Basic** | 2 vCPU / 8 GB | Apps pequeñas, reducir costos de preview |
 
-Para CryptoDuels (`apps/web` es Next.js 16.3.5 en monorepo Turborepo): **Elastic es recomendado** dado que `turbo run build --filter=web` resuelve dependencias de `packages/shared` y necesita memoria para el cache de Turborepo. Basic puede ser útil solo si se aísla el build de `apps/web` sin cache compartido.
+Para CryptoDuels (`apps/web` es Next.js 16.4.5 en monorepo Turborepo): **Elastic es recomendado** dado que `turbo run build --filter=web` resuelve dependencias de `packages/shared` y necesita memoria para el cache de Turborepo. Basic puede ser útil solo si se aísla el build de `apps/web` sin cache compartido.
 
 > Source: [Vercel Changelog — Sep 3, 2026](https://vercel.com/changelog/basic-build-machines)
+
+### Billing de builds — Standard builds (17-nov-2026)
+
+Los **Standard builds pasan a usage-based billing para equipos nuevos**; los equipos existentes no se ven afectados. Si el proyecto de Vercel se crea desde cero (por ejemplo, un entorno de staging separado para CryptoDuels), asumí consumo variable de build minutes en vez de una cuota plana por asiento.
+
+> Source: [Vercel Changelog — 17 Nov 2026](https://vercel.com/changelog/standard-build-billing-new-teams).
+
+### Preset pull-request-only para preview builds (17-nov-2026)
+
+Opción de proyecto que **salta el deploy en cada push a una rama sin PR abierto en GitHub**. Recomendado para CryptoDuels si el límite de build minutes del plan se agota con pushes intermedios: las ramas de agentes que aún no abrieron PR dejan de consumir minutos, y el preview nace con el PR.
+
+- Dónde: Dashboard → Settings → Build & Deployment → preview deployments → preset *Pull request only*.
+- Interacción con retención inteligente: un preview asociado a PR abierto **no** se borra al expirar la ventana (ver sección Retention Policy). Combinar ambos elimina el parpadeo "push → preview muere → PR reabre preview".
+- Coste: sin PR no hay URL para revisar visualmente. Si un agente necesita `agent-browser` sobre un push previo al PR, abrí el PR antes de pedir el preview.
+
+> Source: [Vercel Changelog — 17 Nov 2026](https://vercel.com/changelog/pull-request-only-preset-now-available-for-preview-builds).
+
+### Daemons (Public Beta, nov-2026) — evaluación, NO migración
+
+Vercel Daemons corre **procesos de fondo de larga duración desde imágenes de contenedor** (consumidores de cola, runners de jobs) y mantiene el número de instancias que declares por región, reiniciando las que salen o crashean. Forma de config según la doc (los ejemplos asumen `root` relativo a la raíz del proyecto; en este repo la raíz Vercel es `apps/web`, así que apuntar a `apps/worker` obligaría a mover el `rootDirectory` — decisión de producto, no de config):
+
+```json
+{
+  "daemons": {
+    "worker": {
+      "root": "worker/",
+      "entrypoint": "Dockerfile",
+      "instances": { "iad1": 2 },
+      "terminationGracePeriodSeconds": 50
+    }
+  }
+}
+```
+
+**Estado del arte que sí está documentado (beta):**
+
+| Aspecto | Comportamiento documentado |
+|---|---|
+| Entornos | Solo **producción**. Preview deployments **no soportados** |
+| Escalado | Instancias fijas por región, ajustables por dashboard/CLI/API; **sin autoscaling** |
+| Storage | **Efímero**, sin volumen persistente |
+| Apagado | `SIGTERM`, espera por defecto 30 s, `terminationGracePeriodSeconds` de 0 a 3600 |
+| Bindings | `bindings` de tipo `service` con `format: "url"` → HTTP entre servicios del mismo proyecto |
+| Límites por plan | Hobby tiene cuotas de Active CPU y Provisioned Memory; esperar trabajo consume Provisioned Memory pero no Active CPU |
+
+> Sources: [Vercel Daemons docs](https://vercel.com/docs/daemons), [Daemons limits](https://vercel.com/docs/daemons/limits).
+
+**Por qué el worker de CryptoDuels NO se migra en este ciclo:**
+
+1. **El gateway WebSocket persistente no está cubierto por la doc.** Los bindings documentados son HTTP (`format: "url"`); no hay evidencia primaria de session affinity ni de upgrades WS bidireccionales gestionados por la plataforma. Nuestro `apps/worker` sirve `wss://` con sesiones por jugador, heartbeat y pub/sub de Redis entre instancias: sin esa garantía, migrar sería apostar producción a un comportamiento no documentado.
+2. **Beta puede romper antes de GA.** La propia doc declara Preview no soportado, sin autoscaling y con storage efímero. Nuestro worker ya corre en Railway con estado reconstruido desde eventos on-chain — no hay urgencia que justifique el riesgo. Cross-ref: skill `railway-general-knowledge` (Railway es la fuente de verdad del worker; no contradice nada de esta skill).
+3. **Costo de plataforma, no de código.** Un daemon consume Provisioned Memory por hora de reloj aunque esté idle. Un worker WS casi siempre idle en CPU pero siempre vivo es el peor caso de esa métrica.
+
+**Cuándo reabrir la evaluación:** si Vercel publica en GA soporte explícito de WebSocket/long-lived connections con session affinity, o si aparece una tarea que sí encaja en el molde documentado (consumidor de una cola, p. ej. el `ORPHAN_KEEPER` o el backfill de `getLogs`) y se decide moverla del worker a un daemon aparte. Hasta entonces, **un `daemons` en `vercel.json` es drift**, no una mejora — por eso `references/rules.yaml` lo bloquea como anti-pattern.
+
+> Línea de carga: un daemon no reduce ni aumenta la capacidad de `apps/web`. `apps/web` sigue siendo serverless Fluid Compute (p95 de route handlers atado a la RPC de Ronin, no al build). El worker sigue aguantando los WebSockets concurrentes en Railway según `ws-protocol` + `concurrency-patterns`; Vercel no participa en esa ruta.
 
 ---
 
@@ -197,10 +270,12 @@ Para CryptoDuels (`apps/web` es Next.js 16.3.5 en monorepo Turborepo): **Elastic
 <Image src="/hero.jpg" alt="Hero" preload />
 ```
 
-**`images.qualities` ahora requerido** en `next.config.ts`:
+**`images.qualities` ahora requerido** en `next.config.ts` (solo si definís `qualities` no-default):
+
+> **Estado en CryptoDuels**: `apps/web/next.config.mjs` **no tiene bloque `images`** — no hay `deviceSizes`/`qualities`/`formats` custom, así que Next aplica defaults y este cambio no bloquea el deploy. Si alguna vez se añade optimización AVIF/WebP propia, el array `qualities` es obligatorio en Next 16 o el build falla. La regla `config-next-image-qualities` de `references/rules.yaml` queda como `warn` por eso.
 
 ```ts
-// next.config.ts
+// apps/web/next.config.mjs
 images: {
   deviceSizes: [640, 768, 1024, 1280, 1536, 1920],
   imageSizes: [32, 48, 64, 96, 128],
@@ -251,12 +326,15 @@ Monitorización de Core Web Vitals en campo (usuarios reales, no synthetic):
 > **Speed Insights free tier (Aug 25, 2026)** — Ahora disponible en todos los planes de Vercel (previamente solo Plus). Incluye overview gratuito de performance con datos de campo reales. Paid capabilities continúan en Speed Insights Plus.
 > Source: [Vercel Changelog — Aug 25, 2026](https://vercel.com/changelog/speed-insights-free-tier)
 
+> **Soft navigations (17-nov-2026)** — Speed Insights ahora mide **soft navigations por defecto**: reporta CWV también en cambios de ruta client-side de una SPA, no solo en cargas completas. Para CryptoDuels eso significa que la navegación `lobby → duelo → resultado` (App Router, sin full reload) ya suma muestras de INP/LCP propias; antes esas rutas no aparecían y el dashboard subestimaba el coste real. Efecto práctico: el INP del duelo deja de esconderse detrás del LCP del landing. Revisá el dashboard después del próximo deploy a producción antes de concluir que un "no data" es falta de tráfico.
+> Source: [Vercel Changelog — 17 Nov 2026](https://vercel.com/changelog/speed-insights-now-measures-soft-navigations).
+
 ```bash
 pnpm add @vercel/speed-insights
 ```
 
 ```tsx
-// app/layout.tsx
+// apps/web/app/(interactive)/layout.tsx — NO en apps/web/app/layout.tsx
 import { SpeedInsights } from '@vercel/speed-insights/next';
 
 export default function RootLayout({ children }) {
@@ -436,7 +514,7 @@ Then link and deploy as above.
 |---------|-----|
 | `vercel httpstat <path>` | Visualizar timing HTTP del deployment |
 | `vercel rolling-release configure/start/approve/complete` | Gradual rollout (ver `deployment-strategies` skill) |
-| `vercel redirects list` / `vercel redirects add /old /new --status 301` | Gestionar redirects sin tocar `next.config.ts` |
+| `vercel redirects list` / `vercel redirects add /old /new --status 301` | Gestionar redirects sin tocar `apps/web/next.config.mjs` |
 | `vercel firewall` | Gestionar reglas de firewall, IP blocks, attack mode desde CLI |
 | `vercel discover --format=json` / `vercel guide` | Para AI agents: Marketplace integrations e instrucciones |
 | `vercel env update KEY` | Actualizar variable de entorno |
