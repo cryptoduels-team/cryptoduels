@@ -127,6 +127,33 @@ Cada monitor apunta a una sección de este runbook. Regla general, en orden:
 
 ### duels-expiring
 
+Vigila **una devolución que falló** (`duel:reaper_expire_failed`), no una expiración.
+
+Medido el 2026-11-16: los duelos 7, 8, 9, 10 y 11 expiraron **sin ningún evento de `join`** —nadie
+se unió y el depósito se devolvió, que es el comportamiento correcto—. Alertar sobre
+`duel_expiration` habría gritado cuatro veces en una semana por lo normal, y una alerta que grita
+por lo normal se ignora, que es peor que no tenerla. El evento de expiración no lleva ningún campo
+que distinga un abandono de un fallo técnico, así que la señal honesta es el fallo de la devolución.
+
+### Dos defectos conocidos detrás de estas cifras
+
+1. **El camino de expiración del reaper nunca funciona en producción.**
+   `bootstrap-background.ts:98` le pasa `deps.publicClient`, que es un `createPublicClient` **sin**
+   `writeContract`; `attemptExpire` lo detecta y lanza
+   *«the injected client has no writeContract — a read-only client cannot refund a duel»*.
+   Ocurrió una vez en 14 días (duelo 10) — la expiración la sostiene otra vía (el keeper de
+   huérfanos con la wallet del operator, o una ejecución manual). Consecuencia: la red de
+   seguridad depende de la wallet del operator, justo lo que el comentario del código dice evitar.
+   Coste de arreglo: una línea (pasar un wallet client extendido con `publicActions`), pero cambia
+   quién puede enviar transacciones → decisión del director.
+
+2. **`vrf:fulfillment_overdue` avisa sin que exista una petición de VRF.**
+   `maybeLogVrfOverdue` sólo mira la edad del duelo en bloques, no si hay un `reqHash` pendiente.
+   Por eso los duelos abandonados 7–11 avisaron dos veces cada uno. La señal actual no distingue
+   «esperando rival» de «el oráculo no responde».
+
+
+
 Un `duel_expiration` significa que la escalera agotó su red: el oráculo no resolvió, el blockhash
 de respaldo no pudo y la expiración abrió. **Una** ocurrencia es un defecto a diagnosticar en el
 día; **dos en la misma ventana** es incidente.

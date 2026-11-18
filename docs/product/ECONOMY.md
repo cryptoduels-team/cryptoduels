@@ -87,7 +87,7 @@ describe el **modelo objetivo** y marca por fila si ya está implementado.
 | Gas de creación del duelo | Jugador que se une al intent | **Objetivo**: hoy lo paga el operator en `createDuel` |
 | Fee de VRF (**0,2043 RON medido**, desglose en «Coste marginal por duelo») | Jugador que se une, vía `msg.value` | **Objetivo**: hoy lo paga el operator. El vault no adelanta ni retiene RON |
 | Gas de resolución de skill duel | Quien reclama el resultado | **Objetivo**: hoy lo paga el operator. Mecanismo en ADR-0024 |
-| Gas del reembolso automático a los 10 minutos | Quien ejecuta `expireDuel` (keeper del worker) | **Implementado**, y se autofinancia con el bounty: la plataforma no gasta RON. Permissionless: si el keeper falla, cualquier tercero cobra lo mismo |
+| Gas del reembolso automático a los 15 minutos | Quien ejecuta `expireDuel` (keeper del worker) | **Implementado**, y se autofinancia con el bounty: la plataforma no gasta RON. Permissionless: si el keeper falla, cualquier tercero cobra lo mismo |
 | Infraestructura (worker, RPC, hosting, subgraph) | Plataforma | Fuera de la cadena, sin exposición a precio de token |
 
 En el modelo objetivo el jugador paga en total: USDC de la entrada (con la
@@ -160,9 +160,12 @@ sea visible y no una sorpresa en el recibo.
 
 ### Reembolso cuando un duelo se queda colgado
 
-Si la aleatoriedad no llega en **10 minutos**, el duelo se cancela y se devuelve
-el dinero **automáticamente**, sin que el jugador haga nada. El reembolso no es
-del 100 % y es a propósito:
+Si la aleatoriedad no llega en **15 minutos** (450 bloques a los 2,000 s medidos), el duelo se
+cancela y se devuelve el dinero **automáticamente**, sin que el jugador haga nada. Ningún duelo
+jugado admite reembolso: `expireDuel` y `cancelDuel` exigen estado ACTIVE, así que un duelo
+RESUELTO no tiene camino de vuelta a dinero (ADR-0037).
+
+El reembolso no es del 100 % y es a propósito:
 
 | Concepto | Destino | Por qué |
 |---|---|---|
@@ -182,6 +185,22 @@ participación del worker. La cadena pagó **0,85 USDC a cada jugador (85 %) y
 [`0x0075829a…cb7e0`](https://explorer.saigon.roninchain.com/tx/0x0075829a9cc743d24ed09a783f4ffd31bf68675f2b2d5e60960f35de212cb7e0).
 El crédito queda en el saldo interno del jugador (patrón *pull*): retirarlo es
 un `withdraw()` aparte, cubierto por su propio test.
+
+### Reembolso de una entrada de cola que caduca
+
+Una entrada de cola que nadie empareja caduca a los 10 minutos y **se devuelve entera**: no hubo
+duelo, no se pidió aleatoriedad y no hay servicio que cobrar, así que no se retiene comisión ni se
+paga bounty. El jugador puede sacarla cuando quiera con `leaveQueue`, incluso en pausa; y si no
+vuelve, `releaseExpiredEntry(player)` la liquida de todos modos. Cualquiera puede llamarlo: el
+escrow deja de depender de que el jugador regrese (ADR-0037).
+
+Reentrar con una entrada caducada devuelve primero la apuesta anterior. Antes se sobrescribía la
+marca sin devolverla y ese dinero quedaba varado sin dueño.
+
+**Aplicado en cadena (2026-11-17, Saigon)**: `duelExpirationBlocks` pasó de 900 a **450** (15 min a
+los 2,000 s medidos) con la tx `0x58aedf7a33804f35dd94fb203d59046786ce66f7c6400f09974732ca8cf7750c`.
+Se forzó con `--force` porque 450 queda por debajo de la escalera de fallback (550): esa escalera
+deja de poder liquidar antes del reembolso, aceptado en ADR-0037.
 
 **Invariante**: `CryptoDuelsVault` custodia solo USDC, nunca RON, y jamás gasta
 de su propio saldo. Cualquier función que necesite `msg.value` lo recibe del

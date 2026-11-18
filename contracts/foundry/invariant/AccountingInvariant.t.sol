@@ -24,8 +24,12 @@ contract AccountingInvariantTest is VaultInvariantBase {
     }
 
     /**
-     * @notice Invariant: sum(balances) + sum(escrows) == USDC.balanceOf(vault).
-     * @dev Iterates all handler actors + tracks escrows by active duel count.
+     * @notice Invariant: sum(balances) + totalEscrow == USDC.balanceOf(vault).
+     * @dev The escrow term is not decoration. Queue entries hold a stake that is
+     *      spent on neither a duel nor a player balance, and this assertion used to
+     *      compute sumEscrows and then ignore it — so a stake could be orphaned or
+     *      double-charged while the invariant stayed green. That is exactly how the
+     *      queue bug survived: nothing asserted the escrow at all.
      */
     function invariant_accountingBalance() public view {
         address[] memory actors = handler.getActors();
@@ -34,14 +38,12 @@ contract AccountingInvariantTest is VaultInvariantBase {
             sumBalances += vault.balances(actors[i]);
         }
 
-        uint256 active = handler.getActiveDuelCount();
-        uint256 sumEscrows;
-        for (uint256 i = 1; i <= active; i++) {
-            sumEscrows += handler.escrowOf(i);
-        }
-
         uint256 vaultBalance = usdc.balanceOf(address(vault));
-        assertEq(sumBalances, vaultBalance, "INV1: balances exceed vault");
+        assertEq(
+            sumBalances + vault.totalEscrow(),
+            vaultBalance,
+            "INV1: balances + escrow must equal the vault's USDC"
+        );
     }
 
     /**

@@ -5,7 +5,7 @@
  * The claim is: a player opens a chance duel, somebody joins it, and the duel
  * settles with a verifiable on-chain result inside the SLA. Only the real path
  * proves that, so this script drives the real contracts with two real keys and
- * measures wall-clock time and block distance between `joinDuel` and the
+ * measures wall-clock time and block distance between the queue creation and the
  * `DuelResolved` state.
  *
  * It is deliberately a script and not a test double: a mocked VRF would pass
@@ -18,6 +18,11 @@
  *   npx tsx scripts/e2e-chance-duel.ts --tier 1 --game 0 --timeout 120
  *   npx tsx scripts/e2e-chance-duel.ts --no-fund       # do not top up player 2
  *
+ * PRECONDITION (ADR-0036): the vault implementation behind the proxy must
+ * expose `enterQueue` and `createDuelFromQueue`. On a vault that still has the
+ * intent functions this script fails on the first write with "function not
+ * found", which is the honest signal - do not "fix" it by reverting to `joinDuel`.
+ *
  * Env: DEPLOYER_PRIVATE_KEY (player 1), E2E_PLAYER2_PRIVATE_KEY (player 2),
  *      optional VAULT_PROXY_ADDRESS, RONIN_RPC_URL, USDC_ADDRESS.
  *
@@ -29,8 +34,8 @@ import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
 import {
   VAULT_DUEL_CREATED_FRAGMENT,
   VAULT_DUELS_FRAGMENT,
-  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
-  VAULT_INTENT_WRITE_FRAGMENTS,
+  VAULT_QUEUE_READ_FRAGMENTS,
+  VAULT_QUEUE_WRITE_FRAGMENTS,
   VAULT_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
 import {
@@ -58,9 +63,10 @@ const VAULT_ABI = [
   // local. A hand-copied ABI desyncs silently, and this file already proved it:
   // the shared copy declared createDuelIntent payable while the deployed vault
   // does not, so every chance duel from the UI reverted.
-  ...VAULT_INTENT_WRITE_FRAGMENTS.filter(
-    (f) => f.name === 'createDuelIntent' || f.name === 'joinDuel',
+  ...VAULT_QUEUE_WRITE_FRAGMENTS.filter(
+    (f) => f.name === 'enterQueue' || f.name === 'createDuelFromQueue',
   ),
+  ...VAULT_QUEUE_READ_FRAGMENTS.filter((f) => f.name === 'queueEntryOf'),
   VAULT_DUELS_FRAGMENT,
   ...VAULT_READ_FRAGMENTS.filter(
     (f) => f.name === 'tiers' || f.name === 'vrfFeeFallback' || f.name === 'balances',
@@ -83,7 +89,6 @@ const VAULT_ABI = [
 ] as const;
 
 const DUEL_EVENTS = [
-  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
   VAULT_DUEL_CREATED_FRAGMENT,
   // Not in the shared module: no other consumer parses this event.
   {
@@ -334,52 +339,69 @@ async function main(): Promise<void> {
     });
   }
 
-  // ── Open the intent as player 1 ────────────────────────────────────────────
-  const intentHash = await wallet1.writeContract({
-    address: vault,
-    abi: VAULT_ABI,
-    functionName: 'createDuelIntent',
-    args: [gameType, tier],
-  });
-  const intentReceipt = await publicClient.waitForTransactionReceipt({ hash: intentHash });
-  if (intentReceipt.status !== 'success') die(`createDuelIntent reverted: ${intentHash}`);
-  const intentCreated = parseEventLogs({
-    abi: DUEL_EVENTS,
-    logs: intentReceipt.logs,
-    strict: false,
-  }).find((e) => e.eventName === 'DuelIntentCreated');
-  if (!intentCreated) die(`createDuelIntent emitted no DuelIntentCreated: ${intentHash}`);
-  const intentId = (intentCreated.args as { intentId: bigint }).intentId;
-  log({
-    action: 'e2e_intent_open',
-    player: account1.address,
-    intentId: intentId.toString(),
-    intentHash,
-  });
+  // ── Both players enter the queue (ADR-0036) ────────────────────────────────
+  for (const [label, w] of [
+    ['player1', wallet1],
+    ['player2', wallet2],
+  ] as const) {
+    const enterHash = await w.writeContract({
+      address: vault,
+      abi: VAULT_ABI,
+      functionName: 'enterQueue',
+      args: [gameType, tier],
+    });
+    const enterReceipt = await publicClient.waitForTransactionReceipt({ hash: enterHash });
+    if (enterReceipt.status !== 'success') die(`enterQueue reverted (${label}): ${enterHash}`);
+    log({
+      action: 'e2e_queue_entered',
+      player: w.account.address,
+      tier: String(tier),
+      gameType: String(gameType),
+      txHash: enterHash,
+    });
+  }
 
-  // ── Join as player 2 and start the clock ───────────────────────────────────
+  // ── Player 1 creates the duel from both entries; the clock starts ─────────
   const startedAt = Date.now();
-  const joinHash = await wallet2.writeContract({
+  const createHash = await wallet1.writeContract({
     address: vault,
     abi: VAULT_ABI,
-    functionName: 'joinDuel',
-    args: [intentId],
+    functionName: 'createDuelFromQueue',
+    args: [account1.address, account2.address, gameType, tier],
     value: vrfFee,
   });
-  const joinReceipt = await publicClient.waitForTransactionReceipt({ hash: joinHash });
-  if (joinReceipt.status !== 'success') die(`joinDuel reverted: ${joinHash}`);
+  const createReceipt = await publicClient.waitForTransactionReceipt({ hash: createHash });
+  if (createReceipt.status !== 'success') die(`createDuelFromQueue reverted: ${createHash}`);
 
-  const parsed = parseEventLogs({ abi: DUEL_EVENTS, logs: joinReceipt.logs, strict: false });
+  const parsed = parseEventLogs({ abi: DUEL_EVENTS, logs: createReceipt.logs, strict: false });
   const duelCreated = parsed.find((e) => e.eventName === 'DuelCreated');
-  if (!duelCreated) die(`joinDuel emitted no DuelCreated: ${joinHash}`);
+  if (!duelCreated) die(`createDuelFromQueue emitted no DuelCreated: ${createHash}`);
   const duelId = (duelCreated.args as { duelId: bigint }).duelId;
   log({
-    action: 'e2e_joined',
-    joinHash,
+    action: 'e2e_duel_created',
+    createHash,
     duelId: duelId.toString(),
-    joinBlock: joinReceipt.blockNumber.toString(),
+    createBlock: createReceipt.blockNumber.toString(),
     elapsedMs: Date.now() - startedAt,
   });
+
+  // The queue's own invariant: creating the duel consumes BOTH entries. If it
+  // did not, a player would keep a live stake after being paired and could be
+  // matched into a second duel while the first one is running.
+  for (const [label, addr] of [
+    ['player1', account1.address],
+    ['player2', account2.address],
+  ] as const) {
+    // viem decodes a struct return as a named object, not a tuple array.
+    const entry = (await publicClient.readContract({
+      address: vault,
+      abi: VAULT_ABI,
+      functionName: 'queueEntryOf',
+      args: [addr],
+    })) as { amount: bigint };
+    if (entry.amount > 0n) die(`${label} still holds a queue entry after the duel was created`);
+    log({ action: 'e2e_entry_consumed', player: addr, amount: entry.amount.toString() });
+  }
 
   // ── Wait for settlement ────────────────────────────────────────────────────
   const deadline = startedAt + timeoutSec * 1000;
@@ -401,11 +423,10 @@ async function main(): Promise<void> {
     duelId: duelId.toString(),
     tier,
     gameType,
-    intentHash,
-    joinHash,
-    joinBlock: joinReceipt.blockNumber.toString(),
+    createHash,
+    createBlock: createReceipt.blockNumber.toString(),
     resolvedByBlock: resolveBlock.toString(),
-    blocksToResolve: (resolveBlock - joinReceipt.blockNumber).toString(),
+    blocksToResolve: (resolveBlock - createReceipt.blockNumber).toString(),
     elapsedMs,
     slaMs: SLA_MS,
     withinSla: elapsedMs <= SLA_MS,

@@ -43,7 +43,7 @@ import { disconnectRedis } from './infra/redis.js';
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
-import { createClients } from './operator/clients.js';
+import { createClients, createReaperChainClient } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { createShutdownHandler } from './shutdown.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
@@ -311,7 +311,7 @@ export async function main(): Promise<void> {
       sessions,
       duelState,
       duelCreator,
-      publicClient: clients.publicClient,
+      publicClient: createReaperChainClient(clients.walletClient),
       operatorAddress: clients.operatorAccount.address,
       pauseController,
       config,

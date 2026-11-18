@@ -34,7 +34,7 @@ const OPERATOR = {
 
 /** Fields this repository owns; everything else in Axiom is left as configured. */
 export const MANAGED_FIELDS = [
-  'apl',
+  'aplQuery',
   'intervalMinutes',
   'rangeMinutes',
   'operator',
@@ -62,7 +62,9 @@ export function toAxiomMonitor(specMonitor, notifierIds) {
   return {
     name: specMonitor.name,
     type: 'Threshold',
-    apl: specMonitor.apl,
+    // The API field is aplQuery; the docs table calls it "apl" and the service
+    // rejects that with "one of aplQuery or mplQuery is required".
+    aplQuery: specMonitor.apl,
     intervalMinutes: specMonitor.frequencyMinutes,
     rangeMinutes: specMonitor.rangeMinutes,
     operator,
@@ -133,6 +135,19 @@ export function resolveNotifierIds(notifiers, requestedName) {
   );
 }
 
+/**
+ * Auth headers for the Axiom API.
+ *
+ * The org header is not optional for an org-scoped token: without it the API
+ * answers 400 `'X-AXIOM-ORG-ID' header must be set`, which reads like an auth
+ * failure and sends you looking for the wrong problem.
+ */
+export function authHeaders(token, orgId) {
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  if (orgId) headers['X-Axiom-Org-Id'] = orgId;
+  return headers;
+}
+
 async function api(path, init = {}) {
   const token = process.env.AXIOM_API_TOKEN;
   if (!token) {
@@ -140,11 +155,7 @@ async function api(path, init = {}) {
   }
   const response = await fetch(`${API}${path}`, {
     ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...init.headers,
-    },
+    headers: { ...authHeaders(token, process.env.AXIOM_ORG_ID), ...init.headers },
   });
   if (!response.ok) {
     throw new Error(`${path} failed: ${response.status} ${await response.text()}`);

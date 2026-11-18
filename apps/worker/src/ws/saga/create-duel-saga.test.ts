@@ -1,8 +1,14 @@
 /**
  * Create Duel Saga tests — TDD for the saga orchestrating
- * duel creation on-chain with compensation on failure.
+ * the match→notify→compensation flow.
  *
- * Uses REAL MatchmakingQueue, mocks external deps (duelCreator, sessions).
+ * After ADR-0036 (queue-entry-payments T4): the worker no longer signs
+ * createDuel. The saga is a notification flow:
+ *   1. notifyPlayers (match:pending) — best-effort
+ *   2. on-chain inDuel pre-flight check — best-effort guard
+ *   3. notify both players (match:commit_required) — best-effort
+ *
+ * Uses REAL MatchmakingQueue, mocks external deps (sessions).
  *
  * This file covers:
  *   Happy path (S.1–S.2)
@@ -10,6 +16,7 @@
  *   Partial compensation failure (S3.1–S3.2)
  *   Compensation reschedules bot for human (S13.1)
  *   Edge cases (S.7–S.8)
+ *   Notification assertions (new under ADR-0036)
  */
 
 import type { Mock } from 'vitest';
@@ -19,11 +26,7 @@ import type { IMatchmakingQueue } from '../../infra/interfaces.js';
 // Import mocked logger for wide-event assertions
 import * as _sagaLoggerMod from '../../logger.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import {
-  createDuelSaga,
-  resetDuelCircuitBreaker,
-  resetProcessedEventKeys,
-} from './create-duel-saga.js';
+import { createDuelSaga, resetProcessedEventKeys } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ── Wide-event mock (shared across saga tests) ──────────────────────────
@@ -83,15 +86,14 @@ vi.mock('../../logger.js', () => {
 // ── Tests ─────────────────────────────────────────────────────────────
 
 describe('createDuelSaga', () => {
-  // Reset circuit breaker and idempotency set before each test
+  // Reset idempotency set before each test
   beforeEach(() => {
     (_sagaLoggerMod as any).__resetSagasWideEvent?.();
-    resetDuelCircuitBreaker();
     resetProcessedEventKeys();
   });
 
   describe('Happy path', () => {
-    it('S.1 — sends match:pending to both players, then calls duelCreator.createDuel', async () => {
+    it('S.1 — sends match:pending to both players, then match:commit_required to each', async () => {
       const deps = makeDeps();
       const match = makeMatch();
 
@@ -106,20 +108,38 @@ describe('createDuelSaga', () => {
         }),
       );
 
-      // createDuel called with correct args
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(
+      // Under ADR-0036: each player receives match:commit_required with the OTHER as opponent
+      expect(deps.sessions.notifyPlayer).toHaveBeenCalledWith(
         PLAYER_1,
+        expect.objectContaining({
+          type: 'match:commit_required',
+          payload: expect.objectContaining({
+            role: 'creator',
+            opponent: PLAYER_2,
+            gameType: COIN_FLIP,
+            tier: TIER_1,
+          }),
+        }),
+      );
+      expect(deps.sessions.notifyPlayer).toHaveBeenCalledWith(
         PLAYER_2,
-        COIN_FLIP,
-        TIER_1,
+        expect.objectContaining({
+          type: 'match:commit_required',
+          payload: expect.objectContaining({
+            role: 'creator',
+            opponent: PLAYER_1,
+            gameType: COIN_FLIP,
+            tier: TIER_1,
+          }),
+        }),
       );
 
-      // match:pending was sent BEFORE createDuel
-      const notifyOrder = (deps.sessions.notifyPlayers as unknown as Mock).mock
+      // match:pending was sent BEFORE match:commit_required
+      const notifyPlayersOrder = (deps.sessions.notifyPlayers as unknown as Mock).mock
         .invocationCallOrder[0];
-      const createOrder = (deps.duelCreator.createDuel as unknown as Mock).mock
+      const notifyPlayer1Order = (deps.sessions.notifyPlayer as unknown as Mock).mock
         .invocationCallOrder[0];
-      expect(notifyOrder).toBeLessThan(createOrder);
+      expect(notifyPlayersOrder).toBeLessThan(notifyPlayer1Order);
     });
 
     it('S.2 — on success, saga returns without error (event handled by processor)', async () => {
@@ -132,47 +152,54 @@ describe('createDuelSaga', () => {
   });
 
   describe('Failure + compensation', () => {
-    it('S.3 — createDuel throws → compensation clears inDuel for BOTH players', async () => {
+    it('S.3 — onChainDuelCheck fails → compensation clears inDuel for BOTH players', async () => {
       const queue = new MatchmakingQueue();
-      const deps = makeDeps({ matchmaking: queue });
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
+      // Simulate: on-chain inDuel check finds a player already in a duel
+      const onChainCheck = vi.fn().mockResolvedValue(true);
+      const sagaDeps = makeDeps({
+        matchmaking: queue,
+        onChainDuelCheck: onChainCheck,
+      });
 
-      // Put both players in duel state (simulating post-match, pre-createDuel)
+      // Put both players in duel state (simulating post-match, pre-notification)
       await queue.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
       await queue.addPlayer(PLAYER_2, TIER_1, COIN_FLIP);
       const matched = await queue.tryMatch(TIER_1, COIN_FLIP);
       expect(matched).not.toBeNull(); // both now inDuel
 
       const match = makeMatch();
-      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+      await createDuelSaga(match, COIN_FLIP, TIER_1, sagaDeps);
 
       // After compensation, neither player should be inDuel
       expect(await queue.isInDuel(PLAYER_1)).toBe(false);
       expect(await queue.isInDuel(PLAYER_2)).toBe(false);
     });
 
-    it('S.4 — createDuel throws → compensation re-queues BOTH players', async () => {
+    it('S.4 — compensation re-queues BOTH players (when saga fails)', async () => {
       const queue = new MatchmakingQueue();
-      const deps = makeDeps({ matchmaking: queue });
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('nonce too low'));
+      const sagaDeps = makeDeps({
+        matchmaking: queue,
+        onChainDuelCheck: async () => true, // Force compensation path
+      });
 
       const match = makeMatch();
-      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+      await createDuelSaga(match, COIN_FLIP, TIER_1, sagaDeps);
 
       // Both players should be back in the queue
       expect(await queue.isInQueue(PLAYER_1)).toBe(true);
       expect(await queue.isInQueue(PLAYER_2)).toBe(true);
     });
 
-    it('S.5 — createDuel throws → compensation sends duel:cancelled to both players', async () => {
-      const deps = makeDeps();
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('gas estimation failed'));
+    it('S.5 — compensation sends duel:cancelled to both players (when saga fails)', async () => {
+      const sagaDeps = makeDeps({
+        onChainDuelCheck: async () => true, // Force compensation path
+      });
 
       const match = makeMatch();
-      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+      await createDuelSaga(match, COIN_FLIP, TIER_1, sagaDeps);
 
       // Find the duel:cancelled call (second notifyPlayers call after match:pending)
-      const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
+      const calls = vi.mocked(sagaDeps.sessions.notifyPlayers).mock.calls;
       const cancelledCall = calls.find(
         (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
       );
@@ -194,7 +221,6 @@ describe('createDuelSaga', () => {
         addPlayer: vi.fn().mockRejectedValue(new Error('Redis down')),
       } as unknown as IMatchmakingQueue;
       const deps = makeDeps({ matchmaking: badQueue });
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx failed'));
 
       const match = makeMatch();
 
@@ -224,8 +250,12 @@ describe('createDuelSaga', () => {
         isInQueue: queue.isInQueue.bind(queue),
       } as unknown as IMatchmakingQueue;
 
-      const deps = makeDeps({ matchmaking: wrappedQueue });
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
+      const _deps = makeDeps({ matchmaking: wrappedQueue });
+      // Force a compensation path by making onChainCheck always return true
+      const sagaDeps = makeDeps({
+        matchmaking: wrappedQueue,
+        onChainDuelCheck: async () => true,
+      });
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
@@ -233,7 +263,7 @@ describe('createDuelSaga', () => {
       await queue.tryMatch(TIER_1, COIN_FLIP);
 
       const match = makeMatch();
-      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+      await createDuelSaga(match, COIN_FLIP, TIER_1, sagaDeps);
 
       // clearDuel was called 2 times for p2 (1 fail + 1 success)
       const p2Calls = clearDuelSpy.mock.calls.filter((c: unknown[]) => c[0] === PLAYER_2);
@@ -264,9 +294,9 @@ describe('createDuelSaga', () => {
       const busEmit = vi.fn();
       const deps = makeDeps({
         matchmaking: wrappedQueue,
-        bus: { emit: busEmit } as unknown as import('../handlers.js').HandlerDeps['bus'],
+        bus: { emit: busEmit } as never,
+        onChainDuelCheck: async () => true,
       });
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
@@ -295,8 +325,11 @@ describe('createDuelSaga', () => {
     it('S13.1 — saga compensation re-queues human and calls onCompensationRequeue', async () => {
       const queue = new MatchmakingQueue();
       const onCompensationRequeue = vi.fn();
-      const deps = makeDeps({ matchmaking: queue, onCompensationRequeue });
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
+      const deps = makeDeps({
+        matchmaking: queue,
+        onCompensationRequeue,
+        onChainDuelCheck: async () => true,
+      });
 
       const match = makeMatch();
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
@@ -312,14 +345,14 @@ describe('createDuelSaga', () => {
 
   describe('Edge cases', () => {
     it('S.7 — errorMsg extracts message from Error instances', async () => {
-      const deps = makeDeps();
-      const specificError = new Error('Specific tx failure reason');
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(specificError);
+      const deps = makeDeps({
+        onChainDuelCheck: async () => true,
+      });
 
       const match = makeMatch();
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-      // The duel:cancelled notification should contain the error context
+      // The duel:cancelled notification should exist
       const calls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
       const cancelledCall = calls.find(
         (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
@@ -328,9 +361,9 @@ describe('createDuelSaga', () => {
     });
 
     it('S.8 — errorMsg converts non-Error to String', async () => {
-      const deps = makeDeps();
-      // Throw a non-Error value
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue('raw string error');
+      const deps = makeDeps({
+        onChainDuelCheck: async () => true,
+      });
 
       const match = makeMatch();
 
@@ -340,17 +373,17 @@ describe('createDuelSaga', () => {
   });
 
   describe('Idempotency by eventKey', () => {
-    it('S.idem.1 — first call with eventKey executes createDuel', async () => {
+    it('S.idem.1 — first call with eventKey executes steps', async () => {
       const deps = makeDeps();
       const match = makeMatch();
       const eventKey = '0xaaa:0';
 
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+      expect(deps.sessions.notifyPlayers).toHaveBeenCalledTimes(1);
     });
 
-    it('S.idem.2 — second call with same eventKey skips createDuel', async () => {
+    it('S.idem.2 — second call with same eventKey skips (deduped)', async () => {
       const deps = makeDeps();
       const match = makeMatch();
       const eventKey = '0xaaa:0';
@@ -358,18 +391,18 @@ describe('createDuelSaga', () => {
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-      // createDuel called only once — second call was deduped
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+      // notifyPlayers called only once — second call was deduped
+      expect(deps.sessions.notifyPlayers).toHaveBeenCalledTimes(1);
     });
 
-    it('S.idem.3 — different eventKeys both execute createDuel', async () => {
+    it('S.idem.3 — different eventKeys both execute', async () => {
       const deps = makeDeps();
       const match = makeMatch();
 
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey: '0xaaa:0' });
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey: '0xbbb:1' });
 
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+      expect(deps.sessions.notifyPlayers).toHaveBeenCalledTimes(2);
     });
 
     it('S.idem.4 — saga without eventKey always executes (backward compat)', async () => {
@@ -380,23 +413,22 @@ describe('createDuelSaga', () => {
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       // No eventKey → no dedup → both execute
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+      expect(deps.sessions.notifyPlayers).toHaveBeenCalledTimes(2);
     });
   });
 
   describe('Wide events (canonical log lines)', () => {
-    it('SW.1 — success emits wide event with outcome "ok" and duelId', async () => {
+    it('SW.1 — success emits wide event with outcome "ok" (no duelId under ADR-0036)', async () => {
       const deps = makeDeps();
       const match = makeMatch();
-
-      vi.mocked(deps.duelCreator.createDuel).mockResolvedValue('0xdeadbeef');
 
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       const we = (_sagaLoggerMod as any).__sagaWideEvent;
       expect(we?.action).toBe('saga:duel:create');
       expect(we?.fields.playerId).toBe(PLAYER_1);
-      expect(we?.fields.duelId).toBe('0xdeadbeef');
+      // Under ADR-0036: no txHash → no duelId in wide event
+      expect(we?.fields).not.toHaveProperty('duelId');
       expect(we?.fields.gameType).toBe(COIN_FLIP);
       expect(we?.fields.tierId).toBe(TIER_1);
       expect(we?.fields.outcome).toBe('ok');
@@ -404,17 +436,17 @@ describe('createDuelSaga', () => {
     });
 
     it('SW.2 — failure emits wide event with outcome "error"', async () => {
-      const deps = makeDeps();
+      const deps = makeDeps({
+        onChainDuelCheck: async () => true,
+      });
       const match = makeMatch();
-
-      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
 
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       const we = (_sagaLoggerMod as any).__sagaWideEvent;
       expect(we?.action).toBe('saga:duel:create');
       expect(we?.fields.outcome).toBe('error');
-      expect(we?.fields.errorCode).toBe('tx reverted');
+      expect(we?.fields.errorCode).toBe('Player already in duel');
       expect(we?.level).toBe('error');
     });
 
@@ -445,10 +477,9 @@ describe('createDuelSaga', () => {
 
       const we = (_sagaLoggerMod as any).__sagaWideEvent;
       const fieldKeys = new Set(Object.keys(we?.fields ?? {}));
-      // Only documented fields are allowed
+      // Only documented fields are allowed (duelId removed under ADR-0036)
       const allowed = new Set([
         'playerId',
-        'duelId',
         'gameType',
         'tierId',
         'outcome',

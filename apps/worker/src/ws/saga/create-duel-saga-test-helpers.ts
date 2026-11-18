@@ -1,6 +1,9 @@
 /**
  * Shared helpers and fixtures for createDuelSaga test files.
  * NOT a test file — no .test. suffix.
+ *
+ * After ADR-0036: no duelCreator on saga deps. Tests now verify
+ * the notification-based flow (match:commit_required).
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
@@ -13,7 +16,7 @@ import {
   TIER_1,
 } from '../../__tests__/factories/constants.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import type { HandlerDeps } from '../types.js';
+import type { SagaDeps } from './create-duel-saga.js';
 
 export function makeMatch(
   p1 = PLAYER1,
@@ -83,31 +86,26 @@ function createMockRedis() {
   };
 }
 
-/** Saga tests use a simpler deps with empty config/publicClient/duelState. */
+/**
+ * Build saga deps for tests. After ADR-0036 the saga no longer needs
+ * duelCreator — the flow is notification-based (match:commit_required).
+ */
 export function makeDeps(
-  overrides?: Partial<HandlerDeps> & {
+  overrides?: Partial<SagaDeps> & {
     onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
   },
-): HandlerDeps & {
-  onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
-} {
+): SagaDeps {
   const queue = new MatchmakingQueue();
   return {
     onChainDuelCheck: overrides?.onChainDuelCheck,
     redis: createMockRedis() as unknown as Redis,
     matchmaking: overrides?.matchmaking ?? queue,
-    duelCreator: {
-      createDuel: vi.fn().mockResolvedValue(undefined),
-    } as unknown as HandlerDeps['duelCreator'],
     sessions: {
       notifyPlayers: vi.fn(),
       notifyPlayer: vi.fn().mockReturnValue(true),
-      get: vi.fn(),
-    } as unknown as HandlerDeps['sessions'],
-    siweVerifier: {} as unknown as HandlerDeps['siweVerifier'],
-    duelState: {} as unknown as HandlerDeps['duelState'],
-    config: {} as unknown as HandlerDeps['config'],
-    publicClient: {} as unknown as HandlerDeps['publicClient'],
-    ...overrides,
-  };
+    },
+    bus: overrides?.bus,
+    onCompensationRequeue: overrides?.onCompensationRequeue,
+    onRequeuedTimeout: overrides?.onRequeuedTimeout,
+  } as SagaDeps;
 }

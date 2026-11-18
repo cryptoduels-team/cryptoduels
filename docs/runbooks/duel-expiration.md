@@ -10,7 +10,7 @@ ambos jugadores abandonan).
 ## ¿Cuándo aplicar
 
 Se aplica cuando un duelo está **ACTIVE** y:
-- Ha pasado `duelExpirationBlocks` (default **300 bloques = 10 min** a 2 s/bloque, el SLA que ve el jugador) desde `createdBlock`.
+- Ha pasado `duelExpirationBlocks` (default **450 bloques = 15 min** a 2 s/bloque (ADR-0037), el SLA que ve el jugador) desde `createdBlock`.
 - El reembolso es **parcial por diseño**: se queda la comisión de entrada y paga un bounty de 0,10 USDC a quien ejecuta la transacción (cubre su gas). En tier 1 (Nano, 10 % del bote) el jugador recupera **85 %**; en Champion (2,5 %) recupera 97,45 %. Tabla completa en `docs/product/ECONOMY.md`.
 - El worker no pudo resolverlo por ninguna vía (VRF atascado, skill no termina, etc.).
 - El duelo **NO** se resuelve por sí solo en ese plazo.
@@ -24,7 +24,7 @@ Se aplica cuando un duelo está **ACTIVE** y:
 El worker ya **intenta la expiración automáticamente**:
 
 1. **`DuelReaper`**: cada 30 s escanea los duelos ACTIVE. Pasado el plazo de
-   10 minutos llama directamente a `expireDuel` — **el reembolso es la primera
+   15 minutos llama directamente a `expireDuel` — **el reembolso es la primera
    vía, no el último recurso**, porque es la promesa que el producto hace al
    jugador. No usa la clave del operator ni `emergencyCancel`: el refund es
    permissionless y por eso cualquier vigilante puede ejecutarlo también.
@@ -42,7 +42,7 @@ Si el reaper no logró limpiar el duelo, el estado en memoria queda inconsistent
 
 | Evento | Nivel | Qué significa | Acción |
 |---|---|---|---|
-| `vrf:fulfillment_overdue` | warn | Un duelo con petición de VRF lleva más de ~3,3 minutos sin resolverse (banda única por duelo) | Vigilar latencia del oráculo; el reembolso llegará a los 10 minutos |
+| `vrf:fulfillment_overdue` | warn | Un duelo con petición de VRF lleva más de ~3,3 minutos sin resolverse (banda única por duelo) | Vigilar latencia del oráculo; el reembolso llegará a los 15 minutos |
 | `reaper:refund_overdue` | **error** | Un duelo pasó el plazo y **sigue ACTIVE** después de intentar el reembolso | Incidente: el pipeline de reembolso está fallando; ejecutar la herramienta operativa |
 
 Ninguna de las dos debe ignorarse: la primera avisa antes de que haya dinero
@@ -99,19 +99,19 @@ cd contracts && npx tsx scripts/expire-duel.ts --duel <id>
 |-----|------------------|----------|-------------|-----------|
 | `cancelDuel` | Participante | Tras CANCEL_DELAY (300 bloques) | No (refund completo) | CANCELLED (3) |
 | `emergencyCancel` | Operator (OPERATOR_ROLE) | Tras emergencyTimeoutBlocks (300) | No (refund completo) | CANCELLED (3) |
-| `expireDuel` | **Cualquiera** (permissionless) | Tras createdBlock + duelExpirationBlocks | **No** (refund completo, fee-free) | EXPIRED (4) |
+| `expireDuel` | **Cualquiera** (permissionless) | Tras createdBlock + duelExpirationBlocks (450) | **Sí** (fee retenida + bounty 0,10 USDC al ejecutor, ADR-0037) | EXPIRED (4) |
 | `vrfFallback` (announce + execute) | Operator | Tras fallback liveness (300) + reveal | No (payout al ganador) | RESOLVED (2) |
 
 **Key differences**:
 - `expireDuel` es **permissionless**: cualquier dirección paga gas y puede llamarla.
-- El refund de la expiración es **2× amount, sin fee** — va directamente a ambos jugadores.
+- El refund de la expiración es **parcial por diseño** (ADR-0037): pot − fee − bounty, repartido entre ambos jugadores; el bounty paga el gas de quien ejecuta.
 - `expireDuel` no puede revertir un duelo ya RESOLVED (revierte con `DuelNotActive`).
 - `expireDuel` NO es pausable (el contrato NEVER paused): funciona incluso si `pause()` está activo.
 
 ## ¿Qué NO hacer
 
 - **NO enviar `expireDuel` manualmente si el worker aún lo está procesando**.
-  El reaper es automático — esperar 5-10 min suele ser suficiente.
+  El reaper es automático — esperar los 15 minutos de ventana suele ser suficiente.
   La herramienta operativa es el **fallback manual** para casos donde el reaper
   falló (ej: reaper crash, estado inconsistente, reaper no configurado).
 - **NO confundir expiración con mass-cancel**. La mass-cancel es un incidente
@@ -127,7 +127,7 @@ cd contracts && npx tsx scripts/expire-duel.ts --duel <id>
 ## Flujo de decisión
 
 ```
-¿Duelo ACTIVE por mas de 10 min (300 bloques)?
+¿Duelo ACTIVE por mas de 15 min (450 bloques)?
 │
 ├─ Sí → `--scan` para ver cuáles son elegibles
 │  │
@@ -161,8 +161,29 @@ Para verificar on-chain (manual):
 # El balance debe incluir el refund del duelo expirado
 ```
 
+## Rollback del upgrade v14 (ADR-0037)
+
+El vault de Saigon corre la implementación v14
+(`0x317cfced11e055e0208cbfc92fd87d4fdae6aa0a`, schedule `0x3e19383a…`, execute
+`0x2fe8577f…`, sin drift de storage). Si v14 tuviera que revertirse:
+
+1. **Ruta normal**: ejecutar de nuevo `contracts/scripts/upgrade-vault-v14-refund-hardening.ts`
+   tras desplegar la implementación v13 (`0xd1c92b298fffeaf4db3cd4bb2dd5df5da03ec54d`)
+   como artefacto — el script es idempotente y su sonda (comparación de bytecode con
+   inmutables enmascarados) confirma qué versión vive detrás del proxy.
+2. **La ventana de 15 min NO se toca**: se fijó por transacción de owner
+   (`0x58aedf7a…`), no por el upgrade; un rollback de v14 la deja intacta.
+3. **Estado a verificar tras revertir**: `duelCounter` y `duelExpirationBlocks` sin
+   cambios, `queueEntryOf` respondiendo y `activeDuelCount == 0` antes de ejecutar
+   cualquier upgrade (el gate del script lo exige).
+4. **Coste conocido**: el rollback re-introduce el bug del stake huérfano en
+   re-entradas tras expiración (v13 no pasa por `_settleEntry`); quien aprueba el
+   rollback asume ese riesgo y es decisión del director.
+
 ## Último update
 
+- 2026-11-17: ventana 450 bloques / 15 min y refund parcial (fee + bounty) alineados
+  con ADR-0037 y el proxy v14 en Saigon; añadido el plan de rollback de v14.
 - 2026-10-12: runbook original (ADR-0021, permissionless refund, worker reaper integration).
 
 - Última prueba: — (sin prueba registrada; tabletop pendiente). Cadencia de

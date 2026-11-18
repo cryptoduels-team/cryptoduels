@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  authHeaders,
   changedFields,
   planChanges,
   resolveNotifierIds,
@@ -36,6 +37,7 @@ const NOTIFIER = ['notif-1'];
 test('maps the spec to an Axiom threshold monitor', () => {
   const body = toAxiomMonitor(SPEC_MONITOR, NOTIFIER);
   assert.equal(body.type, 'Threshold');
+  assert.equal(body.aplQuery, SPEC_MONITOR.apl);
   assert.equal(body.operator, 'Above');
   assert.equal(body.intervalMinutes, 5);
   assert.equal(body.rangeMinutes, 15);
@@ -146,4 +148,11 @@ test('refuses to guess when several notifiers exist', () => {
     { id: 'n2', name: 'b' },
   ];
   assert.throws(() => resolveNotifierIds(notifiers), /pass --notifier/);
+});
+
+test('sends the org header, without which the API answers 400 and looks like a bad token', () => {
+  const headers = authHeaders('tok', 'org-1');
+  assert.equal(headers['X-Axiom-Org-Id'], 'org-1');
+  assert.equal(headers.Authorization, 'Bearer tok');
+  assert.equal('X-Axiom-Org-Id' in authHeaders('tok'), false);
 });
