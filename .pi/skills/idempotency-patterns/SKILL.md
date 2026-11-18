@@ -129,11 +129,9 @@ export const MAX_PROCESSED_EVENTS = 10_000;
 export class ProcessedEvents {
   private readonly seen = new Set<string>();
 
-  /**
-   * claim — marca como procesado, devuelve false si ya se vio.
-   * La clave incluye el flag `removed` para reorgs: el mismo txHash:logIndex
-   * con removed:true es un evento de deshacer, NO un duplicado del original.
-   */
+  // claim — marca como procesado, devuelve false si ya se vio. La clave incluye
+  // el flag `removed` para reorgs: mismo txHash:logIndex con removed:true es un
+  // evento de deshacer, NO un duplicado del original.
   claim(transactionHash: string, logIndex: number, removed: boolean): boolean {
     const key = `${transactionHash}:${logIndex}:${removed ? 'r' : 'a'}`
     if (this.seen.has(key)) return false
@@ -148,11 +146,7 @@ export class ProcessedEvents {
     return true
   }
 
-  /** Devuelve el evento para que un retry pueda reintentarlo. */
-  release(transactionHash: string, logIndex: number, removed: boolean): void
-
-  /** Verifica si ya fue claimado. */
-  has(transactionHash: string, logIndex: number, removed: boolean): boolean
+  // release(...) permite a un retry reintentar; has(...) consulta sin claimar.
 }
 ```
 
@@ -162,7 +156,7 @@ export class ProcessedEvents {
 
 **Si esperas un receipt antes de procesar**: viem ≤ 2.57.16 devolvia un receipt **descartado** por reorg mientras esperaba confirmaciones; corregido en 2.57.17. Con el pin actual (2.57.16) un `waitForTransactionReceipt` con `confirmations` puede cerrar sobre un receipt que ya no existe — el `removed: true` del log sigue siendo la unica fuente segura. Fuente: https://github.com/wevm/viem/releases/tag/viem%402.57.17
 
-> Patrón completo con pipeline transaccional → `saga-orchestration §6`. En CryptoDuels el guard real de la saga no es este `SISMEMBER` sino **el valor de retorno de `SADD`** (`claimProcessed` en `create-duel-saga-idempotency.ts`): un `SISMEMBER` previo es check-then-act y deja pasar dos sagas concurrentes.
+> Patrón completo con pipeline transaccional → `saga-orchestration §6`. En CryptoDuels el guard real de la saga no es este Set en memoria sino **el valor de retorno de `SADD`** (`claimProcessed` en `create-duel-saga-idempotency.ts`): un check previo (SISMEMBER o `has()`) es check-then-act y deja pasar dos sagas concurrentes.
 
 ## Redis-Backed Idempotency (Worker)
 
