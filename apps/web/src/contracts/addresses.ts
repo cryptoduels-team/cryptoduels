@@ -32,15 +32,6 @@ export const USDC_ADDRESS = PUBLIC_USDC_ADDRESS as `0x${string}`;
 export const VAULT_ADDRESS = PUBLIC_VAULT_ADDRESS as `0x${string}`;
 export const CHAIN_ID = PUBLIC_CHAIN_ID;
 
-/**
- * RNS Public Resolver for the active chain — typed mirror of the canonical
- * SSOT (`packages/shared/src/constants/addresses`). The full per-chainId
- * lookup table consumed by the RNS lib lives in `src/shared/lib/rns.ts`.
- */
-export const RNS_RESOLVER_ADDRESS = (
-  CHAIN_ID === ADDRESSES.saigon.chainId ? ADDRESSES.saigon : ADDRESSES.mainnet
-).rnsResolver;
-
 /** USDC uses 6 decimals on Ronin (CCIP Bridged) */
 export const USDC_DECIMALS = 6;
 

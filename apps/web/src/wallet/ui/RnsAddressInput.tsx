@@ -72,12 +72,15 @@ function useRnsResolve(
   chainId: number,
   nonce: number,
 ): { data: Address | null; isLoading: boolean; isError: boolean } {
+  const resolverAddress = RNS_RESOLVER_ADDRESSES[chainId];
   return useReadContract({
-    address: RNS_RESOLVER_ADDRESSES[chainId],
+    address: resolverAddress,
     abi: RNS_ADDR_ABI,
     functionName: 'addr' as const,
     args: name ? [namehash(name)] : undefined,
-    query: { enabled: !!name && nonce > 0, refetchOnWindowFocus: false },
+    // A miss (non-Ronin chainId) has no resolver — disable the read instead
+    // of flowing `undefined` into wagmi.
+    query: { enabled: !!resolverAddress && !!name && nonce > 0, refetchOnWindowFocus: false },
   }) as { data: Address | null; isLoading: boolean; isError: boolean };
 }
 

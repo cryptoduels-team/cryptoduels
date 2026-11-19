@@ -30,4 +30,9 @@ describe('RNS_RESOLVER_ADDRESSES — real deployed resolvers', () => {
   it('RNS-Distinct: mainnet and Saigon resolvers differ (mainnet↔Saigon typo guard)', () => {
     expect(RNS_RESOLVER_ADDRESSES[2020]).not.toBe(RNS_RESOLVER_ADDRESSES[202601]);
   });
+
+  it('RNS-Miss: a non-Ronin chainId has no entry (a miss is representable, not an Address)', () => {
+    expect(RNS_RESOLVER_ADDRESSES[1]).toBeUndefined();
+    expect(RNS_RESOLVER_ADDRESSES[8453]).toBeUndefined();
+  });
 });

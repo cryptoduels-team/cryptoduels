@@ -4,6 +4,7 @@ import type {
   DuelResolvedEvent,
 } from '@cryptoduels/shared/types/events';
 import type { Redis } from 'ioredis';
+import { logger } from '../logger.js';
 
 const OUTBOX_STREAM = 'ws:outbox';
 const PROCESSED_PREFIX = 'ws:processed:';
@@ -87,13 +88,9 @@ export async function enqueueNotification(
 ): Promise<{ enqueued: boolean; dedupKey: string }> {
   const dedupKey = buildDedupKey(event);
 
-  const claimed = await redis.set(
-    `${PROCESSED_PREFIX}${dedupKey}`,
-    '1',
-    'EX',
-    PROCESSED_TTL_SECONDS,
-    'NX',
-  );
+  const claimKey = `${PROCESSED_PREFIX}${dedupKey}`;
+
+  const claimed = await redis.set(claimKey, '1', 'EX', PROCESSED_TTL_SECONDS, 'NX');
 
   if (!claimed) {
     return { enqueued: false, dedupKey };
@@ -102,7 +99,22 @@ export async function enqueueNotification(
   const fields = buildFields(event);
   // Bound so `this` stays on the client, then narrowed to the trim + field-map overload.
   const xadd = redis.xadd.bind(redis) as unknown as XaddWithTrimAndFieldMap;
-  await xadd(OUTBOX_STREAM, 'MAXLEN', '~', String(OUTBOX_MAXLEN), '*', fields);
+
+  try {
+    await xadd(OUTBOX_STREAM, 'MAXLEN', '~', String(OUTBOX_MAXLEN), '*', fields);
+  } catch (error) {
+    // The claim is taken BEFORE the XADD. If the XADD fails (OOM is the
+    // documented failure mode) or the process dies right after the SET, the
+    // surviving claim would make every redelivery hit `!claimed` and drop the
+    // notification silently — so a failed XADD must release the claim.
+    try {
+      await redis.del(claimKey);
+    } catch {
+      // Release is best-effort; the XADD failure is the one that surfaces.
+    }
+    logger.error('outbox:xadd_failed', { dedupKey, stream: OUTBOX_STREAM });
+    throw error;
+  }
 
   return { enqueued: true, dedupKey };
 }

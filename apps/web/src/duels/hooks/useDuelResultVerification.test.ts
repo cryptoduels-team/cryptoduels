@@ -463,6 +463,40 @@ describe('useDuelResultVerification', () => {
       expect(safeHead).toBe(500n);
       expect(mockClient.getBlock).toHaveBeenCalledWith({ blockTag: 'safe' });
     });
+
+    it('grv-04b — a failing safe-head read is logged once and leaves the state machine intact', () => {
+      // The safe-head read can reject persistently (RPC outage). Without an
+      // observable signal the verified → finalized transition dies silently.
+      // Telemetry is the file's existing channel, so the log is observed
+      // through its /api/log boundary — mocking the module would also mock it
+      // out of the sibling onSkip tests that rely on the real implementation.
+      const sent: { event: string; fields: Record<string, unknown> }[] = [];
+      vi.stubGlobal('navigator', { sendBeacon: undefined });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string, init: { body: string }) => {
+          if (url === '/api/log') sent.push(JSON.parse(init.body));
+          return Promise.resolve(new Response('{}'));
+        }),
+      );
+      (useQuery as Mock).mockReturnValue({ data: undefined, error: new Error('rpc down') });
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
+
+      act(() => {
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+      });
+
+      // The failure must not crash the machine: the watch path still verifies.
+      expect(result.current.state.kind).toBe('verified');
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.event).toBe('safe_head_error');
+      expect(sent[0]?.fields).toMatchObject({ duelId: DUEL_ID.toString() });
+
+      vi.unstubAllGlobals();
+    });
   });
 
   // ── grv-06: polling fallback ────────────────────────────────────────────
@@ -601,6 +635,90 @@ describe('useDuelResultVerification', () => {
       });
       // Total: 2 (FIRST_DUEL) + 2 (SECOND_DUEL) = 4
       expect(mockClient.getContractEvents).toHaveBeenCalledTimes(4);
+    });
+
+    it('re-arms polling once after the attempt cap and logs the exhaustion', async () => {
+      // After 10 failed attempts the fallback used to die for the duel's
+      // lifetime. It must log the exhaustion and re-arm once, 30 s later.
+      const sent: { event: string }[] = [];
+      vi.stubGlobal('navigator', { sendBeacon: undefined });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string, init: { body: string }) => {
+          if (url === '/api/log') sent.push(JSON.parse(init.body));
+          return Promise.resolve(new Response('{}'));
+        }),
+      );
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+
+      // Exhaust the 10-attempt cap (3 s initial delay + 4 s intervals).
+      for (let i = 0; i < 10; i++) {
+        const delay = i === 0 ? 3000 : 4000;
+        await act(async () => {
+          vi.advanceTimersByTime(delay);
+        });
+      }
+
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(20);
+      expect(result.current.state.kind).toBe('optimistic');
+      // The exhaustion is observable exactly once.
+      expect(sent.filter((s) => s.event === 'duel_polling_exhausted')).toHaveLength(1);
+
+      // Nothing restarts before the 30 s re-arm…
+      await act(async () => {
+        vi.advanceTimersByTime(29_000);
+      });
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(20);
+
+      // …but at 30 s the fallback polls again (2 chunked requests per poll).
+      await act(async () => {
+        vi.advanceTimersByTime(1_000);
+      });
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(22);
+      expect(result.current.state.kind).toBe('optimistic');
+
+      vi.unstubAllGlobals();
+    });
+
+    it('honors the terminal guard when a watch event lands mid-poll (no verified→mismatch downgrade)', async () => {
+      // A poll can be in flight when the watch path settles the duel. The
+      // stale chunk's decode must not downgrade the terminal state — the
+      // absorbing-state contract applies to both paths.
+      let resolveEvents!: (logs: unknown[]) => void;
+      (mockClient.getContractEvents as Mock).mockReturnValue(
+        new Promise((resolve) => {
+          resolveEvents = resolve;
+        }),
+      );
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+
+      // First poll starts at ~3 s; its chunk read stays pending.
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+
+      // The watch path confirms PLAYER_A (terminal) while the poll is in
+      // flight, and the in-flight chunk then decodes a disagreeing log.
+      await act(async () => {
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
+        resolveEvents([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
+      });
+
+      expect(result.current.state.kind).toBe('verified');
     });
   });
 

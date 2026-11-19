@@ -14,16 +14,14 @@
 
 import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
 import type { Address } from 'viem';
-import { CHAIN_ID, RNS_RESOLVER_ADDRESS } from '@/contracts/addresses';
 
 /** RNS Public Resolver per chain: Ronin Mainnet (2020) and Saigon (202601).
- * The active chain's entry is the typed mirror (`@/contracts/addresses`),
- * so both stay in lockstep; the other chain comes from the SSOT. */
-export const RNS_RESOLVER_ADDRESSES: Record<number, Address> = {
-  [ADDRESSES.mainnet.chainId]:
-    ADDRESSES.mainnet.chainId === CHAIN_ID ? RNS_RESOLVER_ADDRESS : ADDRESSES.mainnet.rnsResolver,
-  [ADDRESSES.saigon.chainId]:
-    ADDRESSES.saigon.chainId === CHAIN_ID ? RNS_RESOLVER_ADDRESS : ADDRESSES.saigon.rnsResolver,
+ * Read directly from the canonical SSOT (`@cryptoduels/shared`); a chainId
+ * that is not one of the two has no entry — a miss is `undefined`, never an
+ * `Address` (the consumers disable their read on a miss). */
+export const RNS_RESOLVER_ADDRESSES: Record<number, Address | undefined> = {
+  [ADDRESSES.mainnet.chainId]: ADDRESSES.mainnet.rnsResolver,
+  [ADDRESSES.saigon.chainId]: ADDRESSES.saigon.rnsResolver,
 };
 
 /** Resolver `name(bytes32)` — reverse lookup (address → .ron name). */

@@ -140,23 +140,6 @@ export function gcraDecision(
 }
 
 // ---------------------------------------------------------------------------
-/**
- * GCRA Lua script (atomic on Redis).
- * The Greedy Counter Rate Algorithm:
- *   - `limit` = max requests (tokens) per window
- *   - `windowMs` = window duration in ms
- *   - `period` = windowMs / limit  (time between allowed requests)
- *   - `theta` = limit * period = windowMs  (total capacity in time units)
- *   - Each request advances `t` (current time).
- *   - If `t - last_t > period` → the counter was reset (window expired).
- *   - If `t - last_t <= period` → allowed only if `counter + period <= theta`.
- *   - `remaining` = max(0, floor((theta - counter) / period)).
- *
- * We store `last_t` (epoch ms) and `counter` (accumulated time).
- * The Lua script returns: allowed, remaining, retryAfterMs.
- */
-
-// ---------------------------------------------------------------------------
 // HMAC auth helpers
 // ---------------------------------------------------------------------------
 

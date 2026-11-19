@@ -143,4 +143,16 @@ describe('useBatchRnsNames', () => {
     expect(result.current[1]).toMatchObject({ name: null, isError: false });
     expect(result.current[2]).toMatchObject({ name: null, isError: true });
   });
+
+  it('BRN-7 — unknown chainId has no resolver, so the batch read is disabled', () => {
+    mockUseReadContracts.mockReturnValue({ data: [], isLoading: false });
+
+    renderHook(() => useBatchRnsNames({ addresses: [ADDR_A], chainId: 1 }));
+
+    const options = mockUseReadContracts.mock.calls[0]?.[0] as {
+      query?: { enabled?: boolean };
+    };
+    // A miss must not flow `undefined` into the wagmi read — the query is disabled instead.
+    expect(options.query?.enabled).toBe(false);
+  });
 });

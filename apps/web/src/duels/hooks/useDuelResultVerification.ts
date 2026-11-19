@@ -16,6 +16,7 @@ import {
 import { OPTIMISTIC, PENDING, type VerificationState } from '@/duels/lib/duel-verification-state';
 import { trackEvent } from '@/shared/lib/analytics';
 import { logEvent } from '@/shared/lib/log-event';
+import { queryKeys } from '@/shared/lib/query-keys';
 import { notify } from '@/shared/lib/toast';
 import { useWallet } from '@/wallet/context/WalletContext';
 import {
@@ -86,6 +87,8 @@ export function useDuelResultVerification(
   const pollingRef = useRef(false);
   const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pollingAttemptsRef = useRef(0);
+  // One-shot delayed re-arm after the polling attempt cap is exhausted (M5).
+  const pollingRearmRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const clientRef = useRef<ReturnType<typeof usePublicClient>>(undefined);
   // The duel's own resolvable window, read from the chain once per duel and cleared
   // when `duelId` changes — a window from another duel would bound this scan to the
@@ -161,12 +164,24 @@ export function useDuelResultVerification(
   // viem's getBlockNumber is latest-only (it silently ignores blockTag), so the
   // safe head is read with getBlock({ blockTag: 'safe' }) — the ~12s post-L2
   // confirmation the finalized transition is named after.
-  const { data: safeBlock } = useQuery({
-    queryKey: ['blockNumber', 'safe', CHAIN_ID],
+  const { data: safeBlock, error: safeHeadError } = useQuery({
+    queryKey: queryKeys.chain.safeBlock(CHAIN_ID),
     queryFn: () => publicClient?.getBlock({ blockTag: 'safe' }).then((block) => block.number),
     refetchInterval: 2_000,
     enabled: !!VAULT_ADDRESS && !!duelId,
   });
+
+  // grv-04b: the safe-head read can reject persistently (RPC outage), in which
+  // case the verified → finalized transition never fires. The failure must at
+  // least be observable — one structured log per mount, no UI state change.
+  const safeHeadErrorLoggedRef = useRef(false);
+  useEffect(() => {
+    if (!safeHeadError || safeHeadErrorLoggedRef.current) return;
+    safeHeadErrorLoggedRef.current = true;
+    logEvent('safe_head_error', {
+      duelId: duelId ? duelId.toString() : undefined,
+    });
+  }, [safeHeadError, duelId]);
 
   // Analytics: fire `duel_resolved` exactly once when the chain-verified
   // result lands (watch path or polling path). Fired on `verified`, NOT on
@@ -215,6 +230,10 @@ export function useDuelResultVerification(
         clearTimeout(pollingTimerRef.current);
         pollingTimerRef.current = undefined;
       }
+      if (pollingRearmRef.current) {
+        clearTimeout(pollingRearmRef.current);
+        pollingRearmRef.current = undefined;
+      }
       return;
     }
 
@@ -224,9 +243,28 @@ export function useDuelResultVerification(
     // Start polling
     pollingRef.current = true;
     pollingAttemptsRef.current = 0;
+    // `duelId` is narrowed past the guard above, but that narrowing does not
+    // persist into the `giveUp` function declaration — capture it.
+    const activeDuelId = duelId;
 
     // Start after ~3s to give useWatchContractEvent time to fire
     const initialDelay = setTimeout(() => {
+      // M5: the attempt cap is exhausted — the fallback is the only path that
+      // can still settle the duel if the WS/watch path missed the log, so log
+      // the exhaustion once and re-arm it once, 30 s later.
+      function giveUp() {
+        pollingRef.current = false;
+        if (terminalRef.current) return;
+        logEvent('duel_polling_exhausted', { duelId: activeDuelId.toString() });
+        pollingRearmRef.current = setTimeout(() => {
+          pollingRearmRef.current = undefined;
+          if (terminalRef.current) return;
+          pollingRef.current = true;
+          pollingAttemptsRef.current = 0;
+          poll();
+        }, 30_000);
+      }
+
       const poll = () => {
         // Guard: not polling anymore or max attempts reached
         if (!pollingRef.current || pollingAttemptsRef.current >= 10) {
@@ -274,7 +312,7 @@ export function useDuelResultVerification(
             if (pollingRef.current && pollingAttemptsRef.current < 10) {
               pollingTimerRef.current = setTimeout(poll, 4_000);
             } else {
-              pollingRef.current = false;
+              giveUp();
             }
             return;
           }
@@ -298,6 +336,9 @@ export function useDuelResultVerification(
             return;
           }
 
+          // L1: the terminal guard applies to this path too — a watch event that
+          // landed mid-poll must not be downgraded by the stale chunk's decode.
+          if (terminalRef.current) return;
           if (!pollingRef.current) return;
 
           for (const log of outcomes) {
@@ -326,7 +367,7 @@ export function useDuelResultVerification(
           if (pollingRef.current && pollingAttemptsRef.current < 10) {
             pollingTimerRef.current = setTimeout(poll, 4_000);
           } else {
-            pollingRef.current = false;
+            giveUp();
           }
         })();
       };
@@ -342,6 +383,10 @@ export function useDuelResultVerification(
       if (pollingTimerRef.current) {
         clearTimeout(pollingTimerRef.current);
         pollingTimerRef.current = undefined;
+      }
+      if (pollingRearmRef.current) {
+        clearTimeout(pollingRearmRef.current);
+        pollingRearmRef.current = undefined;
       }
     };
   }, [duelId, state, wsWinner]);

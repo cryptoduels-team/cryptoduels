@@ -37,6 +37,11 @@ describe('queryKeys — duels', () => {
     // Without filters, the 4th slot is undefined (key still serializable)
     expect(queryKeys.duels.history('0xfoo')).toEqual(['duels', 'history', '0xfoo', undefined]);
   });
+
+  it('QK.5 — chain.safeBlock keeps the raw blockNumber tuple shape with chainId', () => {
+    expect(queryKeys.chain.safeBlock(2020)).toEqual(['blockNumber', 'safe', 2020]);
+    expect(queryKeys.chain.safeBlock(202601)).toEqual(['blockNumber', 'safe', 202601]);
+  });
 });
 
 describe('queryKeys — transactions + config', () => {

@@ -469,4 +469,24 @@ describe('RnsAddressInput', () => {
     // fireEvent bypasses native disabled checks, so we only verify the attribute.
     expect(input).toBeDisabled();
   });
+
+  // -----------------------------------------------------------------------
+  // M2: unknown chainId has no resolver — the read must be disabled
+  // -----------------------------------------------------------------------
+
+  it('unknown chainId (no resolver address) disables the resolution read', async () => {
+    configureResolution('0x1234567890abcdef1234567890abcdef12345678');
+
+    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" chainId={1} />);
+
+    const input = screen.getByRole('textbox');
+    await typeAndDebounce(input, 'alice.ron');
+
+    // chainId 1 has no resolver entry — a miss must not flow `undefined`
+    // into the wagmi read; the query stays disabled.
+    // (onChange is not asserted: the mocked useReadContract returns data
+    // regardless of `enabled`, so the component would resolve it — the
+    // contract under test is that the read itself is disabled.)
+    expect(isResolutionCall()).toBe(false);
+  });
 });

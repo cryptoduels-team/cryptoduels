@@ -6,9 +6,12 @@ function createMockRedis(): Redis {
   const set = vi.fn().mockResolvedValue('OK');
   const xadd = vi.fn().mockResolvedValue('0');
 
+  const del = vi.fn().mockResolvedValue(1);
+
   return {
     set,
     xadd,
+    del,
   } as unknown as Redis;
 }
 
@@ -191,6 +194,39 @@ describe('enqueueNotification', () => {
           player: event.player,
         }),
       );
+    });
+  });
+
+  describe('xadd failure compensation', () => {
+    it('xadd rejects → the dedup claim is released (DEL) and the error propagates', async () => {
+      // The claim is taken BEFORE the XADD. If the XADD fails (OOM is the
+      // documented failure mode), the surviving claim would make every
+      // redelivery hit `!claimed` and the notification would be silently
+      // dropped — so a failed XADD must release the claim.
+      const redis = createMockRedis();
+      (redis.xadd as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error('OOM command not allowed when used memory > maxmemory'),
+      );
+
+      const txHash = `0x${'f'.repeat(64)}`;
+      const event = {
+        eventType: 'DuelCreated',
+        duelId: '9',
+        player1: '0x1111111111111111111111111111111111111111' as `0x${string}`,
+        player2: '0x2222222222222222222222222222222222222222' as `0x${string}`,
+        gameType: 1,
+        tierId: 2,
+        entryAmount: '2000000',
+        transactionHash: txHash as `0x${string}`,
+        logIndex: 0,
+        timestamp: Date.now(),
+        aggregateId: '9',
+      } as ChainEvent;
+
+      await expect(enqueueNotification(redis, event)).rejects.toThrow('OOM command not allowed');
+
+      expect(redis.del).toHaveBeenCalledTimes(1);
+      expect(redis.del).toHaveBeenCalledWith(`ws:processed:${txHash}:0`);
     });
   });
 });
