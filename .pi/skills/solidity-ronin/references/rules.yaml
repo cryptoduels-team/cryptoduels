@@ -118,8 +118,8 @@ rules:
     severity: info
 
   - id: solidity-ronin/aderyn-ci
-    type: config
+    type: anti-pattern
     target: ".github/workflows/*.yml"
     expect: "aderyn"
-    description: "CI should run Aderyn static analysis as second opinion to Slither"
-    severity: info
+    description: "Aderyn está RETIRADO (2026-11-13): npm publisher eliminado. NO agregar aderyn a CI nuevo. `.github/workflows/aderyn.yml` sigue existiendo: es deuda preexistente, su retiro es decisión del director, no de este refresh. Ver `aderyn-analysis` skill como referencia histórica."
+    severity: warn
