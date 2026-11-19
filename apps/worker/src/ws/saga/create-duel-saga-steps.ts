@@ -68,6 +68,9 @@ export function createNotifyCommitStep(deps: SagaDeps): SagaStep<DuelSagaContext
     name: 'notifyPlayers:match:commit_required',
     canRollback: false,
     execute: async (ctx) => {
+      // Absolute server-clock deadline (unix seconds) — the client counts down
+      // to it verbatim, no client-clock arithmetic (L20/S20 — clock skew).
+      const expiresAt = Math.floor(Date.now() / 1000) + Math.floor(COMMIT_TIMEOUT_MS / 1000);
       // Each player gets the OTHER address as opponent, role=creator.
       // Under ADR-0036 there is no creator/joiner — role is a client tiebreaker.
       const payload1 = {
@@ -75,7 +78,7 @@ export function createNotifyCommitStep(deps: SagaDeps): SagaStep<DuelSagaContext
         opponent: ctx.player2,
         gameType: ctx.gameType,
         tier: ctx.tierId,
-        expiresInMs: COMMIT_TIMEOUT_MS,
+        expiresAt,
       };
       try {
         deps.sessions.notifyPlayer(ctx.player1, {
@@ -97,7 +100,7 @@ export function createNotifyCommitStep(deps: SagaDeps): SagaStep<DuelSagaContext
         opponent: ctx.player1,
         gameType: ctx.gameType,
         tier: ctx.tierId,
-        expiresInMs: COMMIT_TIMEOUT_MS,
+        expiresAt,
       };
       try {
         deps.sessions.notifyPlayer(ctx.player2, {

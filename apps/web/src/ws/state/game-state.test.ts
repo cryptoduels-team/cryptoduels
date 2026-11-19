@@ -37,6 +37,9 @@ describe('gameState — commitRequired lifecycle', () => {
 
   it('CM.2 — match:commit_required from searching populates commitRequired', () => {
     const state = searchingState();
+    // Fixed absolute deadline on the wire — the reducer must store it verbatim,
+    // with no client-clock arithmetic (L20/S20: clock skew). 1970000000 = year 2032.
+    const wireExpiresAt = 1_970_000_000;
     const msg: ServerMessage = {
       type: 'match:commit_required',
       payload: {
@@ -44,7 +47,7 @@ describe('gameState — commitRequired lifecycle', () => {
         opponent: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as `0x${string}`,
         gameType: 0,
         tier: 1,
-        expiresInMs: 60_000,
+        expiresAt: wireExpiresAt,
       },
     };
 
@@ -55,9 +58,8 @@ describe('gameState — commitRequired lifecycle', () => {
     expect(cr?.opponent).toBe(msg.payload.opponent);
     expect(cr?.gameType).toBe(msg.payload.gameType);
     expect(cr?.tier).toBe(msg.payload.tier);
-    // expiresAt = now + 60s (approximately)
-    expect(cr?.expiresAt).toBeGreaterThan(Math.floor(Date.now() / 1000) + 58);
-    expect(cr?.expiresAt).toBeLessThanOrEqual(Math.floor(Date.now() / 1000) + 62);
+    // Stored verbatim from the wire — no Date.now() involved.
+    expect(cr?.expiresAt).toBe(wireExpiresAt);
   });
 
   it('CM.3 — match:commit_required from matched is absorbed', () => {
@@ -73,7 +75,7 @@ describe('gameState — commitRequired lifecycle', () => {
         opponent: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as `0x${string}`,
         gameType: 0,
         tier: 1,
-        expiresInMs: 60_000,
+        expiresAt: 1_970_000_000,
       },
     };
 
@@ -177,7 +179,7 @@ describe('gameState — commitRequired lifecycle', () => {
         opponent,
         gameType: 3,
         tier: 2,
-        expiresInMs: 30_000,
+        expiresAt: 1_970_000_000,
       },
     };
 

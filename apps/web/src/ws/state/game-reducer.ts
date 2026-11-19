@@ -193,7 +193,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
           opponent: msg.payload.opponent,
           gameType: msg.payload.gameType,
           tier: msg.payload.tier,
-          expiresAt: Math.floor(Date.now() / 1000) + Math.floor(msg.payload.expiresInMs / 1000),
+          // Server-clock absolute deadline, stored verbatim — no client-clock
+          // arithmetic (L20/S20: clock skew vs the server window).
+          expiresAt: msg.payload.expiresAt,
         },
         lastError: null,
       };
