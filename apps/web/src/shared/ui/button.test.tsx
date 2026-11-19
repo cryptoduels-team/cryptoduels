@@ -7,7 +7,8 @@
  *   - onClick + disabled
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Button } from '@/shared/ui/button';
 
@@ -43,21 +44,21 @@ describe('Button — render contract', () => {
 });
 
 describe('Button — interaction', () => {
-  it('BT.5 — onClick fires on click', () => {
+  it('BT.5 — onClick fires on click', async () => {
     const onClick = vi.fn();
     render(<Button onClick={onClick}>x</Button>);
-    fireEvent.click(screen.getByRole('button', { name: 'x' }));
+    await userEvent.click(screen.getByRole('button', { name: 'x' }));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('BT.6 — disabled: onClick does NOT fire', () => {
+  it('BT.6 — disabled: onClick does NOT fire', async () => {
     const onClick = vi.fn();
     render(
       <Button disabled onClick={onClick}>
         x
       </Button>,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'x' }));
+    await userEvent.click(screen.getByRole('button', { name: 'x' }));
     expect(onClick).not.toHaveBeenCalled();
   });
 });

@@ -12,7 +12,8 @@
  *   - icon swaps (Sun in dark mode, Moon in light mode)
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // matchMedia: jsdom does not implement it. Provide a controllable stub.
@@ -89,20 +90,20 @@ describe('ThemeToggle — initial theme from matchMedia fallback', () => {
 });
 
 describe('ThemeToggle — toggle behaviour', () => {
-  it('TT.6 — click in dark: flips to light, persists to localStorage', () => {
+  it('TT.6 — click in dark: flips to light, persists to localStorage', async () => {
     window.localStorage.setItem('theme', 'dark');
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar a modo claro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar a modo claro' }));
     expect(document.documentElement).toHaveClass('light');
     expect(document.documentElement).not.toHaveClass('dark');
     expect(window.localStorage.getItem('theme')).toBe('light');
     expect(screen.getByRole('button', { name: 'Cambiar a modo oscuro' })).toBeInTheDocument();
   });
 
-  it('TT.7 — click in light: flips back to dark', () => {
+  it('TT.7 — click in light: flips back to dark', async () => {
     window.localStorage.setItem('theme', 'light');
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByRole('button', { name: 'Cambiar a modo oscuro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cambiar a modo oscuro' }));
     expect(document.documentElement).toHaveClass('dark');
     expect(window.localStorage.getItem('theme')).toBe('dark');
   });

@@ -6,7 +6,8 @@
  * AC#8: aria-live="assertive" on result heading for phase change announcement.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PracticeResult } from '@/practice/types';
 import { PracticeResultState } from '@/practice/ui/PracticeResultState';
@@ -32,17 +33,17 @@ const DRAW_RESULT: PracticeResult = {
 describe('PracticeResultState — win/loss/draw outcomes', () => {
   it('PRS.1 — win outcome renders "Ganaste"', () => {
     render(<PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />);
-    expect(screen.getByText(/Ganaste/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Ganaste/i })).toBeInTheDocument();
   });
 
   it('PRS.2 — loss outcome renders "Perdiste"', () => {
     render(<PracticeResultState result={LOSS_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />);
-    expect(screen.getByText(/Perdiste/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Perdiste/i })).toBeInTheDocument();
   });
 
   it('PRS.3 — draw outcome renders "Tablas"', () => {
     render(<PracticeResultState result={DRAW_RESULT} onRestart={vi.fn()} onExit={vi.fn()} />);
-    expect(screen.getByText(/Tablas/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Tablas/i })).toBeInTheDocument();
   });
 });
 
@@ -57,17 +58,17 @@ describe('PracticeResultState — rival label', () => {
 });
 
 describe('PracticeResultState — CTAs', () => {
-  it('PRS.5 — "Jugar otra vez" button calls onRestart', () => {
+  it('PRS.5 — "Jugar otra vez" button calls onRestart', async () => {
     const onRestart = vi.fn();
     render(<PracticeResultState result={WIN_RESULT} onRestart={onRestart} onExit={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Jugar otra vez/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Jugar otra vez/i }));
     expect(onRestart).toHaveBeenCalledTimes(1);
   });
 
-  it('PRS.6 — "Salir" button calls onExit', () => {
+  it('PRS.6 — "Salir" button calls onExit', async () => {
     const onExit = vi.fn();
     render(<PracticeResultState result={WIN_RESULT} onRestart={vi.fn()} onExit={onExit} />);
-    fireEvent.click(screen.getByRole('button', { name: /Salir/i }));
+    await userEvent.click(screen.getByRole('button', { name: /Salir/i }));
     expect(onExit).toHaveBeenCalledTimes(1);
   });
 });
