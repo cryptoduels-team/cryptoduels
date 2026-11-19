@@ -14,74 +14,69 @@
  * settling, bypass and malformed input) is covered separately in
  * RnsAddressInput.resolution.test.tsx.
  *
- * NOTE: We use direct assertions (no `waitFor`) after `act()` because
- * React 19 + React Compiler re-renders inside act() can confuse Vitest's
- * waitFor polling. The component state is stable after act() flushes all
- * effects, so a plain expect works.
+ * NOTE: No mocks — the wagmi harness scripts the JSON-RPC edge so real Wagmi
+ * hooks run against real viem. viem decodes address outputs as EIP-55
+ * checksummed, so a resolved value renders `0xDeaD…beeF` (not lowercase);
+ * assertions use `getAddress`. Settling assertions use `waitFor` with a
+ * generous timeout and a terminal state, so each read fully settles before
+ * the next test's transport is wired.
  */
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { encodeFunctionData, getAddress, namehash } from 'viem';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useReadContract } from 'wagmi';
+import { RNS_ADDR_ABI } from '@/shared/lib/rns';
+import { harness } from '@/test/wagmi-harness';
 
 import { RnsAddressInput } from './RnsAddressInput';
 
 // ---------------------------------------------------------------------------
-// Mocks
+// Scripted transport (fake at the JSON-RPC edge, per TESTING-GUIDELINES)
 // ---------------------------------------------------------------------------
 
-vi.mock('wagmi', () => ({
-  useReadContract: vi.fn(() => ({ data: null, isLoading: false, isError: false })),
-}));
+type EthCall = { data?: string };
 
-// Mock viem.isAddress — delegate to the real implementation via importOriginal
-// so the mock call never recurses into itself.
-vi.mock('viem', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('viem')>();
-  return {
-    ...actual,
-    isAddress: vi.fn((addr: string) => actual.isAddress(addr)),
-    namehash: vi.fn((name: string) => `hash:${name}`),
-  };
+const ADDR = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as const;
+/** viem returns the decoded address checksummed (EIP-55). */
+const ADDR_CK = getAddress(ADDR);
+/** The component renders the first 6 + … + last 4 chars of the address. */
+const display = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+/** Generous settle window for a scripted read. */
+const TMO = { timeout: 4000 };
+
+/** Real calldata of the `addr(namehash(name))` read — viem is not mocked. */
+function addrCalldata(name: string): string {
+  return encodeFunctionData({ abi: RNS_ADDR_ABI, functionName: 'addr', args: [namehash(name)] });
+}
+
+/** `eth_call` word result for an address (32-byte padded). */
+function addrWord(address: `0x${string}`): string {
+  return `0x${address.toLowerCase().slice(2).padStart(64, '0')}`;
+}
+
+/**
+ * Harness with a scripted RNS resolver. `resolves` maps a (lowercased) name
+ * to the address its read decodes to; any other read reverts.
+ */
+function rnsHarness(resolves: Record<string, `0x${string}`> = {}) {
+  return harness({
+    eth_call: (params: unknown) => {
+      const p = (params as [EthCall])[0] ?? {};
+      for (const [name, address] of Object.entries(resolves)) {
+        if (p.data === addrCalldata(name)) return addrWord(address);
+      }
+      throw new Error('execution reverted');
+    },
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/** Configure useReadContract mock for a given resolution outcome. */
-function configureResolution(data: string | null | undefined, isError = false, isLoading = false) {
-  const base = {
-    data: data as string | null | undefined,
-    isLoading: isLoading as boolean,
-    isError,
-    error: null,
-    isPending: false,
-    isLoadingError: false,
-    isRefetchError: false,
-    isSuccess: data !== null && data !== undefined && !isError,
-    isPlaceholderData: false,
-    status: (data !== null && data !== undefined && !isError
-      ? 'success'
-      : isError
-        ? 'error'
-        : 'loading') as string,
-    fetchStatus: 'idle' as string,
-    dataUpdatedAt: 0,
-    errorUpdatedAt: undefined,
-    failureCount: 0,
-    failureReason: null,
-    errorUpdateCount: 0,
-    isFetching: false,
-    isFetched: false,
-    isFetchedAfterMount: false,
-    isPaused: false,
-    queryKey: [] as unknown[],
-    refetch: vi.fn(),
-    remove: vi.fn(),
-  };
-  vi.mocked(useReadContract).mockReturnValue(base as any);
-}
 
 /**
  * Set the input value in one event. Uses fireEvent.input which properly
@@ -97,24 +92,29 @@ async function typeValue(input: HTMLElement, text: string) {
   });
 }
 
+/** Connect the harness account inside `act` (the repo's harness convention). */
+async function settle(h: { settle: () => Promise<void> }) {
+  await act(async () => {
+    await h.settle();
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Describe
 // ---------------------------------------------------------------------------
 
 describe('RnsAddressInput — UI contract', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    configureResolution(null, false, false);
-  });
-
   // -----------------------------------------------------------------------
   // G: Keyboard / aria attributes
   // -----------------------------------------------------------------------
 
   it('renders <label>, aria-invalid, aria-describedby, aria-live="polite"', async () => {
-    configureResolution(null, false, false);
+    const r = rnsHarness();
 
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Mi Dirección" />);
+    render(<RnsAddressInput value="" onChange={vi.fn()} label="Mi Dirección" />, {
+      wrapper: r.Wrapper,
+    });
+    await settle(r);
 
     const label = screen.getByText('Mi Dirección');
     expect(label).toHaveAttribute('for', 'rns-address-input');
@@ -128,8 +128,13 @@ describe('RnsAddressInput — UI contract', () => {
   });
 
   it('sets aria-invalid=true and aria-describedby in error state', async () => {
+    const r = rnsHarness();
+
     // Mount with a value that triggers error state.
-    render(<RnsAddressInput value="bad value!!" onChange={vi.fn()} label="Test" />);
+    render(<RnsAddressInput value="bad value!!" onChange={vi.fn()} label="Test" />, {
+      wrapper: r.Wrapper,
+    });
+    await settle(r);
 
     const input = screen.getByRole('textbox');
 
@@ -138,13 +143,17 @@ describe('RnsAddressInput — UI contract', () => {
   });
 
   it('sets aria-invalid=false and aria-describedby during resolving', async () => {
-    // The component transitions from 'resolving' → 'resolved' or 'not-found'
-    // inside the effect. We can't observe the 'resolving' state after act()
-    // because the effect runs within act() and changes state synchronously.
-    // Instead, verify the component reaches a non-error state with aria-describedby.
-    configureResolution(null, false, false); // null → not-found
-
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" />);
+    // The component transitions from 'resolving' → 'not-found' inside the
+    // effect. We can't observe the 'resolving' state after act() because the
+    // effect runs within act() and changes state synchronously. Instead,
+    // verify the component reaches the settled state with the status text.
+    const r = rnsHarness();
+    // chainId with no resolver entry → the read is disabled → data stays
+    // undefined → the component settles not-found (absent data path).
+    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" chainId={1} />, {
+      wrapper: r.Wrapper,
+    });
+    await settle(r);
 
     const input = screen.getByRole('textbox');
 
@@ -152,7 +161,10 @@ describe('RnsAddressInput — UI contract', () => {
 
     // Final state is 'not-found' (error → aria-invalid=true).
     // Just verify we have the status text and it's wired correctly.
-    expect(screen.getByRole('status')).toHaveTextContent('Nombre .ron no encontrado');
+    await waitFor(
+      () => expect(screen.getByRole('status')).toHaveTextContent('Nombre .ron no encontrado'),
+      TMO,
+    );
   });
 
   // -----------------------------------------------------------------------
@@ -160,7 +172,10 @@ describe('RnsAddressInput — UI contract', () => {
   // -----------------------------------------------------------------------
 
   it('shows idle state with empty input', async () => {
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" />);
+    const r = rnsHarness();
+
+    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" />, { wrapper: r.Wrapper });
+    await settle(r);
 
     expect(screen.getByRole('textbox')).toHaveValue('');
     const statusEl = screen.getByRole('status');
@@ -172,17 +187,25 @@ describe('RnsAddressInput — UI contract', () => {
   // -----------------------------------------------------------------------
 
   it('shows truncated resolved address', async () => {
-    configureResolution('0xabcdef1234567890abcdef1234567890abcdef12');
+    const r = rnsHarness({ 'player.ron': '0xabcdef1234567890abcdef1234567890abcdef12' });
 
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" />);
+    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" />, { wrapper: r.Wrapper });
+    await settle(r);
 
     const input = screen.getByRole('textbox');
 
     await typeValue(input, 'player.ron');
 
     // Resolved: shows truncated address (first 6 + … + last 4 chars).
-    // '0xabcdef1234567890abcdef1234567890abcdef12' → '0xabcd…ef12'
-    expect(screen.getByRole('status')).toHaveTextContent(/0xabcd.*ef12/);
+    // viem returns the decoded address checksummed:
+    // '0xabCDEF12…eF12' → '0xabCD…eF12'
+    await waitFor(
+      () =>
+        expect(screen.getByRole('status')).toHaveTextContent(
+          display(getAddress('0xabcdef1234567890abcdef1234567890abcdef12')),
+        ),
+      TMO,
+    );
   });
 
   // -----------------------------------------------------------------------
@@ -190,13 +213,17 @@ describe('RnsAddressInput — UI contract', () => {
   // -----------------------------------------------------------------------
 
   it('syncs controlled value prop on re-render', async () => {
+    const r = rnsHarness();
+
     const { rerender } = render(
       <RnsAddressInput
         value="0x1111111111111111111111111111111111111111"
         onChange={vi.fn()}
         label="Test"
       />,
+      { wrapper: r.Wrapper },
     );
+    await settle(r);
 
     expect(screen.getByRole('textbox')).toHaveValue('0x1111111111111111111111111111111111111111');
 
@@ -215,13 +242,18 @@ describe('RnsAddressInput — UI contract', () => {
     // Resolving a name, then having the parent reset value to '', must not
     // leave the resolved address painted on the screen (stale state).
     const onChange = vi.fn();
-    configureResolution('0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef');
+    const r = rnsHarness({ 'alice.ron': ADDR });
 
     const { rerender } = render(
       <RnsAddressInput value="alice.ron" onChange={onChange} label="Test" />,
+      { wrapper: r.Wrapper },
     );
+    await settle(r);
 
-    expect(screen.getByRole('status')).toHaveTextContent('0xdead…beef');
+    await waitFor(
+      () => expect(screen.getByRole('status')).toHaveTextContent(display(ADDR_CK)),
+      TMO,
+    );
 
     rerender(<RnsAddressInput value="" onChange={onChange} label="Test" />);
 
@@ -234,6 +266,8 @@ describe('RnsAddressInput — UI contract', () => {
   // -----------------------------------------------------------------------
 
   it('uses custom errorMessage when provided', async () => {
+    const r = rnsHarness();
+
     render(
       <RnsAddressInput
         value="malformed!!"
@@ -241,7 +275,9 @@ describe('RnsAddressInput — UI contract', () => {
         label="Test"
         errorMessage="Custom error message"
       />,
+      { wrapper: r.Wrapper },
     );
+    await settle(r);
 
     expect(screen.getByRole('status')).toHaveTextContent('Custom error message');
   });
@@ -251,9 +287,12 @@ describe('RnsAddressInput — UI contract', () => {
   // -----------------------------------------------------------------------
 
   it('renders the disabled attribute on the input (browsers block typing)', async () => {
-    configureResolution('0x1234567890abcdef1234567890abcdef12345678');
+    const r = rnsHarness();
 
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" disabled />);
+    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" disabled />, {
+      wrapper: r.Wrapper,
+    });
+    await settle(r);
 
     const input = screen.getByRole('textbox');
     // The browser blocks focus/typing on a disabled input; fireEvent would
