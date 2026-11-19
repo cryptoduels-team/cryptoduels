@@ -111,7 +111,6 @@ export async function fulfill(
   }
 
   // Estimate gas for fulfillRandomSeed via viem (ABI-encoded).
-  // Estimate gas for fulfillRandomSeed via viem (ABI-encoded).
   // Fallback when estimateGas fails: forge measured ~2.7M gas for a real
   // fulfill (ECVRF verification dominates); 500k would revert on-chain.
   let gasLimit: bigint = 3_500_000n;
@@ -270,6 +269,9 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
 
   const onLogs = async (logs: Log[]): Promise<void> => {
     for (const log of logs) {
+      // Declared before the try so the exception log can correlate the failure
+      // to the on-chain request it was handling.
+      let reqHash: `0x${string}` | undefined;
       try {
         const eventData = log as {
           eventName?: string;
@@ -278,7 +280,7 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
         };
         if (eventData.eventName !== 'RandomSeedRequested') continue;
         const args = eventData.args as Record<string, unknown> | undefined;
-        const reqHash = args?.reqHash as `0x${string}` | undefined;
+        reqHash = args?.reqHash as `0x${string}` | undefined;
         if (!reqHash) continue;
 
         const blockTs = (log as { blockTimestamp?: number }).blockTimestamp;
@@ -287,6 +289,7 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
       } catch (err) {
         // Never propagate — a handler exception must not crash the worker.
         logger.error('vrf_handler_exception', {
+          reqHash,
           error: err instanceof Error ? err.message : String(err),
           action: 'vrf_handler_exception',
         });

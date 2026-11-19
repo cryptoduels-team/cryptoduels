@@ -8,7 +8,7 @@ import { keccak_256 as nobleKeccak256 } from '@noble/hashes/sha3';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
 import { concat } from 'viem';
 import { describe, expect, it } from 'vitest';
-import { deriveOutput, type Proof, prove } from './prover.js';
+import { deriveOutput, MAX_PROOF_NONCE_ATTEMPTS, type Proof, prove } from './prover.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -106,6 +106,18 @@ describe('Prover self-consistency', () => {
       // uWitness is 20-byte address
       expect(proof.uWitness).toMatch(/^0x[0-9a-f]{40}$/);
     }
+  });
+});
+
+// ── Proof nonce search bound ─────────────────────────────────────────────────
+
+describe('proof nonce search bound', () => {
+  it('MAX_PROOF_NONCE_ATTEMPTS is pinned to 256', () => {
+    // The loop must be bounded so a degenerate hashToCurve output turns a hang
+    // into a detectable error. There is no seam to script 256 failed attempts
+    // (pointMul is not injectable and the retry condition is real crypto), so
+    // the bound is pinned here and the loop shape is pinned by the source.
+    expect(MAX_PROOF_NONCE_ATTEMPTS).toBe(256n);
   });
 });
 

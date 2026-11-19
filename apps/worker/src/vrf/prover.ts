@@ -26,6 +26,13 @@ const HASH_TO_CURVE_HASH_PREFIX: bigint = 1n;
 const SCALAR_FROM_CURVE_POINTS_HASH_PREFIX: bigint = 2n;
 const VRF_RANDOM_OUTPUT_HASH_PREFIX: bigint = 3n;
 
+/**
+ * Bound for the proof-nonce search in `prove()`. Each attempt is an independent
+ * ~50%-at-worst trial (equal x of c·gamma and s·H); 256 attempts make exhaustion
+ * astronomically unlikely and turn a hang into a detectable error.
+ */
+export const MAX_PROOF_NONCE_ATTEMPTS = 256n;
+
 // ── Helper: pad bigint to 32-byte BE (Solidity uint256 encoding) ──────────
 
 function pad32(value: bigint): Uint8Array {
@@ -277,7 +284,7 @@ export function prove(seedInput: bigint, privateKey: `0x${string}`): Proof {
   const gamma: [bigint, bigint] = [gammaPt.x, gammaPt.y];
 
   // 4. Find nonce s.t. c*gamma and s*H have different x (verifier rejects equal x)
-  for (let nonce = 1n; ; nonce++) {
+  for (let nonce = 1n; nonce <= MAX_PROOF_NONCE_ATTEMPTS; nonce++) {
     // u = nonce * G
     const uPoint = pointMul(Gx, Gy, nonce);
     const uWitness = uToWitness(uPoint);
@@ -317,6 +324,8 @@ export function prove(seedInput: bigint, privateKey: `0x${string}`): Proof {
       };
     }
   }
+
+  throw new Error('vrf: proof nonce search exhausted after 256 attempts');
 }
 
 /**

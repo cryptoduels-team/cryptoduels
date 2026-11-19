@@ -274,6 +274,32 @@ describe('fulfill (core logic)', () => {
     service.stop();
   });
 
+  it('(e2) handler exception log carries the request hash', async () => {
+    // A non-hex reqHash makes fulfill() throw inside the handler (BigInt
+    // conversion), so the exception path in onLogs runs.
+    const publicClient = makeMockPublicClient({
+      getContractEvents: vi
+        .fn()
+        .mockResolvedValue([{ eventName: 'RandomSeedRequested', args: { reqHash: '0xnothex' } }]),
+    });
+    const walletClient = makeMockWalletClient();
+    const deps = makeDeps({ publicClient, walletClient });
+    const service = createVrfOracleService(deps);
+    await service.start(); // no ws client → first polling tick after 3s
+
+    const errorSpy = vi.spyOn(logger, 'error');
+    await vi.advanceTimersByTimeAsync(3_000);
+    service.stop();
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      'vrf_handler_exception',
+      expect.objectContaining({
+        reqHash: '0xnothex',
+        action: 'vrf_handler_exception',
+      }),
+    );
+  });
+
   it('(f) measures elapsed latency from event timestamp to confirmation', async () => {
     const writeContract = vi.fn().mockResolvedValue('0x1234');
     const walletClient = makeMockWalletClient({ writeContract });

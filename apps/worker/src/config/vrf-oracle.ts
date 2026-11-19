@@ -17,7 +17,8 @@ import { createVrfOracleService } from '../vrf/oracle-service.js';
  * Whether the worker operates as a VRF oracle keeper.
  *
  * Enabled only when BOTH `VRF_ORACLE_KEY` and `VRF_COORDINATOR_ADDRESS` are set.
- * The coordinator address must be a non-empty, zero-padded hex address.
+ * The oracle key must be a secp256k1 private key (0x + 64 hex chars) and the
+ * coordinator address a non-empty, zero-padded hex address.
  */
 export function resolveVrfOracleEnabled(oracleKey: string, coordinatorAddress: string): boolean {
   if (!oracleKey || !coordinatorAddress) return false;
@@ -26,6 +27,10 @@ export function resolveVrfOracleEnabled(oracleKey: string, coordinatorAddress: s
   if (key === '' || addr === '') return false;
   // Must look like a valid hex address (0x + 40 hex chars).
   if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) return false;
+  // A secp256k1 private key is 0x + 64 hex chars (32 bytes). Rejecting a
+  // malformed key here keeps it out of the crypto layer, where it would fail
+  // obscurely inside prove().
+  if (!/^0x[0-9a-fA-F]{64}$/.test(key)) return false;
   return true;
 }
 
@@ -73,6 +78,8 @@ export async function startVrfOracleIfConfigured(
     } else {
       const missing: string[] = [];
       if (key === '') missing.push('VRF_ORACLE_KEY (missing)');
+      else if (!/^0x[0-9a-fA-F]{64}$/.test(key))
+        missing.push('VRF_ORACLE_KEY (malformed: expected 0x + 64 hex chars)');
       if (addr === '') missing.push('VRF_COORDINATOR_ADDRESS (missing)');
       else if (!/^0x[0-9a-fA-F]{40}$/.test(addr))
         missing.push('VRF_COORDINATOR_ADDRESS (malformed)');
