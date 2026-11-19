@@ -29,7 +29,8 @@ rules:
     type: anti-pattern
     target: "apps/web/public/manifest.json"
     expect: "start_url"
-    description: "Manifest estático duplicado (start_url /lobby) — la ruta app/manifest.ts gana; el fichero sobra"
+    expectedAbsent: true
+    description: "Manifest estático duplicado eliminado (slice 1): app/manifest.ts genera /manifest.webmanifest. Si reaparece un manifest estático bajo public/, es un duplicado que compite con el generado."
     severity: warn
 
   - id: pwa-mobile-optimization/config/service-worker

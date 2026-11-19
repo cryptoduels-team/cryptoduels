@@ -54,3 +54,8 @@ minimatch@>=11.0.1
 # introduces no new code, no new download and no new attack surface. Remove after
 # 2026-11-04, when 14.0.3 clears the maturity window on its own.
 glob@14.0.3
+# ws@8.23.0 (published 2026-11-12T21:39Z) — security release fixing ping-flood
+# memory exhaustion (maxPendingAutoPongs); the app rate limiter cannot see WS
+# control frames. Remove this entry after 2026-11-19 (7 days from publication).
+# Matched against the declared specifier (worker range), hence the caret form.
+ws@^8.23.0

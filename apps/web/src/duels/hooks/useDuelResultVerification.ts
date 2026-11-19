@@ -1,9 +1,9 @@
 'use client';
 
 import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { isAddressEqual } from 'viem';
-import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
+import { usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { type DuelResolvedLog, extractAndVerifyDuelLog } from '@/duels/lib/duel-log-verifier';
@@ -13,10 +13,10 @@ import {
   readDuelScanWindow,
 } from '@/duels/lib/duel-scan-window';
 import { OPTIMISTIC, PENDING, type VerificationState } from '@/duels/lib/duel-verification-state';
-import { trackEvent } from '@/shared/lib/analytics';
 import { logEvent } from '@/shared/lib/log-event';
-import { notify } from '@/shared/lib/toast';
+import { queryKeys } from '@/shared/lib/query-keys';
 import { useWallet } from '@/wallet/context/WalletContext';
+import { useDuelVerificationEffects } from './useDuelVerificationEffects';
 import {
   clearPersistedVerificationState,
   usePersistVerificationState,
@@ -76,29 +76,34 @@ export function useDuelResultVerification(
   // regressing terminal state when StrictMode double-invokes the callback.
   const terminalRef = useRef(false);
 
-  // Analytics dedupe ref: prevents firing `duel_resolved` more than once per
-  // duelId, even when StrictMode double-invokes the callback or the polling
-  // path races with the watch-event path.
-  const firedResolvedRef = useRef(false);
-
   // Polling refs — guard setState after unmount, track active polling, attempts, and client
   const pollingRef = useRef(false);
   const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pollingAttemptsRef = useRef(0);
+  // Re-arm rounds since this duelId started polling (per-duel observability: each
+  // `duel_polling_exhausted` log carries the round number, so repeats are a count).
+  const rearmCountRef = useRef(0);
   const clientRef = useRef<ReturnType<typeof usePublicClient>>(undefined);
   // The duel's own resolvable window, read from the chain once per duel and cleared
   // when `duelId` changes — a window from another duel would bound this scan to the
   // wrong blocks.
   const scanWindowRef = useRef<DuelScanWindow | null>(null);
+  // grv-04b: the safe-head read can reject persistently (RPC outage), in which
+  // case the verified → finalized transition never fires. The failure must at
+  // least be observable — one structured log per duel, no UI state change.
+  const safeHeadErrorLoggedRef = useRef(false);
 
   // Reset state machine when `duelId` changes (R3-01 cross-model fix).
   // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
   useEffect(() => {
     terminalRef.current = false;
-    firedResolvedRef.current = false;
     scanWindowRef.current = null;
     // A new duel id is a new subject, not a render-derived value: resetting here is
-    // the only place the previous duel's state can be cleared.
+    // the only place the previous duel's state can be cleared. Re-arm rounds and
+    // the safe-head failure flag are per-duel too — a failure logged for duel A
+    // must not suppress the log for duel B.
+    rearmCountRef.current = 0;
+    safeHeadErrorLoggedRef.current = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on duel change
     setState(PENDING);
   }, [duelId]);
@@ -157,31 +162,33 @@ export function useDuelResultVerification(
   }, [publicClient]);
 
   // ── grv-04: blockTag safe for finality (post-L2: ~12s confirmation) ──────
-  const { data: safeBlock } = useBlockNumber({
-    watch: true,
-    chainId: CHAIN_ID,
-    query: { enabled: !!VAULT_ADDRESS && !!duelId },
+  // viem's getBlockNumber is latest-only (it silently ignores blockTag), so the
+  // safe head is read with getBlock({ blockTag: 'safe' }) — the ~12s post-L2
+  // confirmation the finalized transition is named after.
+  const { data: safeBlock, error: safeHeadError } = useQuery({
+    queryKey: queryKeys.chain.safeBlock(CHAIN_ID),
+    queryFn: () => {
+      // Total function: the throw is unreachable under the enabled guard.
+      if (!publicClient) throw new Error('publicClient unavailable');
+      return publicClient.getBlock({ blockTag: 'safe' }).then((b) => b.number);
+    },
+    refetchInterval: 2_000,
+    enabled: !!VAULT_ADDRESS && !!duelId && !!publicClient,
   });
 
-  // Analytics: fire `duel_resolved` exactly once when the chain-verified
-  // result lands (watch path or polling path). Fired on `verified`, NOT on
-  // `finalized`: `verified` already means an on-chain DuelResolved log was
-  // decoded and cross-checked, and a player who leaves before the safe block
-  // passes would otherwise never be counted. `outcome` compares the chain
-  // winner with the connected account locally; no address is ever tracked.
   useEffect(() => {
-    if (state.kind !== 'verified' || firedResolvedRef.current) return;
-    firedResolvedRef.current = true;
-    const outcome = accountAddress
-      ? isAddressEqual(state.verifiedResult.winner, accountAddress)
-        ? 'win'
-        : 'loss'
-      : undefined;
-    trackEvent('duel_resolved', {
-      gameType: state.verifiedResult.gameType,
-      ...(outcome !== undefined && { outcome }),
+    if (!safeHeadError || safeHeadErrorLoggedRef.current) return;
+    safeHeadErrorLoggedRef.current = true;
+    logEvent('safe_head_error', {
+      duelId: duelId ? duelId.toString() : undefined,
     });
-  }, [state, accountAddress]);
+  }, [safeHeadError, duelId]);
+
+  // Post-verification side effects (duel_resolved analytics + grv-06 mismatch
+  // alert) live in their own module; see its header for the split reasoning.
+  // Consumed here, after the per-duelId reset above, so the dedupe ref resets
+  // before the analytics effect can fire on the old state of a changed duel.
+  useDuelVerificationEffects({ duelId, state, accountAddress });
 
   // Transition verified → finalized when safeBlock passes event blockNumber
   useEffect(() => {
@@ -198,9 +205,11 @@ export function useDuelResultVerification(
 
   // ── grv-06: polling fallback ────────────────────────────────────────────
   // When optimistic and no terminal event arrives, poll on-chain for DuelResolved
-  // via viem getContractEvents. Max 10 attempts at 4s intervals, starting ~3s
-  // after optimistic. Monotonic: never downgrades from verified|mismatch.
-  // Ref-based guard prevents setState after unmount/terminal.
+  // via viem getContractEvents. Max 10 attempts at 4s intervals from ~3s after
+  // optimistic. Every exhaustion (no match, RPC error, missing client) funnels
+  // through endRound: log the round, then bounded exponential backoff (30 s
+  // doubling, 5-min ceiling) for 10 rounds, then a final log and an honest stop.
+  // Monotonic: never downgrades from verified|mismatch; ref guards prevent post-unmount setState.
   useEffect(() => {
     // If no longer optimistic, stop all polling
     if (state.kind !== 'optimistic' || !duelId) {
@@ -219,63 +228,85 @@ export function useDuelResultVerification(
     // Start polling
     pollingRef.current = true;
     pollingAttemptsRef.current = 0;
+    // `duelId` is narrowed past the guard above, but that narrowing does not
+    // persist into the `endRound` function declaration — capture it.
+    const activeDuelId = duelId;
 
     // Start after ~3s to give useWatchContractEvent time to fire
     const initialDelay = setTimeout(() => {
+      // M5: every exhaustion path funnels here — log the round and re-arm
+      // with bounded backoff; round 10 logs `final: true` and schedules nothing.
+      function endRound() {
+        // Single-point guard: no timer may be scheduled on a dead subject.
+        if (!pollingRef.current) return;
+        pollingRef.current = false;
+        if (terminalRef.current) return;
+        const round = ++rearmCountRef.current;
+        logEvent('duel_polling_exhausted', {
+          duelId: activeDuelId.toString(),
+          rearm: round,
+          ...(round >= 10 ? { final: true } : {}),
+        });
+        if (round >= 10) return;
+        pollingRef.current = true;
+        pollingAttemptsRef.current = 0;
+        pollingTimerRef.current = setTimeout(poll, Math.min(30_000 * 2 ** (round - 1), 300_000));
+      }
+
       const poll = () => {
         // Guard: not polling anymore or max attempts reached
-        if (!pollingRef.current || pollingAttemptsRef.current >= 10) {
-          return;
-        }
-
+        if (!pollingRef.current || pollingAttemptsRef.current >= 10) return;
         pollingAttemptsRef.current++;
         const client = clientRef.current;
 
         if (!client) {
-          // RPC unavailable — keep trying
-          pollingTimerRef.current = setTimeout(poll, 4_000);
+          // RPC unavailable — keep trying; the cap funnels through endRound.
+          if (pollingAttemptsRef.current < 10) {
+            pollingTimerRef.current = setTimeout(poll, 4_000);
+          } else endRound();
           return;
         }
 
         void (async () => {
-          const head = await client.getBlockNumber();
-
-          // Scan the duel's own lifetime, and re-scan it next poll: a resolution that
-          // arrives later must still be inside the range we look at. When the chain
-          // cannot tell us that window, keep a wide open-ended lookback — a narrower
-          // guess could hide the player's result, and that is worse than spending the
-          // extra blocks.
-          if (scanWindowRef.current === null) {
-            scanWindowRef.current = (await readDuelScanWindow(client, duelId)) ?? {
-              start: head > POLLING_LOOKBACK_BLOCKS ? head - POLLING_LOOKBACK_BLOCKS : 0n,
-              end: null,
-            };
-          }
-          const range = planScanRange({
-            head,
-            window: scanWindowRef.current,
-            // The open-ended window is the degraded path: scan all of it rather than
-            // the bounded slice, because nothing here says where inside it the event
-            // sits. Cost goes back to what it was before the bound; correctness of
-            // coverage is worth more than the requests in that case.
-            ...(scanWindowRef.current.end === null
-              ? { maxBlocks: POLLING_LOOKBACK_BLOCKS + 1n }
-              : {}),
-          });
-
-          if (range === null) {
-            // Nothing to read yet — the duel's creation block is ahead of the head we
-            // were given. Retry on the next tick rather than declaring the scan done.
-            if (pollingRef.current && pollingAttemptsRef.current < 10) {
-              pollingTimerRef.current = setTimeout(poll, 4_000);
-            } else {
-              pollingRef.current = false;
-            }
-            return;
-          }
-
           let outcomes: unknown[];
+          // One try covers every RPC read in the poll body (head, window, chunks):
+          // any rejection funnels into the cap check below — no silent death.
           try {
+            const head = await client.getBlockNumber();
+
+            // Scan the duel's own lifetime, and re-scan it next poll: a resolution that
+            // arrives later must still be inside the range we look at. When the chain
+            // cannot tell us that window, keep a wide open-ended lookback — a narrower
+            // guess could hide the player's result, and that is worse than spending the
+            // extra blocks.
+            if (scanWindowRef.current === null) {
+              scanWindowRef.current = (await readDuelScanWindow(client, duelId)) ?? {
+                start: head > POLLING_LOOKBACK_BLOCKS ? head - POLLING_LOOKBACK_BLOCKS : 0n,
+                end: null,
+              };
+            }
+            const range = planScanRange({
+              head,
+              window: scanWindowRef.current,
+              // The open-ended window is the degraded path: scan all of it rather than
+              // the bounded slice, because nothing here says where inside it the event
+              // sits. Cost goes back to what it was before the bound; correctness of
+              // coverage is worth more than the requests in that case.
+              ...(scanWindowRef.current.end === null
+                ? { maxBlocks: POLLING_LOOKBACK_BLOCKS + 1n }
+                : {}),
+            });
+
+            if (range === null) {
+              // Nothing to read yet: the duel's creation block is ahead of the head.
+              if (pollingRef.current && pollingAttemptsRef.current < 10) {
+                pollingTimerRef.current = setTimeout(poll, 4_000);
+              } else {
+                endRound();
+              }
+              return;
+            }
+
             outcomes = await fetchContractEventsChunks(
               client,
               {
@@ -289,10 +320,17 @@ export function useDuelResultVerification(
             );
           } catch {
             if (!pollingRef.current) return;
-            pollingTimerRef.current = setTimeout(poll, 4_000);
+            // An RPC read failed (head number, scan window or chunks) — keep
+            // trying; the cap funnels through endRound.
+            if (pollingAttemptsRef.current < 10) {
+              pollingTimerRef.current = setTimeout(poll, 4_000);
+            } else endRound();
             return;
           }
 
+          // L1: the terminal guard applies to this path too — a watch event that
+          // landed mid-poll must not be downgraded by the stale chunk's decode.
+          if (terminalRef.current) return;
           if (!pollingRef.current) return;
 
           for (const log of outcomes) {
@@ -300,6 +338,9 @@ export function useDuelResultVerification(
 
             if (outcome) {
               pollingRef.current = false;
+              // Mark terminal BEFORE setState, symmetric with the watch path —
+              // the absorbing-state contract holds on both paths.
+              terminalRef.current = true;
 
               if (outcome.state === 'mismatch') {
                 setState({
@@ -321,7 +362,7 @@ export function useDuelResultVerification(
           if (pollingRef.current && pollingAttemptsRef.current < 10) {
             pollingTimerRef.current = setTimeout(poll, 4_000);
           } else {
-            pollingRef.current = false;
+            endRound();
           }
         })();
       };
@@ -340,29 +381,6 @@ export function useDuelResultVerification(
       }
     };
   }, [duelId, state, wsWinner]);
-
-  // ── grv-06: mismatch alert (once per session per duelId) ─────────────────
-  useEffect(() => {
-    if (state.kind !== 'mismatch' || !duelId) return;
-
-    const key = `mismatch-alerted:${duelId}`;
-    if (sessionStorage.getItem(key)) return; // already fired this session
-
-    sessionStorage.setItem(key, 'true');
-
-    const winner = state.kind === 'mismatch' ? state.verifiedResult.winner : undefined;
-
-    // Privacy: analytics is a third-party processor and a wallet address is
-    // personal data, so this event carries only the duel id. The two addresses
-    // used to be sent here; they add nothing the event does not already say, and
-    // the identities belong in our own logs, not in a third party's.
-    trackEvent('duel_mismatch', { duelId: duelId.toString() });
-
-    notify('Resultado no coincide', {
-      description: `El resultado en la blockchain (ganador: ${winner?.slice(0, 10)}…) no coincide con la predicción del servidor. Se muestra el resultado confirmado en la blockchain.`,
-      type: 'error',
-    });
-  }, [state, duelId]);
 
   // ── grv-03: sessionStorage persistence ──────────────────────────────────
   // The persistence concern lives in its own module; see its header for the

@@ -47,12 +47,12 @@ export class WsServer {
       perMessageDeflate: false, // CRIME attack prevention
       maxBufferedChunks: 1024, // DoS defense: limit fragmented chunks before assembly
       maxFragments: 256, // DoS defense: limit fragments per message
+      maxPendingAutoPongs: 10, // ws 8.23.0 hardening: cap auto-pongs so a ping flood cannot exhaust memory
     };
-    // @types/ws doesn't expose maxBufferedChunks/maxFragments — targeted cast preserves partial checking
+    // @types/ws doesn't declare maxPendingAutoPongs — targeted cast preserves partial checking
     this.wss = new WebSocketServer(
       wssOptions as ConstructorParameters<typeof WebSocketServer>[0] & {
-        maxBufferedChunks?: number;
-        maxFragments?: number;
+        maxPendingAutoPongs?: number;
       },
     );
 

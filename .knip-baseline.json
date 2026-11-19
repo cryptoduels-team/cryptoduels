@@ -38,7 +38,6 @@
     "types|apps/web/src/shared/lib/query-options.ts|StaleDomain",
     "types|apps/web/src/wallet/hooks/useDepositFlow.ts|DepositEvent",
     "types|apps/web/src/wallet/hooks/useDepositFlow.ts|DepositFlowState",
-    "types|apps/worker/src/Notifications/outbox.ts|OutboxEntry",
     "types|apps/worker/src/duels/creator-test-helpers.ts|MockNonceQueue",
     "types|apps/worker/src/duels/duel-operator.ts|AnnounceFallbackResult",
     "types|apps/worker/src/duels/duel-operator.ts|EmergencyCancelResult",

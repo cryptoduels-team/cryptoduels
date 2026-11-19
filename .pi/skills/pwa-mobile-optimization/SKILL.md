@@ -35,6 +35,8 @@ metadata:
 
 # PWA & Mobile Optimization — CryptoDuels
 
+> **Director decision 2026-11-19: CryptoDuels es una WEB APP, no una PWA instalable** (sin install prompt). Los icons del manifest NO son un gap deliberadamente: installability (manifest icons) queda diferida indefinidamente. El service worker se queda solo para offline fallback. Los runs de verify no deben flaggear icons ausentes como gap.
+
 > Material de referencia extraído por presupuesto de lectura (5,000 tokens), carga solo lo que necesites:
 > - `references/manifest-setup.md` — `app/manifest.ts` completo, PWA metadata, Manifest Hints (carga al configurar el manifest)
 > - `references/configurator-mode.md` — comandos, `serwist.config.js`, scripts y tipos de configurator mode (carga al migrar el SW)

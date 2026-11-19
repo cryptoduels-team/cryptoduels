@@ -50,8 +50,8 @@ rules:
   - id: design-taste-frontend/no-h-screen
     type: anti-pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts,css}"
-    expect: "h-screen"
-    description: h-screen must not be used; min-h-[100dvh] is required for iOS viewport stability
+    expect: "(?<!min-)h-screen"
+    description: h-screen must not be used; min-h-[100dvh] is required for iOS viewport stability (min-h-screen and min-h-[...] are the compliant forms, excluded via lookbehind)
     severity: error
 
   - id: design-taste-frontend/no-inter-font

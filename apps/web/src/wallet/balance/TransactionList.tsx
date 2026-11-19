@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
-import { flexRender, stockFeatures, useTable } from '@tanstack/react-table';
+import { coreRowModelsFeature, flexRender, stockFeatures, useTable } from '@tanstack/react-table';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
@@ -13,6 +13,14 @@ import type { Transaction } from '@/wallet/data/transaction-types';
 // Subtle fade applied only to opacity — no transform, no bounce. Data tables
 // are information-dense UI; use the enter token (180 ms ease-out).
 const FADE = { duration: motionDurationS.enter, ease: motionEase.out } as const;
+
+// Same feature composition as shared/ui/DataTable (DATASET_FEATURES):
+// stockFeatures + coreRowModelsFeature, so getRowModel() carries its explicit
+// capability instead of relying on the implicit coreFeatures fallback.
+export const transactionListFeatures = {
+  ...stockFeatures,
+  ...coreRowModelsFeature,
+} as typeof stockFeatures;
 
 interface TransactionListProps {
   /**
@@ -38,7 +46,7 @@ function EmptyState() {
 
 export function TransactionList({ chainId, transactions, className }: TransactionListProps) {
   const table = useTable<typeof stockFeatures, Transaction>({
-    features: stockFeatures,
+    features: transactionListFeatures,
     data: transactions,
     columns: transactionColumns,
   });

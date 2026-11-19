@@ -109,14 +109,17 @@ export class SiweVerifier {
       const fields = parseSiweMessage(messageStr);
 
       // Required-fields gate: only treat this as a parsed SIWE message — and
-      // only consume the nonce — once every EIP-4361 required field is present.
-      // `new SiweMessage()` enforced this implicitly by throwing; we make it
-      // explicit. See file header for the DoS rationale.
+      // only consume the nonce — once every EIP-4361 required field is present
+      // AND conformant. `new SiweMessage()` enforced this implicitly by
+      // throwing; we make it explicit. See file header for the DoS rationale.
+      // `version === '1'` (not just presence): EIP-4361 fixes version 1, so a
+      // message claiming another version is non-conformant → malformed → the
+      // nonce is NOT burned.
       const wellFormed =
         !!fields.address &&
         !!fields.domain &&
         !!fields.uri &&
-        !!fields.version &&
+        fields.version === '1' &&
         // Stryker disable next-line ConditionalExpression: equivalent — dropping this guard makes safeCompare throw on the absent nonce; the outer catch yields the identical observable (nonce unconsumed, uniform failure)
         fields.nonce !== undefined &&
         fields.chainId !== undefined &&

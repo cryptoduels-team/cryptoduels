@@ -251,6 +251,22 @@ describe('SiweVerifier', () => {
     expect(nonceManager.consume).not.toHaveBeenCalled();
   });
 
+  it('fails and does NOT consume nonce when version is not "1" (EIP-4361 requires version 1)', async () => {
+    // A `version` field with a different value ('2') is non-conformant EIP-4361:
+    // rejected like a malformed message — the nonce is NOT burned (DoS pin,
+    // same rationale as the missing-field gate).
+    mockParseSiweMessage.mockReturnValueOnce(wellFormedFields({ version: '2' }));
+
+    const cfg = createMockConfig();
+    verifier = new SiweVerifier(nonceManager, cfg);
+
+    const result = await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+    expect(result).toEqual({ success: false });
+    expect(nonceManager.consume).not.toHaveBeenCalled();
+    expect(mockVerifySiweMessage).not.toHaveBeenCalled();
+  });
+
   // ── 10. Uniform failure shape ─────────────────────────────────
 
   it('returns identical failure shape for all error types (no info leak)', async () => {

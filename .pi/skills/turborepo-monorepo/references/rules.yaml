@@ -103,11 +103,11 @@ rules:
     severity: error
 
   - id: turborepo-monorepo/anti-env-in-cache
-    type: anti-pattern
+    type: note
     target: "turbo.json"
     expect: "OPERATOR_PRIVATE_KEY"
-    description: "NEVER put secrets like OPERATOR_PRIVATE_KEY in globalEnv or inputs in turbo.json"
-    severity: error
+    description: "NEVER put secrets like OPERATOR_PRIVATE_KEY in globalEnv or in a task's env/inputs (they feed the cache key). passThroughEnv/globalPassThroughEnv are safe — they never enter the cache key. 2026-11-19 verify: el grep línea a línea marcó 6 matches, TODOS en arrays passThroughEnv → falso positivo estructural; un regex line-oriented no puede distinguir en qué array JSON vive un item. Verificado de forma estructural (parse JSON): 0 ocurrencias en globalEnv/env/inputs. La verificación mecánica requiere un checker estructural (parser JSON + validación de secciones) — follow-up fuera de este run; no re-marcar matches de passThroughEnv como VIOLATION"
+    severity: info
 
   - id: turborepo-monorepo/railway-iac-dockerfile
     type: config

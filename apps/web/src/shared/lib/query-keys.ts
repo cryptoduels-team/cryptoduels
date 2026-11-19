@@ -24,4 +24,8 @@ export const queryKeys = {
     feeTiers: () => ['config', 'feeTiers'] as const,
     supportedGames: () => ['config', 'supportedGames'] as const,
   },
+
+  chain: {
+    safeBlock: (chainId: number) => ['blockNumber', 'safe', chainId] as const,
+  },
 } as const;

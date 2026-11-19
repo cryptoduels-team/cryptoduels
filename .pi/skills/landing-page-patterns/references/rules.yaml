@@ -127,8 +127,8 @@ rules:
     severity: warn
 
   - id: landing-page-patterns/gsap-not-framer-marketing
-    type: config
-    target: "apps/web/src/landing/**/*.{tsx,ts}"
+    type: anti-pattern
+    target: "apps/web/src/landing/{HeroReveal,ScrollReveal,StatsCounter,StatsSection,LandingSmoothProvider}.tsx|apps/web/src/landing/gsap-config.ts"
     expect: "motion/react"
-    description: "Framer Motion must NOT be used in marketing pages — GSAP ScrollTrigger only"
+    description: "GSAP for scrolltelling (ScrollTrigger, parallax, pinned sections): motion/react must NOT appear in the landing's scroll components. UI components in the landing (feeds, lists, nav — e.g. LiveActivityFeed.tsx) DO use motion/react per AGENTS.md + MOTION.md §6 (2026-11-19: la regla anterior cubría todo el árbol de landing y marcaba LiveActivityFeed.tsx como falso positivo)"
     severity: error
