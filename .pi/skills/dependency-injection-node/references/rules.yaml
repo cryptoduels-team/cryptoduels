@@ -65,7 +65,7 @@ rules:
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
     expect: "Container"
-    description: MUST NOT use a DI container (Inversify, tsyringe) when under ~15 services — manual wiring is simpler and type-safe. Affects bootstrap.ts (composition root, ~399 lines) and index.ts (22 lines).
+    description: MUST NOT use a DI container (Inversify, tsyringe) when under ~15 services — manual wiring is simpler and type-safe. Affects bootstrap.ts (composition root, 400 lines = techo de GGA) and index.ts (30 lines).
     severity: warn
 
   - id: dependency-injection-node/no-service-locator
@@ -74,3 +74,35 @@ rules:
     expect: "Container\\.get\\("
     description: Domain code MUST NOT use service locator pattern (Container.get(...)) — hidden dependencies, untestable in isolation
     severity: error
+
+  # ── Versiones (refresh 2026-11-17) ─────────────────────────────────
+  # Deltas verificados en https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md
+  # y https://github.com/websockets/ws/releases/tag/8.23.0
+
+  - id: dependency-injection-node/effect-pin
+    type: version
+    target: "apps/worker/package.json"
+    expect: "effect@>=4.1.2"
+    description: "effect pinned at 4.1.2 in the worker; latest stable is 4.1.4 (2026-11-11) with no breaking changes in the injected API surface (CircuitBreaker, Schedule, timeout, Fiber, Layer, Ref). Effect is NOT the DI mechanism (ADR 0009) — only the RPC resilience layer. https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md"
+    severity: warn
+
+  - id: dependency-injection-node/ws-min-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ws@>=8.23.0"
+    description: "ws >= 8.23.0 required. ws is an injected dependency of WsServer (options built in ws/server.ts). >=8.0.0 <8.23.0 is vulnerable to memory-exhaustion DoS via Ping flood; 8.23.0 adds maxPendingAutoPongs. Fix: bump the pin + set maxPendingAutoPongs; interim workaround autoPong:false + the 30s heartbeat in ws/heartbeat.ts. https://github.com/websockets/ws/releases/tag/8.23.0"
+    severity: error
+
+  - id: dependency-injection-node/xstate-pin
+    type: version
+    target: "apps/worker/package.json"
+    expect: "xstate@>=5.33.4 <6.0.0"
+    description: "xstate must stay on 5.33.x (pin ^5.33.4 == latest stable 5.33.4). 6.0.0-beta.3 exists with breaking changes (serialization $ -> @, xstate/fsm targets require objects, mandatory codemod) — beta, do not adopt. https://github.com/statelyai/xstate/releases"
+    severity: warn
+
+  - id: dependency-injection-node/pino-pin
+    type: version
+    target: "apps/worker/package.json"
+    expect: "pino@>=10.4.0"
+    description: "pino 10.4.0 is latest stable and the worker pin. The logger stays an ambient singleton (§11) — never injected. https://github.com/pinojs/pino/releases"
+    severity: warn

@@ -1,567 +1,149 @@
 # Operator Wallet — Code Examples
 
+Honest note (2026-11-17): the four implementations that used to live here duplicated `apps/worker/src/operator/` with invented APIs (`reserveNonce`, a `watchBlocks` balance monitor, `setOperator()`). They are replaced by the real shapes; the full implementations are in the repo and are summarized in `SKILL.md` § 2.5.
+
 ---
 
-## operator-setup.ts
-
-Full viem setup with nonceManager, Ronin chain (mainnet + Saigon), gas floor.
+## operator-setup — `apps/worker/src/operator/clients.ts`
 
 ```typescript
-// apps/worker/src/operator/operator-setup.ts
-import {
-  createWalletClient,
-  createPublicClient,
-  http,
-  defineChain,
-  parseGwei,
-  type Address,
-} from 'viem';
-import { privateKeyToAccount, nonceManager } from 'viem/accounts';
+import { createPublicClient, createWalletClient, fallback, http, parseGwei } from 'viem';
+import { nonceManager, privateKeyToAccount } from 'viem/accounts';
 
-// ── Chain definitions ──────────────────────────────────────────────────────
-
-export const roninMainnet = defineChain({
+const ronin = {
   id: 2020,
   name: 'Ronin',
   nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: [process.env.RONIN_RPC_URL!] } },
-  blockExplorers: {
-    default: { name: 'Ronin Explorer', url: 'https://app.roninchain.com' },
-  },
-  fees: {
-    defaultPriorityFee: parseGwei('20'), // HARD floor — Ronin mempool drops below this
-  },
-});
+  rpcUrls: { default: { http: ['https://api.roninchain.com/rpc'] } },
+  fees: { defaultPriorityFee: parseGwei('20') }, // HARD floor — below = dropped
+  blockExplorers: { default: { name: 'Ronin Explorer', url: 'https://app.roninchain.com' } },
+} as const;
 
-export const saigonTestnet = defineChain({
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: [process.env.SAIGON_RPC_URL!] } },
-  testnet: true,
-  fees: {
-    defaultPriorityFee: parseGwei('20'),
-  },
-});
+export function createClients(cfg: Config) {
+  const chain = selectChain(cfg.chainId);            // throws on unknown chainId
+  const operatorAccount = privateKeyToAccount(cfg.operatorPrivateKey, { nonceManager });
 
-// ── Account ────────────────────────────────────────────────────────────────
+  const urls = buildRpcUrls(cfg.roninRpcUrl, cfg.roninRpcFallbackUrls ?? '');
 
-function buildAccount() {
-  const raw = process.env.OPERATOR_PRIVATE_KEY;
-  if (!raw) throw new Error('OPERATOR_PRIVATE_KEY not set');
-  const key = raw.startsWith('0x') ? raw : `0x${raw}`;
-  // nonceManager enables safe concurrent sendTransaction calls
-  return privateKeyToAccount(key as `0x${string}`, { nonceManager });
+  const publicClient = createPublicClient({
+    chain,
+    transport: urls.length > 1
+      ? fallback(urls.map((u) => http(u, { timeout: 10_000 })))
+      : http(cfg.roninRpcUrl, { timeout: 10_000 }),
+    pollingInterval: resolvePollingIntervalMs(cfg), // RONIN_POLLING_INTERVAL_MS, default 250, min 50
+  });
+
+  const walletClient = createWalletClient({
+    chain,
+    account: operatorAccount,
+    transport: urls.length > 1
+      ? fallback(urls.map((u) => http(u, { timeout: 15_000 })))
+      : http(cfg.roninRpcUrl, { timeout: 15_000 }),
+  });
+
+  return { publicClient: wrapWithResilience(publicClient), walletClient, operatorAccount, chain };
 }
-
-export const account = buildAccount();
-
-// ── Clients ────────────────────────────────────────────────────────────────
-
-const chain = process.env.NEXT_PUBLIC_CHAIN_ID === '2020' ? roninMainnet : saigonTestnet;
-
-export const walletClient = createWalletClient({
-  account,
-  chain,
-  transport: http(undefined, { timeout: 30_000 }),
-});
-
-export const publicClient = createPublicClient({
-  chain,
-  transport: http(undefined, { timeout: 30_000 }),
-});
-
-export const OPERATOR_ADDRESS: Address = account.address;
-export const VAULT_ADDRESS: Address = process.env.VAULT_ADDRESS as Address;
-export const VRF_ADDRESS: Address = process.env.VRF_ADDRESS as Address;
 ```
+
+Boot guard (`verifyChainId`) refuses to start when `CHAIN_ID` and the RPC disagree — a wrong-network operator signs EIP-155 failures instead of duels.
+
+**Never log the URL**: `redactRpcUrl()` strips the API key from provider URLs.
 
 ---
 
-## nonce-queue.ts
-
-Redis-backed nonce queue with atomic INCR, gap recovery, and startup sync.
+## tx-sender — the send shape the queue uses
 
 ```typescript
-// apps/worker/src/operator/nonce-queue.ts
-import Redis from 'ioredis';
-import { publicClient, OPERATOR_ADDRESS } from './operator-setup';
-
-const redis = new Redis(process.env.REDIS_URL!);
-const NONCE_KEY = 'operator:nonce';
-
-/**
- * Sync local counter to chain state. Call on worker startup and after any
- * detected gap. Uses "pending" tag to include mempool transactions.
- */
-export async function syncNonce(): Promise<number> {
-  const chainNonce = await publicClient.getTransactionCount({
-    address: OPERATOR_ADDRESS,
-    blockTag: 'pending',
-  });
-  await redis.set(NONCE_KEY, chainNonce);
-  return chainNonce;
-}
-
-/**
- * Atomically reserve the next nonce. Returns the nonce to use for the
- * current transaction. Increments BEFORE the send attempt.
- *
- * If sendTransaction fails (not a nonce error), caller must call resetNonce()
- * to re-sync. A missed reset causes a nonce gap.
- */
-export async function reserveNonce(): Promise<number> {
-  // INCR returns new value; nonce to use is new value - 1
-  const next = await redis.incr(NONCE_KEY);
-  return next - 1;
-}
-
-/**
- * Reset nonce counter from chain. Call when:
- * - estimateGas throws before reserveNonce
- * - "nonce too low" error received
- * - startup / crash recovery
- */
-export async function resetNonce(): Promise<number> {
-  return syncNonce();
-}
-
-/**
- * Get current counter without incrementing. Useful for gap detection.
- */
-export async function peekNonce(): Promise<number> {
-  const val = await redis.get(NONCE_KEY);
-  return val ? parseInt(val, 10) : await syncNonce();
-}
-
-/**
- * Detect nonce gaps: compare local counter to chain pending count.
- * Returns list of nonces that are missing from the mempool.
- */
-export async function detectGaps(): Promise<number[]> {
-  const chainNonce = await publicClient.getTransactionCount({
-    address: OPERATOR_ADDRESS,
-    blockTag: 'pending',
-  });
-  const localNonce = await peekNonce();
-  const gaps: number[] = [];
-  for (let n = chainNonce; n < localNonce; n++) {
-    gaps.push(n);
-  }
-  return gaps;
-}
+// effect-operator-resilience.ts — no timeout of its own; the caller decides
+sendOperatorTransaction(
+  Effect.tryPromise({ try: () => walletClient.sendTransaction(args), catch: (e) => e }),
+  'createDuel',
+).pipe(Effect.timeout(Duration.millis(15_000)));   // only from effect >= 4.1.3 (see SKILL.md § 6.6)
 ```
 
----
-
-## tx-sender.ts
-
-Send `createDuel` with VRF fee, receipt polling, and replacement detection.
+Gas for a send:
 
 ```typescript
-// apps/worker/src/operator/tx-sender.ts
-import { parseEther, encodeFunctionData, type Hash } from 'viem';
-import { walletClient, publicClient, VAULT_ADDRESS } from './operator-setup';
-import { reserveNonce, resetNonce } from './nonce-queue';
-import { getGasParams } from './gas-estimator';
-import { VAULT_ABI } from '@cryptoduels/shared/abi';
-
-export interface CreateDuelParams {
-  player1: `0x${string}`;
-  player2: `0x${string}`;
-  entryAmount: bigint;    // in USDC (6 decimals)
-  gameId: number;
-  vrfFee: bigint;         // in RON (18 decimals), paid as msg.value
-}
-
-export interface SendResult {
-  hash: Hash;
-  nonce: number;
-  duelId: bigint;
-}
-
-export async function sendCreateDuel(params: CreateDuelParams): Promise<SendResult> {
-  const { player1, player2, entryAmount, gameId, vrfFee } = params;
-
-  // 1. Estimate gas BEFORE reserving nonce — failed estimate must not increment counter
-  const gasParams = await getGasParams();
-  const gasEstimate = await publicClient.estimateGas({
-    account: walletClient.account,
-    to: VAULT_ADDRESS,
-    value: vrfFee,
-    data: encodeFunctionData({
-      abi: VAULT_ABI,
-      functionName: 'createDuel',
-      args: [player1, player2, entryAmount, gameId],
-    }),
-  });
-
-  // 2. Reserve nonce atomically
-  const nonce = await reserveNonce();
-
-  // 3. Send
-  let hash: Hash;
-  try {
-    hash = await walletClient.sendTransaction({
-      to: VAULT_ADDRESS,
-      value: vrfFee,
-      data: encodeFunctionData({
-        abi: VAULT_ABI,
-        functionName: 'createDuel',
-        args: [player1, player2, entryAmount, gameId],
-      }),
-      nonce,
-      gas: (gasEstimate * 12n) / 10n, // +20% buffer
-      ...gasParams,
-    });
-  } catch (err) {
-    // If send failed, local counter is ahead of chain — re-sync
-    await resetNonce();
-    throw err;
-  }
-
-  // 4. Poll for receipt (post-L2: blocks 100-200ms)
-  const receipt = await publicClient.waitForTransactionReceipt({
-    hash,
-    timeout: 60_000,
-    pollingInterval: 250,
-    onReplaced: (replacement) => {
-      // Update in-flight tx tracker — do not throw
-      console.warn({ original: hash, replacement: replacement.transaction.hash }, 'tx replaced');
-    },
-  });
-
-  if (receipt.status === 'reverted') {
-    throw new Error(`createDuel reverted — txHash: ${hash}`);
-  }
-
-  // 5. Parse DuelCreated event to get duelId
-  const duelCreatedLog = receipt.logs.find(/* match event topic */);
-  const duelId = duelCreatedLog ? BigInt(duelCreatedLog.topics[1]!) : 0n;
-
-  return { hash, nonce, duelId };
-}
-
-// ── Gas estimator (inline helper) ─────────────────────────────────────────
-
-export async function getGasParams() {
-  const [block, suggestion] = await Promise.all([
-    publicClient.getBlock(),
-    fetch('https://api.roninchain.com/gas/suggestion')
-      .then((r) => r.json())
-      .catch(() => null),
-  ]);
-
-  const baseFee = block.baseFeePerGas ?? parseGwei('1');
-  const FLOOR = parseGwei('20');
-  const suggested = suggestion?.medium?.maxPriorityFeePerGas
-    ? BigInt(suggestion.medium.maxPriorityFeePerGas)
-    : FLOOR;
-
-  const maxPriorityFeePerGas = suggested > FLOOR ? suggested : FLOOR;
-  const maxFeePerGas = baseFee * 2n + maxPriorityFeePerGas;
-
-  return { maxPriorityFeePerGas, maxFeePerGas };
-}
-```
-
----
-
-## retry-manager.ts
-
-Exponential backoff, error classification, speed-up, and cancel.
-
-```typescript
-// apps/worker/src/operator/retry-manager.ts
-import { parseGwei, type Hash } from 'viem';
-import { walletClient, publicClient, OPERATOR_ADDRESS } from './operator-setup';
-import { resetNonce } from './nonce-queue';
-import { getGasParams } from './tx-sender';
-
-const MAX_ATTEMPTS = 4;
-const BASE_DELAY_MS = 1_000;
-const MAX_DELAY_MS = 30_000;
-const MIN_BUMP_FACTOR = 1.1; // 10% min increase for replacements
-
-export type TxError =
-  | 'nonce_too_low'
-  | 'replacement_underpriced'
-  | 'reverted'
-  | 'insufficient_funds'
-  | 'gas_too_low'
-  | 'timeout'
-  | 'rpc_rate_limit'
-  | 'unknown';
-
-export function classifyError(err: unknown): TxError {
-  const msg = String(err).toLowerCase();
-  if (msg.includes('nonce too low')) return 'nonce_too_low';
-  if (msg.includes('replacement transaction underpriced')) return 'replacement_underpriced';
-  if (msg.includes('revert')) return 'reverted';
-  if (msg.includes('insufficient funds')) return 'insufficient_funds';
-  if (msg.includes('gas too low') || msg.includes('intrinsic gas')) return 'gas_too_low';
-  if (msg.includes('timeout') || msg.includes('timed out')) return 'timeout';
-  if (msg.includes('429') || msg.includes('rate limit')) return 'rpc_rate_limit';
-  return 'unknown';
-}
-
-function backoffDelay(attempt: number): number {
-  const delay = BASE_DELAY_MS * Math.pow(2, attempt) + Math.random() * 500;
-  return Math.min(delay, MAX_DELAY_MS);
-}
-
-export async function withRetry<T>(
-  fn: () => Promise<T>,
-  label: string,
-): Promise<T> {
-  let lastErr: unknown;
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastErr = err;
-      const type = classifyError(err);
-
-      if (type === 'reverted') {
-        console.error({ label, attempt, type }, 'tx reverted — no retry');
-        throw err; // Never retry reverts
-      }
-
-      if (type === 'insufficient_funds') {
-        console.error({ label }, 'CRITICAL: insufficient RON — pausing queue');
-        // Signal queue pause via shared state / event emitter
-        throw err;
-      }
-
-      if (type === 'nonce_too_low') {
-        await resetNonce();
-      }
-
-      console.warn({ label, attempt, type }, `retry in ${backoffDelay(attempt)}ms`);
-      await new Promise((r) => setTimeout(r, backoffDelay(attempt)));
-    }
-  }
-  throw lastErr;
-}
-
-/**
- * Speed-up: replace stuck tx with same data, bumped fees (same nonce).
- */
-export async function speedUp(
-  stuckNonce: number,
-  originalData: `0x${string}`,
-  originalTo: `0x${string}`,
-  originalValue: bigint,
-): Promise<Hash> {
-  const gasParams = await getGasParams();
-  const bumpedPriority =
-    (gasParams.maxPriorityFeePerGas * BigInt(Math.ceil(MIN_BUMP_FACTOR * 100))) / 100n;
-  const floor = parseGwei('20');
-
-  return walletClient.sendTransaction({
-    to: originalTo,
-    data: originalData,
-    value: originalValue,
-    nonce: stuckNonce,
-    maxPriorityFeePerGas: bumpedPriority > floor ? bumpedPriority : floor,
-    maxFeePerGas: gasParams.maxFeePerGas + bumpedPriority,
-  });
-}
-
-/**
- * Cancel: 0-value self-send with same nonce, high gas to replace stuck tx.
- */
-export async function cancelTx(stuckNonce: number): Promise<Hash> {
-  const gasParams = await getGasParams();
-  const bumpedPriority =
-    (gasParams.maxPriorityFeePerGas * BigInt(Math.ceil(MIN_BUMP_FACTOR * 100))) / 100n;
-
-  return walletClient.sendTransaction({
-    to: OPERATOR_ADDRESS,
-    value: 0n,
-    nonce: stuckNonce,
-    maxPriorityFeePerGas: bumpedPriority,
-    maxFeePerGas: gasParams.maxFeePerGas + bumpedPriority,
-  });
-}
-```
-
----
-
-## balance-monitor.ts
-
-`watchBlocks`, threshold alerts, and queue pause on low RON balance.
-
-```typescript
-// apps/worker/src/operator/balance-monitor.ts
-import { formatEther } from 'viem';
-import { publicClient, OPERATOR_ADDRESS, VAULT_ADDRESS } from './operator-setup';
-
-const WARN_RON = 0.1;
-const CRITICAL_RON = 0.05;
-const VAULT_WARN_RON = 0.5;
-const VAULT_CRITICAL_RON = 0.2;
-
-export type AlertLevel = 'warn' | 'critical';
-
-async function sendAlert(level: AlertLevel, message: string): Promise<void> {
-  const webhookUrl = process.env.ALERT_WEBHOOK_URL;
-  if (!webhookUrl) return;
-  await fetch(webhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: `[${level.toUpperCase()}] CryptoDuels: ${message}` }),
-  }).catch((e) => console.error('alert webhook failed', e));
-}
-
-let queuePaused = false;
-export function isQueuePaused() { return queuePaused; }
-
-export function startBalanceMonitor(pauseQueue: () => void, resumeQueue: () => void): () => void {
-  const unwatch = publicClient.watchBlocks({
-    onBlock: async (block) => {
-      const [operatorBalance, vaultBalance] = await Promise.all([
-        publicClient.getBalance({ address: OPERATOR_ADDRESS }),
-        publicClient.getBalance({ address: VAULT_ADDRESS }),
-      ]);
-
-      const opRon = parseFloat(formatEther(operatorBalance));
-      const vaultRon = parseFloat(formatEther(vaultBalance));
-
-      // Operator balance
-      if (opRon < CRITICAL_RON) {
-        if (!queuePaused) {
-          queuePaused = true;
-          pauseQueue();
-          await sendAlert('critical', `Operator RON critically low: ${opRon.toFixed(4)} RON. Queue paused.`);
-        }
-      } else if (opRon < WARN_RON) {
-        await sendAlert('warn', `Operator RON low: ${opRon.toFixed(4)} RON. Top up soon.`);
-        if (queuePaused) {
-          queuePaused = false;
-          resumeQueue();
-        }
-      } else if (queuePaused) {
-        queuePaused = false;
-        resumeQueue();
-      }
-
-      // Vault VRF reserve
-      if (vaultRon < VAULT_CRITICAL_RON) {
-        await sendAlert('critical', `Vault VRF reserve critically low: ${vaultRon.toFixed(4)} RON.`);
-      } else if (vaultRon < VAULT_WARN_RON) {
-        await sendAlert('warn', `Vault VRF reserve low: ${vaultRon.toFixed(4)} RON.`);
-      }
-    },
-    onError: (error) => {
-      console.error({ error }, 'balance monitor watchBlocks error');
-    },
-  });
-
-  return unwatch; // Call to stop monitoring
-}
-```
-
----
-
-## key-rotation.ts
-
-`setOperator()` flow with zero-downtime procedure.
-
-```typescript
-// scripts/key-rotation.ts
-// Run with: npx tsx scripts/key-rotation.ts
-import {
-  createWalletClient,
-  createPublicClient,
-  http,
-  parseEther,
-  type Address,
-} from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
-import { roninMainnet } from '../apps/worker/src/operator/operator-setup';
-import { VAULT_ABI } from '@cryptoduels/shared/abi';
-
-const VAULT_ADDRESS = process.env.VAULT_ADDRESS as Address;
-
-/**
- * Zero-downtime key rotation procedure.
- *
- * Prerequisites:
- *   - OWNER_PRIVATE_KEY: vault contract owner (for setOperator call)
- *   - OLD_OPERATOR_KEY: current operator key (to drain RON)
- *   - NEW_OPERATOR_ADDRESS: new operator address (pre-funded externally)
- *
- * Steps:
- *   1. Verify new operator is funded (≥ 0.5 RON recommended)
- *   2. Call vault.setOperator(newOperator) as owner
- *   3. Wait 2 block confirmations
- *   4. Verify new operator is set on-chain
- *   5. (Manual) Update Railway/KMS secret and redeploy worker
- *   6. (Manual after worker restart) Drain old operator RON to treasury
- */
-async function rotateOperator() {
-  const ownerKey = process.env.OWNER_PRIVATE_KEY!;
-  const newOperator = process.env.NEW_OPERATOR_ADDRESS as Address;
-  const treasury = process.env.TREASURY_ADDRESS as Address;
-
-  const ownerAccount = privateKeyToAccount(`0x${ownerKey}` as `0x${string}`);
-  const ownerWallet = createWalletClient({
-    account: ownerAccount,
-    chain: roninMainnet,
-    transport: http(),
-  });
-  const publicClient = createPublicClient({ chain: roninMainnet, transport: http() });
-
-  // Step 1: Verify new operator balance
-  const newOpBalance = await publicClient.getBalance({ address: newOperator });
-  if (newOpBalance < parseEther('0.2')) {
-    throw new Error(`New operator balance too low: ${newOpBalance}. Fund with ≥ 0.2 RON first.`);
-  }
-  console.log(`New operator balance OK: ${newOpBalance} wei`);
-
-  // Step 2: Set new operator on-chain
-  console.log(`Setting new operator: ${newOperator}`);
-  const setHash = await ownerWallet.writeContract({
-    address: VAULT_ADDRESS,
-    abi: VAULT_ABI,
-    functionName: 'setOperator',
-    args: [newOperator],
-  });
-
-  // Step 3: Wait for 2 confirmations
-  const receipt = await publicClient.waitForTransactionReceipt({
-    hash: setHash,
-    confirmations: 2,
-    pollingInterval: 3_000,
-  });
-
-  if (receipt.status === 'reverted') {
-    throw new Error('setOperator reverted');
-  }
-
-  // Step 4: Verify on-chain
-  const activeOperator = await publicClient.readContract({
-    address: VAULT_ADDRESS,
-    abi: VAULT_ABI,
-    functionName: 'operator',
-  });
-
-  if ((activeOperator as string).toLowerCase() !== newOperator.toLowerCase()) {
-    throw new Error(`On-chain operator mismatch: got ${activeOperator}, expected ${newOperator}`);
-  }
-
-  console.log('✓ Operator updated on-chain');
-  console.log('Next steps (manual):');
-  console.log('  1. Update OPERATOR_PRIVATE_KEY in Railway / KMS');
-  console.log('  2. Redeploy worker service');
-  console.log('  3. Verify worker is processing transactions with new key');
-  console.log('  4. Drain old operator RON: send to treasury', treasury);
-  console.log('  5. Revoke old key from secrets store');
-}
-
-rotateOperator().catch((err) => {
-  console.error(err);
-  process.exit(1);
+const fees = await publicClient.estimateFeesPerGas();     // per-block EIP-1559
+const gasParams = enforceOperatorGasCaps({                 // 20 gwei floor, 200 gwei cap,
+  maxPriorityFeePerGas: fees.maxPriorityFeePerGas,         // and maxFee >= priority
+  maxFeePerGas: fees.maxFeePerGas,
 });
 ```
+
+`GET https://api.roninchain.com/gas/suggestion` is dead (404, probed 2026-11-17). Do not call it.
+
+Receipt (block time ~2 s, [docs](https://docs.roninchain.com/developers/network/)):
+
+```typescript
+const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 30_000 });
+if (receipt.status !== 'success') {
+  logger.error('duel:create_reverted', { action: 'createDuel', txHash: hash, block: receipt.blockNumber });
+  return false;                       // never retry a reverted tx
+}
+await nonceQueue.confirm(nonce);      // clears operator:inflight:{nonce}
+```
+
+A 1-confirmation receipt is inclusion, not L1 finality (~12 min). Treat it as final for in-memory state and UI; do not treat it as settlement for accounting decisions.
+
+---
+
+## retry-manager
+
+No standalone retry manager exists. What exists:
+
+- `buildOperatorRetrySchedule(maxRetries, baseMs, maxMs)` → `min(base * 2^attempt, max) * (0.5 + random * 0.5)`.
+- `isDeterministicRevert()` / `isTransientOperatorError()` → the classifier `sendOperatorTransaction` retries on.
+- `NonceQueue`'s own `nonce too low` path (re-sync + re-queue, `MAX_NONCE_RETRIES = 3`).
+
+`replacement transaction underpriced` is classified **transient**, so it is retried with the same params three times — which cannot satisfy the node. Bump (§ 6 of SKILL.md) or cancel.
+
+---
+
+## balance-monitor — `OperatorBalanceMonitor`
+
+Poll, never `watchBlocks`: 60 s `setInterval` on `getBalance`, `.unref()`'d, immediate first check, 2-consecutive-check debounce.
+
+```typescript
+static evaluateTier(balanceWei: bigint): BalanceTier {
+  if (balanceWei >= parseEther('5'))   return 'HEALTHY';
+  if (balanceWei >= parseEther('1'))   return 'WARNING';
+  if (balanceWei >= parseEther('0.1')) return 'CRITICAL';
+  return 'EMERGENCY';                  // callback → caller pauses matchmaking
+}
+```
+
+Runway is measured, not guessed: `servableDuels(wei)` divides by `MEASURED_FULFILMENT_COST_WEI = parseEther('0.002226')` (median of four Saigon fulfilments, 2026-11-16, `docs/runbooks/vrf-fee-calibration.md`). On RPC failure the monitor returns the last committed tier instead of flipping.
+
+Thresholds live in `SKILL.md` § 9.1; webhook/alert plumbing in `references/balance-monitoring.md`.
+
+---
+
+## key-rotation — `grantRole` / `revokeRole`
+
+There is no `setOperator()`. `OPERATOR_ROLE` is an AccessControl role; `DEFAULT_ADMIN_ROLE` (Safe) does:
+
+```typescript
+const OPERATOR_ROLE = keccak256(toBytes('OPERATOR_ROLE'));
+
+const grantHash = await safeOrOwnerWallet.writeContract({
+  address: VAULT_ADDRESS,
+  abi: adminAbi,                       // grantRole/revokeRole/hasRole — NOT in operator/abi/vault.ts
+  functionName: 'grantRole',
+  args: [OPERATOR_ROLE, newOperator],
+});
+await publicClient.waitForTransactionReceipt({ hash: grantHash, confirmations: 2 });
+if (!(await publicClient.readContract({ address: VAULT_ADDRESS, abi: adminAbi, functionName: 'hasRole', args: [OPERATOR_ROLE, newOperator] })))
+  throw new Error('grantRole landed but hasRole is false — stop and inspect');
+
+// ... deploy the worker with the new OPERATOR_PRIVATE_KEY, observe nonce:sent with the new `from` ...
+
+const revokeHash = await safeOrOwnerWallet.writeContract({
+  address: VAULT_ADDRESS,
+  abi: adminAbi,
+  functionName: 'revokeRole',
+  args: [OPERATOR_ROLE, oldOperator],
+});
+```
+
+Order matters: **grant → deploy → observe → revoke → drain the old EOA.** Revoking first leaves a window with no operator, and `emergencyCancel` (§ 14 of SKILL.md) is on that same role. If the compromised key is actively creating duels, `pause()` first; `disableOperatorDuelCreation()` is permanent and is not the first move.

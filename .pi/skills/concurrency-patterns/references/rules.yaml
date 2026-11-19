@@ -17,11 +17,18 @@ rules:
     description: Lock value MUST be a UUID token — Lua release script checks ownership before DEL
     severity: error
 
+  - id: concurrency-patterns/player-lock-key
+    type: config
+    target: "apps/worker/src/infra/player-mutex.ts"
+    expect: "lock:player:"
+    description: Player mutex key MUST be lock:player:{address} (LOCK_PREFIX at player-mutex.ts:17) with SET ... PX ttlMs NX. Frozen by docs/constitutions/INFRA-CONSTITUTION.md INV-MutexNXSemantics. Do not introduce a second naming — player:{addr}:lock is stale and cryptoduels:lock:player:{addr} never existed
+    severity: error
+
   - id: concurrency-patterns/lock-ttl
     type: config
     target: "apps/worker/src/infra/player-mutex.ts"
     expect: "DEFAULT_TTL_MS"
-    description: Lock TTL uses DEFAULT_TTL_MS (10s in player-mutex) — matches matchmaking ~10s duration; adjust for longer operations (operator tx ~30s)
+    description: Lock TTL is DEFAULT_TTL_MS = 10_000 (player-mutex.ts:18), not 30s — it covers the join/leave critical section only. ttlMs is a constructor parameter (player-mutex.ts:23) for a longer operation, but no caller overrides it today
     severity: warn
 
   - id: concurrency-patterns/p-limit-rpc
@@ -102,6 +109,14 @@ rules:
     expect: "ioredis"
     description: "ioredis v6 uses RESP3 by default; use protocol: 2 for RESP2 or replyMapping: legacy for v5-compatible shapes"
     severity: warn
+
+  - id: concurrency-patterns/ws-ping-flood-limit
+    type: note
+    target: "apps/worker/src/ws/server.ts"
+    expect: "maxPendingAutoPongs"
+    description: "ws <8.23.0 buffers auto-sent Pongs for a peer that floods Ping frames while pausing reads, until OOM. Pin ws >=8.23.0 and set maxPendingAutoPongs; interim mitigation is autoPong: false plus per-connection rate limiting. Source: https://github.com/websockets/ws/releases/tag/8.23.0"
+    note: "NO-GO — apps/worker/package.json pins ws 8.22.2, so the worker is exposed. Upgrade to 8.23.0 (or mitigate) before mainnet load."
+    severity: error
 
   - id: concurrency-patterns/ioredis-mock-deprecated
     type: note

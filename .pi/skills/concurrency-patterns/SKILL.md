@@ -14,7 +14,8 @@ description: >-
   SETNX, Redlock, p-limit, async-mutex, matchmaking, double-join,
   bounded concurrency, atomic, Lua script, pessimistic, optimistic,
   nonce, vrf, debounce, dedupe, using, Symbol.dispose, Symbol.asyncDispose,
-  z.validate, hot path, boolean validation, Effect migration, rc.115.
+  z.validate, hot path, boolean validation, Effect migration, maxPendingAutoPongs,
+  ping flood, control frame DoS.
 trigger: "cuando se manejan operaciones concurrentes o se previenen race conditions"
 scope: backend
 auto_invoke:
@@ -47,9 +48,16 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Refresh 2026-11-05 (deep)** — Effect-TS `4.1.2` es la última stable (2026-11-02); el pin del worker sigue en `4.0.0-rc.115`. LTS: bug fixes hasta sep-2029, security hasta sep-2031 ([blog 4.0](https://effect.website/blog/releases/effect/40), [CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/opentelemetry/CHANGELOG.md)). Renames de la migración rc→stable que tocan este skill: `FiberRef` → `Context.Reference` y `Services` → `Context.Service` ([migration guide](https://effect.website/docs/migration)); los campos derivados de contexto viven bajo `fiber.cache`. El fiber runtime reescrito da ~5× throughput y ~86% menos heap — importa aquí porque el bounded parallelism de matchmaking y el drain de shutdown corren sobre `Effect.fork`. `Effect.tx` (STM: `TxRef`, `TxQueue`, `TxSemaphore`) es alternativa intra-proceso al mutex Redis SETNX para locks que no cruzan workers. ioredis `v6.0.0` corrige serialización de enteros grandes en notación decimal — relevante para el boundary BigInt→string del worker ([release](https://github.com/redis/ioredis/releases/tag/v6.0.0)). `ioredis` `v5.11.0` ya exponía GCRA e INCREX nativos; Redis 8.8 formaliza `INCREX` como window counter, sustituyendo el patrón `INCR`+`EXPIRE` en Lua para rate limiting ([INCREX](https://redis.io/docs/latest/commands/increx/)). viem `2.57.15`: `NonceManager.reset` acepta `nonce` opcional y `sendTransaction`/`sendTransactionSync` propagan el nonce consumido cuando el envío falla tras `consume` (#5373) — cierra un hueco de la nonce queue del operator ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.15)); además `sendTransactionSync`/`writeContractSync` dejan de filtrar nonce cuando el nodo acepta la tx pero falla antes del receipt (#5377).
+> **Verificado: 2026-11-17.**
 >
-> Verificado: 2026-10-19. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v6.0.0 (RESP3 default, `protocol: 2` para wire v5, `replyMapping: "legacy"` default). **p-limit v7.3.3**: `.map()` unhandled rejection fix (v7.3.3), `rejectOnClear` + options object (v7.3.2), detached `.map()` fix (v7.3.1), v7.2.0 `concurrency` opt per-batch + iterables, v7.1.0 `.map()` index param. **ioredis GCRA**: rate limiting nativo. **ioredis-mock**: deprecated (unmaintained since 2023); usar testcontainers para integration tests o vi.mock para unit tests. **Effect 4.0.5 STABLE** (desde 4.0.3): rc→STABLE migration — `Effect.race` ahora interrumpe losers (beneficial para shutdown drain), `Effect.cached` interruption = abandonment, `Queue.takeN` suspension, fix infinite atom rebuilds (late reads), fix AsyncResult.all failures.
+> - **Effect**: el worker pinna `effect: 4.1.2` (exacto, sin rango); última stable `4.1.4`. La línea `rc.115` ya está migrada — no queda nada que migrar ([dist-tags](https://registry.npmjs.org/-/package/effect/dist-tags), [CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). Semántica de concurrencia vigente: `Effect.race` interrumpe a los losers (lo que queremos en shutdown drain); `Effect.cached` interrumpido = abandono, no cancelación; `Queue.takeN` puede suspenderse hasta completar n. **4.1.0** añade `Semaphore.takeScoped`: el permiso se retiene hasta que cierre el scope, la espera es interrumpible y el permiso siempre se devuelve al cerrar ([CHANGELOG 4.1.0](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)) — es el reemplazo nativo del wrapper `acquireUsing` (§16) el día que el bounded parallelism migre a Effect.
+> - **p-limit 7.3.3** = pin del worker. `rejectOnClear` y el objeto de opciones `pLimit({ concurrency })` entraron en **v7.3.0**, no en 7.3.2. `.map()` **no** acepta un tercer argumento de opciones: no existe override de concurrencia por lote (§7). [releases](https://github.com/sindresorhus/p-limit/releases)
+> - **ioredis 6.0.0** = última stable y pin del worker (RESP3 default, `protocol: 2` para wire v5, `replyMapping: "legacy"` por defecto). Existe `6.1.0-beta.1`; no se adopta beta en un path de fondos ([dist-tags](https://registry.npmjs.org/-/package/ioredis/dist-tags)). GCRA nativo cubre rate limiting sin Lua.
+> - **Redis server**: última stable **8.10.3** (8.12 sigue en RC). `INCREX` es window counter nativo desde 8.8 y sustituye el patrón `INCR`+`EXPIRE` en Lua ([INCREX](https://redis.io/docs/latest/commands/increx/)); compact hashes y `HIMPORT` son de 8.10 ([release 8.10.0](https://github.com/redis/redis/releases/tag/8.10.0)). Verifica la versión del Redis gestionado antes de apoyarte en ellos.
+> - **ws 8.23.0** corrige un DoS de agotamiento de memoria por flood de Ping con el peer pausado, y añade la opción `maxPendingAutoPongs`. El worker pinna `8.22.2` y **es vulnerable**: §9.1 ([release](https://github.com/websockets/ws/releases/tag/8.23.0)).
+> - **async-mutex 0.5.0** (última) **no es dependencia del worker** — no está en `apps/worker/package.json`. Es el fallback in-process de §4, no la ruta principal; añadirla exige pasar por `evaluate-dependency`. Sigue sin implementar `Symbol.asyncDispose` ([paquete](https://registry.npmjs.org/async-mutex)).
+> - **ioredis-mock**: deprecated y sin mantenimiento. Tests de integración con testcontainers, unit tests con `vi.fn()`.
+> - **Node 24**: `AbortSignal.timeout()` / `AbortSignal.any()` estables ([Node globals](https://nodejs.org/api/globals.html)).
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -70,7 +78,7 @@ Handler B:              [check player]--await DB--[create duel]  ← both see "n
 | Concurrent (requires locks) | Safe (no lock needed) |
 |---|---|
 | Two `async` handlers for same player | Synchronous code between two `await`s |
-| Timer callback + WS message handler | `redis.set(key, val, 'NX', 'EX', 30)` (one call) |
+| Timer callback + WS message handler | `redis.set(key, val, 'PX', 10_000, 'NX')` (one call) |
 | Redis GET → ... → SET (two awaits) | Read-only calls with eventual-consistency OK |
 
 **Key insight**: `await A(); await B()` looks sequential but can be interleaved between A and B.
@@ -79,34 +87,47 @@ Handler B:              [check player]--await DB--[create duel]  ← both see "n
 
 **Problem**: Player A's browser fires two "join" messages → both arrive before either is processed.
 
-**Solution**: Redis `SET player:{address}:lock {token} NX EX 30` atomically acquires a lock with
+**Solution**: Redis `SET lock:player:{address} {token} PX 10000 NX` atomically acquires a lock with
 auto-expiry. If the key already exists, `NX` causes the command to return `null` — lock denied.
 
+**Key y TTL reales** (no los inventes): `PlayerMutex` en `apps/worker/src/infra/player-mutex.ts`,
+`LOCK_PREFIX = 'lock:player:'` (`player-mutex.ts:17`) y `DEFAULT_TTL_MS = 10_000`
+(`player-mutex.ts:18`). Congelado por `docs/constitutions/INFRA-CONSTITUTION.md` INV-MutexNXSemantics.
+`cryptoduels:lock:player:*` nunca existió y `player:{address}:lock` es el nombre viejo — ninguna de
+las dos está en el repo.
+
 ```typescript
-// Quick inline usage — full implementation in references/concurrency-examples.md
-const token = crypto.randomUUID();
-const acquired = await redis.set(
-  `player:${address}:lock`,
-  token,
-  'NX', 'EX', 30          // NX = only if not exists; EX = expire in 30s
-);
-if (!acquired) throw new Error('Player operation already in progress');
+// Forma real — apps/worker/src/infra/player-mutex.ts:40-44 y :54-62
+const token = randomUUID();
+const result = await redis.set(`lock:player:${address}`, token, 'PX', this.ttlMs, 'NX');
+if (result !== 'OK') return null;          // contención → el caller responde RATE_LIMITED
 try {
   // critical section
 } finally {
-  await releaseLock(redis, `player:${address}:lock`, token); // Lua — only delete if we own it
+  await release();  // Lua compare-and-delete: solo borra si el token sigue siendo el nuestro
 }
 ```
 
 **Token matters**: without UUID value, your `DEL` on a TTL-expired lock would release someone
 else's lock. The Lua release script checks ownership before deleting.
-**TTL**: 2–3× expected duration. Matchmaking (~2s): 10s. Operator tx (~5s): 30s.
+**TTL**: 10 s (`DEFAULT_TTL_MS`), cubre join/leave de cola. `ttlMs` es parámetro del constructor
+(`player-mutex.ts:23`), así que una operación larga puede pedir su propio TTL — hoy ningún caller lo
+hace: el único uso es `join-queue.ts:87` y no hay ningún lock de 30 s en el worker.
 
-Full typed `PlayerLock` class → `references/concurrency-examples.md` → `player-mutex.ts`.
+**Deuda — el TTL de 10 s no se renueva**: la sección crítica real (`join-queue.ts:87`) incluye un
+`vault.balances` con timeout de 3 s (`join-queue.ts:132-139`) más el write a la cola; si la supera,
+la key expira, un segundo `acquire` entra en paralelo y el mutex deja de ser mutex (fallo silencioso).
+El release del primer holder devuelve `0` sin borrar el lock ajeno (comparación de token), así que no
+lo corrompe, pero no hay renewal ni fencing: `extendLock`/`PEXPIRE` solo existen en las referencias.
+
+Full typed implementation → `references/concurrency-examples.md` → `player-mutex.ts`.
 
 ## 4. In-Process Mutex (async-mutex)
 
-Use when: single-process worker with no Redis, or Redis is unavailable as a fallback.
+**Fallback, no ruta principal.** `async-mutex` no está en las dependencias del worker: el
+camino real es el lock Redis de §3. Esto solo aplica a un proceso único sin Redis, o como
+último recurso cuando Redis no responde. Añadir la dependencia exige decidirlo en
+`evaluate-dependency` antes de importarla.
 
 ```typescript
 import { Mutex } from 'async-mutex';
@@ -172,7 +193,8 @@ Per-tier Sets: `matchmaking:queue:tier:50`. Lua atomic pair-pop → `references/
 ## 7. Bounded Parallelism (p-limit)
 
 **Problem**: 50 duels resolve simultaneously → worker fires 50 `createDuel` operator transactions
-→ RPC rate limit hit (Ronin: 100 req/s HTTP, 10 req/s WS).
+→ RPC rate limit hit. El límite por segundo depende del endpoint de Ronin que uses (público o
+proveedor): no lo hardcodees, mide y ajusta el limitador.
 
 **Solution**: `p-limit` caps concurrent in-flight operations.
 
@@ -197,7 +219,7 @@ const results = await Promise.all(
 
 | Operation | Recommended limit | Why |
 |---|---|---|
-| Operator tx submission | 8–10 | Ronin RPC: 100/s HTTP, nonce sequencing |
+| Operator tx submission | 8–10 | Nonce sequencing + margen bajo el límite del endpoint |
 | Balance / state reads | 20 | Read-only, higher throughput |
 | VRF request checks | 5 | Webhook / callback processing |
 | WebSocket event fan-out | 50 | In-process, not RPC-bound |
@@ -208,11 +230,11 @@ const results = await Promise.all(
 
 | API | Version | CryptoDuels use case |
 |---|---|---|
-| `pLimit({ concurrency })` options object | v7.3.2 | Construct limiter with options — `pLimit({ concurrency: 8 })` preferred over `pLimit(8)` for readability |
-| `rejectOnClear: true` | v7.3.2 | Graceful shutdown — pending operator tx submissions abort with `AbortError` instead of hanging |
+| `pLimit({ concurrency })` options object | v7.3.0 | Construct limiter with options — `pLimit({ concurrency: 8 })` preferred over `pLimit(8)` for readability |
+| `rejectOnClear: true` | v7.3.0 | Graceful shutdown — pending operator tx submissions abort with `AbortError` instead of hanging |
 | `limitFunction(fn, { concurrency })` | v6.2.0 | Per-function concurrency control — operator tx submission from any handler |
-| `.map(iterable, mapperFn, { concurrency })` | v7.2.0 | Batch processing — accepts any iterable, not just arrays; concurrent option overrides global limit for this batch |
-| `.map(iterable, mapperFn)` | v7.1.0 | Index parameter added to mapper: `(item, index) => ...` for batch position tracking |
+| `.map(iterable, mapperFn)` | v7.2.0 | Accepts any iterable, not just arrays |
+| `.map()` index parameter | v7.1.0 | Mapper recibe `(item, index) => ...` para tracking de posición |
 | `limit.concurrency` getter/setter | v6.1.0 | Dynamic adjustment under load |
 
 **.map() iterable + index example**:
@@ -232,8 +254,10 @@ const results = await txLimit.map(duelIdsGenerator(), async (id, index) => {
   return submitCreateDuel(id);
 });
 
-// Concurrent override per-batch — this batch limited to 5, not global 10
-const readResults = await readLimit.map(items, fetchBalance, { concurrency: 5 });
+// Solo hay UN límite por instancia: `.map()` no acepta opciones — un 3er argumento se
+// ignora en silencio. Para un presupuesto menor, otra instancia de pLimit:
+const batchLimit = pLimit({ concurrency: 5 });
+const readResults = await batchLimit.map(items, fetchBalance);
 ```
 
 **Graceful shutdown pattern**:
@@ -246,33 +270,30 @@ txLimit.clearQueue(); // pending tasks reject with AbortError → fast shutdown
 
 **p-limit v7.3.3 (2026-09-18)**: fix for unhandled rejections in `limit.map()` when the iterable throws. Always await `.map()` directly to surface errors properly.
 
-**p-limit v7.3.2 (2026-08-31)**: fix for `limitFunction` queue clearing (was not cleared on `clearQueue()` call — #109). This affects any code calling `clearQueue()` on a limiter created via `limitFunction`.
+**p-limit v7.3.2**: fix for `limitFunction` queue clearing (was not cleared on `clearQueue()` call — #109). This affects any code calling `clearQueue()` on a limiter created via `limitFunction`.
 
-**p-limit v7.3.1 (2026-07-20)**: fix for detached `limit.map` calls — previously `limit.map()` called outside a `Promise.all()` context could lose concurrency bounds. Ensure `.map()` is awaited directly or chained on the limit instance (never stored in a variable and called later).
+**p-limit v7.3.1**: fix for detached `limit.map` calls — previously `limit.map()` called outside a `Promise.all()` context could lose concurrency bounds. Ensure `.map()` is awaited directly or chained on the limit instance (never stored in a variable and called later).
 
 **Claim**: `[verified]` v7.3.3 unhandled rejection fix. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.3>
 **Claim**: `[verified]` v7.3.2 `limitFunction` queue clearing fix. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.2>
 **Claim**: `[verified]` v7.3.1 detached `.map()` fix. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1>
 
-## 7.5. Effect 4.0 STABLE — Migration Notes (rc.115 → 4.0.5)
+## 7.5. Effect 4.1.x — Semántica de Concurrencia (pin actual)
 
-Effect-TS 4.0.3 STABLE (latest: 4.0.5) breaks from the rc.115 line. For CryptoDuels worker:
+`apps/worker` pinna `effect: 4.1.2` (exacto); última stable `4.1.4`. La migración rc → stable ya
+está hecha: lo que queda aquí es solo lo que cambia comportamiento concurrente.
 
-| Change | Impact | Action |
+| API | Semántica vigente | Acción CryptoDuels |
 |---|---|---|
-| `Effect.race` ahora interrumpe losers | ✅ Beneficial — tasks perdedoras (RPC calls, HTTP fetches) se cancelan correctamente en shutdown drain | Ninguna — mejora automática |
-| `Effect.cached` interruption = abandonment | ⚠️ Cached computation no se cancela al abortar el race — si `cached` se usa en un race, el computation perdedor corre a finish | Verificar que `Effect.cached` no se usa en hot-path races que deban cancelarse |
-| `Queue.takeN` suspension behavior | ⚠️ takeN puede suspender hasta n elements — si se espera n resultados inmediatos, cambia semántica | Verificar consumers de queue que esperan cantidad exacta |
-| Fix infinite atom rebuilds (late reads) | ✅ Bug fix crítico — si el worker usa Context con late dependencies, ahora no causa rebuild infinito | Aplicar bump sin riesgo |
-| Fix AsyncResult.all failures | ✅ Bug fix — si se usa `AsyncResult.all`, las fallas se manejan correctamente | Aplicar bump sin riesgo |
+| `Effect.race` | interrumpe a los losers — RPC/HTTP perdedores se cancelan de verdad | Ninguna: es exactamente lo que necesita el shutdown drain |
+| `Effect.cached` | interrupción = abandono; el computation perdedor corre hasta el final | No usar `cached` en caminos que deban cancelarse al abortar |
+| `Queue.takeN` | puede suspenderse hasta completar n | No asumir n resultados inmediatos |
+| `Semaphore.takeScoped` (4.1.0) | permiso retenido hasta cerrar el scope, espera interrumpible, permiso siempre devuelto | Alternativa con release determinista el día que el bounded parallelism (§7) migre de `p-limit` a Effect |
 
-**CryptoDuels decision**: bump a 4.0.5 STABLE. El worker no usa `Effect.cached` ni `Queue.takeN` directamente en hot-paths que requieran cancelación semántica. Las mejoras de race interruption son beneficiosas para graceful shutdown. **Riesgo mínimo**: rc→STABLE migration, pero las breaking changes verificadas son NULAS para el worker actual (no se usan las APIs con semántica cambiante).
+Antes de mover el pin a 4.1.4, lee el CHANGELOG: los 4.1.x son patch, pero un patch puede traer
+breaking changes en paquetes satélite.
 
-Source: [Effect-TS changelog](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)
-Source: [race interrupt fix #8607](https://github.com/Effect-TS/effect/pull/8607)
-Source: [optimized Context.pick #8998 (4.0.4)](https://github.com/Effect-TS/effect/pull/8998)
-Source: [fix infinite atom rebuilds #9105 (4.0.5)](https://github.com/Effect-TS/effect/pull/9105)
-Source: [fix AsyncResult.all #9110 (4.0.5)](https://github.com/Effect-TS/effect/pull/9110)
+Source: [Effect CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md) · [dist-tags](https://registry.npmjs.org/-/package/effect/dist-tags)
 
 ## 8. Atomic Redis Operations (Lua Scripts)
 
@@ -314,6 +335,21 @@ function enqueueMessage(address: string, handler: () => Promise<void>): void {
 
 **Cleanup**: `playerQueues.delete(address)` on disconnect — allows GC. Full `MessageSerializer`
 class → `references/concurrency-examples.md` → `message-serializer.ts`.
+
+### 9.1 Control-frame flood: el Pong queue es estado concurrente
+
+Un peer que manda Ping sin parar mientras deja de leer sus respuestas obliga al server a buffear
+Pongs auto-enviados hasta agotar memoria: el proceso muere por OOM con todas las partidas abiertas.
+No es un fallo de aplicación — es batalla contra el límite del propio `ws`.
+
+- **`ws` 8.23.0** corrige el vector y expone `maxPendingAutoPongs` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)).
+- **El worker pinna `8.22.2` → hoy es vulnerable.** Salida: subir a `8.23.0` y fijar
+  `maxPendingAutoPongs` en el `WebSocketServer` de `apps/worker/src/ws/server.ts`, junto a
+  `maxPayload` / `maxFragments`.
+- Si el bump no es inmediato: `autoPong: false` + rate-limit por conexión + el barrido de heartbeat
+  ya existente (`ws.isAlive`).
+- **Por qué aguanta miles de concurrentes**: el límite vive en el server, no en el handler; una
+  conexión hostil consume un contador y se cierra, en vez de crecer en heap proporcional al flood.
 
 ## 10. On-Chain Lock: inDuel Mapping
 
@@ -386,7 +422,7 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | WS message order per player | Promise chain queue (§9) |
 | Last-resort duplicate duel prevention | inDuel contract check (§10) |
 | Limit concurrent balance checks | p-limit with higher N (§7) |
-| Long operation exceeds lock TTL | Lock renewal / extend Lua script (§8) |
+| Long operation exceeds lock TTL (10 s reales) | Lock renewal / extend Lua script (§8) — **no implementado hoy**, ver deuda en §3 |
 | Stale lock after TTL expiry on fund ops | Fencing token (§11) |
 | Fund operation (deposit/withdraw) | Pessimistic lock + fencing token (§11, §12) |
 | Queue join with low contention | Optimistic lock with WATCH (§12) |
@@ -395,12 +431,13 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | Combinar player disconnect + worker shutdown | `AbortSignal.any([...])` (§13) |
 | Mutex release sin try/finally (ES2022) | `await using _lock = await acquireUsing(mutex)` (§16) |
 | Prevent operator nonce race | Serialized promise chain per operator address (§17a) |
+| Flood de Ping / control frames desde un peer | Upgrade a `ws` 8.23.0 + `maxPendingAutoPongs` (§9.1) |
 | Duplicate WS message (network retry) | In-flight dedupe `Set<string>` (§17b) |
 | Balance refresh flooding RPC on accountChanged | Debounce 300ms with `setTimeout` cancel (§17c) |
 | VRF callback arrives twice | Status double-check inside player mutex (§17d) |
 | Batch ops donde fallos parciales son tolerables | `Promise.allSettled` + classify ok/failed (§7) |
 | Boolean hot-path WS validation (sin errores) | `z.validate(schema, data)` 35x más rápido (ver `zod-4`) |
-| Upgrade Effect-TS rc→STABLE sin riesgo | Effect 4.0.5 race interruption beneficiosa, NULAS breaking changes para worker (§7.5) |
+| Upgradar Effect (pin `4.1.2` → 4.1.4) | Revisar CHANGELOG de 4.1.x antes del bump; `race` ya interrumpe losers (§7.5) |
 
 ## 15. Anti-Patterns
 
@@ -410,7 +447,7 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | `DEL key` to release without value check | Releases another client's lock on TTL race | Use Lua check-then-delete |
 | No TTL on lock | Crash = permanent deadlock | Always set `EX` / `PX` |
 | Sharing one `Mutex` across all players | Serializes the entire worker globally | Use per-player `Map<string, Mutex>` |
-| `Promise.all` without p-limit on RPC calls | Hits Ronin rate limit (100 req/s) | Wrap with `pLimit(8)` |
+| `Promise.all` without p-limit on RPC calls | Agota el límite por segundo del endpoint RPC | Wrap with `pLimit(8)` |
 | LRANGE + LREM for matchmaking dequeue | Two commands = not atomic | Use `SPOP` or Lua |
 | Not cleaning up `playerQueues` map | Memory leak on player disconnect | `playerQueues.delete(address)` on close |
 | Redlock on single-instance worker | Unnecessary latency (~2–5ms/lock) | Use in-process mutex or SETNX |
@@ -423,10 +460,12 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | `Promise.race(task, timer)` para timeouts | Task perdedor sigue corriendo (orphaned task, conexiones zombi) | `AbortSignal.timeout(ms)` + propagar al RPC (§13) |
 | Redlock sin fencing token para fondos | Lock expirado bajo GC pause = potencial double-spend | Fencing token via `INCR` + verificación en gateway (§11) |
 | `AbortSignal` no checked entre awaits en loops | Cancelación ignorada, task sigue tras `controller.abort()` | `signal.throwIfAborted()` tras cada await en loops largos (§13) |
-| Balance refresh sin debounce en `accountChanged` | Spam RPC → rate limit 100 req/s Ronin | Debounce 300ms, cancelar timer anterior (§17c) |
+| Balance refresh sin debounce en `accountChanged` | Spam de RPC contra el límite del endpoint | Debounce 300ms, cancelar timer anterior (§17c) |
 | VRF callback sin status re-check dentro del lock | Segunda entrega resuelve duel ya cerrado → double-spend potencial | Re-fetch status dentro del lock, verificar `=== 'awaiting_vrf'` (§17d) |
 | `operator.sendTx()` sin serializar por nonce | Nonce race → un tx reverts, fondos bloqueados temporalmente | Promise chain por operator address (§17a) |
 | `using` sin wrapper en async-mutex 0.5.0 | `Symbol.asyncDispose` undefined → TypeError en runtime | Usar `acquireUsing` wrapper hasta que lib lo implemente nativo (§16) |
+| `ws` sin `maxPendingAutoPongs` (≤8.22.2) | Peer que inunda Pings con reads pausados = Pong queue OOM → cae el worker entero | Subir a `ws` 8.23.0 y fijar el límite (§9.1) |
+| `limit.map(items, fn, { concurrency })` | El 3er argumento no existe: se ignora en silencio y el lote corre con el límite global | Segunda instancia `pLimit({ concurrency: N })` para ese lote (§7) |
 
 ## 16. ES2022: `await using` — Deterministic Mutex Release
 
@@ -448,6 +487,10 @@ await using _lock = await acquireUsing(getPlayerMutex(address));
 
 When `async-mutex` adds native support: replace `acquireUsing(m)` with `m.acquire()` directly.
 `DisposableStack` for composite resource cleanup → `references/cryptoduels-patterns.md`.
+
+En Effect 4.1.x la garantía ya es nativa: `Semaphore.takeScoped` retiene el permiso hasta cerrar el
+scope y siempre lo devuelve, sin wrapper ([CHANGELOG 4.1.0](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). `async-mutex` no está en las
+dependencias del worker (§4), así que este patrón solo aplica si se adopta esa lib o se migra a Effect.
 
 ## Reference material
 

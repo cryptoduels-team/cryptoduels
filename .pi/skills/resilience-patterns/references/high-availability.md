@@ -26,7 +26,7 @@ Implementation: combine viem `fallback()` transport (section 7 of main skill) wi
 
 ## Worker Failover
 
-Railway provides automatic restarts on crash (`restartPolicyType = "on_failure"`). The worker is designed for **crash-and-recover**:
+Railway provides automatic restarts on crash (`restartPolicyType = "ALWAYS" en `.railway/railway.ts``). The worker is designed for **crash-and-recover**:
 
 | Mechanism | What it does |
 |---|---|
@@ -99,7 +99,7 @@ Transitions are driven by the health check tier results:
 
 The most dangerous availability mistake is treating the system as either "fully working" or "fully down". This leads to:
 
-- **Unnecessary full outages** — Redis goes down, so you crash the whole worker instead of falling back to in-memory state
+- **Unnecessary full outages** — Redis goes down, so you crash the whole worker. Degrade instead: fail closed on pub/sub and matchmaking (`src/infra/pubsub.ts`), keep serving reads and withdrawals
 - **Stuck funds** — Worker is "down" so nothing happens, when withdrawals could still be served
 - **Thundering herd on recovery** — Everything comes back at once, overloading the just-recovered dependency
 

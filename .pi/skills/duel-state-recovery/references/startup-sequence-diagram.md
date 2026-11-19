@@ -42,7 +42,7 @@ checkpoint               block
 ┌─────────────────────────────────────────────────────┐
 │ 5. Replay events in chunks (hardfork-split aware)   │
 │    Pre-fork: 200 blocks/chunk (Ronin geth legacy)   │
-│    Post-fork: 500 blocks/chunk (OP Stack reth)      │
+│    Post-fork: 200 blocks/chunk (default; env-tunable) │
 │    Split point: mainnet #55,577,490 / Saigon #45,528,550 │
 └─────────────┬───────────────────────────────────────┘
 └─────────────┬───────────────┘
@@ -74,14 +74,14 @@ checkpoint               block
               │
               ▼
 ┌─────────────────────────────┐
-│ 11. Set state → ready       │ ← /health/ready returns 200
+│ 11. Set state → ready       │ ← /readyz returns 200
 └─────────────────────────────┘
 ```
 
 **Rule**: Never accept WS connections before step 10. Never skip nonce sync (step 8) — a stale nonce causes all operator txs to fail.
 
 **Post-L2 notes** (12-may-2026 onwards):
-- Step 4 threshold: `gapSeconds < 1800` (30 min wall-clock), NOT block count
-- Step 5 uses `safe` block tag as `toBlock` ceiling, NOT `latest`
-- Step 5 chunk size: 500 blocks (post-fork), 200 blocks (pre-fork segment only)
-- Skynet RPC decommissioned — configure `RONIN_RPC_HTTP` / `RONIN_RPC_WS` with Chainstack / dRPC / Alchemy
+- Step 4 threshold: `gapSeconds < 1800` (30 min wall-clock), NOT block count — 2s/block oficiales
+- Step 5 uses `latest - 2` as `toBlock` ceiling, NOT `safe` (`safe` lags head 5-6 min; it is read only for the lag log)
+- Step 5 chunk size: 200 blocks both sides of the fork (`CHUNK_SIZE`, override per segment with `RONIN_MAX_BLOCK_RANGE_*`). `sweepBlocks` cuts any chunk that would cross the fork
+- Skynet is no longer listed among Ronin providers — configure `RONIN_RPC_HTTP` / `RONIN_RPC_WS` with Chainstack / dRPC / Alchemy / Moralis / Tenderly

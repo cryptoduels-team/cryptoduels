@@ -2,7 +2,7 @@
 name: resilience-patterns
 description: >-
   Resilience and lifecycle patterns for CryptoDuels Node.js backend worker. Effect-TS
-  (rc.115 in repo pin; production path toward 4.0.x STABLE) for RPC resilience
+  (repo pin 4.1.2; floor 4.1.3) for RPC resilience
   — CircuitBreaker, Schedule-based retry with backoff,
   Effect.timeout, Fiber/interrupt for shutdown drain. Bulkhead isolation, AbortSignal timeout,
   RPC failover (multiple endpoints), graceful degradation strategies, health checks (liveness
@@ -64,25 +64,25 @@ metadata:
 > - `references/breaker-and-backoff-detail.md` — load only para CountBreaker, persistencia de estado del breaker, o fórmulas de jitter extendidas
 > - `references/advanced-patterns.md` — load only para hedged requests, retry budget, timeout budget propagation, DLQ de WS, o VRF callback retry
 >
-> **Production path**: Effect-TS `4.0.0-rc.115` (repo pin) — see section 3. `4.0.5` is npm latest ([npm](https://registry.npmjs.org/effect/latest)), patch-level from 4.0.0 STABLE (shipped 2026-10-01) with no breaking changes to CB/Schedule/Fiber APIs used by the worker (4.0.2–4.0.5 are maintenance patches). Worker-relevant breaking changes verified between rc.115 and 4.0.0 STABLE: `Effect.race` interruption (#8607), `Effect.cached`/`RcRef` interruption-as-abandonment (#8719), `Queue.takeN`/`takers` (#8619), `Schema.brand` (#8580). See §3.1 below for worker impact. The references files contain legacy cockatiel patterns retained for reference.
+> **Production path**: Effect-TS `4.1.2` (repo pin, `apps/worker/package.json`) — see section 3. Latest stable is `4.1.4` (2026-11-11: [registry](https://registry.npmjs.org/effect/latest), [CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)) with no breaking changes between 4.0 and 4.1.4 to `CircuitBreaker`, `Schedule`, `Effect.timeout`, `Fiber`, `Layer` or `Ref`. **Piso declarado: `4.1.3`** — `Effect.race`/`raceFirst`/`raceAll` solo terminan el loser (y conservan su resultado si llega tarde) desde [#10367](https://github.com/Effect-TS/effect/pull/10367); con el pin 4.1.2 un `Effect.timeout` puede dejar el intento vivo hasta que liquide, y por eso el layer RPC aborta su controller explícitamente (§3.1). Worker-relevant breakings rc→4.0 for reference: `Effect.race` interruption (#8607), `Effect.cached`/`RcRef` (#8719), `Queue.takeN`/`takers` (#8619), `Schema.brand` (#8580). The references files contain legacy cockatiel patterns retained for reference.
 
 > **Effect-TS v4 RC: CERO dependencias externas** — reemplazó NodeRedis (ioredis) por node-redis dentro de los paquetes platform de effect, reduciendo install size y attack surface. Source: [Effect v4 RC August Recap](https://www.effect.website/blog/effect-v4-rc-august-recap).
 
-> **Refresh 2026-11-05 (deep)** — Effect-TS latest es **4.1.2** (2026-11-02); el pin del worker sigue en `4.0.0-rc.115`. Los paths de resiliencia del worker (CircuitBreaker, `Schedule`, `Effect.timeout`, `Fiber`/interrupt para el drain de shutdown) están verificados compatibles: `4.0.1`–`4.0.5` y los 4.1.x son mantenimiento sin breaking en esas APIs ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/opentelemetry/CHANGELOG.md)). La migración rc→stable sí renombra `FiberRef` → `Context.Reference` y `Services` → `Context.Service`, y mueve los campos derivados de contexto bajo `fiber.cache` ([migration guide](https://effect.website/docs/migration)); el fiber runtime reescrito da ~5× throughput y ~86% menos heap, lo que abarata el `Effect.fork` del drain ([blog 4.0](https://effect.website/blog/releases/effect/40)). LTS: bug fixes hasta sep-2029, security hasta sep-2031. `ws` latest es **8.22.1** (2026-10-31): usa `http.websocketMask()`/`http.websocketUnmask()` nativos en lugar de `bufferutil`, `Sender.frame()` ya no retorna chunks vacíos y corrige IPC URL truncada en `:` ([release](https://github.com/websockets/ws/releases/tag/ws@8.22.1)) — relevante para el drain de conexiones. Node `v24.22.1` (2026-10-21) es security release con 10 CVEs, incluidos Brotli RCE `CVE-2026-111497` y bypass de hostname TLS `CVE-2026-105483`/`CVE-2026-106069`: piso de runtime `>=24.22.1` ([security release](https://github.com/nodejs/nodejs.org/blob/main/apps/site/pages/en/blog/vulnerability/october-2026-security-releases.md)). Si se instrumenta OTel directo: SDK **3.0.0**/**3.1.0** elimina `AsyncHooksContextManager` (usar `AsyncLocalStorageContextManager`) y requiere Node >= 22.15.0 ([migration guide](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/3.x/migration-guide.md)).
+> **Refresh 2026-11-17 (deep)** — `effect` latest estable **4.1.4** (2026-11-11), pin del worker **4.1.2**: sin breaking en el camino de resiliencia (CB/Schedule/`Effect.timeout`/Fiber/Layer/Ref). Aportes del 4.1.x que sí tocan esta skill: `CircuitBreaker.execute({ onRejection: "allow" })` ([#10142](https://github.com/Effect-TS/effect/pull/10142)) deja correr las llamadas rechazadas sin registrarlas — justo lo que un probe de readiness necesita cuando el breaker está OPEN; los callbacks de `CircuitBreaker.classify` reciben `{ probe: true }` ([#10169](https://github.com/Effect-TS/effect/pull/10169)) para poder reabrir desde HALF_OPEN contando el probe como fallo. Los módulos durables `Workflow`/`DurableQueue`/`PersistedQueue` existen en 4.1.x pero **no están adoptados**: el estado del worker vive en Redis (ADR-0009). `ws`: latest **8.23.0** (2026-11-12) cierra un DoS de agotamiento de memoria por flood de Ping (`maxPendingAutoPongs`); afecta a `>=8.0.0 <8.23.0` y el pin del worker es **8.22.2**, así que está expuesto ([release](https://github.com/websockets/ws/releases/tag/8.23.0)). `viem`: latest **2.58.0**, pin **2.57.16**, sin breaking entre ambos; 2.57.18 añade `signal` a `waitForTransactionReceipt` ([release](https://github.com/wevm/viem/releases/tag/viem%402.57.18)). Node `v24.22.1` (2026-10-21) es security release con 10 CVEs, incluidos Brotli RCE `CVE-2026-111497` y bypass de hostname TLS `CVE-2026-105483`/`CVE-2026-106069`: piso de runtime `>=24.22.1` ([security release](https://github.com/nodejs/nodejs.org/blob/main/apps/site/pages/en/blog/vulnerability/october-2026-security-releases.md)). OTel JS estable **3.1.1** (2026-11-09) exige `@opentelemetry/api >= 1.10.0` (3.1.0 rompe con api 1.9.x en install) y elimina `AsyncHooksContextManager` ([releases](https://github.com/open-telemetry/opentelemetry-js/releases)); el worker sigue en la línea experimental `0.223.0`.
 >
-> Verificado: 2026-10-19. **Effect-TS** repo pin is `4.0.0-rc.115` (worker package.json). `4.0.5` is npm latest ([registry](https://registry.npmjs.org/effect/latest)); 4.0.2–4.0.5 are maintenance patches from 4.0.0 STABLE with no breaking changes to CB/Schedule/Fiber APIs used by the worker. The ADR 0009 review point "when 4.0 stable ships" is **reached** — the upgrade from `rc.115` → `4.0.x` is a team decision (not automated); the worker's CB/Schedule/timeout/Fiber resilience paths are verified compatible. Cockatiel **ELIMINADO** del worker (no en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) cubiertos. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in. pino `^10.3.1` + `pino-opentelemetry-transport` `^4.0.2` (OTLP → Axiom): `flushLogger()` en shutdown (`src/logger.ts:393`) para vaciar el transport worker thread antes de `process.exit` (`src/shutdown.ts:84,95`). `Cause.isTimeoutError` duck-typing fix (`src/infra/effect-rpc-layer.ts:203` — private `_tag` ahora se rechaza). Health endpoints `/healthz` (liveness), `/readyz` (readiness con deps), `/metricsz`, `/sloz`, `/activityz` en `src/health/server.ts`.
+> Verificado: 2026-11-17. Pins reales en `apps/worker/package.json`: `effect 4.1.2`, `viem 2.57.16`, `ws 8.22.2`, `pino ^10.4.0`, `pino-opentelemetry-transport ^4.0.2`, `ioredis ^6.0.0`, `@opentelemetry/* 0.223.0` (api 1.10.0), `zod ^4.6.7`, `p-limit ^7.3.3`. Cockatiel **ELIMINADO** del worker (no en package.json) — la skill lo mantiene como referencia/alternativa. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in. OTLP → Axiom: `flushLogger()` vive en `src/logger.ts:367` y se llama en `src/shutdown.ts:84,95` para vaciar el transport worker thread antes de `process.exit`; el reporter de fallos OTLP es rate-limited (`src/logger.ts:156`). `isTimeoutCause()` usa el brand público `Cause.isTimeoutError` (`src/infra/effect-rpc-layer.ts`) — el duck-typing sobre el `_tag` privado está rechazado. Health endpoints `/healthz` (liveness), `/readyz` (readiness con deps + estado draining), `/metricsz`, `/sloz`, `/activityz`, `/internal/rate-limit` en `src/health/server.ts`.
 
 > **viem 2.55.18 — cambios relevantes para CryptoDuels (2026-08-11):**
-> - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige que el campo `expirationTime` y `notBefore` del SIWE message sean strings RFC 3339 válidos (ej: `2026-08-19T10:30:00Z`). Si CryptoDuels construye manualmente el SIWE message con formato no RFC-3339 (ej: `2026-08-19 10:30:00`), `verifySiweMessage` lanzará `SIWE_EXPIRED_INVALID` → auth fallará para todos los jugadores nuevos. **Fix**: usar `new Date().toISOString()` para timestamps SIWE. Source: github.com/wevm/viem/pull/4990.
-> - **Operator Fee estimation (BREAKING post-Isthmus)** — `getOperatorFee()` del Gas Price Oracle cambió signature tras upgrade Isthmus de Ronin L2. `viem` 2.55.17 añadió `op: { getOperatorFee() }` como util para estimar fees del operator wallet en L2 OP Stack. **IMPACTO DIRECTO**: la estimación de gas del operator wallet en el worker puede necesitar `op.feesPerGas` adicional. Ver `operator-wallet-management` § 4. Source: github.com/wevm/viem/pull/4290.
-> - **simulateCalls asset discovery (mejora de robustez)** — simulateCalls ahora maneja tokens que pueden revertir en modo `staticcall` (detectado via asset discovery post-simulación). **IMPACTO**: si CryptoDuels usa `simulateCalls` para pre-validar USDC approve/deposit, la robustez post-upgrade de USDC mejora automaticamente. Source: github.com/wevm/viem/pull/4997.
-> - **Tempo Earn renaming (NULO)** — `recoveryRecipient` → `tempoRefundRecipient`; impacto **NULO** — CryptoDuels no usa Tempo. Source: github.com/wevm/viem/pull/5016.
+> - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige que el campo `expirationTime` y `notBefore` del SIWE message sean strings RFC 3339 válidos (ej: `2026-08-19T10:30:00Z`). Si CryptoDuels construye manualmente el SIWE message con formato no RFC-3339 (ej: `2026-08-19 10:30:00`), `verifySiweMessage` lanzará `SIWE_EXPIRED_INVALID` → auth fallará para todos los jugadores nuevos. **Fix**: usar `new Date().toISOString()` para timestamps SIWE. Fuente: [PR #4990](https://github.com/wevm/viem/pull/4990).
+> - **Operator Fee estimation (BREAKING post-Isthmus)** — `getOperatorFee()` del Gas Price Oracle cambió signature tras upgrade Isthmus de Ronin L2. `viem` 2.55.17 añadió `op: { getOperatorFee() }` como util para estimar fees del operator wallet en L2 OP Stack. **IMPACTO DIRECTO**: la estimación de gas del operator wallet en el worker puede necesitar `op.feesPerGas` adicional. Ver `operator-wallet-management` § 4. Fuente: [PR #4290](https://github.com/wevm/viem/pull/4290).
+> - **simulateCalls asset discovery (mejora de robustez)** — simulateCalls ahora maneja tokens que pueden revertir en modo `staticcall` (detectado via asset discovery post-simulación). **IMPACTO**: si CryptoDuels usa `simulateCalls` para pre-validar USDC approve/deposit, la robustez post-upgrade de USDC mejora automaticamente. Fuente: [PR #4997](https://github.com/wevm/viem/pull/4997).
+> - **Tempo Earn renaming (NULO)** — `recoveryRecipient` → `tempoRefundRecipient`; impacto **NULO** — CryptoDuels no usa Tempo. Fuente: [PR #5016](https://github.com/wevm/viem/pull/5016).
 
 > **viem 2.57 — cambios relevantes para CryptoDuels (2026-10):**
-> - **WebSocket/IPC subscription leak** (2.57.5) — fix de leak de suscripciones WS/IPC a Ronin RPC. **IMPACTO DIRECTO**: previene leaks de suscripciones WS que podrían degradar resilience pattern de reconnect a largo plazo. Source: github.com/wevm/viem/pull/5213.
-> - **HTTP transport timeout fix** (2.57.5) — timeout ahora aplica durante body read con AbortSignal. **IMPACTO DIRECTO**: `Effect.timeout()` + viem RPC calls ahora cancelan correctamente el body read. Refuerza §5 (timeout como capa innermost). Source: github.com/wevm/viem/pull/5200.
-> - **waitForTransactionReceipt lost replacement tx** (2.57.5) — fix de pérdida de tx reemplazadas (RBF). **IMPACTO DIRECTO**: operator wallet RBF flow (replace-by-fee) ahora recupera correctamente txs reemplazadas. Source: github.com/wevm/viem/pull/5192.
-> - Si viem 2.57.x está en package.json: `pnpm up viem` para actualizar.
+> - **WebSocket/IPC subscription leak** (2.57.5) — fix de leak de suscripciones WS/IPC a Ronin RPC. **IMPACTO DIRECTO**: previene leaks de suscripciones WS que podrían degradar resilience pattern de reconnect a largo plazo. Fuente: [PR #5213](https://github.com/wevm/viem/pull/5213).
+> - **HTTP transport timeout fix** (2.57.5) — timeout ahora aplica durante body read con AbortSignal. **IMPACTO DIRECTO**: `Effect.timeout()` + viem RPC calls ahora cancelan correctamente el body read. Refuerza §5 (timeout como capa innermost). Fuente: [PR #5200](https://github.com/wevm/viem/pull/5200).
+> - **waitForTransactionReceipt lost replacement tx** (2.57.5) — fix de pérdida de tx reemplazadas (RBF). **IMPACTO DIRECTO**: operator wallet RBF flow (replace-by-fee) ahora recupera correctamente txs reemplazadas. Fuente: [PR #5192](https://github.com/wevm/viem/pull/5192).
+> - Pin actual `viem 2.57.16`; latest `2.58.0` sin breaking entre ambos. Para subir: `pnpm up viem` ([releases](https://github.com/wevm/viem/releases)).
 
 <!-- TODO-COCKATIEL: Cockatiel v4.0.0 (May 2026) — npm latest; GitHub shows only v2.0.0. Breakings: Node >=22, ESM-only. New: halfOpenSampling (CB), bulkhead fix. APIs ya verificadas como compatibles en skill: circuitBreaker, retry, wrap, ConsecutiveBreaker, SamplingBreaker, timeout(), handleAll siguen vigentes. Migrar dependencia del package.json a ^4.0.0.
   Source: registry.npmjs.org/cockatiel (latest 4.0.0), github.com/connor4312/cockatiel/releases (only v2.0.0), github.com/connor4312/cockatiel/changelog.md (404 — docs in repo root)
@@ -138,17 +138,18 @@ Incoming call
 | Ronin RPC HTTP | Timeout / 429 rate limit | Cannot read chain state | Failover to secondary RPC |
 | Ronin RPC HTTP | Node sync lag | Stale reads | Read from multiple, compare blocks |
 | Ronin WS | Disconnect | Miss events | Reconnect + replay from last block |
-| Redis | Connection refused | Cannot share state across pods | In-memory fallback (single-instance only) |
+| Redis | Connection refused | Cannot share state across pods | Fail-closed: pub/sub publish no-ops while degraded (`src/infra/pubsub.ts`), matchmaking stops pairing. Never a local-only state that diverges across instances. |
 | Redis | Slow commands | Matchmaking stalls | Timeout + reject entry |
 | VRF callback | Delayed > 60s | Duel stuck in ACTIVE | Extend deadline, notify players |
 | Railway restart | SIGTERM | Open WS connections dropped | Graceful drain (30s) |
+| WS client | Ping flood | Memory exhaustion (ws < 8.23.0 `maxPendingAutoPongs`) | Upgrade `ws >= 8.23.0`, or `autoPong: false` + rate limit + heartbeat |
 | Operator wallet | Nonce conflict | createDuel tx fails | Nonce queue + retry |
 
 ---
 
 ## 3. Effect-TS Production Path (RPC Resilience)
 
-> **Production status**: The worker migrated from hand-rolled resilience to Effect-TS `4.0.0` (STABLE, 2026-10-01) for all RPC resilience (ADR 0009). Cockatiel was removed from `package.json`. The three Effect modules replace legacy `circuit-breaker.ts`, `retry.ts`, and `tx-limiter.ts`.
+> **Production status**: The worker runs Effect-TS `4.1.2` (repo pin) for all RPC resilience (ADR 0009). Cockatiel was removed from `package.json`. The three Effect modules replace legacy `circuit-breaker.ts`, `retry.ts`, and `tx-limiter.ts`. **Upgrade floor `4.1.3`** for correct `race` loser termination ([#10367](https://github.com/Effect-TS/effect/pull/10367)); on 4.1.2 the explicit `controller.abort()` in `createResilientRequest` is what keeps a timed-out fetch from surviving the caller.
 
 **Design principle**: Plain functions + `Effect.Ref` + `Effect.Schedule` — no Layer/Service (YAGNI single consumer). Typed errors via `Data.TaggedError` for exhaustive match in saga compensation.
 
@@ -177,13 +178,16 @@ Caller (saga, listener, operator)
 └─────────────────────────────┘
 ```
 
-### §3.1 Effect 4.0.x Breaking Changes — Worker Impact
+### §3.1 Effect 4.0.x / 4.1.x Breaking Changes — Worker Impact
 
-> **Policy**: Effect 4.0.0 is STABLE. The worker's resilience code (`effect-rpc-layer.ts`, `effect-circuit-breaker.ts`, `effect-retry.ts`, `effect-listener-resilience.ts`, `effect-operator-resilience.ts`) has been verified compatible. Patch-level upgrades (4.0.0 → 4.0.x) require no code changes.
+> **Policy**: repo pin is `4.1.2`; patch upgrades within 4.1.x need no code changes. The worker's resilience code (`effect-rpc-layer.ts`, `effect-circuit-breaker.ts`, `effect-retry.ts`, `effect-listener-resilience.ts`, `effect-operator-resilience.ts`) has been verified against it. The worker never calls `Effect.race` directly (grep over `apps/worker/src`, tests excluded) — the race semantics below reach it only through `Effect.timeout` internals, which is why the floor and the explicit abort both matter.
 
 | Change | PR | Worker Impact | Mitigation |
 |--------|----|---------------|------------|
-| **Perdedores interrumpidos en `Effect.race` / `raceFirst` / `raceAll` / `raceAllFirst`** — previously losers kept running, now they are interrupted at resolution/interruption time | [#8607](https://github.com/Effect-TS/effect/pull/8607) | **LOW — beneficial**. The worker uses `Effect.timeout()` which internally races against an interrupt. Previously a timed-out effect could keep its underlying fetch running; now it's properly cancelled. This is the correct behavior for shutdown drain. | No action needed. Verify `Fiber.interrupt` on shutdown still cancels in-flight RPC calls as expected. |
+| **Perdedores interrumpidos en `Effect.race` / `raceFirst` / `raceAll` / `raceAllFirst`** — previously losers kept running, now they are interrupted at resolution/interruption time | [#8607](https://github.com/Effect-TS/effect/pull/8607) | **LOW — beneficial**. The worker uses `Effect.timeout()` which internally races against an interrupt. | Superseded by #10367 below — read the floor note, not this row, when pinning a version. |
+| **`Effect.race` / `raceFirst` / `raceAll` terminan el loser correctamente y no pierden su resultado si termina tarde** (4.1.3) | [#10367](https://github.com/Effect-TS/effect/pull/10367) | **MEDIUM — bug de runtime con el pin 4.1.2**. An `Effect.timeout` over an RPC can leave the attempt running until it settles, holding a socket and a bulkhead slot during a deploy drain. Mitigated today by the `setTimeout(() => controller.abort(), timeoutMs + 100)` defense-in-depth in `effect-rpc-layer.ts`. | Pin `effect >= 4.1.3` on the next bump (`pnpm up effect`). The mitigation must stay until then: removing it on 4.1.2 re-opens orphaned fetches. |
+| **`CircuitBreaker.execute({ onRejection: "allow" })`** (4.1.1) — rejected calls run without being recorded by the breaker | [#10142](https://github.com/Effect-TS/effect/pull/10142) | **LOW, and it is the missing lever for `/readyz`** — see §3.2. The repo's `Ref`-based `checkCB` rejects before the call, so health probes never reach the RPC. | When migrating to Effect's `CircuitBreaker`, mark health probes `onRejection: "allow"`. |
+| **`CircuitBreaker.classify` callbacks reciben `{ probe: true }`** (4.1.1) — un classifier puede contar el probe como fallo y reabrir desde HALF_OPEN | [#10169](https://github.com/Effect-TS/effect/pull/10169) | **NONE today** — the repo uses `isFailure: () => boolean` on its own `Ref` machine (`src/infra/effect-circuit-breaker.ts`), with no probe flag. | No action. Relevant only after adopting Effect's `CircuitBreaker`. |
 | **`Effect.cached` / `Effect.cachedWithTTL` / `Effect.cachedInvalidateWithTTL` / `Cache` / `ScopedCache` / `RcRef` / `RcMap` — interrupcion tratada como abandono** | [#8719](https://github.com/Effect-TS/effect/pull/8719) | **NONE** — CryptoDuels worker does NOT use `cached`, `Cache`, `RcRef`, or `RcMap` in any resilience path. | No action needed. |
 | **`Queue.takeN` — now permanece suspendido hasta tener el batch completo** | [#8619](https://github.com/Effect-TS/effect/pull/8619) | **NONE** — worker does NOT use `Queue.takeN`. Uses `Effect.Ref` for state machines instead. | No action needed. |
 | **`Queue.State.takers` — ahora contiene entradas `Queue.Taker`; llamar `entry.resume(...)` en vez de invocar la entrada como funcion** | [#8619](https://github.com/Effect-TS/effect/pull/8619) | **NONE** — same as above. No queue consumer code in resilience layer. | No action needed. |
@@ -270,11 +274,17 @@ const merged = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
 | `effect-logger.ts` | `src/infra/` | Effect-native structured logger (lazy `Effect<void>`) |
 | `cb-state-machine.ts` | `src/infra/` | Ref-based CB state machine (CLOSED/OPEN/HALF_OPEN) |
 
+### §3.2 Breaker: readiness y rutas de fondos
+
+`/readyz` llama `publicClient.getBlockNumber()` sobre el cliente **ya envuelto** por `wrapWithResilience` (`src/operator/clients.ts:210`), así que con el breaker OPEN el probe devuelve 503 sin haber medido el RPC (`handleReadiness` en `src/health/server.ts`). Ese 503 describe nuestro breaker, no la dependencia: la instancia queda fuera de rotación estando sana, y reiniciarla no arregla un outage de RPC — solo multiplica la reconexión de miles de clientes. Regla: **los health probes corren fuera del breaker**. En Effect 4.1.x se resuelve con `onRejection: "allow"` ([#10142](https://github.com/Effect-TS/effect/pull/10142)); con el `Ref`-based `checkCB` del repo, pasando al health server un cliente sin envolver.
+
+Invariante (no negociable): un breaker abierto **nunca** bloquea `withdraw()` ni `cancelDuel()`. Son transacciones que firma el jugador, no el worker, y no se pausan en ninguna degradación. Si el operador está degradado se degrada el matchmaking, no la salida de fondos.
+
 ### Shutdown logging with OTLP transport
 
-pino `^10.3.1` + `pino-opentelemetry-transport` `^4.0.2` writes structured logs via an OTLP worker thread to Axiom (`src/infra/otel-logs.ts`, `src/logger.ts:219`). On shutdown, the transport's internal queue must be flushed before `process.exit` or the last seconds of logs (exactly the ones needed for post-mortem) are lost.
+pino `^10.4.0` + `pino-opentelemetry-transport` `^4.0.2` writes structured logs via an OTLP worker thread to Axiom (`src/infra/otel-logs.ts`; transport built in `src/logger.ts:158-163`). On shutdown, the transport's internal queue must be flushed before `process.exit` or the last seconds of logs (exactly the ones needed for post-mortem) are lost. pino 10.4.0 also hardens transport loading against prototype pollution and sanitizes `NODE_OPTIONS` ([releases](https://github.com/pinojs/pino/releases)).
 
-Implementation: `src/shutdown.ts` calls `flushLogger()` in both the success path (line 84) and the error path (line 95) of `runGracefulShutdown()`. `flushLogger()` is defined in `src/logger.ts:393` — calls `baseLogger.flush()`. Logging failures never break the caller (`src/logger.ts:13` — `warnOtlpFailure(err)` instead). The `shutdown.ts` module is idempotent via `createShutdownHandler()` — first signal runs the full sequence, subsequent signals are ignored (`src/shutdown.ts:26`).
+Implementation: `src/shutdown.ts` calls `flushLogger()` in both the success path (line 84) and the error path (line 95) of `runGracefulShutdown()`. `flushLogger()` is defined in `src/logger.ts:367` — calls `baseLogger.flush()`. Logging failures never break the caller (`src/logger.ts:345,361` — rate-limited `warnOtlpFailure`, built at `src/logger.ts:156`). The `shutdown.ts` module is idempotent via `createShutdownHandler()` — first signal runs the full sequence, later signals return immediately (`src/shutdown.ts:27`).
 
 ### Legacy infrastructure deleted
 
@@ -361,7 +371,7 @@ const client = createPublicClient({
 
 **Why not `Promise.race()`**: The losing promise keeps running, consuming resources. `AbortSignal` cancels it at the source.
 
-> **Undici retry interceptor**: `interceptors.retry({ maxRetries: 3, timeoutFactor: 2 })` sobre `Agent`. No hace jitter — capear con cockatiel. **CVE-2026-22036**: upgrade undici ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `npm ls undici`.
+> **Undici retry interceptor**: `interceptors.retry({ maxRetries: 3, timeoutFactor: 2 })` sobre `Agent`. No hace jitter — capear con cockatiel. **CVE-2026-22036**: upgrade undici ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `pnpm why undici`.
 
 **Default timeouts for CryptoDuels:**
 
@@ -495,33 +505,34 @@ async function processVrfCallback(callback: VrfCallback) {
 
 Railway sends `SIGTERM` on redeploy. The worker has `drainingSeconds` to finish.
 
-**Shutdown sequence:**
+**Shutdown sequence** (real order, `src/bootstrap.ts:345-395`):
 
 ```
-SIGTERM / SIGINT received
+SIGTERM / SIGINT received        ← process.once, bootstrap.ts:398-399
       │
       ▼
-1. isShuttingDown = true    ← health /readyz → 503 immediately
-2. Stop accepting new WS    ← wsServer.close() stops new upgrades
-3. Notify WS clients        ← send close frame 1001 "Server restarting"
-4. Drain WS connections     ← wait for clients to ack close (max 10s)
-5. Pause matchmaking        ← stop popping new pairs; save queue to Redis
-6. Flush nonce queue        ← wait for in-flight txs (max 20s); save remainder
-7. Unsubscribe event        ← viem watchContractEvent unwatch(); save block
-   listeners                   checkpoint to Redis
-8. redis.quit()             ← graceful disconnect (not disconnect())
-9. httpServer.close()       ← stop HTTP after readyz already returns 503
-   + httpServer.closeIdleConnections() ← Node 18.2+: kill keep-alive idle sockets
-10. log final state + process.exit(0)
+1. healthServer.setState('draining')  ← /readyz responde 503 "draining" antes de tocar nada
+2. Stop producers                     ← reaper, matchmaking tick, pending sweep, balance monitor,
+                                        pong bootstrap, chess resolver/manager, bot timers
+3. sessions.closeAll(SERVER_SHUTDOWN) ← close frame a todos; no se espera ack
+4. nonceQueue.drain(20_000)           ← espera tx en vuelo; lo aún no enviado se rechaza
+                                        (nunca se firmó, no se pierden fondos)
+5. eventListener.stop()               ← unwatch; el checkpoint de bloque vive en Redis
+6. stopAllBulkheads(10_000)           ← drena in-flight RPC ANTES de cerrar WS: rechaza, no cuelga
+7. disconnectRedis()                  ← quit() por cliente (subscriber + client), allSettled
+8. wsServer.close() → healthServer.close() → httpServer.closeIdleConnections()
+9. shutdownTelemetry()                ← último productor de spans; exporta el batch final
 ```
 
-> **Node 18.2+ `closeIdleConnections()`** — sin esto, sockets en estado keep-alive idle bloquean `httpServer.close()` indefinidamente. Llamar inmediatamente después de `close()` mata los idle pero permite que requests activos terminen. Es ahora el patrón canónico (alternativa a `http-terminator`).
+> **Node 18.2+ `closeIdleConnections()`** — sin esto, sockets en estado keep-alive idle bloquean `httpServer.close()` indefinidamente. Llamarlo justo después de `close()` mata los idle y deja terminar los requests activos (`src/bootstrap.ts:388`).
 
-**Hard watchdog**: `setTimeout(() => process.exit(1), drainingSeconds*1000 - 2000)` corre en paralelo. **Signals**: `process.once('SIGTERM', ...)` (no `.on()` — ignora segunda señal). **`railway.toml`**: `drainingSeconds = 30`, `healthcheckPath = "/healthz"`, `restartPolicyType = "on_failure"`.
+**Hard watchdog**: `runGracefulShutdown` arma `setTimeout(exit(1), timeoutMs)` y lo desarma solo si los pasos resuelven; el caller pasa `(config.drainingSeconds - 2) * 1000` (`bootstrap.ts:346`) y el timeout se clampa a `MIN_SHUTDOWN_TIMEOUT_MS = 1_000` para que un valor no positivo no dispare el exit antes del primer paso (`src/shutdown.ts`). **Signals**: `process.once` — una segunda señal durante el drain se ignora (no se reinicia la secuencia). **Config de deploy**: `.railway/railway.ts:58` → `drainingSeconds: 30`, `healthcheck: "/healthz"`, `healthcheckTimeout: 60`, `restartPolicyType: "ALWAYS"` (no `on_failure`). `DRAINING_SECONDS` puede sobreescribirlo por env (`src/config/env-validator.ts`).
 
-Railway timeline: `t=0s` SIGTERM → drain → `t=28s` `process.exit(0)` (watchdog) → `t=30s` SIGKILL si sigue vivo.
+**Watchdog vs tx en vuelo**: el drain son 28s y varias esperas de receipt van por encima (`waitForTransactionReceipt` con `timeout: 30_000` en `duel-reaper-attempts.ts:85,207` y `120_000` en `vrf/oracle-service.ts:195`). Si un receipt no llega antes del watchdog, la espera queda huérfana y muere con el proceso. Arreglo correcto: pasar `signal` a `waitForTransactionReceipt` (viem **2.57.18+**, no está en el pin 2.57.16 — [release](https://github.com/wevm/viem/releases/tag/viem%402.57.18)) o bajar esos timeouts por debajo del drain; nunca alargar el drain más allá de `drainingSeconds - 2`.
 
-Full `GracefulShutdown` class (WS drain, nonce flush, event cleanup) + `railway.toml` ejemplo + signal handlers completos: `references/graceful-shutdown.md`
+Railway timeline: `t=0s` SIGTERM → drain → `process.exit(0)` cuando los pasos terminan → `t=28s` watchdog `exit(1)` si el drain se colgó → `t=30s` SIGKILL si el proceso sigue vivo.
+
+Full `GracefulShutdown` class (WS drain, nonce flush, event cleanup) + ejemplos de signal handlers: `references/graceful-shutdown.md`
 
 ---
 

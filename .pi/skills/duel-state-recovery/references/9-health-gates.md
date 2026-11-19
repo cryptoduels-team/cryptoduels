@@ -123,14 +123,14 @@ try {
 | Accepting WS before recovery complete | Players join with stale matchmaking state | Gate WS upgrade on `workerState === 'ready'` |
 | Reading `DuelCreated` only (not `DuelResolved`) | Active duel map includes resolved duels | Always replay both event types; subtract resolved |
 | Not confirming blocks (CONFIRMATION_DEPTH = 0) | Shallow reorg can corrupt state | Use `CONFIRMATION_DEPTH = 5` minimum |
-| Concurrency: too many parallel readContract calls | RPC rate limit exceeded (100 req/s HTTP) | Batch VRF checks in groups of 20 |
+| Concurrency: too many parallel readContract calls | El RPC empieza a rechazar o a limitar | Batch VRF checks in groups of 20 |
 | No recovery timeout | RPC hangs forever; worker never becomes ready | Set a hard 2-minute timeout; exit and let Railway retry |
 | Nonce not synced after recovery | First operator tx uses stale nonce; fails | Always sync nonce (see `operator-wallet-management`) after event replay |
 | Full rebuild every restart | Slow startup even for short downtime | Use incremental/full threshold based on **wall-clock time**, no bloques fijos |
 | Threshold en bloques fijos | Falla post-L2 (15-30× más bloques/min) | Usar `INCREMENTAL_THRESHOLD_SECONDS` por timestamp |
-| `CONFIRMATION_DEPTH = 5` post-L2 | Solo 0.5-1s de buffer a 200ms/block — insuficiente | Usar block tag `safe` (post-L2) en lugar de offset numérico |
-| Backfill sin split en hardfork | Un rango que cruza block #55,577,490 (mainnet) / #45,528,550 (Saigon) lanza error del nodo o devuelve logs incompletos | Usar `replayEvents()` con split automático en §4a |
-| CHUNK_SIZE 200 post-L2 | Innecesariamente lento (puede usar 500+); no causa error pero multiplica las llamadas RPC | Usar `CHUNK_SIZE_POST_L2 = 500n` y aumentar a 1000 cuando el RPC lo confirme |
+| `CONFIRMATION_DEPTH = 5` post-L2 | A 2s/bloque son 10s de buffer; la finality real es ~12 min en L1 ([network](https://docs.roninchain.com/developers/network/)) | Usar `latest - 2` margin + sweep idempotente (la decisión del repo, SKILL §8) |
+| Backfill sin split en hardfork | Un rango que cruza block #55,577,490 (mainnet) / #45,528,550 (Saigon) mezcla dos regímenes de nodo en una sola query | `sweepBlocks` corta el chunk en `HARDFORK_BLOCK - 1n` (§4a) |
+| Asumir `CHUNK_SIZE = 500/1000` post-L2 | No es lo que corre: el default es 200 en ambos lados del fork y solo se cambia por env | No “optimizar” cambiando el código; medir con `RONIN_MAX_BLOCK_RANGE` |
 | `chooseRecoveryStrategy` con `latest` | Bloques del sequencer no confirmados inflan el gap → full rebuild innecesario | Usar `safe` block como referencia en el cálculo del gap |
 | Usar Skynet RPC post-hardfork | Servicio dado de baja — 100% de las llamadas fallan | Migrar a Chainstack / dRPC / Alchemy (ver §8b) |
 | Replay sin dedupe inbox | Mismo `txHash:logIndex` procesado N veces tras crash mid-chunk | Persistir `Set<string>` de processed log keys en Redis (TTL 24h) |
@@ -141,7 +141,7 @@ try {
 | ioredis: `replyMapping: "legacy"` lost in v6 | ioredis 6.0.0-6.1.0 tenian un bug donde `replyMapping: "legacy"` no se aplicaba correctamente en algunos comandos. | Actualizar a ioredis 6.1.2+ o set `enableAutoPipelining: true` para fallback. | ioredis wiki upgrade: https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6 |
 | ioredis en maintenance mode | README dice "maintenance on best-effort basis"; recomienda node-redis para proyectos nuevos | Riesgo a largo plazo: sin nuevas features, posibles bugs sin patch | Trackear ioredis GitHub issues por signal de deprecación |
 | XAUTOCLAIM BLOCK sin `blockingTimeout` | Conexión zombie TCP cuelga `XAUTOCLAIM BLOCK` indefinidamente | Configurar `blockingTimeout: 30000` en el cliente ioredis |
-| SIWE verification sin `requireCanonical` post-reorg | Signature aceptada en bloque orfanado → session invalida | viem 2.55.1+ — usar `requireCanonical: true` en `verifySiweMessage` (§6b) |
+| SIWE verification sin validar chainId | Signature válida para otra chain aceptada en recovery | Validar `fields.chainId === cfg.chainId` en `auth/siwe.ts` (§6b). `requireCanonical` de viem es otra cosa (verificación contra canonical chain post-reorg) y NO se usa en prod |
 | viem < 2.55.7: `fromBlobs` / `bytesToBigInt` corruptos | Blobs con byte >= 0x80 o bytes de longitud variable se decodifican mal → args de evento con valores incorrectos tras replay | Actualizar a viem ≥ 2.55.7 (§4d) |
 | depositNonce post-L2 no usado para dedupe | Mismo deposito replayado N veces (L1→L2) tras crash mid-chunk | viem 2.55.0+ — usar `depositNonce` como dedupe key cuando presente, fallback a `txHash:logIndex` (§4b) |
 | viem 2.55.13: expiring nonces consumen slots | Nonces que expiran por `nonceTracker` se consumian como slots sequenciales → podian saltar nonces válidos | viem 2.55.13 fix: expiring nonces no consumen slots (§15a). Actualizar a viem ≥ 2.55.13. |
@@ -175,9 +175,9 @@ Cross-refs: `idempotency-patterns` (patrón completo), `redis-patterns` §Stream
 | Aspecto | Valor post-migración |
 |---|---|
 | Split point mainnet / Saigon | #55,577,490 / #45,528,550 |
-| Block time / finality | ~200ms / `blockTag: 'safe'` (~10-30 min) |
+| Block time / finality | ~2s / finality ~12 min en L1 (`safe` como techo retrasa el sweep 5-6 min, por eso el repo usa `latest - 2`) |
 | `INCREMENTAL_THRESHOLD_SECONDS` | 1800 (30 min) |
-| `CHUNK_SIZE` | 500 (conservador); subir a 1000 cuando el RPC lo confirme |
+| `CHUNK_SIZE` | 200 (default en ambos lados del fork); override por env `RONIN_MAX_BLOCK_RANGE*` |
 | Skynet RPC | SUNSET — Chainstack / dRPC / Alchemy (§8b) |
 | `DEPLOY_BLOCK` / dual-mode flag | Sigue válido / ya no necesario |
 

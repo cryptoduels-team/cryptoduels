@@ -2,7 +2,7 @@
 name: message-protocol-design
 description: >-
   WebSocket message protocol design for CryptoDuels. Message envelope
-  (type, version, timestamp, correlationId), request/response over WS
+  (type, v, correlationId, payload), request/response over WS
   with correlation matching, full message catalog (inbound/outbound),
   versioning for backward compatibility, message size limits, heartbeat
   protocol (ping/pong), error message format, and JSON serialization
@@ -33,17 +33,13 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Refresh 2026-11-10 (patch)** — `ws 8.22.2` (2026-11-07): `URL` userinfo now percent-decoded (`#2352`), and the `WebSocket` constructor no longer mutates `url.URL` objects (`#2353`). No breaking changes. [release](https://github.com/websockets/ws/releases/tag/8.22.2). Zod latest es **4.6.7** (2026-10-12), que corrige **CVE-2023-54404** (consumo de memoria no controlado en `z.array()` sin `.max()`): el pin del repo (`^4.6.7`) ya está en la versión segura, y la mitigación documentada abajo —todo `z.array()` en frontera WS con `.max(N)`— sigue siendo obligatoria ([issue #6643](https://github.com/colinhacks/zod/issues/6643)). `z.validate(schema, input)` (4.6.0) devuelve `boolean` sin construir `ZodError`: hasta ~35× más rápido que `.safeParse().success` en el path de rechazo, y es la forma correcta de validar mensajes entrantes en el hot path del WS ([blog 4.6](https://zod.dev/blog/zod-4-6), [changelog](https://zod.dev/v4/changelog)). Semántica nueva a tener en cuenta: los `errorMap` son lazy —solo se ejecutan al leer `result.error`—, así que un `errorMap` con side-effects ya no corre en el parse ([blog 4.6](https://zod.dev/blog/zod-4-6)). Deprecaciones vigentes de Zod 4 que afectan al catálogo de mensajes: `z.string().email()/.uuid()/.base64()/.ipv4()/.ipv6()` → formas top-level (`z.email()`, `z.uuid()`, …); `z.nativeEnum()` → `z.enum()`; `ZodError.format()`/`.flatten()` → `z.treeifyError()` ([changelog](https://zod.dev/v4/changelog)). En `ws`: `8.22.1` (2026-10-31) usa `http.websocketMask()`/`http.websocketUnmask()` nativos en lugar de `bufferutil` y `Sender.frame()` deja de retornar chunks vacíos — si algún consumidor trataba el chunk vacío como fin de flujo, cambia la semántica ([release](https://github.com/websockets/ws/releases/tag/8.22.1)); `8.22.0` añade la opción `protocols` al constructor de `WebSocketServer` ([release](https://github.com/websockets/ws/releases/tag/8.22.0)).
+> **Refresh 2026-11-17 (familia "WebSocket y protocolo")** — los códigos de error, los códigos de cierre y el heartbeat que documentaba esta skill no existían en el código. Corregidos contra `packages/shared/src/types/ws-error-codes.ts`, `apps/worker/src/ws/close-codes.ts` y `apps/worker/src/ws/heartbeat.ts`; el catálogo se ha reescrito desde `apps/worker/src/ws/schemas.ts` y `packages/shared/src/types/message-server.ts` (§ Message Catalog).
 >
-> Verificado: 2026-11-10. Zod ^4.6 (resuelve a 4.6.5, npm latest 4.6.7) para validacion de mensajes (ver skill `zod-4`). **CRÍTICO: CVE-2023-54404 — Zod ≤ 4.6.5 vulnerable a memory exhaustion via unbounded `z.array()`**: cualquier schema de mensaje WS con `z.array()` sin `.max()` es un vector de ataque. Mitigacion: TODOS los `z.array()` en esquemas de frontera WS llevan `.max(N)` explícito. Revertir a 4.6.5 si se ha hecho bump no planificado. Fuente: https://www.cve.org/CVERecord?id=CVE-2023-54404.
+> **Seguridad — el `ws` del worker está en ventana vulnerable (DoS por memoria).** Pin actual `8.22.2` (`apps/worker/package.json`). La release **8.23.0** (2026-11-12) cierra un DoS: un peer inunda con frames **Ping** mientras deja de leer, el receptor acumula los **Pong** automáticos y muere por OOM; añade además `maxPendingAutoPongs` (default 60, agotado el límite se termina la conexión). Sin breaking changes ([release](https://github.com/websockets/ws/releases/tag/8.23.0), [opciones del servidor](https://github.com/websockets/ws/blob/master/doc/ws.md)). Mitigación en la versión vulnerable: `autoPong: false` o rate-limit + heartbeats (§ Control frames). La matriz de versiones de `ws` es propiedad de **`ws-protocol`**; aquí solo se afirma el pin del repo y el advisory que toca a este protocolo.
 >
-> ws 8.22.0 (npm latest, 2026-09) — pnpm-lock resuelve 8.21.3 (delta: bump pendiente). `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. 8.22.0 feature: `protocols` option para subprotocol validation (https://github.com/websockets/ws/releases/tag/8.22.0). 8.21.2: permessage-deflate CVE — CryptoDuels ya tiene `perMessageDeflate: false` (https://github.com/websockets/ws/releases/tag/8.21.2). 8.21.1: empty fragments count, reduced defaults (https://github.com/websockets/ws/releases/tag/8.21.1). 8.21.3: hotfix (https://github.com/websockets/ws/releases/tag/8.21.3). Protocolo de mensajes vigente. Zod 4.6.0 perf: `.validate()` / `.validateAsync()` a Zod Classic — devuelven `{ success: boolean, error?: ZodError }` sin throw (compatible con patrones existentes, `safeParse` para extraccion de error, `.validate()` para quick-reject booleano). Zod 4.5.0 perf: `z.compile()` AOT 3–9× más rápido en parse (compilar el `ClientMessageSchema` una vez en startup). `safeParse` fail path 7.5× más rápido sin stack trace. Zod 4.6 NO breaking para CryptoDuels. Zod 4.5.0 breaking NO aplicables: `z.iso.datetime()` exige segundos (no usamos); `.min()`/`.max()` cuentan code points (ASCII puro); `__proto__` stripped en catchall. Zod 4.4.0 BREAKING: `.merge()` DEPRECATED — usar `.extend()` (https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.undefined()` ahora REQUERIDA; `z.discriminatedUnion` no soporta `.refine()`/`.transform()` (https://github.com/colinhacks/zod/issues/3237); prototype pollution hardening (CWE-1321, BLOCKER). Zod 4.4.3: fix regression de catch para keys ausentes (https://github.com/colinhacks/zod/releases/tag/v4.4.3).
+> **Se retira un CVE falso.** La iteración anterior afirmaba "CRÍTICO: CVE-2023-54404 — Zod ≤ 4.6.5, memory exhaustion vía `z.array()` sin `.max()`". Ese registro está **REJECTED** en el CNA (sin descripción ni producto afectado, [`cveawg`](https://cveawg.mitre.org/api/cve/CVE-2023-54404)): no es una vulnerabilidad de Zod y desaparece del skill. La regla `.max(N)` en todo `z.array()` de frontera se mantiene como diseño defensivo, sin atribuirle un CVE.
 >
-> Refresh 2026-05 (primera iteración): añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many.
->
-> Refresh 2026-05 (segunda iteración — deep): añadida sección "Schema Validation at the Boundary" con patrón `z.discriminatedUnion` + `safeParse`, boundary-validation principle, y `maxPayload` DoS enforcement. Zod schemas en `references/protocol-catalog.md`. Principios evergreen sin cambios.
->
-> Refresh 2026-07 (deep): ws 8.21.0 DoS defense (`maxBufferedChunks`/`maxFragments`), `ws.terminate()` para heartbeat, `z.uuid()` para correlationId (hoy: ULID tolerante), BigInt replacer crash warning, nuevos anti-patterns.
+> **Verificado 2026-11-17** contra el código del repo (ruta citada en cada sección) y contra fuentes primarias: releases y `doc/ws.md` de `ws`, RFC 6455, OWASP WebSocket Security Cheat Sheet, `zod.dev`, registry npm. `zod` latest `4.6.7` == pin `^4.6.7`; `jose` pin `6.2.15`, latest `6.2.17` (búsqueda de advisories **no concluyente** en esta ejecución: no se afirma que no existan). Historial: 2026-11 (este refresh), 2026-07 (ws 8.21 DoS), 2026-05 (modos de compatibilidad, pipelining, trace context).
 
 # WebSocket Message Protocol Design
 
@@ -54,22 +50,26 @@ CryptoDuels uses **JSON over WSS** for all frontend ↔ worker communication. No
 ```
 Client                          Worker
   │──── JSON text frame ────────▶│
-  │     { type, v, ts, correlationId?, data }
-  │                               │ parse → route by type → handler
+  │     { type, v?, correlationId?, payload }
+  │                               │ JSON.parse → safeParse → route by type → handler
   │◀─── JSON text frame ─────────│
-  │     { type, v, ts, correlationId?, data }
+  │     { type, correlationId?, payload }
 ```
 
 **Why JSON over binary (MessagePack/Protobuf):** CryptoDuels messages are small (< 4KB), low-frequency (human-paced duels), and need human-readable debugging. JSON adds < 1ms overhead per message — irrelevant at this scale. Binary formats add schema complexity without measurable benefit.
 
 ## Message Envelope
 
-Every message — inbound or outbound — uses this envelope. **El catálogo vivo es `apps/worker/src/ws/schemas.ts`** (el frontend no importa los schemas de `packages/shared/src/schemas/ws-messages.ts`; usa los tipos de `types/message.ts`). Ver `data-validation-patterns` §5 para el estado real y por qué no están unificados:
+Every message — inbound or outbound — uses this envelope. Hay tres catálogos vivos y **divergen a propósito**: `packages/shared/src/schemas/ws-messages.ts` (contrato compartido + subset commit-reveal), `apps/worker/src/ws/schemas.ts` (el gate real de entrada del worker) y `packages/shared/src/types/message-server.ts` (tipos outbound que consume el frontend). Unificarlos es un cambio de protocolo, no una dedupe (ver `odd/tasks/structural-debt.md` L7 y `data-validation-patterns` §5):
 
 ```typescript
 import { z } from 'zod';
 
-// packages/shared/src/schemas/ws-messages.ts — actual schema
+// packages/shared/src/schemas/ws-messages.ts — validadores reales
+export const CorrelationId = z.string().trim().min(1).max(64).refine(
+  (val) => uuidPattern.test(val) || isUlid(val),
+  { message: 'must be a valid UUID (with or without hyphens) or a ULID (26-char Crockford base32)' },
+);
 const versionField = z.number().int().min(1).default(1).optional();
 
 export const WsEnvelopeSchema = z.object({
@@ -83,71 +83,83 @@ Individual message variants extend the envelope with their specific fields (e.g.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `type` | `string` | Yes | Message type identifier (snake_case). Discriminator for Zod `discriminatedUnion` |
+| `type` | `string` | Yes | Discriminador `z.discriminatedUnion` (O(1)). Namespaced `dominio:acción`: `queue:join`, `chess:move`, `pong:paddle_input` |
 | `v` | `number` | No (default 1) | Protocol version integer. `z.number().int().min(1).default(1).optional()` |
-| `correlationId` | `string` | No | ULID (26 chars, Crockford base32). Present on state-mutating requests for idempotency (Redis SET NX, 5 min TTL) |
+| `correlationId` | `string` | No | Idempotencia + pairing request/response. **No es solo ULID**: el gate del worker usa `CorrelationId`, que acepta UUID (con o sin guiones) o ULID, 1–64 chars. Dedup Redis `SET NX` con clave `playerId:correlationId`, TTL 5 min |
 | `payload` | `object` | Varies | Message-specific payload. Wire field is `payload` (not `data`) |
+
+**No existe `ts` en el envelope.** Los tiempos viven dentro de cada `payload` y solo cuando el mensaje los necesita (`expiresInMs`, `timeoutMs`, `whiteTimeMs`, `gracePeriodMs`). Ejemplos de este documento con `ts` en el envelope son legacy y no se implementan.
 
 ## Message Catalog — Inbound (Client → Server)
 
-| Type | Wire shape | Pattern |
-|------|------------|----------|---------|
-| `auth` | `{ token: string }` | `auth_ok` \| `error` | Request/Response |
-| `join_queue` | `{ gameType: GameType, tier: Tier }` | `queued` \| `error` | Request/Response |
-| `leave_queue` | `{}` | `queue_left` \| `error` | Request/Response |
-| `ping` | `{}` | `pong` | Request/Response |
+Fuente de verdad del gate: `apps/worker/src/ws/schemas.ts` → `ClientMessageSchema` (`z.discriminatedUnion('type', …)`, 15 variantes), que reutiliza `CorrelationId`, `SiweAuthPayloadSchema` y `SKILL_GAME_TYPE` de `packages/shared`.
 
-> ⚠️ **The table above reflects the legacy protocol catalog (`references/protocol-catalog.md`). The actual codebase has evolved — see the Zod schemas in `packages/shared/src/schemas/ws-messages.ts` and `apps/worker/src/ws/schemas.ts` for the canonical message types.**
+| `type` | Payload real | Respuesta |
+|--------|--------------|-----------|
+| `auth:siwe` | `{ message ≤2048, signature ≤256 }` | `auth:success` \| `auth:error` |
+| `auth:resume` | `{ token: 64 hex }`, opcional `lastSeq ≥ 0` | `auth:success` (nuevo `resumeToken`) \| `auth:error` |
+| `queue:join` | `{ tier: 1..6, gameType?: 3 \| 4 }` | `queue:joined` |
+| `queue:leave` | `{}` | `queue:left` (payload opcional) |
+| `duel:choose` | `requestId` **top-level** (1-64 chars) + `{ duelId: decimal, choice: CARA \| CRUZ, timestamp }` | `duel:choice_made` |
+| `chess:move` / `chess:resign` / `chess:draw_offer` / `chess:draw_accept` | movimientos y acciones de ajedrez | `chess:*` |
+| `pong:paddle_input` / `pong:resign` | input de pong (30 Hz, bucket propio) | `pong:state_snapshot` |
+| `commit:submit` / `reveal:submit` | commit-reveal de skill games | `duel:committed` / `duel:revealed` |
+| `ack` | `{ correlationId }` | ninguno — cierra el retry de `match:found` |
+| `ping` | `{}` | `pong` |
+
+> `requestId` es una **segunda** clave de idempotencia, no un alias de `correlationId`: solo `duel:choose` la exige (top-level, 1-64 chars, recomendado UUIDv7) y el worker deduplica por `playerId:requestId` con Redis `SET NX PX`, aparte del dedup por `playerId:correlationId`.
 >
-> Actual inbound message types in the codebase (as of 2026-10-12):
-> - `auth:siwe` / `auth:resume` — SIWE auth or resume with saved session
-> - `queue:join` / `queue:leave` — matchmaking queue join/leave
-> - `duel:choose` — make a choice in a game (e.g., CoinFlip CARA/CRUZ)
-> - `duel:cancel` — cancel an active duel
-> - `ping` / `ack` — heartbeat / acknowledgement
-> - `chess:move` / `chess:resign` / `chess:draw_offer` / `chess:draw_accept` — chess moves and game actions
-> - `pong:paddle_input` / `pong:resign` — pong game input
-> - `commit:submit` / `reveal:submit` — commit-reveal game protocol
->
-> Actual outbound message types:
-> - `queue:position_update` / `queue:heartbeat` — queue position updates
-> - `duel:committed` / `opponent:committed` / `duel:revealed` / `timeout:claimed` / `duel:committed:resolve` — commit-reveal state machine
->
-> All schemas use `z.discriminatedUnion('type', [...])` for O(1) routing. No `data` field — payload is under `payload`. No `ts` field. Version is `z.number().int().min(1).default(1).optional()` (forward-compatible).
+> `duel:cancel` existe **solo** en `packages/shared/src/schemas/ws-messages.ts`: el gate del worker no lo incluye, así que hoy cae en `INVALID_MESSAGE` (4002). No lo documentes como disponible hasta que `ClientMessageSchema` lo acepte.
 
 ## Message Catalog — Outbound (Server → Client)
 
-| Type | Wire shape | Trigger |
-|------|------------|---------|
-| `queue:position_update` | `{ payload: { position: number } }` | Queue position changes |
-| `queue:heartbeat` | `{ payload: { queueDepth: number } }` | Queue depth updates |
-| `duel:committed` | `{ payload: { duelId: string, player: string } }` | Player committed |
-| `opponent:committed` | `{ payload: { duelId: string, revealDeadlineBlock: number } }` | Opponent committed |
-| `duel:revealed` | `{ payload: { duelId: string, player: string } }` | Commit revealed |
-| `timeout:claimed` | `{ payload: { duelId: string, winner: string } }` | Timeout forfeit |
-| `error` | `{ payload: { code: number; message: string; cid?: string } }` | Error |
-| `pong` | `{}` | Response to client `ping` |
+Fuente: `packages/shared/src/types/message-server.ts` (`ServerMessage`). La columna `correlationId` refleja el que el tipo declara **explícitamente** — el retry y el `ack` dependen de esa distinción.
 
-Actual outbound message types (as of 2026-10-12): el catálogo vivo es `apps/worker/src/ws/schemas.ts`; `packages/shared/src/schemas/ws-messages.ts` solo aporta `CorrelationId`, `SiweAuthPayloadSchema` y `SKILL_GAME_TYPE`. Legacy types (`auth_ok`, `queued`, etc.) are defined in `references/protocol-catalog.md` for reference only.
+| `type` | `correlationId` | Payload |
+|--------|-----------------|---------|
+| `auth:success` | sí | `{ address, resumeToken? }` |
+| `auth:error` | no (nivel conexión) | `{ code, reason }` |
+| `queue:joined` | sí | `{ tier, position (1-based), gameType? }` |
+| `queue:left` | no | `{ tier, gameType? }` opcional — ausente en ack idempotente |
+| `queue:timeout` | no | `{ tier, gameType? }` — max-wait agotado |
+| `queue:position_update` / `queue:heartbeat` | no (push) | `{ position }` / `{ queueDepth }` (cada 5 s) |
+| `match:pending` | no (push) | `{ gameType, tier }` — esperando `DuelCreated` on-chain |
+| `match:commit_required` | no | `{ role: 'creator'\|'joiner', opponent, gameType, tier, expiresInMs }` |
+| `match:join_ready` | no | `{ intentId, opponent, gameType, tier }` |
+| `match:found` | **sí, exige `ack`** | `{ duelId, opponent, gameType, entryAmount }` — el server reintenta 3× cada 5 s |
+| `duel:resolving` | no | `{ duelId }` |
+| `duel:resolved` | sí | `{ duelId, seed, winner, gameType, resolutionSource?: 'vrf'\|'fallback' }` |
+| `duel:cancelled` / `duel:vrf_timeout` | sí | `{ duelId, reason }` / `{ duelId, reason, action, message }` |
+| `duel:force_cancelled` | no | `{ duelId, reason: 'emergency'\|'expired' }` |
+| `duel:choice_required` / `duel:choice_made` | required sí / made no | `{ duelId, chooser, timeoutMs }` / `{ duelId, choice, wasManual }` |
+| `chess:game_start` / `chess:game_over` | sí | `{ duelId, color, opponentAddress, timeMs }` / `{ duelId, winner, reason, replayHash }` |
+| `chess:move_made` / `chess:draw_offered` / `chess:opponent_disconnected` | no | `{ duelId, move, fen, whiteTimeMs, blackTimeMs }` / `{ duelId, by }` / `{ duelId, gracePeriodMs }` |
+| `pong:game_start` / `pong:state_snapshot` / `pong:score_update` / `pong:game_over` / `pong:opponent_*` | según variante | estado y marcador del juego |
+| `matchmaking:stats` | no (broadcast) | stats del lobby |
+| `error` | sí cuando responde a una request | `{ code }` (+ `message?`) |
+| `pong` | no | `{}` |
+
+Todos los `duelId`, `intentId`, `entryAmount` y `seed` viajan como **string decimal** de un `bigint` (§ JSON Serialization). El catálogo commit-reveal de `packages/shared/src/schemas/ws-messages.ts` (`duel:committed`, `opponent:committed`, `duel:revealed`, `timeout:claimed`, `duel:committed:resolve`) no forma parte de `ServerMessage`: es el subset que consume el motor de commit-reveal.
 
 ## Request/Response Pattern
 
-Client sends a message with `correlationId` set to a ULID. Server echoes the same `correlationId` in its response. Client matches response to pending request via the `correlationId` map.
+Client sends a message with `correlationId` set (UUID o ULID; el envelope compartido sí exige ULID, el gate del worker acepta ambos — ver § Message Envelope). Server echoes the same `correlationId` in its response. Client matches response to pending request via the `correlationId` map.
 
 ```
-Client                           Worker
-  │─── { type:"join_queue",        │
-  │      correlationId:"abc-123", ... } ────▶│
-  │                                 │ process...
-  │◀─── { type:"queued",           │
-  │       correlationId:"abc-123", ... } ────│
+Client                            Worker
+  │─── { type:"queue:join",        │
+  │      correlationId:"019ab…", payload:{ tier:1 } } ──▶│
+  │                                 │ safeParse → dedup → handler
+  │◀─── { type:"queue:joined",     │
+  │       correlationId:"019ab…", payload:{ tier:1, position:2 } } ──│
 ```
 
 Rules:
 - Client sets a **10-second timeout** per request. No response → reject promise → show error.
-- Server **always** echoes `correlationId` on direct responses. Never on unsolicited push events.
-- `error` message includes `correlationId` when it is responding to a specific request.
-- Implementation: `references/protocol-catalog.md` → `CorrelationManager`.
+- Server **echoes** `correlationId` only on responses that the type declares as correlated (`queue:joined`, `match:found`, `duel:resolved`, `chess:game_start`, …). Push events (`queue:position_update`, `duel:resolving`, `chess:move_made`) deliberately carry none: a retry arriving after the terminal event would corrupt UI state.
+- `match:found` is the exception that proves the rule: it carries `correlationId` and the client MUST reply `{ type: 'ack', correlationId }`; the server retries up to 3× every 5 s.
+- Dedup is keyed `playerId:correlationId` in Redis (`SET NX`, 5 min TTL), so a reconnect that replays the same request returns the cached outcome instead of double-processing.
+- Implementación: `apps/web/src/ws/hooks/useWebSocket.ts` (dos `Map` en refs: pendientes y timers). No existe ninguna clase `CorrelationManager` — ver `references/protocol-catalog.md` § Pairing en el cliente.
 
 ### Pipelining (parallel requests)
 
@@ -155,45 +167,41 @@ WebSocket is full-duplex — do NOT serialize HTTP-style. Multiple in-flight req
 
 ```ts
 // GOOD — fire in parallel, await all
-const [auth, queue, balance] = await Promise.all([
-  ws.request('auth', { token }),
-  ws.request('join_queue', { gameType: 'coin_flip', tier: '5' }),
-  ws.request('get_balance', {}),
+const [auth, queue, stats] = await Promise.all([
+  ws.request('auth:siwe', { message, signature }),
+  ws.request('queue:join', { tier: 1 }),
+  ws.request('matchmaking:stats', {}),
 ]);
 
 // BAD — sequential round-trips waste the persistent connection
-await ws.request('auth', { token });
-await ws.request('join_queue', { ... });
-await ws.request('get_balance', {});
+await ws.request('auth:siwe', { message, signature });
+await ws.request('queue:join', { tier: 1 });
 ```
-
-`CorrelationManager` MUST handle out-of-order responses — never assume FIFO. The `correlationId` is the only ground truth for matching response → request. Per-player request cap (10 in-flight) prevents queue exhaustion.
+El pairing del cliente MUST tolerar respuestas fuera de orden — nunca asumas FIFO: en `useWebSocket.ts` el match es por `correlationId` en `pendingRequestsRef`, no por orden de llegada, y no hay cap de in-flight (un cap de 10 era ficción de una iteración anterior). **Con miles de concurrentes, el serializado por jugador lo pone el servidor, no el cliente**: `MessageSerializer` (`apps/worker/src/ws/message-serializer.ts`) encadena promesas por `playerId` — dos mensajes del mismo jugador nunca se procesan en paralelo, y jugadores distintos sí. Pipelining entre jugadores es gratis; paralelismo dentro de un jugador no existe por diseño.
 
 ## Fire-and-Forget vs Request/Response
 
 | Pattern | Messages |
 |---------|----------|
-| **Request/Response** (client sends `correlationId`) | `auth`, `join_queue`, `leave_queue`, `ping` |
-| **Server push** (no `correlationId`, unsolicited) | `matched`, `duel_created`, `duel_pending_vrf`, `duel_result`, `duel_cancelled`, `balance_updated` |
-| **Response only** (server echoes `correlationId`) | `auth_ok`, `queued`, `queue_left`, `pong`, `error` (when replying to request) |
+| **Client request** (debe llevar `correlationId` para dedup) | `queue:join`, `duel:choose`, `chess:move`, `commit:submit`, `reveal:submit`, `ack` |
+| **Server push** (sin `correlationId`, unsolicited) | `queue:position_update`, `queue:heartbeat`, `queue:timeout`, `match:pending`, `match:commit_required`, `match:join_ready`, `duel:resolving`, `duel:force_cancelled`, `chess:move_made`, `chess:draw_offered`, `chess:opponent_disconnected`, `matchmaking:stats` |
+| **Response only** (echoes `correlationId`) | `auth:success`, `queue:joined`, `match:found`, `duel:resolved`, `duel:cancelled`, `duel:vrf_timeout`, `duel:choice_required`, `chess:game_start`, `chess:game_over`, `error` (when replying to request) |
 
 Server-initiated events are always fire-and-forget. The client must handle them via event listeners, not awaited promises.
 
 ## Versioning Strategy
 
-The `v` field in the envelope is an integer, currently `1`.
+The `v` field in the envelope is an integer, currently `1`. **Ningún handler lee `v` todavía**: los schemas lo aceptan (`z.number().int().min(1).default(1).optional()`) y se ignora. No hay gate de versión, ni rechazo, ni banner de "refresh" — quien lo implemente define el código de error, y **no puede ser `4010`**: ese número es `CONNECTION_THROTTLED` (§ Error Message Format).
 
 | Change type | Action | Rationale |
 |-------------|--------|-----------|
-| Add optional field to existing `payload` | No version bump | Tolerant reader — clients ignore unknown fields |
-| Add new `type` value | No version bump | Unknown types are silently ignored by old clients |
+| Add optional field to existing `payload` | No version bump | Tolerant reader — el gate descarta claves desconocidas (ver abajo) |
+| Add new `type` value | No version bump | Un tipo desconocido produce `error` 4002 (`INVALID_MESSAGE`) sin cerrar la conexión; el cliente lo ignora y sigue |
 | Change existing field type or name | Bump `v` to `2` | Breaking — old clients cannot parse correctly |
 | Remove existing field | Bump `v` to `2` | Breaking — old clients may depend on it |
 | Remove existing `type` | Bump `v` to `2` | Breaking — old clients may send it |
 
-**Migration window:** During `v1 → v2` rollout, the worker accepts both `v:1` and `v:2` simultaneously for 30+ days. After migration, `v:1` messages receive an `error` with code `4010`.
-
-**Client upgrade detection:** On `error` with code `4010` ("version mismatch"), client shows "Please refresh the page" banner.
+**Migration window (aún no implementada):** durante un `v1 → v2` el worker aceptaría ambos durante 30+ días y después rechazaría `v:1` con un código nuevo del rango 4010-4019. Hoy no existe: si lo diseñas, el gate vive en `ClientMessageSchema`, no en cada handler.
 
 ### Compatibility Modes (formal contract)
 
@@ -209,69 +217,77 @@ Borrowed from schema-registry vocabulary. CryptoDuels target: **`FULL` compatibi
 **Schema evolution rules (cryptoduels playbook):**
 - **Additive only within a `v`** — never rename or delete a field; only add.
 - **New fields MUST have a sensible default** the worker substitutes when reading old client messages, and old clients tolerate when reading new worker messages.
-- **Tolerant reader on both sides** — Zod 4 schemas use `z.looseObject()` on outbound parsing in clients; worker uses `z.strictObject()` on inbound (security boundary).
+- **Tolerant reader por defecto**: en Zod 4, `z.object()` descarta las claves desconocidas (strip). Ni el worker ni `packages/shared` usan `.strictObject()` ni `.looseObject()`, así que un campo extra de un cliente nuevo se ignora en silencio y no rompe el parse — es justo lo que hace barato el rolling deploy. No añadas `.strict()` a un schema de frontera sin bump de `v`.
 - **Renames require an alias period** — emit both `oldField` and `newField` in outbound for one full migration window, then drop `oldField` when bumping `v`.
 - **Type widening is safe** (e.g. `number` → `number | string` for amounts), narrowing is breaking.
-- **Lint in CI** — every PR that touches `packages/shared/schemas/ws-messages.ts` must pass a schema-diff check (proposed: a script that compares Zod schemas across branches and flags removals/renames).
+- **Lint in CI (propuesta, no existe hoy)**: no hay script de schema-diff en `scripts/`; el gate real es `pnpm type-check` sobre `ServerMessage`/`ClientMessage` más los tests de `schemas.test.ts`. Si se añade el diff, va ahí, no en prosa.
 
 ## Error Message Format
 
-```typescript
-// error message payload shape — uses `cid` for client correlation tracking
-{
-  code: number;
-  message: string;
-  cid?: string;
-}
-```
+El wire real es mínimo: `sendError()` (`apps/worker/src/ws/send-messages.ts`) emite `{ type: 'error', payload: { code } }`. El tipo `ServerMessage` admite `message?: string`; **no existe `cid` en el payload** ni `ts` en el envelope, y hoy el `correlationId` de la request no se copia al error: si lo necesitas para pairing, es un cambio de protocolo, no un detalle de implementación.
 
-| Code | Name | Description |
-|------|------|-------------|
-| `4001` | `auth_failed` | Invalid or expired SIWE token |
-| `4003` | `forbidden` | Action not permitted for this address |
-| `4004` | `not_found` | Referenced duel or resource does not exist |
-| `4008` | `heartbeat_timeout` | No ping received within 60s — connection closed |
-| `4010` | `invalid_message` | Malformed JSON, missing fields, or unknown `v` |
-| `4011` | `rate_limited` | Too many messages from this client |
-| `4020` | `already_in_queue` | Client attempted to join queue while already queued |
-| `4021` | `already_in_duel` | Client attempted to join queue while in active duel |
-| `4022` | `not_in_queue` | `leave_queue` called when not queued |
-| `5000` | `internal_error` | Unexpected server error |
-| `5001` | `rpc_unavailable` | Ronin RPC unreachable — cannot submit or read tx |
+Los códigos son un registro único, nunca literales: `WsErrorCode` en `packages/shared/src/types/ws-error-codes.ts`. El worker sigue usando strings internos (`ErrorCode` en `types/message.ts`) y los traduce en el borde con `ERROR_CODE_MAP`; ningún string llega al wire.
 
-Error `correlationId` is populated when the error is a direct response to a client request with a `correlationId`.
+| Code | `WsErrorCode` | Cuándo |
+|------|---------------|--------|
+| `4000` | `PROTOCOL_ERROR` | Frame o JSON malformado (`INVALID_JSON`) |
+| `4001` | `UNAUTHORIZED` | Token SIWE inválido o expirado |
+| `4002` | `INVALID_MESSAGE` | Schema inválido, tipo desconocido, tier inválido, no es tu turno, dirección inválida |
+| `4003` | `RATE_LIMITED` | Token bucket agotado (3 violaciones → close `4003`) |
+| `4008` | `HEARTBEAT_TIMEOUT` | Heartbeat perdido |
+| `4010` | `CONNECTION_THROTTLED` | Cap de conexiones por IP excedido |
+| `4020` / `4021` / `4022` | `ALREADY_IN_QUEUE` / `ALREADY_IN_DUEL` / `NOT_IN_QUEUE` | Estado de matchmaking inconsistente |
+| `4023` / `4024` / `4025` / `4026` | `QUEUE_FULL` / `INSUFFICIENT_BALANCE` / `COOLDOWN_ACTIVE` / `PAIRING_IN_PROGRESS` | Rechazos de `queue:join` |
+| `4030` / `4031` | `AUTH_EXPIRED` / `AUTH_FAILED` | Sesión caducada en acción fund-critical / firma SIWE inválida |
+| `4040` / `4041` / `4042` / `4043` / `4044` | `DUEL_NOT_FOUND` / `CHOICE_INVALID` / `CHOICE_TIMEOUT` / `CHESS_GAME_NOT_FOUND` / `PONG_GAME_NOT_FOUND` | Errores de duelo y carreras benignas de juego |
+| `4500` | `INTERNAL_ERROR` | Fallo inesperado |
+
+> **No existen** `4004 not_found`, `4011 rate_limited` ni `5000`/`5001 internal_error`/`rpc_unavailable`. Estaban inventados en la iteración anterior y se retiran. Un código nuevo se añade a `WsErrorCode` respetando los rangos documentados en la cabecera del archivo (4000-4009 protocolo, 4010-4019 mensaje, 4020-4029 matchmaking, 4030-4039 auth, 4040-4049 juego, 4500 interno).
+
+### Close codes (registro distinto del de errores)
+
+`apps/worker/src/ws/close-codes.ts` — rango 4000-4999 de aplicación (RFC 6455 §7.4.2). **Los mismos números significan otra cosa aquí**: no mezcles ambas tablas en el cliente.
+
+| Code | Constante | Motivo |
+|------|-----------|--------|
+| `4001` | `AUTH_FAILED` | SIWE fallido, timeout de auth o re-validación fallida |
+| `4002` | `SESSION_REPLACED` | Otra conexión con la misma address |
+| `4003` | `RATE_LIMITED` | Rate limit persistente |
+| `4004` | `HEARTBEAT_TIMEOUT` | Pong perdido |
+| `4008` | `POLICY_VIOLATION` | Mensajes malformados persistentes |
+| `4009` | `SERVER_SHUTDOWN` | Apagado graceful — el cliente reconecta |
+| `4010` | `AUTH_EXPIRED` | Sesión > 30 min en acción fund-critical |
+
+`1005`, `1006` y `1015` son códigos de estado reservados: **nunca** se envían manualmente, solo los reporta la API al leer un cierre (RFC 6455 §7.4.1).
 
 ## JSON Serialization Rules
 
-WebSocket JSON cannot natively carry `BigInt`. All on-chain numeric values MUST be serialized as strings.
+WebSocket JSON cannot natively carry `BigInt`. All on-chain numeric values MUST be serialized as strings — y el formato del repo es **decimal string de un `bigint`**, no hex, ni siquiera para `duelId` o `seed` (lo dicen los tipos: `packages/shared/src/types/message-server.ts`, "Decimal string representation of bigint for JSON-safe wire format").
 
-| Value type | Wire format | Example |
-|------------|-------------|---------|
-| USDC amount (6 decimals) | `string` raw units | `"10000000"` (= 10 USDC) |
-| Ethereum address | `string` checksum | `"0xABCD...ef01"` |
-| Transaction hash | `string` hex | `"0xabc123..."` |
-| Duel ID (`bytes32`) | `string` hex | `"0x000...001"` |
-| VRF seed | `string` hex | `"0xdeadbeef..."` |
-| Unix timestamp | `number` ms | `1710000000000` |
-| Protocol version | `number` integer | `1` |
-| Queue position | `number` integer | `3` |
+| Value type | Wire format | Example | Dónde |
+|------------|-------------|---------|-------|
+| USDC amount (6 decimals) | `string` raw units | `"10000000"` (= 10 USDC) | `entryAmount`, saldos |
+| `duelId` (bigint) | `string` **decimal** | `"1042"` | `match:found`, `duel:resolved` |
+| `intentId` (bigint) | `string` **decimal** | `"1041"` | `match:join_ready` |
+| VRF seed (bigint) | `string` **decimal** | `"73829011…"` | `duel:resolved.seed` |
+| Ethereum address | `string` `0x`+40 hex, **lowercase canónico** para identidad | `"0xabc…ef01"` | payloads y claves de matchmaking |
+| Transaction hash | `string` hex | `"0xabc123…"` | logs y recibos |
+| Duración / deadline | `number` ms | `expiresInMs: 60000` | payloads puntuales |
+| Protocol version | `number` integer | `1` | envelope `v` |
+| Queue position | `number` integer (1-based) | `3` | `queue:joined` |
 
-**BigInt guard (worker):**
-```typescript
-JSON.stringify(msg, (_, v) => typeof v === 'bigint' ? v.toString() : v)
-```
+**Direcciones**: la identidad se normaliza a lowercase (`normalizeAddress` en `packages/shared/src/validation/normalize-address.ts`), pero un input con casing mixto se valida antes con `getAddress` de viem contra su checksum EIP-55 — un checksum inválido se rechaza (`INVALID_ADDRESS` → wire `4002`). Lowercase o UPPERCASE no llevan checksum que verificar y se canonicalizan directamente.
 
-**BigInt guard (frontend):**
-Parse USDC strings back to `bigint` only when passing to viem/wagmi. Never store as `number` — precision loss above 2^53.
+**BigInt guard (worker)** — `JSON.stringify(msg, (_, v) => typeof v === 'bigint' ? v.toString() : v)`: un `bigint` suelto lanza `TypeError` y mata el proceso del worker (no la conexión), así que el guard es el borde, no una comodidad.
 
 ## Message Size Limits
 
 | Direction | Limit | Enforcement |
 |-----------|-------|-------------|
 | Inbound (client → server) | 4 KB | `maxPayload: 4 * 1024` on WebSocketServer — `apps/worker/src/ws/server.ts` |
-| Outbound (server → client) | 4 KB | Architectural limit — `duel_result` is the largest message |
+| Outbound (server → client) | 4 KB | Architectural limit — `duel:resolved` y `pong:state_snapshot` son los mayores |
 
-Exceeding 4 KB inbound is a protocol violation. Legitimate client messages (auth payload, game selection) are < 2 KB.
+Exceeding 4 KB inbound is a protocol violation: `ws` drops the frame with close `1009` before any JSON parsing. Legitimate client messages are < 2 KB.
 
 ### DoS defense at WebSocketServer level (`apps/worker/src/ws/server.ts`)
 
@@ -280,96 +296,102 @@ const wssOptions = {
   noServer: true,
   maxPayload: 4 * 1024,      // 4 KB — control JSON only
   clientTracking: false,     // We manage sessions ourselves
-  perMessageDeflate: false,   // CRIME attack prevention (ws 8.21.2 CVE)
-  maxBufferedChunks: 1024,    // DoS defense: limit fragmented chunks
-  maxFragments: 256,          // DoS defense: limit fragments per message
+  perMessageDeflate: false,  // CRIME/BREACH — ver nota OWASP abajo
+  maxBufferedChunks: 1024,   // DoS: límite de chunks fragmentados antes de ensamblar
+  maxFragments: 256,         // DoS: límite de fragmentos por mensaje
 };
 ```
 
-The `maxPayload` option on `ws.WebSocketServer` drops oversized frames at the transport level with close code `1009`, before any JSON parsing. This prevents memory exhaustion attacks via crafted large frames.
+`maxPayload` drops oversized frames at the transport level with close code `1009`, before any JSON parsing. `maxBufferedChunks`/`maxFragments` (ws 8.21.0+) cubren el ataque de miles de fragmentos diminutos que pasan `maxPayload` pero inflan memoria durante el ensamblado.
 
-**ws 8.21.0+ DoS defense-in-depth**: `maxBufferedChunks` and `maxFragments` prevent fragmented frame attacks where an attacker sends thousands of tiny fragments that pass `maxPayload` but exhaust memory. Per GGA rules, all three options must be set together for any fund-adjacent service.
+**Compresión desactivada, por fuente primaria**: OWASP recomienda "Disable permessage-deflate compression unless specifically needed. Compression can introduce security vulnerabilities similar to CRIME/BREACH attacks where compression combined with secret data can leak information" ([cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html)). Para un juego P2P el throughput extra es irrelevante; `perMessageDeflate: false` es la configuración, no un workaround.
 
-**ws 8.21.2+ permessage-deflate hardening**: `8.21.2` patched a permessage-deflate vulnerability where attackers with gzip decompression enabled could bypass `maxPayload` limits via inflated frames. CryptoDuels disables compression entirely: `perMessageDeflate: false` on the WebSocketServer config. This is not a workaround — it is the primary defense. Compression adds ~2ms CPU per message (baseline 5ms), and for a P2P gaming platform the throughput benefit is negligible. Per GGA: fund-adjacent services MUST disable permessage-deflate. See https://github.com/websockets/ws/releases/tag/8.21.2 and https://github.com/websockets/ws/releases/tag/8.21.3.
+### Control frames: el vector que el rate limiter no ve
+
+**El rate limiter de la aplicación no protege los control frames.** `checkRateLimit` (`apps/worker/src/ws/rate-limiter.ts`) corre sobre `msg.type` *después* de `JSON.parse`, dentro de `handlers.ts`; los frames **Ping/Pong/Close** los atiende la librería `ws` antes de tocar ese código. Un cliente que pase el origin allow-list — **incluso sin autenticarse** — puede inundar de Ping y no consume ni un token del bucket.
+
+El pin actual, `ws 8.22.2`, está en la ventana vulnerable: un peer inunda con Ping mientras deja de leer, el servidor acumula los Pong automáticos en el buffer del socket hasta el OOM. **Coste por conexión × miles de conexiones concurrentes = el proceso muere mucho antes de que el heartbeat de 30 s reaccione**, y ocurre antes de cualquier autenticación ([release 8.23.0](https://github.com/websockets/ws/releases/tag/8.23.0)).
+
+Salidas, en orden de preferencia:
+
+1. **Subir `ws` a `8.23.0`** y fijar `maxPendingAutoPongs` explícito (default 60; al excederse, la conexión se termina). Sin breaking changes ([release](https://github.com/websockets/ws/releases/tag/8.23.0), [doc/ws.md](https://github.com/websockets/ws/blob/master/doc/ws.md)).
+2. Si el bump no entra hoy: `autoPong: false` en `wssOptions` y responder los Ping de **aplicación** en el handler (`handlers.ts` case `'ping'`). El servidor sigue iniciando sus propios pings de heartbeat; los navegadores no envían Ping de protocolo, así que no se rompe ningún cliente real. Es la mitigación que documenta el propio release.
+3. Rate-limit sobre el evento `'ping'` del socket como cinturón adicional, nunca como única defensa.
 
 ## Heartbeat Protocol
 
-```
-Client (every 30s)              Worker
-  │──── { type:"ping", ... } ──▶│
-  │◀─── { type:"pong", ... } ───│
+El heartbeat es **servidor-iniciado y de nivel protocolo** (`apps/worker/src/ws/heartbeat.ts`), no un `ping` JSON del cliente:
 
-  No ping for 60s:
-                                 │── close(4008, "heartbeat_timeout")
-  No pong for 60s:
-  │── close + reconnect
+```
+Worker cada 30 s                  Client
+  │──── Ping (control frame) ────▶│   (el navegador responde Pong solo, RFC 6455 §5.5.3)
+  │◀─── Pong (control frame) ─────│
+  │                                │
+  │ isAlive === false (1 pong perdido):
+  │── close(4004, 'heartbeat timeout') ──▶│
+  │── terminate() a los 1 s si sigue abierto ──▶│
 ```
 
-- **Client** sends `ping` every 30s via `setInterval`.
-- **Worker** resets a 60s inactivity timer on every received message (not just pings).
-- On timer expiry: worker sends close frame `4008`, then calls `ws.terminate()` (immediate `socket.destroy()` — no 30s close handshake delay).
-- **`ws.terminate()` vs `ws.close()`**: `close()` initiates a close handshake with up to 30s delay (`closeTimeout`). For heartbeat timeouts, use `terminate()` for instant teardown. Use `close()` only for graceful shutdown.
+- **Worker**: recorre `SessionManager` cada `HEARTBEAT_INTERVAL_MS = 30_000`, marca `isAlive = false` al pingar y un Pong lo devuelve a `true`. Un solo pong perdido cierra.
+- Cierra con `4004` (`CLOSE_CODES.HEARTBEAT_TIMEOUT`) y programa `ws.terminate()` a `1_000` ms: margen para que el navegador procese el close frame (RFC 6455 §5.5.1) sin dejar sockets colgados en `CLOSING`.
+- `terminate()` destruye el socket de inmediato; `close()` inicia un handshake con `closeTimeout` (default 30 s). Heartbeat → `terminate()`; apagado graceful → `close(4009)`.
+- **No hay timeout de 60 s ni close `4008`**: `4008` es `POLICY_VIOLATION` y el timeout por pong perdido es 30 s + 1 s (§ Close codes).
+- El cliente (`apps/web/src/ws/hooks/useWebSocket.ts`) además manda `{ type: 'ping' }` de aplicación y el worker responde `{ type: 'pong' }`: es un echo de liveness del cliente, **independiente** del heartbeat de protocolo. Ese mensaje sí pasa por el rate limiter.
 - **Client reconnect** on any unexpected close: exponential backoff starting at 1s, cap at 30s.
 
-## In-Band Token Renewal
+## Session Resumption & Re-Auth
 
-SIWE sessions are long (hours), but the WS connection can outlive the JWT lifetime. Plan for renewal **without dropping the connection**.
+No existe renovación in-band de token: `auth_renew_required` / `auth_renew` / `auth_renewed` no están en el protocolo. Lo que sí hay:
 
-```ts
-// Server detects token approaching expiry → push renewal hint
-{ type: "auth_renew_required", v: 1, ts: ..., payload: { expiresInMs: 60000 } }
+| Mecanismo | Implementación | Wire |
+|-----------|----------------|------|
+| Resume tras reconexión | `apps/worker/src/ws/resume-tokens.ts` | `auth:resume { token: 64 hex }`, opcional `lastSeq` |
+| Re-validación periódica | `apps/worker/src/ws/reauth.ts`, cada 30 min | ningún mensaje: `close(4001, 'Session expired')` si la sesión desapareció o es más vieja que 2 intervalos |
+| Re-validación fund-critical | `apps/worker/src/ws/handlers.ts` (`FUND_CRITICAL_TYPES`) | `error { code: 4010 }` + `close(4010, 'Session expired - re-auth required')` |
 
-// Client responds with new SIWE re-sign (uses correlationId)
-{ type: "auth_renew", v: 1, ts: ..., correlationId: "...", payload: { token: "<new-jwt>" } }
-
-// Server confirms or rejects
-{ type: "auth_renewed", v: 1, ts: ..., correlationId: "...", payload: { expiresAt: ... } }
-// or
-{ type: "error", v: 1, ts: ..., correlationId: "...", payload: { code: 4001, message: "renewal failed" } }
-```
-
-Rules:
-- Worker pushes `auth_renew_required` when JWT has < 60s left.
-- Client has up to 30s to send `auth_renew`. After that, worker closes with `4001`.
-- Renewal failure → close with `4001` → client reconnects from scratch (full SIWE).
-- During renewal in-flight, hold non-critical messages; reject deposit/withdraw with `4003` until confirmed.
+Reglas del resume token:
+- El server lo emite en `auth:success` como `resumeToken` (32 bytes en hex = 64 chars). **Single-use**: Redis `GETDEL` sobre `SHA-256(token)`; el plaintext nunca toca Redis y el TTL es 900 s.
+- Si Redis no está disponible, `issue()` devuelve `null`: `auth:success` sale sin `resumeToken` y el cliente debe hacer SIWE completo. Fail-closed, nunca fail-open.
+- `lastSeq` pide replay de lo perdido durante la desconexión (ver `apps/worker/src/ws/delivery-manager.ts`). Si no se envía, no hay replay.
+- Un `auth:resume` fallido termina en `auth:error` **sin `correlationId`**: los errores de auth son de conexión, no de request. El cliente reconecta y firma SIWE de nuevo.
 - Cross-ref: `siwe-authentication` skill for nonce + signature mechanics.
 
-## Trace Context Propagation (optional)
+## Trace Context Propagation (optional — no implementado)
 
-For distributed observability (OpenTelemetry), add an **optional** `tc` field to the envelope. WebSocket frames have no headers, so trace context lives inside the payload.
+Hoy no existe: no hay campo `tc` en ningún schema ni en `ServerMessage`. La propuesta sigue siendo válida para OpenTelemetry, porque los frames WS no llevan headers:
 
 ```ts
 interface Envelope<T> {
   type: string;
-  v: 1;
-  ts: number;
+  v?: 1;
   correlationId?: string;
   tc?: { traceparent: string; tracestate?: string }; // W3C trace-context
   payload: T;
 }
 ```
 
-- **Worker**: extract `tc` on inbound, start a span with that parent. Inject the worker's outbound `tc` so frontend can correlate the response.
-- **Frontend**: inject the active OTel span context into outbound `tc`.
-- **Sampling**: 1% of messages in production, 100% in staging — keeps overhead < 1ms per message.
-- **Privacy**: `tc` MUST NOT carry PII or correlationIds outside the trace standard. Use `correlationId` for app-level correlation.
+- **Worker**: extraer `tc` en el gate, abrir el span con ese parent e inyectar el `tc` saliente. Mientras no exista, el correlato es el `correlationId` en `enrichContext()` (`handlers.ts`) y `traceparent` solo via el logger.
+- **Sampling**: 1% en producción, 100% en staging — por debajo de 1 ms de overhead por mensaje.
+- **Privacy**: `tc` NO lleva PII ni correlationIds fuera del estándar de traza.
 
 ## Performance: Serialize Once, Send Many
 
-When pushing the **same** outbound message to multiple recipients (e.g. `matched` to two players, future broadcasts), serialize ONCE and reuse the buffer. JSON.stringify is the dominant cost in fan-out.
+`sendMessage()` (`apps/worker/src/ws/send-messages.ts`) hace `JSON.stringify(payload)` en cada envío. Para mensajes puntuales da igual; para un fan-out con **el mismo cuerpo** el stringify domina el coste.
+
+El caso real del repo es `StatsBroadcaster` (`apps/worker/src/ws/stats-broadcaster.ts`): cada 5 s construye un `matchmaking:stats` idéntico y lo pasa por `notifyPlayer()` para cada sesión — N `JSON.stringify` del mismo objeto, cada 5 s, con miles de jugadores conectados. Ese es el punto donde serializar una vez y reutilizar el string paga:
 
 ```ts
-// GOOD
-const payload = JSON.stringify(matchedMsg);
-ws1.send(payload);
-ws2.send(payload);
+// GOOD — un stringify para todos los destinatarios
+const body = JSON.stringify(statsMsg);
+for (const [address, ws] of this.sessions.entries()) {
+  if (ws.readyState === WebSocket.OPEN) ws.send(body);
+}
 
-// BAD — re-serializes for each recipient
-[ws1, ws2].forEach(ws => ws.send(JSON.stringify(matchedMsg)));
+// BAD — re-serializa por destinatario
+for (const [address, ws] of this.sessions.entries()) this.sessions.notifyPlayer(address, statsMsg);
 ```
 
-For per-recipient personalisation (e.g. `opponent` field differs), serialize per-recipient — but in CryptoDuels, `matched` carries the SAME body to both players (each side learns the other's address). Personalisation is the exception, not the rule.
+**La personalización es la norma en los mensajes críticos**: `match:found` y `chess:game_start` llevan campos que difieren por jugador (`opponent`, `color`) y cada destinatario necesita su propio `correlationId` para el `ack`. `duel:resolved` sí es idéntico para los dos, pero pasa por `DeliveryManager` con reintento por jugador: serializar una vez ahí es optimización prematura hasta que el perfil lo pida.
 
 ## Schema Validation at the Boundary
 
@@ -379,128 +401,103 @@ For per-recipient personalisation (e.g. `opponent` field differs), serialize per
 ws.on('message', rawFrame)
         │
         ▼
-  [WS Adapter] ← validate here with z.discriminatedUnion (boundary)
+  [WS Adapter] ← JSON.parse (try/catch) → ClientMessageSchema.safeParse (boundary)
         │
-        ├─ success → dispatch to domain handler (payload is typed)
-        └─ failure → send error envelope, close with 4010
+        ├─ success → dedup por correlationId → dispatch to domain handler (payload is typed)
+        └─ failure → error 4000/4002 al cliente y rateLimitViolations++; a las 3 violaciones, close(4003)
 ```
 
-Domain handlers (matchmaking, duel orchestration) receive fully-typed, validated objects. They must NEVER call `safeParse` or `JSON.parse` — that is the adapter's responsibility.
+Domain handlers (matchmaking, duel orchestration) receive fully-typed, validated objects. They must NEVER call `safeParse` or `JSON.parse` — that is the adapter's responsibility (`apps/worker/src/ws/handlers.ts`).
 
-### Inbound discriminated union (Zod 4) — actual codebase patterns
+**Un JSON malformado no cierra la conexión**: cuenta como violación. `MAX_VIOLATIONS = 3` (`apps/worker/src/ws/rate-limiter.ts`), compartido con los fallos de schema — un cliente roto se cae a la tercera, no a la primera.
 
-Defined in `packages/shared/src/schemas/ws-messages.ts`, consumed by `apps/worker/src/ws/schemas.ts`.
+### Inbound discriminated union (Zod 4) — actual codebase pattern
+
+El gate vive en `apps/worker/src/ws/schemas.ts` y solo toma de `packages/shared/src/schemas/ws-messages.ts` los validadores que son contrato común (`CorrelationId`, `SiweAuthPayloadSchema`, `SKILL_GAME_TYPE`).
 
 ```typescript
-// packages/shared/src/schemas/ws-messages.ts
-import { z } from 'zod';
+// apps/worker/src/ws/schemas.ts — forma real, no inventada
+const optionalCorrelationId = CorrelationId.optional(); // UUID o ULID, 1-64 chars
 
-// Forward-compatible version — default 1, accepts v >= 1
-const versionField = z.number().int().min(1).default(1).optional();
-
-// ULID: 26 chars, base32-encoded, timestamp-ordered
-const ulidField = z.string().ulid('must be a valid ULID v1').max(26);
-
-// Discriminated union with variant-level fields
 export const QueueJoinSchema = z.object({
   type: z.literal('queue:join'),
-  v: versionField,
-  correlationId: ulidField.optional(),
+  correlationId: optionalCorrelationId,
   payload: z.object({
     tier: z.number().int().min(1).max(6),
-    gameType: z.literal(3).optional(),   // 3 = CHESS, 4 = PONG
+    gameType: SKILL_GAME_TYPE.optional(), // z.literal(readonlyTuple) → 3 | 4 (CHESS | PONG)
   }),
 });
 
-// Discriminated union of ALL valid client messages
 export const ClientMessageSchema = z.discriminatedUnion('type', [
-  AuthMessageSchema,
-  QueueJoinSchema,
-  QueueLeaveSchema,
-  DuelChooseSchema,
-  ChessMoveSchema,
-  PongPaddleInputSchema,
-  CommitRevealSubmitSchema,
-  // ... etc
+  AuthMessageSchema, QueueJoinSchema, QueueLeaveSchema, DuelChooseSchema,
+  AckSchema, PingSchema, ChessMoveSchema, ChessResignSchema, ChessDrawOfferSchema,
+  ChessDrawAcceptSchema, PongPaddleInputSchema, PongResignSchema,
+  CommitSubmitSchema, RevealSubmitSchema,
 ]);
 ```
 
-> `z.discriminatedUnion` is O(1) vs O(n) `z.union` — it reads the `type` key first and branches directly. Always prefer it when the discriminator is a literal string.
+> `z.discriminatedUnion` is O(1) vs O(n) `z.union` — it reads the `type` key first and branches directly. Siempre que el discriminador sea un literal string.
 >
-> **CRITICAL — Zod 4.4 breaking changes for message schemas:**
-> - `.merge()` is now DEPRECATED and LAUNCHES if the receptor schema has `.refine()` or `.safeRefine()`. **Always use `.extend()`** (which `QueueJoinSchema` already uses — this catalog uses `.extend()` pattern correctly). If migrating legacy code that uses `.merge()`, replace with `.extend({ … })` (no second arg). Source: https://github.com/colinhacks/zod/releases/tag/v4.4.0.
-> - `z.undefined()` now makes the property **required** (previously was optional). If a schema previously used `z.undefined()` to exclude a field, replace with `z.void()` on `.transform()` or remove the field entirely. Source: https://github.com/colinhacks/zod/releases/tag/v4.4.0.
-> - `z.discriminatedUnion` variants cannot use `.refine()` or `.transform()` — use `.catch()` or pre-process before the union. Source: https://github.com/colinhacks/zod/issues/3237.
-> - Zod 4.4.3 fixed a regression where `catch` on object schemas failed for absent keys — ensure all schemas use `catch(default)` as fallback. Source: https://github.com/colinhacks/zod/releases/tag/v4.4.3.
-> - `z.enum(['coin_flip','dice','higher_lower'])` preserves TypeScript string literal types better than `z.enum([...]).transform()` — no runtime coercion overhead. Prefer `z.enum` over `z.union` for game type / tier enums.
-> - Zod 4.4.0 prototype pollution hardening: catchall paths skip `__proto__` keys automatically (CWE-1321). This means `z.looseObject()` on outbound client-side parsing is safe — but inbound worker-side must still use `z.strictObject()` as the security boundary. Source: https://github.com/colinhacks/zod/releases/tag/v4.4.0.
+> **Cambios de Zod 4.4 que sí tocan un catálogo de mensajes** (verificados en el [release v4.4.0](https://github.com/colinhacks/zod/releases/tag/v4.4.0)):
+> - `.merge()` **lanza** si el receptor tiene refinements (antes producía comportamiento ambiguo) → usa `.extend({ … })`, que es lo que hacen los schemas del repo.
+> - Una propiedad con `z.undefined()` ahora es **obligatoria**: la clave debe estar presente (el valor puede ser `undefined`). Si querías "campo ausente", elimínalo del objeto.
+> - Hardening de prototype pollution: las rutas catchall de objetos saltan las claves `__proto__` ([PR #5898](https://github.com/colinhacks/zod/pull/5898)).
+> - Los `.refine()`/`.transform()` sobre una variante de la unión no se aplican como esperas: si un mensaje necesita normalización, hazla en `payload` antes de la unión, no después.
 
 ### safeParse in the WS handler (worker)
 
 ```typescript
-// apps/worker/src/ws/schemas.ts
-import { ClientMessageSchema } from '@cryptoduels/shared/schemas/ws-messages';
-import { z } from 'zod';
-
-// BEST PRACTICE — zod 4.5.0: compile AOT once at startup (3–9× faster parse)
-const CompiledInboundSchema = z.compile(ClientMessageSchema);
-
-ws.on('message', (raw: Buffer) => {
-  // 1. Parse JSON
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw.toString());
-  } catch {
-    ws.close(1008);
-    return;
-  }
-
-  // 2. Validate schema at the boundary (compiled schema = AOT optimized)
-  const result = CompiledInboundSchema.safeParse(parsed);
-  if (!result.success) {
-    const cid = (parsed as Record<string, unknown>)?.correlationId as string | undefined;
-    // send error envelope to client
-    return; // do NOT close — schema errors may be client bugs, not attacks
-  }
-
-  // 3. Dispatch typed message — result.data is fully typed here
-  dispatch(result.data);
-});
+// apps/worker/src/ws/handlers.ts — ruta real de producción
+const result = ClientMessageSchema.safeParse(parsed);
+if (!result.success) {
+  ws.rateLimitViolations++;
+  logger.warn('ws:invalid_message', { address: ws.address, errors: formatZodErrorTree(result.error) });
+  sendError(ws, 'INVALID_MESSAGE');          // wire: { type:'error', payload:{ code: 4002 } }
+  if (ws.rateLimitViolations >= MAX_VIOLATIONS) ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
+  return; // el mensaje NO se despacha; la conexión sobrevive hasta la 3ª violación
+}
 ```
 
-> **Perf note (zod 4.5/4.6)**: `z.compile()` creates an AOT-compiled validator that is 3–9× faster than `safeParse` on valid input (fuente: https://github.com/colinhacks/zod/releases/tag/v4.5.0). Compile the discriminated union ONCE at module scope, not per-message. For the fail path, `safeParse` is already 7.5× faster without stack trace overhead. Also consider `z.validate(schema, input)` (returns boolean, 16× faster on invalid) for quick-reject before extracting the error details — but this only applies if you don't need the error message for the client. Zod 4.6.0 added `.validate()` / `.validateAsync()` to Zod Classic (source: https://github.com/colinhacks/zod/releases) — these are the instance methods on a schema instance (e.g. `schema.validate(input)`), equivalent to `z.validate(schema, input)` but more ergonomic for compiled schemas in hot paths: `const compiled = z.compile(schema); compiled.validate(input)` returns `{ success: boolean, error?: ZodError }`.
+**Importante para no escribir código fantasma**: `z.compile()` **no está en producción** en este repo. Existe un test de equivalencia (`packages/shared/src/schemas/ws-messages.compile.test.ts`) que garantiza que compilar no cambia datos ni issues, lo que deja la puerta abierta a activarlo — pero hoy el worker llama a `ClientMessageSchema.safeParse` directamente.
+
+Si se activa, la regla del [doc oficial de AOT](https://zod.dev/compile) es compilar **el schema final**, porque los métodos derivados (`.refine()`, `.extend()`, `.optional()`) devuelven schemas sin compilar:
+
+```typescript
+const CompiledInbound = z.compile(ClientMessageSchema); // módulo, una vez
+// .validate() (zod 4.6.0) es "hasta 35x más rápido que .safeParse().success" SOBRE un schema compilado
+if (!CompiledInbound.safeParse(parsed).success) { /* ... */ }
+```
 
 Rules:
 - `safeParse`, NEVER `parse` — do not throw in the message handler.
-- Use `z.compile()` at module scope for AOT optimization — the schema is static, the messages are dynamic.
-- Extract `correlationId` from raw (unvalidated) for the error response — lets the client correlate the failure.
-- Close the connection only on unrecoverable violations (malformed JSON, version mismatch `4010`). Schema errors on valid JSON are recoverable.
+- Compilar (o no) es una decisión de rendimiento, no de corrección: el resultado debe ser idéntico, y eso es lo que fija el test de equivalencia.
+- `z.validate(schema, input)` devuelve `boolean` sin construir el `ZodError`; úsalo solo cuando no necesites el detalle para el cliente (aquí sí lo necesitas para el log: `formatZodErrorTree`).
+- A las 3 violaciones se cierra con `4003` (close code), no con `1008` ni `4010`.
 
 ### Standardized error envelope
 
-All validation errors flow through the same envelope. No ad-hoc error shapes.
+Todas las validaciones fallidas salen por el mismo camino, `sendError()` (`apps/worker/src/ws/send-messages.ts`), que mapea el `ErrorCode` interno a `WsErrorCode`:
 
 ```typescript
-// Error envelope — always this shape on the wire:
-{ type: 'error', v: 1, ts: number, correlationId?: string, payload: { code: number; message: string; cid?: string } }
+// Wire real — sin ts, sin cid, sin message obligatorio:
+{ type: 'error', payload: { code: 4002 } }
 ```
 
-Use `createErrorMessage(code, message, cid?)` from worker message factory. The inner `cid` is for the client's `CorrelationManager`; the outer envelope `correlationId` mirrors the request pairing.
+No hay `createErrorMessage()` ni factory de errores: no la inventes. El `correlationId` no se copia al error hoy (§ Error Message Format).
 
-### Brand types (optional — high-value boundaries)
+### Brand types (high-value boundaries)
 
-Use Zod brands when the same primitive type (string) carries domain semantics and passing the wrong value would be a silent bug:
+Los brands viven en `packages/shared/src/types/brands.ts`, no en `schemas/ws-messages.ts`:
 
 ```typescript
-// packages/shared/src/schemas/ws-messages.ts
-export const DuelIdSchema  = z.string().regex(/^0x[0-9a-f]{64}$/i).brand<'DuelId'>();
-export const AddressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/).brand<'Address'>();
-
-export type DuelId  = z.infer<typeof DuelIdSchema>;
-export type Address = z.infer<typeof AddressSchema>;
+export const DuelIdSchema  = z.string().regex(/^0x[0-9a-fA-F]{64}$/, 'Invalid DuelId (bytes32)').brand<'DuelId'>();
+export const AddressSchema = z.string().regex(ADDRESS_PATTERN).refine(isCanonicalAddress, 'Invalid EIP-55 checksum').brand<'Address'>();
+export const AmountSchema  = z.bigint().positive('Amount must be positive').brand<'Amount'>();
 ```
 
-Factory functions that accept `DuelId` will reject a plain `string` at compile time, preventing argument-order bugs. Cost: must run `DuelIdSchema.parse(rawId)` once at the boundary — typically at the point the duel ID arrives from the on-chain event listener.
+> ⚠️ **Dos formas de `duelId` conviven y no son intercambiables**: el brand `DuelId` es `bytes32` hex (`0x` + 64), pero el `duelId` que viaja por WS es el **decimal string de un `bigint`** (§ JSON Serialization). Al pasar del mensaje al contrato se convierte con `BigInt(msg.payload.duelId)`, no se reutiliza el brand.
+
+Factory functions that accept `DuelId` reject a plain `string` at compile time, preventing argument-order bugs. Cost: `parseDuelId(raw)` once at the boundary — normalmente donde llega el evento on-chain.
 
 ## Reference material
 

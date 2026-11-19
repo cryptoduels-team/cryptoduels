@@ -49,7 +49,7 @@ What to do when each dependency is unavailable — keep serving what you can.
 | Dependency Down | Immediate Action | User Impact | Never Do |
 |---|---|---|---|
 | Ronin RPC | Pause matchmaking; keep existing WS open; broadcast "network issue" | No new duels; existing duels wait | Don't disconnect all players |
-| Redis | Fall back to in-memory Map (single-instance only); alert ops | Multi-instance state lost | Don't crash; don't silently drop state |
+| Redis | Fail-closed: matchmaking stops pairing, pub/sub publish no-ops while degraded (`src/infra/pubsub.ts`); alert ops | No new duels across instances | Don't crash; don't fall back to local-only state that diverges between instances |
 | VRF delayed >60s | Extend timeout; send WS event `duel:waiting_result`; retry VRF request | Players see "waiting" state | Don't resolve with default or cancel silently |
 | Railway restart | Drain sequence (section 10) | Brief reconnect for players | Don't drop mid-duel; don't kill instantly |
 | Operator wallet empty | Alert immediately; pause new duels; serve existing | No new entries | Don't silently fail txs |
@@ -90,7 +90,7 @@ CryptoDuels handles **real money** — downtime means stuck duels and locked fun
 
 **RPC fallback chain** — Primary WS → Secondary WS → HTTP polling (2s interval). WS for push-based events; HTTP as degraded fallback. Combine viem `fallback()` (section 7) with WS reconnect from `.pi/skills/on-chain-event-listener`.
 
-**Worker failover** — Railway auto-restart (`restartPolicyType = "on_failure"`) + checkpoint recovery on startup (event replay from last saved block + nonce resync). Single-instance by design — accepts < 30s unavailability over distributed leader election complexity. Cross-ref: `.pi/skills/duel-state-recovery`.
+**Worker failover** — Railway auto-restart (`restartPolicyType = "ALWAYS" en `.railway/railway.ts``) + checkpoint recovery on startup (event replay from last saved block + nonce resync). Single-instance by design — accepts < 30s unavailability over distributed leader election complexity. Cross-ref: `.pi/skills/duel-state-recovery`.
 
 **Health check tiers** — Three levels, not one:
 

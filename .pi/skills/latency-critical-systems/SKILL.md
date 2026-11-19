@@ -14,20 +14,62 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Latency Critical Systems
 
-> **Refresh 2026-11-05 (deep)** — viem latest es **2.57.16** (2026-11-03); el repo resuelve `2.56.7`. Para latencia, lo que importa: `2.57.13` corrige el fallback `eth_getLogs` de `watchEvent` colgándose cuando el bloque actual excede los límites del RPC (block range, log count, response size) (#5279) ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.13)); el transport HTTP reintenta respetando `Retry-After` y deja de reintentar en JSON-RPC `-32601`/`-32004`, lo que evita retries inútiles en el circuit breaker (#5288, #5392). Effect-TS latest es **4.1.2** (2026-11-02); el pin del worker sigue en `4.0.0-rc.115`. La migración rc→stable renombra `FiberRef` → `Context.Reference` y `Services` → `Context.Service` ([migration guide](https://effect.website/docs/migration)) y el fiber runtime reescrito da ~5× throughput con ~86% menos heap — el coste de `Effect.fork` por request deja de ser un factor en el hot path ([blog 4.0](https://effect.website/blog/releases/effect/40)). OpenTelemetry JS: SDK **3.0.0** (2026-10-20) y **3.1.0** (2026-11-05), API `1.10.0`, SemConv `v1.44.0`; mínimo Node 22.15.0 (compatible con el 24 del repo). Breaking de 3.0 si se instrumenta el worker directo: `AsyncHooksContextManager` eliminado → `AsyncLocalStorageContextManager`; `TracerProvider.forceFlushTimeoutMillis` → `forceFlush({ timeoutMillis })`; `@opentelemetry/api-logs` eliminado (logs en `@opentelemetry/api`); propagador/exporter Jaeger y shims OpenTracing/OpenCensus eliminados ([migration guide](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/3.x/migration-guide.md)).
+> **Refresh 2026-11-17 (deep)** — versiones verificadas contra el código, no contra
+> la prosa de este doc: `viem` **2.57.16** == pin del worker, `effect` **4.1.2**
+> (latest **4.1.4**), `ioredis` `^6.0.0` == latest stable **6.0.0** (`6.1.0-beta.1`
+> existe — beta, no se adopta), `p-limit` `^7.3.3` == latest **7.3.3**, `ws`
+> **8.22.2** (bajo el piso 8.23.0), `zod` `^4.6.7`, OTel API `1.10.0` con
+> sdk-node/exporter `0.223.0`.
 >
-> Verificado: 2026-10-19 — Adapted from ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
+> Tres deltas cambian latencia/memoria real aquí:
+>
+> 1. **`ws` 8.23.0 (2026-11-12)** corrige un DoS de agotamiento de memoria: un peer
+>    inunda con Ping frames mientras pausa los reads y el otro acumula los Pong
+>    auto-enviados hasta OOM; añade la opción `maxPendingAutoPongs`. Afecta
+>    `>=8.0.0 <8.23.0` y el worker pinna **8.22.2**: un solo cliente hostil tumba el
+>    proceso y con él todos los duelos del nodo. El mantenedor documenta dos
+>    mitigaciones para versiones vulnerables: `autoPong: false`, o rate-limit +
+>    heartbeat ([release](https://github.com/websockets/ws/releases/tag/8.23.0)).
+>    `ws/server.ts` no fija `autoPong` (default `true`) y `ws/heartbeat.ts` late cada
+>    30 s, así que la defensa actual es el rate limiter, no un tope de Pongs.
+> 2. **Effect 4.1.3** es la primera versión donde `Effect.race`, `raceFirst`,
+>    `raceAll`, `raceAllFirst` y `timeoutOption` interrumpen al loser al liquidar el
+>    race, en vez de esperar al finalizer del padre; hasta 4.1.2 un loser puede
+>    terminar después del timeout y su resultado se descarta (#10367, merged
+>    2026-11-04). El pin es 4.1.2, o sea **este repo está en el lado afectado**:
+>    `Effect.timeout` sobre RPC (`infra/effect-rpc-layer.ts`, 15 s en
+>    `operator/nonce-queue.ts`) no garantiza cortar el intento en el instante del
+>    timeout, y el conteo de RPC en vuelo deducido de logs puede quedar por debajo
+>    del real ([CHANGELOG 4.1.3](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md),
+>    [#10367](https://github.com/Effect-TS/effect/pull/10367)).
+> 3. **Redis server 8.10.3 (2026-10-26)** es la última estable y trae parche de
+>    seguridad: heap buffer overflow al propagar `PUBLISH`/`SPUBLISH` >4 GB por el
+>    cluster bus — no aplica en single-node, pero fija el piso
+>    ([release](https://github.com/redis/redis/releases/tag/8.10.3)). Desde **8.8.0**
+>    existe `INCREX` (incremento + expiración en un comando atómico, O(1)), que
+>    sustituye el `EVAL` de `matchmaking/lua/atomic-failure-incr.lua` (ese script
+>    re-emite el TTL en cada incremento, así que es drop-in). **No** lo es en
+>    `operator/volume-cap.ts`, donde el TTL se fija solo en el primer incremento
+>    (ventana fija horaria): `INCREX` lo desplazaría en cada llamada y el cap se
+>    volvería móvil ([docs](https://redis.io/docs/latest/commands/increx/)); CI ya
+>    corre `redis:8.8-alpine`.
+>
+> OpenTelemetry: el worker carga `sdk-node`/exporter `0.223.0` con API `1.10.0`; la
+> línea **3.x** es de `sdk-metrics`, no del `sdk-node` que usamos (latest `0.301.2`).
+> Si se migra, los breaks están en el
+> [migration guide 3.x](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/3.x/migration-guide.md).
+>
+> Adaptado de ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
+> Verificado: 2026-11-17.
 
-> Critical latency fixes (viem 2.57.5, Effect-TS 4.0 rc.115→STABLE path):
-> viem http transport now respects timeout during body read via `AbortSignal`
-> (`Effect.timeout` + RPC hot paths break correctly); WebSocket subscription leak
-> fixed (prevents accumulation across reconnects); `waitForTransactionReceipt`
-> concurrent calls no longer inherit first call's options. Effect-TS `race()`
-> losers interrupted, making timeout cancel in-flight work predictably.
+> Critical latency fixes ya presentes en el pin de viem (2.57.16): http transport
+> respeta el timeout durante la lectura del body vía `AbortSignal`; fuga de
+> suscripciones WebSocket corregida (no se acumulan al reconectar);
+> `waitForTransactionReceipt` concurrente ya no hereda las opciones de la primera
+> llamada.
 > [viem #5200](https://github.com/wevm/viem/pull/5200)
 > [viem #5213](https://github.com/wevm/viem/pull/5213)
 > [viem #5142](https://github.com/wevm/viem/pull/5142)
-> [Effect-TS #8607](https://github.com/Effect-TS/effect/pull/8607)
 
 Use this skill when the user cares about realtime behavior, hot paths, streaming
 freshness, or execution speed. Engineering-focused: it does not authorize live
@@ -66,7 +108,15 @@ player action (client)
 
 ## Optimization Order
 
-1. Remove unnecessary round trips (WS client, RPC, Redis pipelines).
+1. Remove unnecessary round trips (WS client, RPC, Redis pipelines). En Redis
+   >= 8.8, `INCREX key BYINT 1 EX <ttl>` hace incremento + expiración en un comando
+   atómico O(1) ([docs](https://redis.io/docs/latest/commands/increx/)): sustituye
+   el `EVAL` de `matchmaking/lua/atomic-failure-incr.lua`, que ya re-emite el TTL
+   en cada incremento; la comparación contra `maxFailures` pasa al cliente y no
+   añade round trip. **No** es drop-in en `operator/volume-cap.ts`: allí el TTL se
+   fija solo en el primer incremento (ventana fija de 3600 s) y `INCREX` lo
+   desplazaría en cada llamada, con lo que el cap de 100 createDuel/hora se vuelve
+   móvil y se puede superar espaciando las llamadas. Requiere servidor >= 8.8.
 2. Cache stable reads with freshness metadata (`caching-strategies`).
 3. Batch small calls and writes (`redis-patterns` pipelines).
 4. Move compute closer to the data or the user.
@@ -82,6 +132,9 @@ player action (client)
 Use live readbacks when a deployed surface exists:
 
 - WS round-trip timing (client action → notifyPlayers);
+- memoria del worker bajo un flood de control frames (Ping sin payload): con `ws`
+  8.22.2 no hay tope de Pongs pendientes, así que lo que se mide es el rate
+  limiter y el heartbeat, no un default del servidor;
 - RPC/provider freshness timestamps and block lag;
 - matchmaking queue and operator nonce queue state;
 - Redis cache state (stale keys, TTL correctness);
@@ -103,12 +156,12 @@ accounting invariants, operator tx success rate, and kill-switch behavior
   without an explicit approval gate (`deployment-strategies`).
 - Keep secrets and private payloads out of logs and benchmark artifacts.
 
-## Critical Latency Fixes (2026-10-19)
+## Critical Latency Fixes (2026-11-17)
 
-The following upstream changes directly impact CryptoDuels hot-path latency
-and must be accounted for in latency audits and optimization decisions.
+Upstream changes that move our hot path. «En el pin» significa que ya está
+instalado y no hay nada que hacer; «ausente» es deuda medible hoy.
 
-### viem 2.57.5
+### viem — en el pin (2.57.16 >= 2.57.5)
 
 | Fix | Latency impact | Where it matters |
 |-----|---------------|------------------|
@@ -116,13 +169,22 @@ and must be accounted for in latency audits and optimization decisions.
 | WebSocket subscription leak fixed | No more accumulated stale subscriptions after reconnects → lower RPC payload and faster responses on reconnect. | `on-chain-event-listener` (`watchContractEvent`); multi-episode reconnect in duels. |
 | `waitForTransactionReceipt` concurrent calls no longer inherit first call's options | Batch reads of multiple tx receipts no longer share stale config. | `saga-orchestration` step verification; `game-result-verification` hook. |
 
-### Effect-TS 4.0 rc.115→STABLE path
+### ws 8.23.0 — ausente (pin 8.22.2)
 
-| Change | Latency impact | Where it matters |
-|--------|---------------|------------------|
-| `race()` losers interrupted | Timeout() now cancels in-flight work immediately instead of leaking fibers. | `resilience-patterns` (`CircuitBreaker`, `Schedule` retry); shutdown latency during Railway `drainingSeconds=30`. |
+| Change | Impact | Where it matters |
+|--------|--------|------------------|
+| `maxPendingAutoPongs` + fix del DoS de memoria | Un peer que inunda Pings y no lee hace crecer la cola de Pongs auto-enviados hasta OOM; un socket se come el heap de todo el nodo, así que el daño no es la latencia de ese cliente sino la de los miles que comparten proceso. | `ws/server.ts` (opciones del `WebSocketServer`), `ws/rate-limiter.ts`, `ws/heartbeat.ts`. Mitigación sin actualizar: `autoPong: false` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)). |
 
-**Action**: After upgrading to viem 2.57.x (when approved via `evaluate-dependency`), re-run latency readbacks from the Verification section to confirm the p95/p99 improvement. For the Effect-TS race fix, verify that shutdown logs show `interrupted` on timeout losers.
+### Effect 4.1.3 — ausente (pin 4.1.2)
+
+| Change | Impact | Where it matters |
+|--------|--------|------------------|
+| `race`/`raceFirst`/`raceAll`/`raceAllFirst`/`timeoutOption` interrumpen al loser al liquidar | Hasta 4.1.2 el loser sobrevive un yield del padre: un intento RPC ya «timeouteado» puede seguir vivo, manteniendo socket y `AbortController` sin abortar. No rompe el resultado, pero invalida la contabilidad de RPC en vuelo que se deduce de logs/traces. | `infra/effect-rpc-layer.ts` (timeout + `controller.abort()`), `operator/nonce-queue.ts` (15 s), `events/effect-listener-resilience.ts`. |
+
+**Action**: al aprobar un bump (vía `evaluate-dependency`), subir `ws` a >= 8.23.0 y
+`effect` a >= 4.1.3 y repetir las readbacks de la sección Verification para
+confirmar el p95/p99. Mientras el pin sea 4.1.2, no deduzcas concurrencia RPC de
+los timeouts: mide el socket real.
 
 ## Anti-Patterns
 
@@ -131,3 +193,7 @@ and must be accounted for in latency audits and optimization decisions.
 - Treating "fast in local dev" as evidence: production hot path includes
   Railway draining, Redis latency, and Ronin RPC variance.
 - Collapsing p50/p95/p99 into an average — tail latency is where duels fail.
+- Medir solo frames de datos e ignorar los de control: el OOM que mata el nodo
+  llega por Ping, no por JSON ([ws 8.23.0](https://github.com/websockets/ws/releases/tag/8.23.0)).
+- Asumir que un `Effect.timeout` cortó el trabajo: en `effect` 4.1.2 el loser puede
+  terminar después ([#10367](https://github.com/Effect-TS/effect/pull/10367)).

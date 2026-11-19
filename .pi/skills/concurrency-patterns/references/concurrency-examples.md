@@ -8,8 +8,14 @@ Full TypeScript implementations referenced from `SKILL.md`.
 
 Redis per-player lock using SETNX atomic acquire + Lua-based release.
 
+> **Real, verificado 2026-11-17**: la implementación del worker es `PlayerMutex` en
+> `apps/worker/src/infra/player-mutex.ts` — key `lock:player:{address}` (`player-mutex.ts:17`),
+> `DEFAULT_TTL_MS = 10_000` (`player-mutex.ts:18`), `SET ... PX ttlMs NX` (`player-mutex.ts:44`) y
+> release compare-and-delete en Lua (`player-mutex.ts:54`). Este ejemplo usa el mismo key/TTL con
+> otro nombre de clase; `player:{address}:lock` es el nombre viejo y no existe en el repo.
+
 ```typescript
-// apps/worker/src/concurrency/player-mutex.ts
+// apps/worker/src/infra/player-mutex.ts (clase real: PlayerMutex)
 import Redis from 'ioredis';
 import crypto from 'crypto';
 
@@ -50,7 +56,7 @@ export class PlayerLock {
    * Returns a release function. Throws if the lock is already held.
    */
   async acquire(address: string): Promise<() => Promise<void>> {
-    const key = `player:${address}:lock`;
+    const key = `lock:player:${address}`;
     const token = crypto.randomUUID();
 
     const acquired = await this.redis.set(

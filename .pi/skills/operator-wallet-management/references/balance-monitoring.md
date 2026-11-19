@@ -1,6 +1,8 @@
 # Balance Monitoring & Volume Caps — Implementation Reference
 
 > Only load this file when implementing the balance monitor service or volume cap logic.
+>
+> Updated 2026-11-17: the shipped implementations are `apps/worker/src/operator/balance-monitor.ts` (4 tiers, 60 s `setInterval`, debounced, no `watchBlocks`) and `volume-cap.ts` (one Lua script, fail-closed). The snippets below are for the parts **not implemented yet** — webhook alerts, error-tracking wiring, dashboard gauges — plus the corrected constants. Anything here that contradicts `SKILL.md` § 9–10 is stale; the code wins.
 
 ## Balance Check Service
 
@@ -96,18 +98,25 @@ async function webhookAlert(payload: { tier: string; source: string; balance: st
 ## VRF Reserve Check
 
 ```typescript
-const VRF_FEE_PER_DUEL = parseEther('0.01'); // ~0.01 RON per VRF request (verify on-chain)
+// Measured, not guessed: median of four real fulfilments on Saigon, 2026-11-16.
+// docs/runbooks/vrf-fee-calibration.md — re-measure after any fulfilment-path change.
+const MEASURED_FULFILMENT_COST_WEI = parseEther('0.002226');
 
-async function checkVrfRunway() {
-  const vaultBalance = await publicClient.getBalance({ address: VAULT_ADDRESS });
-  const pendingDuels = await redis.scard('duels:pending_vrf');
-  const reserveNeeded = VRF_FEE_PER_DUEL * BigInt(pendingDuels + 10); // +10 buffer
-  if (vaultBalance < reserveNeeded) {
-    logger.warn({ vaultBalance: formatEther(vaultBalance), reserveNeeded: formatEther(reserveNeeded) },
-      'Vault RON may not cover pending VRF fees');
-  }
+export function servableDuels(balanceWei: bigint, costWei = MEASURED_FULFILMENT_COST_WEI): number {
+  if (costWei <= 0n || balanceWei <= 0n) return 0;   // never divide by zero in a periodic check
+  return Number(balanceWei / costWei);
+}
+
+// pendingVrf is the in-memory map in duels/state.ts — there is NO Redis set `duels:pending_vrf`.
+const reserveNeeded = MEASURED_FULFILMENT_COST_WEI * BigInt(duelState.pendingVrfCount + 10);
+if (vaultBalance < reserveNeeded) {
+  logger.warn({ vaultBalance: formatEther(vaultBalance),
+                reserveNeeded: formatEther(reserveNeeded) },
+    'Vault RON may not cover pending VRF fees');
 }
 ```
+
+At the measured cost, 1 RON ≈ 450 fulfilments and 0.1 RON ≈ 45 — that is the arithmetic behind the EMERGENCY tier (`SKILL.md` § 9.2), not a "~0.01 RON per request" estimate.
 
 ## Projected Runway
 
@@ -121,38 +130,40 @@ function calculateRunwayHours(balance: bigint, avgGasCost: bigint, txPerHour: nu
 
 ## Volume Cap (Redis Counter with TTL)
 
+What ships is `volume-cap.ts`; the shape below is the same policy, written out. Note the differences from any older copy of this file: **one Lua script** (INCR + EXPIRE cannot race across instances), the counter is `cryptoduels:operator:createDuel:count`, TTL carries jitter, and Redis failure is **fail-closed**.
+
 ```typescript
-const VOLUME_CAP_KEY = 'operator:createDuel:count';
-const MAX_CREATE_DUEL_PER_HOUR = Number(process.env.MAX_CREATE_DUEL_PER_HOUR ?? 100);
-const VOLUME_CAP_WARNING_PCT = 0.8;
+const LUA_SCRIPT = `
+local c = redis.call('INCR', KEYS[1])
+if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+return c
+`;
 
-async function checkAndIncrementVolumeCap(): Promise<boolean> {
-  const count = await redis.incr(VOLUME_CAP_KEY);
-  if (count === 1) {
-    await redis.expire(VOLUME_CAP_KEY, 3600); // 1 hour TTL
+class VolumeCap {
+  constructor(private redis: Redis, private cfg = { maxPerHour: 100, warningPct: 80 }) {}
+
+  async checkAndIncrement() {
+    let count: number;
+    try {
+      count = await this.redis.eval(LUA_SCRIPT, 1, COUNTER_KEY, withJitter(3600)) as number;
+    } catch (err) {
+      logger.error('volume_cap:redis_eval_failed', { error: String(err) });
+      return { allowed: false, count: 0, reason: 'DEGRADED' };   // ADR 0008: fail-closed
+    }
+    // evaluateVolume is pure: cap → CAP_EXCEEDED, >= warningPct → WARNING, else allowed
+    return evaluateVolume(count, this.cfg);
   }
-
-  if (count > MAX_CREATE_DUEL_PER_HOUR) {
-    logger.error({ count, cap: MAX_CREATE_DUEL_PER_HOUR }, 'Volume cap exceeded');
-    errorReport.captureMessage(`Volume cap exceeded: ${count}/${MAX_CREATE_DUEL_PER_HOUR}`, 'error');
-    await webhookAlert({ tier: 'CRITICAL', source: 'volume-cap', balance: `${count}/${MAX_CREATE_DUEL_PER_HOUR}` });
-    return false; // caller must NOT send the transaction
-  }
-
-  if (count === Math.ceil(MAX_CREATE_DUEL_PER_HOUR * VOLUME_CAP_WARNING_PCT)) {
-    logger.warn({ count, cap: MAX_CREATE_DUEL_PER_HOUR }, 'Volume cap 80% reached');
-    errorReport.captureMessage(`Volume cap warning: ${count}/${MAX_CREATE_DUEL_PER_HOUR} (80%)`, 'warning');
-  }
-
-  metrics.gauge('operator.volume_cap_usage', count / MAX_CREATE_DUEL_PER_HOUR);
-  return true;
 }
 ```
 
+Only ids prefixed `createDuel:` are capped; cancels and resolutions never are.
+
 ## Environment Variables
 
+**None of these exist today** — `MAX_CREATE_DUEL_PER_HOUR`, `VOLUME_CAP_WARNING_PCT`, `ALERT_WEBHOOK_URL` and `PAGERDUTY_ROUTING_KEY` appear nowhere in `apps/worker/src`. The cap is a constructor default (`new VolumeCap(redis)` → 100/hour, 80% warning), so changing it is a deploy. Adding the env vars is the obvious first step if ops needs to move the cap during an incident.
+
 ```bash
-# .env (apps/worker)
+# NOT IMPLEMENTED — proposal only
 MAX_CREATE_DUEL_PER_HOUR=100
 VOLUME_CAP_WARNING_PCT=80
 ALERT_WEBHOOK_URL=https://events.pagerduty.com/v2/enqueue

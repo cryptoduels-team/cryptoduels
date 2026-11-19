@@ -2,7 +2,7 @@
 
 > Codigo extendido y patrones avanzados. Cargar SOLO cuando estes implementando matchmaking concreto. Para overview y reglas, ver `../SKILL.md`.
 
-> Verificado: 2026-10-20. ioredis v6.0.0 (2026-07-31). RESP3 by default, `protocol: 2` para RESP2 legacy. `replyMapping: "legacy"` (default) mantiene shapes v5/RESP2. `replyMapping: "resp3"` retorna RESP3 shapes. Redis 8.10.2 (2026-09-17).
+> Verificado: 2026-11-17. ioredis v6.0.0 (2026-07-31, stable; `6.1.0-beta.1` no se adopta). Redis server 8.10.3 (piso de seguridad; [release](https://github.com/redis/redis/releases/tag/8.10.3)). p-limit 7.3.3. `ioredis-mock` deprecated: tests con `vi.fn()` factories + testcontainers ([registry](https://registry.npmjs.org/ioredis-mock)). Keys reales: `apps/worker/src/matchmaking/redis-queue-keys.ts`.
 
 ---
 
@@ -50,92 +50,36 @@ export const redis = new Redis({
 
 ## 2. defineCommand Pattern — Lua Scripts con TypeScript
 
-Mejor practica 2026: registra el script una vez, ioredis cachea el SHA1 y usa `EVALSHA` automaticamente. Fallback a `EVAL` en `NOSCRIPT`.
+Los scripts reales viven en `apps/worker/src/matchmaking/`: `lua/atomic-pair.lua`, `lua/atomic-remove.lua`, `redis-queue-lua.ts` (add/clear inline) y `requeue-pair.ts`. `redis-queue-commands.ts` los registra una vez por cliente (`ensureCommandsRegistered`, `WeakSet`) — no los redefinas aqui ni en otro modulo.
+
+Contratos (firma exacta en `RedisWithMatchmakingCommands`):
+
+| Comando | KEYS | ARGV | Devuelve |
+|---|---|---|---|
+| `atomicAddPlayer` | playerHash, induel, queue | joinedAt, tierId, gameType(suffix), addr, ttl | `[1, position]` o `[0, 'ALREADY_IN_QUEUE'/'ALREADY_IN_DUEL']` |
+| `atomicPair` | queue, induel | tierId, gameType, playerPfx, duelPfx, pendingPfx, pendingTtlMs, sweepKey, nowMs | `[addr1, score1, addr2, score2]` o `[]` |
+| `atomicClearDuel` | induel | addr, duelPfx | removed count |
+| `atomicRemovePlayer` | queue, playerHash, grace | addr, disconnect('1'/'0'), tierId, gameType, joinedAt, graceTtl | removed count |
 
 ```typescript
-import { Redis } from 'ioredis';
+// redis-queue-commands.ts (resumen)
+import { ATOMIC_PAIR_LUA, ATOMIC_PAIR_NUM_KEYS } from './redis-queue-lua.js';
 
-// 1. Define los scripts en un objeto centralizado
-export const MATCHMAKING_SCRIPTS = {
-  atomicPair: {
-    numberOfKeys: 1,
-    lua: `
-      local key = KEYS[1]
-      local count = redis.call('ZCARD', key)
-      if count < 2 then return {} end
-      return redis.call('ZPOPMIN', key, 2)
-    `,
-  },
+const commandsRegistered = new WeakSet<Redis>();
 
-  releaseLock: {
-    numberOfKeys: 1,
-    lua: `
-      if redis.call('GET', KEYS[1]) == ARGV[1] then
-        return redis.call('DEL', KEYS[1])
-      end
-      return 0
-    `,
-  },
-
-  // Atomic re-queue: acepta jugador solo si NO esta ya en otro queue/duelo
-  safeRequeue: {
-    numberOfKeys: 3, // queueKey, queueInfoKey, duelKey
-    lua: `
-      local queueKey = KEYS[1]
-      local infoKey = KEYS[2]
-      local duelKey = KEYS[3]
-      local address = ARGV[1]
-      local now = tonumber(ARGV[2])
-      local gameType = ARGV[3]
-      local tier = ARGV[4]
-
-      -- Reject if player is already in a duel
-      if redis.call('EXISTS', duelKey) == 1 then return 0 end
-
-      -- Reject if player is already in another queue
-      local existing = redis.call('HGET', infoKey, 'gameType')
-      if existing then return 0 end
-
-      redis.call('ZADD', queueKey, now, address)
-      redis.call('HSET', infoKey, 'gameType', gameType, 'tierUsdc', tier, 'joinedAt', now)
-      redis.call('EXPIRE', infoKey, 120)
-      return 1
-    `,
-  },
-} as const;
-
-// 2. Registra todos en el cliente
-export function registerMatchmakingScripts(redis: Redis): void {
-  for (const [name, script] of Object.entries(MATCHMAKING_SCRIPTS)) {
-    redis.defineCommand(name, script);
+export function ensureCommandsRegistered(redis: Redis): RedisWithMatchmakingCommands {
+  if (!commandsRegistered.has(redis)) {
+    redis.defineCommand('atomicPair', { numberOfKeys: ATOMIC_PAIR_NUM_KEYS, lua: ATOMIC_PAIR_LUA });
+    // atomicAddPlayer / atomicClearDuel / atomicRemovePlayer: idem
+    commandsRegistered.add(redis);
   }
-}
-
-// 3. TypeScript augmentation para autocomplete + safety
-declare module 'ioredis' {
-  interface RedisCommander<Context> {
-    atomicPair(queueKey: string): Promise<string[]>;
-    releaseLock(lockKey: string, token: string): Promise<number>;
-    safeRequeue(
-      queueKey: string,
-      infoKey: string,
-      duelKey: string,
-      address: string,
-      now: number,
-      gameType: string,
-      tier: number
-    ): Promise<number>;
-  }
-}
-
-// 4. Uso typesafe
-export async function atomicPair(redis: Redis, gameType: string, tierUsdc: number) {
-  const queueKey = `matchmaking:${gameType}:${tierUsdc}`;
-  const result = await redis.atomicPair(queueKey);
-  if (result.length < 4) return null;
-  return [result[0], result[2]] as [string, string];
+  return redis as RedisWithMatchmakingCommands;
 }
 ```
+
+Por que `EVALSHA`: ioredis cachea el SHA1 tras la primera ejecucion; en `NOSCRIPT` (SCRIPT FLUSH o Redis reiniciado) cae a `EVAL` y recarga. `atomic-pair.lua` se lee de disco con `readFileSync` para poder diffearlo sin tocar TS.
+
+**No inventes un comando `releaseLock`**: el release del mutex es un `eval` inline en `infra/player-mutex.ts` (SKILL.md §4).
 
 ---
 
@@ -144,7 +88,7 @@ export async function atomicPair(redis: Redis, gameType: string, tierUsdc: numbe
 Cuando tu tick recorre N tiers x M gameTypes, en lugar de N x M llamadas individuales puedes hacer **una sola** llamada `ZMPOP` que devuelve el primer queue no vacio.
 
 ```typescript
-const TIERS_USDC = [1_000_000, 5_000_000, 10_000_000, 50_000_000];
+const TIERS_USDC = [1, 5, 10, 50]; // tier ids en USDC enteros, no 6 decimales
 const GAME_TYPES = ['coinflip', 'dice', 'higherLower'] as const;
 
 async function scanTiersForPair(
@@ -152,7 +96,7 @@ async function scanTiersForPair(
   gameType: typeof GAME_TYPES[number]
 ): Promise<{ tier: number; pair: [string, string] } | null> {
   // Build all keys for this gameType
-  const keys = TIERS_USDC.map(tier => `matchmaking:${gameType}:${tier}`);
+  const keys = TIERS_USDC.map(tier => QUEUE_KEY(tier, gameType)); // cryptoduels:mm:queue:{tier}:{suffix}
 
   // ZMPOP n key1 ... keyN MIN COUNT 2
   // Returns: [key, [[member1, score1], [member2, score2]]] | null
@@ -230,7 +174,7 @@ function chessQueueKey(tier: number, rating: number, rd: number): string {
   const bucket = ratingBucket(rating);
   // Si RD es alto (jugador nuevo/inactivo), expandir busqueda
   const rdBand = rd > 200 ? 'wide' : 'tight';
-  return `matchmaking:chess:${tier}:bucket-${bucket}:${rdBand}`;
+  return `cryptoduels:mm:queue:${tier}:chess:${bucket}:${rdBand}`; // dimension extra, no implementada
 }
 
 // Pairing: intenta mismo bucket primero, expande si timeout
@@ -240,7 +184,8 @@ async function findChessOpponent(
   tier: number
 ) {
   const exactKey = chessQueueKey(tier, player.rating, player.rd);
-  const exactPair = await redis.atomicPair(exactKey);
+  // atomicPair real espera (queue, induel, tierId, gameType, playerPfx, duelPfx, pendingPfx, pendingTtlMs, sweepKey, nowMs)
+  const exactPair = await redis.atomicPair(exactKey, INDUEL_KEY, String(tier), 'chess', PLAYER_KEY_PREFIX, DUEL_KEY_PREFIX, PENDING_KEY_PREFIX, String(PENDING_MATCH_TTL_MS), PENDING_SWEEP_KEY, String(Date.now()));
   if (exactPair.length >= 4) return [exactPair[0], exactPair[2]];
 
   // Expand: try adjacent buckets after 30s wait
@@ -304,57 +249,44 @@ NO usar para timeouts normales — pierdes la notificacion al jugador. Usar solo
 
 ---
 
-## 8. Testing Patterns (Vitest 4.1+)
+## 8. Testing Patterns (Vitest 5.x)
+
+Tests del worker corren contra un Redis real (testcontainers) o `vi.fn()` factories — `ioredis-mock` esta deprecated. Lo que hay que verificar no es "el pop devolve dos", sino **el estado completo** que escribe el script:
 
 ```typescript
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { Redis } from 'ioredis';
+import { GenericContainer } from 'testcontainers';
+import { RedisMatchmakingQueue } from './redis-queue';
 
-describe('atomicPair', () => {
-  let redis: Redis;
+let redis: Redis;
+let queue: RedisMatchmakingQueue;
 
-  beforeEach(async () => {
-    redis = new Redis({ /* test instance — usar ioredis-mock o testcontainers */ });
-    registerMatchmakingScripts(redis);
-    await redis.flushall();
-  });
+beforeAll(async () => {
+  const container = await new GenericContainer('redis:8.10.3').withExposedPorts(6379).start();
+  redis = new Redis({ host: container.getHost(), port: container.getMappedPort(6379) });
+  queue = new RedisMatchmakingQueue(redis);
+});
 
-  it('returns null when queue has < 2 players', async () => {
-    await redis.zadd('matchmaking:coinflip:1000000', Date.now(), '0xalice');
-    const result = await atomicPair(redis, 'coinflip', 1000000);
-    expect(result).toBeNull();
-  });
+it('pairs FIFO and writes induel + duel hash + pending proposal in one step', async () => {
+  await queue.addPlayer('0xaaa', 1, 'coinflip');
+  await queue.addPlayer('0xbbb', 1, 'coinflip');
+  const match = await queue.tryMatch(1, 'coinflip');
+  expect(match?.player1).toBe('0xaaa');
+  expect(await queue.isInQueue('0xaaa')).toBe(false);
+  expect(await queue.isInDuel('0xaaa')).toBe(true);
+  expect(await redis.exists('cryptoduels:mm:pending:0xaaa')).toBe(1);
+  expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
+});
 
-  it('atomically pops two oldest players', async () => {
-    const t0 = Date.now();
-    await redis.zadd('matchmaking:coinflip:1000000', t0, '0xalice');
-    await redis.zadd('matchmaking:coinflip:1000000', t0 + 100, '0xbob');
-    await redis.zadd('matchmaking:coinflip:1000000', t0 + 200, '0xcarol');
-
-    const pair = await atomicPair(redis, 'coinflip', 1000000);
-    expect(pair).toEqual(['0xalice', '0xbob']);
-
-    const remaining = await redis.zcard('matchmaking:coinflip:1000000');
-    expect(remaining).toBe(1);
-  });
-
-  it('handles concurrent pair calls atomically', async () => {
-    const t0 = Date.now();
-    for (let i = 0; i < 10; i++) {
-      await redis.zadd('matchmaking:coinflip:1000000', t0 + i, `0xplayer${i}`);
-    }
-
-    // 5 concurrent pair attempts — should produce 5 disjoint pairs
-    const results = await Promise.all(
-      Array.from({ length: 5 }, () => atomicPair(redis, 'coinflip', 1000000))
-    );
-
-    const allPlayers = results.flatMap(p => p ?? []);
-    const unique = new Set(allPlayers);
-    expect(unique.size).toBe(10); // no duplicates
-  });
+it('leaves the single member in place when only one player is queued', async () => {
+  await queue.addPlayer('0xccc', 1, 'coinflip');
+  expect(await queue.tryMatch(1, 'coinflip')).toBeNull();
+  expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(1);
 });
 ```
+
+El suite de concurrencia real esta en `matchmaking-multi-worker.property.wire.test.ts` / `redis-concurrency.wire.test.ts`: dos clientes Redis, N pairings en paralelo, cero jugadores duplicados.
 
 ---
 
@@ -370,156 +302,65 @@ Si tu queue puede crecer mas alla de 128 jugadores en pico, considera pre-tunear
 
 ```bash
 # Inspeccionar encoding actual
-redis-cli OBJECT ENCODING matchmaking:coinflip:1000000
+redis-cli OBJECT ENCODING cryptoduels:mm:queue:1:0
 # -> "listpack" o "skiplist"
 ```
 
 ---
 
-## 10. Bot Fallback — Implementación completa de `handleBotOffer`
+## 10. Bot Fallback — auto-inject (sin consentimiento)
 
-> Solo cargar al implementar el flujo de consentimiento de bot. Fuente de verdad: `SKILL.md` §16 + `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8.
+> El flujo de oferta/aceptacion fue eliminado (SKILL.md §16, `bot.test.ts` Group 9). No implementes `queue:bot_offered` / `queue:bot_accepted`: ya no existen en el protocolo.
 
 ```typescript
-// Estado Redis del bot offer
-const BOT_OFFER_TTL_MS = 30_000;
-const BOT_OFFER_KEY = (addr: string) => `player:${addr}:bot-offer`;
-
-// Llamar tras QUEUE_TIMEOUT — el jugador sigue conectado
-async function offerBotMatch(
-  redis: Redis,
-  ws: WebSocket,
-  address: string,
-  gameType: GameType,
-  tierUsdc: number
-): Promise<void> {
-  const offeredAt = Date.now();
-  const expiresAt = offeredAt + BOT_OFFER_TTL_MS;
-
-  await redis.hset(BOT_OFFER_KEY(address), { gameType, tierUsdc, offeredAt, expiresAt });
-  await redis.pexpire(BOT_OFFER_KEY(address), BOT_OFFER_TTL_MS);
-
-  ws.send(JSON.stringify({
-    type: 'queue:bot_offered',
-    gameType,
-    tierUsdc,
-    expiresIn: Math.floor(BOT_OFFER_TTL_MS / 1000),
-  }));
-
-  logger.info({ action: 'bot_offered', address, gameType, tierUsdc });
-}
-
-// Manejador de respuesta del cliente
-async function handleBotAccepted(
-  redis: Redis,
-  address: string
-): Promise<void> {
-  const offerKey = BOT_OFFER_KEY(address);
-  const offer = await redis.hgetall(offerKey);
-
-  // Validar que la oferta existe y no expiró
-  if (!offer.gameType || Date.now() > Number(offer.expiresAt)) {
-    notifyPlayer(address, { type: 'queue:bot_offer_expired' });
-    await redis.del(offerKey);
-    return;
-  }
-
-  await redis.del(offerKey);
-
-  // Re-encolar al humano contra BOT_ADDRESS
-  const { gameType, tierUsdc } = offer;
-  await joinQueue(redis, address, gameType as GameType, Number(tierUsdc));
-  await joinQueue(redis, BOT_ADDRESS, gameType as GameType, Number(tierUsdc));
-
-  // El tick normal recoge el par en el siguiente ciclo
-  logger.info({ action: 'bot_accepted', address, gameType, tierUsdc });
-}
-
-// BOT_ADDRESS: EOA controlada por el operator, prefundada para escrow si aplica
-// Definir en config: process.env.BOT_OPERATOR_ADDRESS
-const BOT_ADDRESS = process.env.BOT_OPERATOR_ADDRESS as string;
+// bot.ts
+export function scheduleBotMatch(tierId: number, gameType: GameType | undefined, deps: BotDeps): void
+export async function executeBotMatch(/* ... */): Promise<void>
 ```
 
-**Notas de implementación:**
-- `BOT_ADDRESS` necesita mutex propio igual que cualquier jugador: `acquirePlayerLock(redis, BOT_ADDRESS)`.
-- Si hay múltiples humanos en timeout simultáneo, el bot puede estar "ocupado" (lock tomado). Serialización natural.
-- El contrato puede necesitar lógica especial si el bot no paga escrow real — verificar con `docs/product/SPEC.md`.
-- Tests: `bot.test.ts` (happy path + expired offer + lock contention) + `INV-Consent` `it.todo` en property tests.
+Orden real: humano en cola → `scheduleBotMatch` (timer por queue key, idempotente) → tras `botMatchDelayMs` (env `BOT_MATCH_DELAY_MS`, default 5000) → `executeBotMatch` anade `BOT_ADDRESS` con `addPlayer` y llama `tryMatch`. Cancelaciones: `cancelBotMatch` al matchear/leave, `cancelAllBotTimers()` en shutdown. El bot tiene wallet on-chain y **no** sesion WS (SessionManager descarta sus notificaciones).
+
+Limites de Redis (`bot-recovery-redis-keys.ts`):
+- `cryptoduels:bot:last_attempt:{bot}` — `SET NX PX` cooldown (un intento por ventana).
+- `cryptoduels:bot:failures:{bot}` — `atomic-failure-incr.lua` (`INCR`+`EXPIRE` en un round-trip), TTL 120s, max 3 → disabled.
+- `cryptoduels:bot:disabled:{bot}` — TTL 300s; un worker reiniciado se auto-cura.
+
+Reglas: `BOT_ADDRESS` del env (`config/env-schema.ts`), nunca cero; el bot pasa por `createDuelSaga` + `generateMatchEventKey`; play-again exige el contador del event key; tests `bot.test.ts`, `bot-compensation.test.ts`, `bot-retry-limits.test.ts`, `bot-recovery-*.test.ts`.
 
 ---
 
 ## 11. Zod 4.6.x — .compile() + .validate() para HOT PATH
 
-Matchmaking WS message validation es un hot path — cada join/leave/ping pasa por validacion Zod. Zod 4.6.x optimiza esto con `compile()` (AOT) y `.validate()` (35x mas rapido que `.safeParse().success`).
+`.validate()` devuelve **boolean**, no el valor parseado. En el hot path: gate barato con `validate`, luego `parse` para obtener el objeto. El 35x es la ruta de input invalido sobre schemas compilados.
 
 ```typescript
-import { z } from 'zod';
+import { QueueJoinSchema } from '@cryptoduels/shared/schemas/ws-messages';
 
-// Schema normal (define una vez)
-const QueueMessageSchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('queue:join'),
-    payload: z.object({
-      gameType: z.enum(['coinflip', 'dice', 'higherLower']),
-      tierUsdc: z.coerce.bigint(),
-    }),
-    timestamp: z.coerce.number(),
-    correlationId: z.string().uuid(),
-  }),
-  z.object({
-    type: z.literal('queue:leave'),
-    correlationId: z.string().uuid(),
-  }),
-  z.object({
-    type: z.literal('queue:bot_response'),
-    payload: z.object({
-      accepted: z.boolean(),
-    }),
-    correlationId: z.string().uuid(),
-  }),
-]);
+const compiled = QueueJoinSchema.compile(); // una vez por proceso
 
-// AOT compile — hacer UNA vez al iniciar el worker
-const compiledQueueMessage = QueueMessageSchema.compile();
-
-// Hot path — .validate() 35x mas rapido
 function handleQueueMessage(raw: unknown): void {
-  try {
-    const msg = compiledQueueMessage.validate(raw);
-    switch (msg.type) {
-      case 'queue:join':
-        processJoinQueue(msg.payload.gameType, msg.payload.tierUsdc);
-        break;
-      case 'queue:leave':
-        leaveQueue();
-        break;
-      case 'queue:bot_response':
-        handleBotResponse(msg.payload.accepted);
-        break;
-    }
-  } catch (err) {
-    logger.warn({ err, raw }, 'Invalid queue message — rejected');
+  if (!compiled.validate(raw)) {
+    logger.warn({ raw }, 'Invalid queue message — rejected');
+    return;
   }
-}
-
-// Para validaciones ad-hoc (error reporting), usar safeParse normal:
-const result = QueueMessageSchema.safeParse(raw);
-if (!result.success) {
-  logger.info({ issues: result.error.issues }, 'Message rejected');
+  const msg = compiled.parse(raw); // validate no construye resultado
+  switch (msg.type) {
+    case 'queue:join': processJoinQueue(msg.payload); break;
+    case 'queue:leave': leaveQueue(); break;
+  }
 }
 ```
 
-**Verificado**: 2026-10-20. `.validate()` 35x faster than `.safeParse().success` on compiled schemas. `.compile()` AOT compilation precompila discriminated unions. Fuente: <https://github.com/colinhacks/zod/blob/main/packages/docs/content/blog/zod-4-6.mdx> + <https://github.com/colinhacks/zod/releases/tag/v4.5.0>
+Verificado 2026-11-17: <https://github.com/colinhacks/zod/blob/main/packages/docs/content/blog/zod-4-6.mdx>. El worker aun usa `safeParse`; no hay `compile` en produccion.
 
 ---
 
 ## 12. Sources & Further Reading
 
 - [Redis sorted sets docs](https://redis.io/docs/latest/develop/data-types/sorted-sets/) — official reference
-- [ZRANGE command (replaces ZRANGEBYSCORE since 6.2)](https://redis.io/docs/latest/commands/zrange/)
+- [ZRANGE command (la forma BYSCORE; ZRANGEBYSCORE sigue valido)](https://redis.io/docs/latest/commands/zrange/)
 - [ZMPOP command (Redis 7.0+)](https://redis.io/docs/latest/commands/zmpop/)
 - [Build matchmaking with Redis (official tutorial)](https://redis.io/tutorials/matchmaking-and-game-session-state-with-redis/)
-- [Redis Sorted Sets Best Practices 2026 — Dragonfly](https://www.dragonflydb.io/guides/redis-sorted-sets-best-practices)
 - [ioredis defineCommand docs](https://github.com/redis/ioredis#lua-scripting)
 - [Glicko-2 paper (Glickman, BU)](http://www.glicko.net/glicko/glicko2.pdf) — for chess SBMM (post-MVP)
 - [skillratings Rust library](https://github.com/atomflunder/skillratings) — Glicko-2 reference impl

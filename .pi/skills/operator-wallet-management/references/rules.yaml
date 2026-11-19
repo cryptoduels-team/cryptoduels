@@ -10,11 +10,11 @@ rules:
     description: On startup, operator nonce MUST be synced from chain via getTransactionCount(address, 'pending')
     severity: error
 
-  - id: operator-wallet-management/estimate-before-nonce
-    type: anti-pattern
-    target: "apps/worker/src/operator/**/*.ts"
-    expect: "estimateGas"
-    description: Nonce MUST be assigned AFTER estimateGas succeeds — a failed estimate must NOT consume a nonce slot
+  - id: operator-wallet-management/nonce-assigned-at-dequeue
+    type: pattern
+    target: "apps/worker/src/operator/nonce-queue.ts"
+    expect: "currentNonce\\+\\+"
+    description: The nonce MUST be taken from currentNonce at dequeue and incremented only AFTER a successful broadcast — a failed estimate/send must never consume a nonce. `estimateGas` lives inside the caller's execute callback, not in the queue.
     severity: error
 
   - id: operator-wallet-management/gas-floor-20gwei
@@ -47,9 +47,9 @@ rules:
 
   - id: operator-wallet-management/balance-monitoring
     type: pattern
-    target: "apps/worker/src/operator/**/*.ts"
-    expect: "RON|BalanceMonitor|OperatorBalanceMonitor"
-    description: Operator RON balance MUST be monitored via polling (setInterval 60s) with 4-tier alerts (HEALTHY/WARNING/CRITICAL/EMERGENCY) and auto-pause at EMERGENCY. Tier transitions debounced (2 consecutive checks).
+    target: "apps/worker/src/operator/balance-monitor.ts"
+    expect: "HEALTHY|EMERGENCY"
+    description: Operator RON balance MUST be polled (setInterval 60 s, never watchBlocks) with 4 tiers (HEALTHY >= 5 / WARNING >= 1 / CRITICAL >= 0.1 / EMERGENCY) and auto-pause at EMERGENCY. Tier transitions debounced (2 consecutive checks).
     severity: warn
 
   - id: operator-wallet-management/key-storage-env
@@ -59,11 +59,15 @@ rules:
     description: 'Private key MUST NOT be hardcoded in source code — use env var minimum, KMS recommended. Anti-pattern: literal assignment OPERATOR_PRIVATE_KEY = "0x..." in source'
     severity: warn
 
-  - id: operator-wallet-management/polling-interval-post-l2
+  - id: operator-wallet-management/polling-interval-configurable
     type: config
-    target: "apps/worker/src/operator/**/*.ts"
-    expect: "250"
-    description: Post-L2, waitForTransactionReceipt pollingInterval MUST be 250ms (blocks are 100-200ms)
+    target: "apps/worker/src/config/env-schema.ts"
+    expect: "RONIN_POLLING_INTERVAL_MS"
+    description: >-
+      Receipt polling MUST stay configurable via RONIN_POLLING_INTERVAL_MS
+      (default 250 ms, floor 50). Ronin block time is ~2 s — 250 ms is ~8 polls per block.
+      Any rule that ties 250 ms to a "100-200 ms block" is stale: the block is ~2 s
+      (https://docs.roninchain.com/developers/network/).
     severity: warn
 
   - id: operator-wallet-management/stuck-recovery-sequential
@@ -84,7 +88,7 @@ rules:
     type: anti-pattern
     target: "apps/worker/src/operator/**/*.ts"
     expect: "watchBlocks"
-    description: NEVER use watchBlocks for balance checks — wastes Ronin WS subscriptions (100/day cap). Use setInterval.
+    description: "NEVER use watchBlocks for balance checks — a block subscription buys nothing for a balance that changes on your own sends. Use setInterval. (No WS-subscription quota figure is cited in this skill: none is published.)"
     severity: error
 
   - id: operator-wallet-management/balance-debounce
@@ -132,18 +136,49 @@ rules:
     severity: warn
 
   - id: operator-wallet-management/redact-rpc-urls
-    type: anti-pattern
+    type: pattern
     target: "apps/worker/src/operator/**/*.ts"
     expect: "redactRpcUrl"
     description: RPC URLs in logs MUST be redacted via redactRpcUrl() — raw URLs contain auth tokens.
     severity: warn
 
   - id: operator-wallet-management/key-rotation-on-chain-first
+    type: pattern
+    target: "contracts/contracts/*.sol"
+    expect: "grantRole|revokeRole|OPERATOR_ROLE"
+    description: >-
+      Operator rotation is AccessControl role management: grantRole(OPERATOR_ROLE, new) by
+      DEFAULT_ADMIN_ROLE, then revokeRole after the new worker is observed signing. There is no
+      setOperator() in the Vault; do not reintroduce one without an ADR.
+    severity: error
+
+  - id: operator-wallet-management/no-setOperator
+    type: anti-pattern
+    target: "contracts/contracts/**/*.sol"
+    expect: "function setOperator"
+    description: setOperator() does not exist in the Vault and MUST NOT be reintroduced — OPERATOR_ROLE via AccessControl is the rotation mechanism.
+    severity: error
+
+  - id: operator-wallet-management/no-gas-suggestion-api
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "gas/suggestion"
+    description: https://api.roninchain.com/gas/suggestion answers 404 (probed 2026-11-17). Gas comes from publicClient.estimateFeesPerGas() + enforceOperatorGasCaps.
+    severity: error
+
+  - id: operator-wallet-management/gas-floor-constant
+    type: config
+    target: "apps/worker/src/operator/effect-operator-resilience.ts"
+    expect: "GAS_FLOOR_PRIORITY_FEE = parseGwei\\('20'\\)"
+    description: The 20 gwei priority floor lives in GAS_FLOOR_PRIORITY_FEE and is applied by enforceOperatorGasCaps (which also raises maxFeePerGas to at least the priority fee).
+    severity: error
+
+  - id: operator-wallet-management/inflight-persist-unwired
     type: note
-    target: "apps/worker/src/operator/**/*.ts"
-    expect: "setOperator"
-    description: Key rotation MUST set new operator on-chain BEFORE stopping old process — overlap by >= 1 block confirmation
-    note: "NO-GO — Vault contract does NOT have setOperator. Operator management is handled off-chain only. Remove this rule when/if a setOperator method is added to the contract."
+    target: "apps/worker/src/operator/nonce-queue.ts"
+    expect: "inflightMeta"
+    description: In-flight persistence is wired but never armed — enqueue(id, execute) never sets gasParams/inflightMeta, so nothing reaches operator:inflight:{nonce}. Close the gap (populate them at the call site) or remove the branch.
+    note: "GAP — reported 2026-11-17; recovery of in-flight nonces does not work until the call site passes gasParams + inflightMeta."
     severity: warn
 
   - id: operator-wallet-management/rbf-hard-cap

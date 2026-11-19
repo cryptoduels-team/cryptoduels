@@ -1,39 +1,36 @@
 # redis-patterns — material de referencia
 
+> **Corregido 2026-11-17.** La implementacion real es **GCRA** con un unico Lua script en `apps/worker/src/infra/rate-limit-gateway.ts`, clave `cryptoduels:rl:{sha256(key)}`, hash `{ t, c }`, **fail-open** ante error de Redis. Ver §11 del `SKILL.md`. La tabla de abajo que atribuye "GCRA nativo" a Redis 8+ via ioredis es erronea: GCRA no es un comando de Redis, es un algoritmo que el worker implementa en Lua; ioredis no lo expone. Los nombres `rl:*` / `tb:*` / `ip:*:conn` no existen.
+
 ## 11. Rate Limiting
 
-Rate limiting in CryptoDuels uses two Redis algorithms, applied per authenticated player address.
-
-### Algorithms
+Rate limiting en CryptoDuels: un solo algoritmo (GCRA) sobre `cryptoduels:rl:{sha256}`.
 
 | Algorithm | Use | Why |
 |-----------|-----|-----|
-| Sliding window log (sorted set + Lua) | Per-message-type limits (`auth`, `join_queue`, etc.) | Exact counting, low volume, must be accurate |
-| Token bucket (hash + Lua) | Global per-player limit (30/min, burst 10) | Controlled burst, memory-efficient |
-| GCRA (Leaky Bucket, Redis 8+ / ioredis 5.11.0+) | Server-side rate limiting on Redis | Native implementation, no Lua scripts. Better accuracy for burst control. ioredis 5.11.0 añade typed GCRA support via https://github.com/redis/ioredis/pull/2094. Post-MVP: migrar de Lua token-bucket a GCRA nativo si Railway actualiza a Redis 8+ |
+| GCRA (Lua, `apps/worker/src/infra/rate-limit-gateway.ts`) | Todo | Exacto, memoria constante (2 campos), sin borde de ventana, un solo `EVAL` atomico |
 
-### CryptoDuels Limits
+Algoritmos descartados: sliding window log (memoria O(requests)), token bucket (necesita refill y no aporta sobre GCRA), ventana fija (`INCR`+`EXPIRE`, el doble de trafico en el borde), `INCREX` (8.8+, solo resuelve ventana fija).
 
-| Message type | Limit | Window |
+### Limites reales (corregidos 2026-11-17)
+
+**Capa 1 — por conexion, en memoria** (`apps/worker/src/ws/rate-limiter.ts`): token bucket por tipo de mensaje.
+
+| Bucket | Capacidad | Refill |
 |---|---|---|
-| `auth` | 3 | 60s |
-| `join_queue` | 5 | 60s |
-| `leave_queue` | 10 | 60s |
-| `ping` | 2 | 60s |
-| `chat` / unknown | 20 | 60s |
-| **Global per-player** | 30/min | Token bucket, burst=10 |
-| **Connection rate per IP** | 100 | 60s |
+| `auth` | 5 | 1 tok/s |
+| `queue:join` | 3 | 1 tok/s |
+| `queue:leave` | 3 | 1 tok/s |
+| `duel:choose` | 2 | 1 tok/s |
+| `pong:paddle_input` | 40 | 30 tok/s |
+| default | 10 | 5 tok/s |
+| **global por conexion** | 60 msg/min | 1 tok/s |
 
-Redis key patterns:
-- Per-type: `rl:{playerAddress}:{messageType}` (sorted set)
-- Global player: `tb:{playerAddress}` (hash: `tokens`, `lastRefill`)
-- IP connections: `ip:{ipAddress}:conn` (counter with TTL)
+3 violaciones → `ws.close(4003)`. `pong:paddle_input` esta exento del global.
 
-### Multi-tier check order
+**Capa 2 — Redis GCRA** (`cryptoduels:rl:{sha256}`, `infra/rate-limit-gateway.ts`): limit/window los pasa el llamador por peticion; no hay tabla de limites fija en el codigo.
 
-Apply cheapest check first: type-specific sliding window → global token bucket. If either check fails, record a penalty violation. Penalty escalation: warn (1st hit) → throttle 1s delay (3+ in 5min) → disconnect 4011 (10+ in 5min).
-
-**Fail open**: if Redis is unreachable, log the error and allow the message through. A Redis outage causing total traffic block is worse than briefly allowing excess messages.
+La tabla historica de este archivo (`auth` 3/60s, `join_queue` 5/60s, `tb:{addr}` token bucket global de 30/min burst 10, `ip:{ip}:conn` 100/60s) **no esta implementada**. Las claves `rl:*`, `tb:*`, `ip:*:conn` no existen en el keyspace.
 
 > **Full detail**: Lua scripts, `defineCommand` integration, `PenaltyManager` class, monitoring metrics → `references/rate-limiting.md`
 

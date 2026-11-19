@@ -1,180 +1,65 @@
-# Reconnect Strategy — viem WebSocket
+# Reconnect + watchdog — estado real
 
-## Por qué es necesario
+> Verificado: 2026-11-17 contra `apps/worker/src/events/{listener,ws-manager,effect-listener-resilience}.ts`. El código de ejemplo con `state` global y recursión infinita que había aquí no corresponde a nada del repo y se ha retirado.
 
-viem's built-in `reconnect` option no funciona de forma confiable en varios escenarios:
-- Issues #877, #2325, #2563 en wevm/viem
-- `onclose` se dispara pero los watches no se reanudan
-- Fallos silenciosos donde la conexión parece activa pero no recibe eventos
+## Qué hace viem y qué no
 
-**Regla**: siempre implementar reconnect propio + watchdog de actividad.
+- **viem 2.58.0 (#5543)**: los clientes WS/IPC siguen reintentando tras un intento fallido y descartan el cliente cuyas tentativas se agotan — pero el reconnect nativo **no hace replay** de los eventos del hueco. Fuente: https://github.com/wevm/viem/releases/tag/viem%402.58.0
+- **El repo está en 2.57.16**, así que ni siquiera tiene ese comportamiento todavía.
+- Conclusión que no cambia con las versiones: el replay lo pone el listener, siempre.
 
-## Implementación Completa
-
-```ts
-import { createPublicClient, webSocket, http } from 'viem'
-import { backfillLogs } from './backfill'
-import { loadCheckpoint, saveCheckpoint } from './checkpoint'
-import { logger } from './logger'
-
-const MAX_BACKOFF_MS = 30_000
-const BASE_BACKOFF_MS = 1_000
-const WATCHDOG_INTERVAL_MS = 60_000  // Si no hay ningún log en 60s, verificar conexión
-
-interface EventListenerState {
-  unwatch: (() => void) | null
-  reconnectAttempts: number
-  lastEventAt: number
-  watchdogTimer: NodeJS.Timeout | null
-  isShuttingDown: boolean
-}
-
-const state: EventListenerState = {
-  unwatch: null,
-  reconnectAttempts: 0,
-  lastEventAt: Date.now(),
-  watchdogTimer: null,
-  isShuttingDown: false,
-}
-
-// Backoff exponencial con jitter
-function getBackoffMs(attempt: number): number {
-  const base = Math.min(BASE_BACKOFF_MS * Math.pow(2, attempt), MAX_BACKOFF_MS)
-  const jitter = Math.random() * 0.2 * base  // ±20% jitter
-  return Math.floor(base + jitter)
-}
-
-async function reconnect(
-  wsUrl: string,
-  vaultAddress: Address,
-  handlers: EventHandlers,
-): Promise<void> {
-  if (state.isShuttingDown) return
-
-  state.reconnectAttempts++
-  const delay = getBackoffMs(state.reconnectAttempts)
-  logger.warn({ attempt: state.reconnectAttempts, delay }, 'Reconnecting WebSocket...')
-
-  await new Promise(resolve => setTimeout(resolve, delay))
-
-  try {
-    // Crear nuevo cliente WS (viem no expone socket directamente para reconectar)
-    const newWsClient = createPublicClient({
-      chain: roninChain,
-      transport: webSocket(wsUrl, {
-        keepAlive: { interval: 20_000 },
-        retryCount: 0,  // Gestión manual de reconnect
-      }),
-    })
-
-    // Backfill eventos perdidos durante la desconexión
-    const lastBlock = await loadCheckpoint()
-    const currentHead = await httpClient.getBlockNumber()
-
-    if (lastBlock < currentHead) {
-      logger.info({ lastBlock, currentHead }, 'Backfilling missed events after reconnect')
-      await backfillLogs(httpClient, vaultAddress, VAULT_ABI, lastBlock + 1n, currentHead)
-    }
-
-    // Cancelar watch anterior si existe
-    if (state.unwatch) {
-      try { state.unwatch() } catch { /* ignore */ }
-    }
-
-    // Iniciar nueva suscripción
-    state.unwatch = newWsClient.watchContractEvent({
-      address: vaultAddress,
-      abi: VAULT_ABI,
-      onLogs: async (logs) => {
-        state.lastEventAt = Date.now()
-        state.reconnectAttempts = 0  // Reset en éxito
-        for (const log of logs) await processLog(log, handlers)
-      },
-      onError: async (err) => {
-        logger.error({ err }, 'watchContractEvent error — triggering reconnect')
-        await reconnect(wsUrl, vaultAddress, handlers)
-      },
-    })
-
-    state.lastEventAt = Date.now()
-    logger.info('WebSocket reconnected successfully')
-
-  } catch (err) {
-    logger.error({ err }, 'Reconnect attempt failed')
-    await reconnect(wsUrl, vaultAddress, handlers)  // Reintentar
-  }
-}
-
-// Watchdog: detecta conexiones silenciosamente muertas
-// Un nodo ocupado emite eventos frecuentemente. En Ronin (~3s/bloque) si hay actividad,
-// deberías ver algo cada pocos minutos. Si no hay actividad legítima, usar watchBlocks.
-function startWatchdog(wsUrl: string, vaultAddress: Address, handlers: EventHandlers): void {
-  state.watchdogTimer = setInterval(async () => {
-    const silenceMs = Date.now() - state.lastEventAt
-    if (silenceMs > WATCHDOG_INTERVAL_MS) {
-      // Verificar con un ping al nodo
-      try {
-        await httpClient.getBlockNumber()
-        // Nodo OK pero sin eventos → verificar con watchBlocks si la WS sigue viva
-        logger.debug({ silenceMs }, 'Watchdog: node alive, low activity')
-      } catch (err) {
-        logger.error({ err }, 'Watchdog: node unreachable — reconnecting')
-        await reconnect(wsUrl, vaultAddress, handlers)
-      }
-    }
-  }, WATCHDOG_INTERVAL_MS)
-}
-
-export async function startEventListener(
-  wsUrl: string,
-  vaultAddress: Address,
-  handlers: EventHandlers,
-): Promise<() => Promise<void>> {
-  // Suscripción inicial
-  state.unwatch = wsClient.watchContractEvent({
-    address: vaultAddress,
-    abi: VAULT_ABI,
-    onLogs: async (logs) => {
-      state.lastEventAt = Date.now()
-      state.reconnectAttempts = 0
-      for (const log of logs) await processLog(log, handlers)
-    },
-    onError: async (err) => {
-      logger.error({ err }, 'Initial watchContractEvent error')
-      await reconnect(wsUrl, vaultAddress, handlers)
-    },
-  })
-
-  startWatchdog(wsUrl, vaultAddress, handlers)
-
-  // Retorna función de shutdown
-  return async () => {
-    state.isShuttingDown = true
-    if (state.watchdogTimer) clearInterval(state.watchdogTimer)
-    if (state.unwatch) state.unwatch()
-    await saveCheckpoint(await httpClient.getBlockNumber())
-  }
-}
-```
-
-## Alternativa: watchBlocks como heartbeat
-
-Si el contrato tiene poca actividad (no siempre hay DuelCreated), usar `watchBlocks` como heartbeat de la conexión WS es más fiable que el watchdog de silencio de eventos:
+## Lo que hay implementado
 
 ```ts
-// Un bloque en Ronin cada ~3 segundos. Si no llega en 30s → WS muerta.
-let lastBlockAt = Date.now()
-const unwatchBlocks = wsClient.watchBlocks({
-  onBlock: () => { lastBlockAt = Date.now() },
-  onError: () => reconnect(wsUrl, vaultAddress, handlers),
-})
-
-setInterval(() => {
-  if (Date.now() - lastBlockAt > 30_000) {
-    logger.error('No blocks received in 30s — WS dead')
-    reconnect(wsUrl, vaultAddress, handlers)
-  }
-}, 10_000)
+// ws-manager.ts — suscripción sin estado
+startWsSubscription(wsClient, vaultAddress, onLogs, onSubscribeFailed)
+  → watchContractEvent({ address, abi: vaultAbi, onLogs, onError })
+  → onError → onSubscribeFailed(msg) → listener.switchToPolling()
+  → throw   → return null           → listener.startPolling()
 ```
 
-Este enfoque es más robusto: Ronin produce un bloque cada ~3s, así que el silencio de bloques es una señal clara de desconexión.
+`EventListener.tryReconnectWs()` (llamado en cada tick de polling):
+
+```ts
+resilientResubscribe({
+  subscribe: () => { const u = startWsSubscription(...); if (!u) throw new Error('ws_subscribe_returned_null'); return u; },
+  onError:   (err) => logger.error('events:ws_resubscribe_attempt_failed', { error: ... }),
+}, this.cbRef).then((unwatch) => {
+  if (!unwatch) { logger.warn('events:ws_reconnect_failed_keep_polling'); return; }
+  this.unwatch = unwatch; this.isPolling = false; clearTimeout(this.pollingTimer);
+  logger.info('events:ws_reconnected');
+});
+```
+
+- Reintentos: `Schedule.recurs(5)`, delay exponencial con jitter `1 s → 30 s` (`buildReconnectSchedule`, `DEFAULT_RETRY_MAX/BASE/MAX_DELAY_MS`).
+- Agotados los 5 → `null` → **no hay recursión**: el siguiente tick de polling lo reintenta. La cadencia la marca `EVENTS_POLL_INTERVAL_MS`, no un backoff propio.
+- El circuit breaker (`3 fallos / 30 s / half-open 1`) protege el tick de polling; no envuelve la resubscripción (comentario explícito en `resilientResubscribe`: el fail-fast vive en el tick).
+
+## Watchdog
+
+No hay `setInterval` de watchdog en el código. El "watchdog" es consecuencia de la arquitectura:
+
+- Si el WS se cae, `onError` → polling. El polling, por definición, avanza el checkpoint.
+- Si el WS se cuelga **sin** `onError` (socket zombi), no se detecta con silencio de eventos: un Vault tranquilo no emite nada legítimamente, y un umbral de silencio daría falsos positivos.
+- La detección real de progreso es el checkpoint contra `latest - 2`. Si el checkpoint no avanza y hay bloques nuevos, el indicio está en `event:poll_sweep_lag` y en `events:polling_error`, no en un heartbeat de log.
+
+Si algún día hace falta un heartbeat explícito, `watchBlocks` sobre el `wsPublicClient` con un `onError` que llame a `switchToPolling()` es la vía barata — un bloque cada ~2 s, así que 30 s de silencio son 15 bloques perdidos y una señal inequívoca. No lo añadas sin métrica que lo justifique: es una segunda suscripción que consume cupo del proveedor.
+
+## Qué NO hacer
+
+```ts
+// ❌ recursión sin techo, dentro de onError
+onError: async (err) => { await reconnect(...) }
+```
+
+- Se apilan catches sobre la misma suscripción muerta.
+- No hay techo de reintentos ni jitter → martillea el RPC justo cuando está fallando.
+- El estado (`state.unwatch`, `lastEventAt`) es global y queda inconsistente si hay dos intentos en vuelo.
+- Crea un cliente nuevo por intento sin cerrar el anterior: fuga de sockets en un proceso de larga vida.
+
+## Replay tras reconexión: lo que hay que garantizar
+
+1. `lastProcessedBlock` es la única verdad; se actualiza en `processLogs` tras `onLogs` exitoso (`advanceCheckpointAtomic`, solo avanza).
+2. Redis se escribe fire-and-forget; un fallo se loguea (`events:checkpoint_persist_failed`) y no bloquea el procesamiento.
+3. Cualquier reconexión/arranque retoma desde ese checkpoint y barre por `sweepBlocks` (200 por chunk). No hay camino que empiece en `latest`.
+4. `log.removed` se trata como retroceso: `handleReorg` devuelve el bloque padre y el siguiente barrido reprocesa desde ahí.

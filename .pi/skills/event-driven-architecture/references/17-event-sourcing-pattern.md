@@ -171,6 +171,8 @@ async publish(channel: string, message: PubSubMessage) {
 
 **FC.3: No queue cleanup on destroy** — `pubsub.destroy()` only cleans pub/sub resources (unsubscribe, quit clients). It does NOT clear matchmaking queues — queue management lives in the matchmaking layer.
 
+**FC.4: Delivery is at-most-once, by design** — Redis pub/sub drops a message forever if the subscriber is mid-reconnect when it is published; streams are the durable option ([delivery semantics](https://redis.io/docs/latest/develop/pubsub/)). Consequences for fan-out: a dead instance loses its in-flight notifications, so the player's client must resync from the chain on reconnect, and anything that must not be lost goes to the outbox stream, never to the notify channel. This is why fail-closed (`degraded` → no `tryMatch()`) is correct rather than wasteful: pairing players across instances that cannot exchange state would create duels nobody can notify.
+
 ### PubSubCoordinator — WS Bridging (`src/infra/redis-pubsub.ts`)
 
 The `PubSubCoordinator` sits between the WS session layer and Redis pub/sub:
@@ -254,27 +256,24 @@ ioredis v6.0.0 brings RESP3 native support, which changes pub/sub semantics:
 
 **Current state**: The codebase (`src/infra/redis-pubsub.ts`, `src/infra/redis.ts`) uses separate subscriber/publisher Redis clients. This is the proven stable pattern even on RESP3. Migration to single-client is an optimization opportunity but not required for correctness.
 
-### Redis 8.6+ Stream Idempotency (relevant for outbox)
+### Stream Idempotency (Redis 8.6+) — available, not adopted for the outbox
 
-Redis 8.6 introduced stream idempotency — `XADD` validates entry IDs natively, rejecting duplicates automatically. Current stable: 8.10.2. For the outbox pattern (§15 of `eda-evolution.md`), this means you can derive a deterministic entry ID from the source event key (`txHash:logIndex` or `correlationId`) and let Redis 8.6+ enforce at-most-once dedup without custom logic:
+Redis 8.6 added at-most-once stream delivery via two `XADD` arguments: `IDMP` (manual idempotent identifier) and `IDMPAUTO` (auto-generated) ([what's new 8.6](https://redis.io/docs/latest/develop/whats-new/8-6/)). Note it is *not* "deterministic entry IDs": the dedup is carried by the idempotency arguments, not by the entry ID itself.
+
+What the worker actually does (`apps/worker/src/Notifications/outbox.ts:enqueueNotification`) is claim-then-write, in two steps and without a transaction:
 
 ```typescript
-// Outbox with stream idempotency (Redis 8.6+)
-const entryId = `${dedupKey}`; // e.g. "txHash:logIndex" or "correlationId"
-await redis.xadd('events:duel-resolved', entryId,
-  'payload', JSON.stringify(e),
-  'correlationId', eventCtx.getStore()?.correlationId ?? '',
-);
-// Redis 8.6+ rejects duplicate entryIds automatically → at-most-once guarantee
-// (current stable: 8.10.2)
+const claimed = await redis.set(`ws:processed:${dedupKey}`, '1', 'EX', 86_400, 'NX');
+if (!claimed) return { enqueued: false, dedupKey };
+await xadd('ws:outbox', '*', fields);   // dedupKey = `${txHash}:${logIndex}`
 ```
 
-- **Impact on outbox (§15):** strengthens the "at-least-once → effectively-exactly-once" guarantee — no custom dedup `Set` needed
-- **Impact on event sourcing (§17):** simplifies checkpoint dedup — re-playing from a checkpoint won't re-process entries that already exist in the stream
-- **Impact on pub/sub:** no change — pub/sub remains lossy by design; idempotency only affects streams (the outbox layer)
-- **Compatibility:** requires Redis 8.6+. If deploying to older Redis, fall back to the custom dedup pattern already in use (dedup key = `txHash:logIndex` stored in a `Set` or Redis key). Redis 8.10.x adds compact hashes and stringNumbers config — no change to stream behavior.
+Consequences to know before writing the consumer:
 
-Source: https://redis.io/docs/latest/develop/whats-new/
+- **`claim` and `XADD` are not atomic** — a crash between the two loses the outbox entry while the dedup key lives 24h. Wrap them (`MULTI/EXEC` or a Lua script) before relying on the outbox for anything fund-adjacent.
+- **The 24h TTL bounds memory, not correctness** — a reorg or backfill arriving later than the TTL re-enqueues the same event. The on-chain checkpoint, not the TTL, is the source of "already applied".
+- **`IDMP`/`IDMPAUTO` is the drop-in upgrade** when claim-then-write becomes a problem: one `XADD` with an idempotency id removes the separate `SET NX`. Requires Redis 8.6+; latest stable is 8.10.3 ([release](https://github.com/redis/redis/releases/tag/8.10.3)).
+- **Impact on pub/sub:** none — pub/sub stays lossy by design; idempotency only affects streams (the outbox layer).
 
 ### ioredis v6 Migration Notes for Pub/Sub
 
