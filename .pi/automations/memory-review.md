@@ -64,7 +64,7 @@ esto, ESTAS ROTO - detente y delega a un sub-agente:
 
 El orquestador SOLO hace:
 1. Llamar mem_context (actividad reciente de sesiones)
-2. Llamar mem_review con action: "list", limit: 20 (stale memories)
+2. Llamar mem_review con action: "list", limit: 60 (stale memories)
 3. Agrupar memories stale por topic_key prefix en clusters
 4. Despachar sub-agentes via task tool (3 capas, ver abajo)
 5. Recolectar resultados en tabla consolidada
@@ -132,7 +132,7 @@ actual (YYYY-Www) y tiene menos de 7 dias: SKIP. Reporta
 ### Fase 0: Setup y Context Reader
 
 1. Ejecuta mem_context para obtener actividad reciente de sesiones.
-2. Ejecuta mem_review(action: "list", limit: 20) para memorias stale.
+2. Ejecuta mem_review(action: "list", limit: 60) para memorias stale.
    (Nota: mem_review requiere action y limit. observation_id es opcional
    solo para action: "mark_reviewed".)
 3. Extrae los observation_ids (columna `#id` o `ID`) del resultado de
@@ -177,7 +177,7 @@ comparan solo dentro del mismo cluster.
 
 ```bash
 # Escanear en modo dry-run primero para ver qué se detectaría
-engram conflicts scan --project cryptoduels --semantic --dry-run --max-insert 50 --max-semantic 20 2>&1
+printf 'y\n' | ENGRAM_AGENT_CLI=claude engram conflicts scan --project cryptoduels --semantic --dry-run --max-insert 50 --max-semantic 20 2>&1
 ```
 
 **Interpretación del output**:
@@ -185,13 +185,14 @@ engram conflicts scan --project cryptoduels --semantic --dry-run --max-insert 50
   los pares propuestos y decidir si aplicar con `--apply`
 - Si el output muestra `scan completed — no candidates found`: skip, no hay nada
   que aplicar
-- Si falla porque `ENGRAM_AGENT_CLI` no está configurado: skip con warning,
-  no bloquee la automatización
+- Si falla porque `ENGRAM_AGENT_CLI` no está configurado (debería estarlo: prefix
+  ENGRAM_AGENT_CLI=claude en los comandos, CLI verificada en PATH): skip con
+  warning, no bloquee la automatización
 
 **Gate de calidad** (solo si hay candidatos):
 1. Si hay ≤ 5 candidatos y todos tienen score alto → aplicar auto:
    ```bash
-   engram conflicts scan --project cryptoduels --semantic --apply --max-insert 50 --max-semantic 20 2>&1
+   printf 'y\n' | ENGRAM_AGENT_CLI=claude engram conflicts scan --project cryptoduels --semantic --apply --max-insert 50 --max-semantic 20 2>&1
    ```
 2. Si hay > 5 candidatos → NO aplicar automáticamente. Incluir la lista
    de candidatos en el issue final como "Propuestos por conflicts scan"
