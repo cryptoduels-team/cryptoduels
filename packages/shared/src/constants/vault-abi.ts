@@ -204,6 +204,22 @@ export const VAULT_QUEUE_ENTERED_EVENT_FRAGMENT = {
 } as const;
 
 /**
+ * Emitted when a player's queue entry is cleared — the explicit `leaveQueue`
+ * and the permissionless `releaseExpiredEntry` both fire it. A leave from
+ * another tab leaves this tab's `queueEntryOf` read stale, so the client
+ * watches it alongside `QueueEntered` to refetch.
+ */
+export const VAULT_QUEUE_LEFT_EVENT_FRAGMENT = {
+  anonymous: false,
+  inputs: [
+    { indexed: true, internalType: 'address', name: 'player', type: 'address' },
+    { indexed: false, internalType: 'uint96', name: 'amount', type: 'uint96' },
+  ],
+  name: 'QueueLeft',
+  type: 'event',
+} as const;
+
+/**
  * Emitted when a duel is created (via operator createDuel or the permissionless
  * createDuelFromQueue). The frontend uses it to know the duelId after the
  * creation tx confirms; the worker pairs it with match:found delivery.

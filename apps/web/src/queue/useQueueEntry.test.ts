@@ -2,12 +2,84 @@
  * `useQueueEntry` — read + event-watch + expiry logic.
  */
 
+import {
+  VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
+  VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
+} from '@cryptoduels/shared/constants/vault-abi';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
+import { encodeEventTopics } from 'viem';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HARNESS_ADDRESS, harness, type RpcAnswers } from '@/test/wagmi-harness';
+import { VAULT_ADDRESS } from '@/contracts/addresses';
+import { HARNESS_ADDRESS, HARNESS_TX_HASH, harness, type RpcAnswers } from '@/test/wagmi-harness';
 import { walletWrapper } from '@/test/wallet-context';
 import { useQueueEntry } from './useQueueEntry';
+
+type QueueEventFragment =
+  | typeof VAULT_QUEUE_ENTERED_EVENT_FRAGMENT
+  | typeof VAULT_QUEUE_LEFT_EVENT_FRAGMENT;
+
+/**
+ * Serve one raw log of the given queue event (for the harness player) over
+ * eth_getLogs, exactly once.
+ *
+ * The real `useWatchContractEvent` polls `eth_newFilter` first and falls back
+ * to `eth_getLogs` when that fails — which the harness does for any unscripted
+ * method. The filter it polls carries the event topic, so serving only on a
+ * topic match is what proves WHICH event the hook is watching.
+ */
+function scriptedGetLogs(
+  fragment: QueueEventFragment,
+  gate: { served: boolean } = { served: false },
+) {
+  const [topic0] = encodeEventTopics({ abi: [fragment], eventName: fragment.name });
+  const playerTopic = `0x${HARNESS_ADDRESS.slice(2).toLowerCase().padStart(64, '0')}`;
+  // One topic per indexed input (player first), zeros for the rest; one 32-byte
+  // word of zeros per non-indexed input. A wrong topic count is rejected by
+  // viem's parseEventLogs, so it has to match the fragment.
+  const indexed = fragment.inputs.filter((input) => input.indexed).length;
+  const nonIndexed = fragment.inputs.filter((input) => !input.indexed).length;
+  const topics = [
+    topic0,
+    playerTopic,
+    ...Array.from({ length: indexed - 1 }, () => `0x${'00'.repeat(32)}`),
+  ];
+  const data = `0x${'00'.repeat(32 * nonIndexed)}`;
+  return (params: unknown) => {
+    const filter = (params as [Record<string, unknown>])[0] ?? {};
+    const filterTopics = (filter.topics ?? []) as readonly `0x${string}`[];
+    if (filterTopics[0] !== topic0) return [];
+    gate.served = true;
+    return [
+      {
+        address: VAULT_ADDRESS,
+        topics,
+        data,
+        blockNumber: '0x65',
+        blockHash: `0x${'11'.repeat(32)}`,
+        transactionHash: HARNESS_TX_HASH,
+        transactionIndex: '0x0',
+        logIndex: '0x0',
+        removed: false,
+      },
+    ];
+  };
+}
+
+/**
+ * Both watchers initialize on the block the chain is at while they mount; a
+ * second (the one the event lives in) follows shortly after. Time-based rather
+ * than call-count-based: an extra `eth_blockNumber` from anywhere in the first
+ * second must not burn the single step from 100 to 101.
+ */
+function advancingBlockNumber() {
+  let startedAt = 0;
+  return () => {
+    const now = Date.now();
+    if (startedAt === 0) startedAt = now;
+    return now - startedAt >= 1_000 ? '0x65' : '0x64';
+  };
+}
 
 /**
  * Build an eth_call answer that returns different values based on the function selector.
@@ -239,5 +311,75 @@ describe('useQueueEntry', () => {
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
     await settle();
     expect(result.current.error).toBeNull();
+  });
+
+  it('QE.15 — a QueueLeft event for the player refetches and clears the entry', async () => {
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const activeAnswer = buildQueueEntryCallAnswer([1_000_000n, now + 600n, 1, 0]);
+    const leftAnswer = buildQueueEntryCallAnswer([0n, 0n, 0, 0]);
+    // The answer flips only when the event was actually served: a refetch for
+    // any other reason keeps seeing the active entry, so a green here proves
+    // the watch, not the query cache.
+    const gate = { served: false };
+    let ethCalls = 0;
+    const ethCall = (p: unknown) => {
+      ethCalls += 1;
+      return gate.served ? leftAnswer(p) : activeAnswer(p);
+    };
+    const { Wrapper, settle } = makeWrapper({
+      eth_call: ethCall,
+      eth_blockNumber: advancingBlockNumber(),
+      eth_getLogs: scriptedGetLogs(VAULT_QUEUE_LEFT_EVENT_FRAGMENT, gate),
+    });
+    const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
+    await settle();
+    await waitFor(
+      () => {
+        expect(result.current.entry!.active).toBe(true);
+      },
+      { timeout: 5000 },
+    );
+    // A leave from another tab is only observable through the on-chain event:
+    // the hook must refetch and show the cleared slot.
+    await waitFor(
+      () => {
+        expect(result.current.entry!.active).toBe(false);
+      },
+      { timeout: 10_000 },
+    );
+    expect(result.current.entry!.amount).toBe(0n);
+    expect(ethCalls).toBeGreaterThan(1);
+  });
+
+  it('QE.16 — a QueueEntered event for the player still refetches', async () => {
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const noneAnswer = buildQueueEntryCallAnswer(null);
+    const activeAnswer = buildQueueEntryCallAnswer([1_000_000n, now + 600n, 1, 0]);
+    const gate = { served: false };
+    let ethCalls = 0;
+    const ethCall = (p: unknown) => {
+      ethCalls += 1;
+      return gate.served ? activeAnswer(p) : noneAnswer(p);
+    };
+    const { Wrapper, settle } = makeWrapper({
+      eth_call: ethCall,
+      eth_blockNumber: advancingBlockNumber(),
+      eth_getLogs: scriptedGetLogs(VAULT_QUEUE_ENTERED_EVENT_FRAGMENT, gate),
+    });
+    const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
+    await settle();
+    await waitFor(
+      () => {
+        expect(result.current.entry).toBeNull();
+      },
+      { timeout: 5000 },
+    );
+    await waitFor(
+      () => {
+        expect(result.current.entry!.active).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
+    expect(ethCalls).toBeGreaterThan(1);
   });
 });
