@@ -55,8 +55,8 @@ rules:
   - id: high-end-visual-design/no-h-screen
     type: anti-pattern
     target: "**/*.tsx"
-    expect: "h-screen"
-    description: "Usar min-h-[100dvh] en vez de h-screen"
+    expect: "(?<!min-)h-screen"
+    description: "Usar min-h-[100dvh] en vez de h-screen. AGENTS.md prohíbe h-screen, NO min-h-screen (2026-11-19: el grep plano casaba min-h-screen por substring — apps/web/app/layout.tsx <main>); el lookbehind excluye min-h-screen y min-h-[...], sigue casando h-screen literal"
     severity: error
 
   - id: high-end-visual-design/min-h-dvh

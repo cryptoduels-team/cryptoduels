@@ -62,8 +62,8 @@ rules:
   - id: performance-load-testing/config-bundle-script
     type: config
     target: "apps/web/scripts/check-bundle-size.mjs"
-    expect: "TOTAL_INITIAL_GZIP_BUDGET_KB|PER_CHUNK_GZIP_BUDGET_KB"
-    description: "Bundle size check script must define per-route budget limits (TOTAL_INITIAL_GZIP_BUDGET_KB + PER_CHUNK_GZIP_BUDGET_KB, no legacy BUDGETS constant)"
+    expect: "TARGET_KB_PER_ROUTE|TARGET_KB_PER_CHUNK"
+    description: "Bundle size check script must define per-route and per-chunk gzip budgets (TARGET_KB_PER_ROUTE 300 KB + TARGET_KB_PER_CHUNK 100 KB in check-bundle-size.mjs; 2026-11-19 retarget de los nombres fantasma TOTAL_INITIAL_GZIP_BUDGET_KB/PER_CHUNK_GZIP_BUDGET_KB, que no existían en el script; no legacy BUDGETS constant)"
     severity: warn
 
   - id: performance-load-testing/version-lhci
