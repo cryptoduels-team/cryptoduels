@@ -1,16 +1,19 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
-import { CHAIN_ID } from '@/contracts/addresses';
+import { usePublicClient, useWatchContractEvent } from 'wagmi';
 import { TEST_WALLET_ADDRESS, walletWrapper } from '@/test/wallet-context';
 import { useDuelResultVerification } from './useDuelResultVerification';
 
 vi.mock('wagmi', () => ({
   useWatchContractEvent: vi.fn(),
-  useBlockNumber: vi.fn(),
   usePublicClient: vi.fn(),
+}));
+
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: vi.fn(),
 }));
 
 vi.mock('@/shared/lib/analytics', () => ({
@@ -53,7 +56,12 @@ function makeDuelResolvedLog(duelId: bigint, winner: `0x${string}`, blockNumber 
 describe('useDuelResultVerification', () => {
   let capturedOnLogs: ((logs: unknown[]) => void) | undefined;
   let mockSafeBlock: bigint | undefined;
-  let mockClient: { getContractEvents: Mock; getBlockNumber: Mock; readContract: Mock };
+  let mockClient: {
+    getContractEvents: Mock;
+    getBlockNumber: Mock;
+    getBlock: Mock;
+    readContract: Mock;
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -62,6 +70,7 @@ describe('useDuelResultVerification', () => {
     mockClient = {
       getContractEvents: vi.fn().mockResolvedValue([]),
       getBlockNumber: vi.fn().mockResolvedValue(1_000_000n),
+      getBlock: vi.fn().mockResolvedValue({ number: 1_000_000n }),
       // The polling fallback reads the duel's own resolvable window from the chain.
       // Index 6 of the Duel tuple is createdBlock; 999 700 + a 300-block window ends
       // exactly at the mocked head, so one poll covers the duel's whole lifetime.
@@ -91,7 +100,7 @@ describe('useDuelResultVerification', () => {
       },
     );
 
-    (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+    (useQuery as Mock).mockReturnValue({ data: mockSafeBlock });
     (usePublicClient as Mock).mockReturnValue(mockClient);
 
     for (const key of Object.keys(sessionStorage)) {
@@ -263,7 +272,7 @@ describe('useDuelResultVerification', () => {
   describe('finalized state', () => {
     it('transitions from verified to finalized when safeBlock passes event block', () => {
       mockSafeBlock = 150n;
-      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+      (useQuery as Mock).mockReturnValue({ data: mockSafeBlock });
 
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
         wrapper: walletWrapper(),
@@ -278,7 +287,7 @@ describe('useDuelResultVerification', () => {
 
     it('stays verified when safeBlock is behind event block', () => {
       mockSafeBlock = 50n;
-      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+      (useQuery as Mock).mockReturnValue({ data: mockSafeBlock });
 
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
         wrapper: walletWrapper(),
@@ -293,7 +302,7 @@ describe('useDuelResultVerification', () => {
 
     it('does NOT transition to finalized from mismatch state', () => {
       mockSafeBlock = 200n;
-      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+      (useQuery as Mock).mockReturnValue({ data: mockSafeBlock });
 
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
         wrapper: walletWrapper(),
@@ -434,20 +443,25 @@ describe('useDuelResultVerification', () => {
 
   // ── grv-04: blockTag safe integration ──────────────────────────────────
   describe('blockTag safe integration', () => {
-    it('uses useBlockNumber with blockTag safe', () => {
+    it('reads the safe head via getBlock({ blockTag: "safe" }) for the finalized transition', async () => {
       mockSafeBlock = 500n;
-      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+      (useQuery as Mock).mockReturnValue({ data: mockSafeBlock });
+      mockClient.getBlock.mockResolvedValueOnce({ number: 500n });
 
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
         wrapper: walletWrapper(),
       });
 
-      expect(useBlockNumber).toHaveBeenCalledWith(
-        expect.objectContaining({
-          watch: true,
-          chainId: CHAIN_ID,
-        }),
-      );
+      // viem's getBlockNumber is latest-only (it silently ignores blockTag), so the
+      // safe head must come from getBlock with an explicit blockTag — the ~12s
+      // post-L2 confirmation the finalized transition is named after.
+      const options = (useQuery as Mock).mock.calls.at(-1)?.[0] as {
+        queryFn: () => Promise<bigint>;
+      };
+      const safeHead = await options.queryFn();
+
+      expect(safeHead).toBe(500n);
+      expect(mockClient.getBlock).toHaveBeenCalledWith({ blockTag: 'safe' });
     });
   });
 
@@ -677,7 +691,7 @@ describe('useDuelResultVerification', () => {
     it('does NOT fire duel_resolved twice for verified then finalized (dedupe ref)', () => {
       const trackEvent = getTrackEvent();
       mockSafeBlock = 150n;
-      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+      (useQuery as Mock).mockReturnValue({ data: mockSafeBlock });
 
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
         wrapper: walletWrapper(),

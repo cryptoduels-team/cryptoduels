@@ -1,9 +1,10 @@
 'use client';
 
 import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { isAddressEqual } from 'viem';
-import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
+import { usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { type DuelResolvedLog, extractAndVerifyDuelLog } from '@/duels/lib/duel-log-verifier';
@@ -157,10 +158,14 @@ export function useDuelResultVerification(
   }, [publicClient]);
 
   // ── grv-04: blockTag safe for finality (post-L2: ~12s confirmation) ──────
-  const { data: safeBlock } = useBlockNumber({
-    watch: true,
-    chainId: CHAIN_ID,
-    query: { enabled: !!VAULT_ADDRESS && !!duelId },
+  // viem's getBlockNumber is latest-only (it silently ignores blockTag), so the
+  // safe head is read with getBlock({ blockTag: 'safe' }) — the ~12s post-L2
+  // confirmation the finalized transition is named after.
+  const { data: safeBlock } = useQuery({
+    queryKey: ['blockNumber', 'safe', CHAIN_ID],
+    queryFn: () => publicClient?.getBlock({ blockTag: 'safe' }).then((block) => block.number),
+    refetchInterval: 2_000,
+    enabled: !!VAULT_ADDRESS && !!duelId,
   });
 
   // Analytics: fire `duel_resolved` exactly once when the chain-verified

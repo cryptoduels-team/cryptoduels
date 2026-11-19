@@ -27,6 +27,12 @@ export interface CanonicalChainAddresses {
   vault: Address | undefined;
   /** GameResolver contract. `undefined` until deployed for that chain. */
   gameResolver: Address | undefined;
+  /**
+   * RNS Public Resolver. Ronin-ecosystem contract (not ours); always set —
+   * verified with code on both chains (eth_getCode, 2026-11-19). The previous
+   * web-side value (0xa4cb3a48...) has no code on either chain.
+   */
+  rnsResolver: Address;
 }
 
 export const ADDRESSES = Object.freeze({
@@ -36,6 +42,7 @@ export const ADDRESSES = Object.freeze({
     vrf: '0x16a62a921e7fec5bf867ff5c805b662db757b778',
     vault: undefined, // Pending: set after CryptoDuelsVault deploy (see docs/product/PHASES.md)
     gameResolver: undefined, // Pending: set after GameResolver deploy
+    rnsResolver: '0xadb077d236d9e81fb24b96ae9cb8089ab9942d48',
   }),
   saigon: Object.freeze<CanonicalChainAddresses>({
     chainId: 202601,
@@ -46,5 +53,6 @@ export const ADDRESSES = Object.freeze({
     vrf: '0x997021d723f3d91fa6491e34c1f980c6352d144b',
     vault: '0x7779d43095d3eee830b77aee9914e340d4253f20',
     gameResolver: '0xced36bca3fcd83e8ac518726721f22a028a9e8d7',
+    rnsResolver: '0x803c459dcb8771e5354d1fc567ecc6885a9fd5e6',
   }),
 } as const);

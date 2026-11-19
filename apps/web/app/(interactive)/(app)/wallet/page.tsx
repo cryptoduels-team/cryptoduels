@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   description: 'Gestiona tu saldo de USDC, depósitos y retiros.',
 };
 
+// Server-side prefetch failures are non-fatal: the client refetches.
+const noop = () => {};
+
 export default async function WalletPage() {
   const queryClient = getQueryClient();
 
@@ -16,15 +19,17 @@ export default async function WalletPage() {
   // Deliberately NOT wrapped in `next: { revalidate }`: the balance moves on every
   // deposit, withdrawal and duel settlement, so a shared server cache would show a
   // stale balance as current. Freshness here is worth more than the upstream call.
-  void queryClient.prefetchQuery({
-    queryKey: ['wallet', 'balance'],
-    queryFn: async () => {
-      const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/wallet/balance`);
-      if (!res.ok) return null;
-      return res.json();
-    },
-    staleTime: 30_000,
-  });
+  void queryClient
+    .query({
+      queryKey: ['wallet', 'balance'],
+      queryFn: async () => {
+        const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/wallet/balance`);
+        if (!res.ok) return null;
+        return res.json();
+      },
+      staleTime: 30_000,
+    })
+    .catch(noop);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
