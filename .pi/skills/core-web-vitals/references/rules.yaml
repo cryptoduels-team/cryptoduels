@@ -35,7 +35,7 @@ rules:
     type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "Suspense"
-    description: "Suspense fallbacks deben ser dimensionalmente identicos al contenido real (PPR CLS risk)"
+    description: "Suspense fallbacks deben ser dimensionalmente identicos al contenido real (CLS en streaming; se agrava con PPR)"
     severity: error
 
   - id: core-web-vitals/anti-pattern/h-screen
@@ -91,5 +91,19 @@ rules:
     type: config
     target: "apps/web/next.config.mjs"
     expect: "partialPrefetching"
-    description: "Partial Prefetching (Next.js 16.3) — prefetchs shell reusable por ruta, no por enlace. Mejora navegacion CWV"
+    description: "Partial Prefetching (Next.js 16.3) depende de cacheComponents, que esta OFF: no aplica hoy. Si se enciende, el prefetch de shell por ruta mejora navegacion (soft nav) y CWV."
+    severity: info
+
+  - id: core-web-vitals/version-next
+    type: version
+    target: "apps/web/package.json"
+    expect: "next@16.4.5"
+    description: "Pin exacto de Next.js en el repo. npm latest 16.4.6 (2026-11-09, backports sin advisory). Ningun release 16.4.5/16.4.6 toca metricas CWV."
+    severity: warn
+
+  - id: core-web-vitals/pattern/measure-web-vitals-script
+    type: pattern
+    target: "apps/web/scripts/measure-web-vitals.mjs"
+    expect: "THRESHOLDS = { lcp: 2500"
+    description: "Medicion real en Chromium (Playwright, 412x915) con los umbrales de Google cableados: LCP 2500ms, CLS 0.1, INP 200ms, TBT 200ms. Ejecutable con pnpm measure:vitals."
     severity: info

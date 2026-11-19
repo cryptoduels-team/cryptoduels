@@ -11,9 +11,9 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Actualizado 2026-11-11: proyecto pinna `next@16.4.3` en `apps/web/package.json`; npm latest **16.4.6** (2026-11-09, LTS active). **UPGRADE RECOMENDADO a 16.4.6**: LTS activo con auto-compresión de Route Handler responses (#101280) y fixes de GC/fuga memoria Turbopack dev (#100279, #100370, #101308). 16.4.5 es security release (7 CVEs moderate) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5. 16.4.4 fix CSP nonce bootstrap Turbopack+PPR (#100907) — relevante para CryptoDuels [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4. Canary 16.5.0-canary.x en curso. Historial en `nextjs16-skills` §Version History.
+> Actualizado 2026-11-18: proyecto pinna **`next@16.4.5`** (`apps/web/package.json`, resuelto 16.4.5 en `pnpm-lock.yaml`); npm latest **16.4.6** (2026-11-09, LTS active) [verified] https://registry.npmjs.org/-/package/next/dist-tags. **DRIFT abierto: 16.4.6 es el LTS actual y el repo está en 16.4.5.** El gap 16.4.5→16.4.6 son backports sin breaking changes: auto-compresión de respuestas de Route Handlers si no vienen ya comprimidas (#101280), GC/fugas de memoria de Turbopack dev (#100279, #100370, #101308) y pin de Tailwind 4.3.3 en `create-next-app`/tests (#101061, #101176, #101307) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. Canary `16.5.0-canary.x` en curso (canary.54 al 2026-11-18) [verified] https://registry.npmjs.org/-/package/next/dist-tags. Historial en `nextjs16-skills` §Version History.
 
-> Verificado: 2026-11-11. Proyecto CryptoDuels usa `next@16.4.3` (pin en `apps/web/package.json`) → resuelto en pnpm-lock.yaml **16.4.3** (npm latest **16.4.6**, LTS active). **DRIFT: el repo pinna 16.4.3; 16.4.6 es latest estable LTS.** No hay breaking changes entre 16.4.3 y 16.4.6 (backports bugfixes) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. Precedente reciente: **16.4.5** (2026-11-03, security release — 7 CVEs moderate) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5, **16.4.4** (2026-11-02, bugfixes — CSP nonce bootstrap Turbopack+PPR #100907) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4, **16.4.2** (2026-10-19, security patch) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.2. Historial completo en `nextjs16-skills` §Version History.
+> Verificado: 2026-11-18. Ruta de parches desde el pin actual: **16.4.5** (2026-11-03, security release — 7 advisories Moderate, ver §16.4.5 abajo) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5, **16.4.4** (2026-11-02, bugfixes — CSP nonce bootstrap Turbopack+PPR #100907) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4, **16.4.2** (security patch) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.2. Bump de version en `package.json` = decision del humano (la gestiona `pnpm install`); esta skill documenta la version, no la aplica.
 
 ## Context Economy
 
@@ -29,7 +29,10 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Route groups: `(group)` — no URL impact, organizes layouts
 - Parallel routes: `@slot` — require explicit `default.tsx` (v16 breaking)
 - Intercepting routes: `(.)`, `(..)`, `(...)` for modals
-- `proxy.ts` reemplaza `middleware.ts` (v16). Edge runtime NO soportado en proxy. `proxy` usa `nodejs` solo.
+- `proxy.ts` reemplaza `middleware.ts` (v16): `middleware.js/ts` está deprecated. El archivo exporta una sola función, `export function proxy(request)` o `export default function proxy` — ya no `middleware()` [verified] https://nextjs.org/docs/app/api-reference/file-conventions/middleware
+- **Runtime de proxy**: corre en Node.js y el option `runtime` NO existe en el archivo; declararlo (`runtime: 'edge'`) lanza error. Se puede marcar `async` y usar `await` [verified] https://nextjs.org/docs/app/api-reference/file-conventions/middleware
+- **Flags renombrados**: `skipMiddlewareUrlNormalize` → `skipProxyUrlNormalize` (sigue vivo `skipTrailingSlashRedirect`) [verified] https://nextjs.org/docs/app/api-reference/file-conventions/middleware
+- **Migración**: `pnpm dlx @next/codemod@canary middleware-to-proxy .` renombra archivo y función. El codemod general `upgrade latest` también cubre el rename, pero NO todas las migraciones — `middleware-to-proxy` es el específico [verified] https://nextjs.org/docs/app/api-reference/file-conventions/middleware
 - **Root params** (16.3+): `import { lang } from 'next/root-params'` para acceder a params de root layout desde cualquier Server Component sin prop-drilling. Ideal para i18n.
 - **Cobertura proxy**: cambiar el `matcher` o mover un Server Function a otra ruta puede eliminar cobertura del proxy. Verificar auth/autorizacion DENTRO de cada Server Function, NO depender solo del proxy. Ver §Data Security abajo.
 
@@ -51,8 +54,8 @@ const headerList = await headers()
 const draft = await draftMode()
 ```
 
-Codemod: `npx @next/codemod@latest next-async-request-api .`
-Type helpers: `npx next typegen` genera `PageProps`, `LayoutProps`, `RouteContext`
+Codemod: `pnpm dlx @next/codemod@latest next-async-request-api .` (pnpm, nunca `npx` — invariante del repo)
+Type helpers: `pnpm --filter web exec next typegen` genera `PageProps`, `LayoutProps`, `RouteContext` (ya corre dentro de `pnpm --filter web type-check`)
 
 ## Data Patterns
 
@@ -326,6 +329,13 @@ export async function generateMetadata({ params }) {
 
 Ver `references/nextjs-best-practices-extended.md` para: packages server-incompatibles, native bindings, ESM/CJS issues, bundle analysis (16.1+), Turbopack default.
 
+### Turbopack es el bundler por defecto (v16)
+
+- `next dev` y `next build` corren con Turbopack. Ya no hace falta (ni aplica) `--turbopack` en los scripts [verified] https://nextjs.org/docs/app/guides/upgrading/version-16
+- **Config custom de webpack + `next build` = build fallido**, deliberadamente, para no arrancar con config ignorada. Tres salidas: `next build --turbopack` (ignora la config), migrar la config a Turbopack, o `next build --webpack` (opt-out) [verified] https://nextjs.org/docs/app/guides/upgrading/version-16
+- CryptoDuels: `apps/web/next.config.mjs` todavía declara `webpack: (config) => ...` (fallbacks `fs`/`net`/`tls` y externals de WalletConnect) y el script `build` es `next build` pelado. Si el build falla por “webpack configuration found”, la causa es esta y la salida documentada es `--webpack` o migrar esos fallbacks a `turbopack.resolveAlias`
+- **Config**: `experimental.turbopack.*` → `turbopack.*` top-level (el codemod `upgrade latest` lo migra) [verified] https://nextjs.org/docs/app/guides/upgrading/version-16
+
 ### `import.meta.glob` (16.3+ stable)
 
 Turbopack soporta glob imports Vite-compatible en Server Components:
@@ -412,23 +422,38 @@ async headers() {
 **16.3.7** (2026-09-29 — bugfix backports): Backports de estabilidad sin breaking changes.  
 > Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.7
 
-**16.4.2** (2026-10-19 — **PATCH DE SEGURIDAD OBLIGATORIO**): Patch de seguridad urgente sobre 16.4.1. Fixes de estabilidad en turbo-tasks snapshot, estabilidad de Turbopack dev. **Sin breaking changes** — upgrade directo sin codemods. Contiene los parches de los 3 CVEs críticos de 16.4.1 que afectan a CryptoDuels. **Upgrade inmediato obligatorio.**  
+**16.4.2** (2026-10-19 — **PATCH DE SEGURIDAD OBLIGATORIO**): Patch de seguridad urgente sobre 16.4.1. Fixes de estabilidad en turbo-tasks snapshot, estabilidad de Turbopack dev. **Sin breaking changes** — upgrade directo sin codemods. Contiene los parches de los 3 advisories de 16.4.1 (2 Critical, 1 High).  
 > Fuente: https://github.com/vercel/next.js/releases/tag/v16.4.2
+
+**16.4.5** (2026-11-03 — **SECURITY RELEASE, es el pin actual del repo**): 7 advisories **Moderate**. CryptoDuels ya corre esta version, asi que **ya tiene los parches**; queda documentado para saber que no se debe bajar de aqui.
+
+| Advisory | Que es | Exposicion en CryptoDuels |
+|----------|--------|---------------------------|
+| GHSA-mfr8-8qww-v76h | Disclosure cross-tenant en `use cache` llamada via `unstable_cache` | No: `apps/web` no usa `'use cache'` ni `unstable_cache`, y `cacheComponents` esta off |
+| GHSA-vc7v-qv4w-wrv8 | Cache leak entre valores de root params en `use cache` anidado (follow-up) | No, misma razon |
+| GHSA-vvgp-ww4w-46vf | Cache poisoning de fallback shells compartidos en Cache Components via route params del request | No si no se habilita `cacheComponents` |
+| GHSA-rhh4-g77r-r9qj | Disclosure/poisoning cross-user en `use cache` con argumentos binarios | No |
+| GHSA-pc58-hwjq-p385 | Cross-client response injection en self-hosted que forwardean responses fetcheadas | No: deploy en Vercel, no self-hosted |
+| GHSA-7qx7-33qx-rqx2 | Bypass del rechazo de SVG en image optimization | **Si**: `next/image` en uso; un SVG de origen no controlado que llegue a `/_next/image` es vector |
+| GHSA-f3mh-rxg3-f5g2 | Exposicion de cookies HttpOnly via internal response header en rutas Edge runtime | Bajo: `proxy.ts` corre en Node.js y no declara `runtime` |
+
+> Fuente unica (lista literal de advisories y severidad): https://github.com/vercel/next.js/releases/tag/v16.4.5
+> **Regla practica**: el dia que se habilite `cacheComponents` o se introduzca `unstable_cache`, los cuatro advisories de cache de 16.4.5 vuelven a ser relevantes — revisar la version en uso antes de mergear.
 
 **16.4.4** (2026-11-02 — **BUGFIX BACKPORT**): Sin CVEs nuevos. Fix crítico para CryptoDuels: **CSP nonce ahora se aplica al bootstrap de Turbopack con PPR** (#100907) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4. Next reemplaza `jsonwebtoken` por `fast-jwt` (#100885) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4. No breaking changes — backport de estabilidad.
 
-**16.4.6** (2026-11-09 — **LTS ACTIVE, UPGRADE RECOMENDADO**): Latest stable LTS. **Auto-compresión de respuestas de Route Handlers** (#101280) — compress gzip/deflate automático para responses de route handlers [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. **GC y fuga de memoria en Turbopack dev** (#100279, #100370, #101308) — mejor estabilidad en dev [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. Sin breaking changes — backport de bugfixes.
+**16.4.6** (2026-11-09 — **LTS ACTIVE, UPGRADE RECOMENDADO**): Latest stable LTS. **Auto-compresión de respuestas de Route Handlers** (#101280) — gzip/deflate automatico cuando la respuesta no viene ya comprimida [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. **GC y fuga de memoria en Turbopack dev** (#100279, #100370, #101308) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. **Pin de Tailwind 4.3.3** en `create-next-app` y tests (#101061, #101176, #101307) — solo scaffolds nuevos, no afecta al repo [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. Sin breaking changes — backport de bugfixes.
 
-**16.4.1** (2026-10-17 — **CRITICAL SECURITY RELEASE**): Tres CVEs críticos introducidos. **Contienen vulnerabilidades directamente explotables en CryptoDuels.**
+**16.4.1** (2026-10-14 — **CRITICAL SECURITY RELEASE**): Tres advisories introducidos en 16.4.1, parcheados en 16.4.2. El release page solo publica IDs GHSA — no asignar numeros CVE a mano.
 
-| CVE | Advisory | Severity | Impacto CryptoDuels |
-|-----|----------|----------|---------------------|
-| CVE-2026-xxxxx | GHSA-673q-mjm6-r5xr — **RCE en `use cache` con typed arrays** | Critical | **Alto**: CryptoDuels usa `use cache` para game-meta, tier configs, y leaderboard data. Arrays tipados pueden triggering RCE via `next/cache`. |
-| CVE-2026-xxxxx | GHSA-2464-fhr4-w9xw — **RCE en Image Optimization API con SVGs** | Critical | **Medio**: Afecta si se usan SVGs user-controlled en `next/image` o `ImageResponse`. CryptoDuels con branding templates puede ser vector. |
-| CVE-2026-xxxxx | GHSA-p3m5-59mp-jv5r — **DoS en Server Actions** | High | **Alto**: Server Actions de CryptoDuels (duel creation, deposits, bet placement) pueden ser bloqueados por requests crafted. |
+| Advisory | Severity | Impacto CryptoDuels |
+|----------|----------|---------------------|
+| GHSA-673q-mjm6-r5xr — **RCE en `use cache` con typed arrays** | Critical | **Nulo hoy**: `apps/web` no usa `'use cache'` ni `unstable_cache` y `cacheComponents` esta off. Pasa a alto el dia que se habilite Cache Components. |
+| GHSA-2464-fhr4-w9xw — **RCE en Image Optimization API con SVGs** | Critical | **Medio**: aplica si un SVG no controlado llega a `next/image` o `ImageResponse`; branding estatico no es vector. |
+| GHSA-p3m5-59mp-jv5r — **DoS en Server Actions** | High | **Solo si hay Server Actions**: verificar antes de asumirlo; las mutaciones del repo van por route handlers y por el WS del worker. |
 
 > Fuentes: https://github.com/vercel/next.js/releases/tag/v16.4.1  
-> Pre-patch: **16.3.8 es vulnerable a los 3 CVEs de 16.4.1** — upgrade obligatorio.
+> Pre-patch: **16.3.8 es vulnerable a los 3 advisories de 16.4.1** — upgrade obligatorio.
 
 **16.3.6** (2026-09-22 — CRITICAL RCE FIX): Parchea **GHSA-vcvr-r3jv-pc5j** — RCE en `next/og ImageResponse`. **Upgrade OBLIGATORIO para CryptoDuels si usas `next/og` para generar imagenes OG dinamicas via `ImageResponse`.** Este es el security release mas critico desde 16.3.3. No hay breaking changes.  
 > Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j  
@@ -437,7 +462,7 @@ async headers() {
 > **Canary 16.5.0 (previews, NO estable)**: Pages Router React 18 deprecated en 16.5.0-canary.x. `use cache` NO soportado dentro de proxy.ts (antes middleware.ts) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.42. `unstable_cache` NO persiste entre deployments [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.35. 16.5.0-canary.46 (2026-11-09) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.46.
 > Fuente: https://github.com/vercel/next.js/releases
 
-> **Actual stable**: **16.4.6** (2026-11-09, npm latest, LTS active). DRIFT: el repo pinna 16.4.3. Sin breaking changes entre 16.4.3 y 16.4.6 — upgrade directo [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6
+> **Actual stable**: **16.4.6** (2026-11-09, npm latest, LTS active). DRIFT: el repo pinna 16.4.5. Sin breaking changes entre 16.4.5 y 16.4.6 — upgrade directo [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6
 
 > **Full CVE catalog**: ver skill `nextjs16-skills` §Version History.
 

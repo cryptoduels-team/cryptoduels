@@ -2,9 +2,9 @@
 name: gsap-plugins
 description: >-
   GSAP plugins — SplitText, MorphSVG, DrawSVG, Flip, MotionPath, Draggable, Observer, ScrollSmoother, CustomEase,
-  CustomWiggle, CustomBounce, PixiPlugin, InertiaPlugin, TextPlugin, ScrambleText.
+  CustomWiggle, CustomBounce, PixiPlugin, InertiaPlugin, TextPlugin, ScrambleText, DrawSVG, ScrollToPlugin.
   All 100% FREE since Webflow acquisition (2024-10-15). No Club membership or tokens needed.
-  Triggers: SplitText, MorphSVG, DrawSVG, Flip, MotionPath, Draggable, Observer, ScrollSmoother, plugin.
+  Triggers: SplitText, MorphSVG, DrawSVG, Flip, MotionPath, Draggable, Observer, ScrollSmoother, ScrollToPlugin, scrollTo, plugin.
 trigger: "cuando trabajes con plugins GSAP como SplitText, Flip, DrawSVG, MorphSVG, MotionPath"
 scope: frontend
 auto_invoke:
@@ -18,10 +18,12 @@ auto_invoke:
   - "Observer GSAP"
   - "TextPlugin"
   - "ScrambleText"
+  - "ScrollToPlugin"
+  - "scrollTo GSAP"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.1"
-  last_verified: "2026-11-05"
+  last_verified: "2026-11-16"
   filePattern:
     - "**/gsap*"
     - "**/*plugin*"
@@ -31,7 +33,9 @@ metadata:
   priority: 60
 ---
 
-> Actualizado 2026-11-05: gsap **3.15.1** latest [verified] https://registry.npmjs.org/gsap. 3.14.0 anadio `SplitText.kill()` (detiene autoSplit, compatible con `gsap.context()` revert) y MorphSVG `smooth`/`curveMode` [verified] https://github.com/greensock/GSAP/tags; 3.15.1 corrige SplitText en texto RTL y el uso de `Intl.Segmenter` para specialChars [verified] mismo enlace.
+> Actualizado 2026-11-16: gsap **3.15.1** latest, `beta` dist-tag = **4.0.0-beta.4** [verified] https://registry.npmjs.org/gsap — NO migrar a 4.0 (pre-release, sin docs de migracion). `@gsap/react` **2.1.2** estable (peer react >=17) [verified] https://registry.npmjs.org/@gsap/react. 3.14.0 anadio `SplitText.kill()` (detiene autoSplit, compatible con `gsap.context()` revert) y MorphSVG `smooth`/`curveMode` [verified] https://github.com/greensock/GSAP/tags; 3.15.1 corrige SplitText en texto RTL y el uso de `Intl.Segmenter` para specialChars [verified] mismo enlace.
+>
+> Corregido en esta pasada: **no existe `gsap/UIPlugin`** (404 en el paquete publicado; el listado de `src/` de 3.15.1 no lo incluye). Lo que anima `scrollTo` es **ScrollToPlugin** [verified] https://unpkg.com/gsap@3.15.1/UIPlugin.js vs https://unpkg.com/gsap@3.15.1/ScrollToPlugin.js. `CustomWiggle`/`CustomBounce` son modulos propios, no se importan desde `gsap/CustomEase` [verified] https://raw.githubusercontent.com/greensock/GSAP/refs/tags/3.15.1/src/all.js.
 
 # GSAP Plugins
 
@@ -312,8 +316,12 @@ ScrollSmoother.create({
 
 Define custom easing curves from SVG path strings, or composable wiggle/bounce presets.
 
+Each one is a separate module in the published package — importing all three from `gsap/CustomEase` fails [verified] https://raw.githubusercontent.com/greensock/GSAP/refs/tags/3.15.1/src/all.js:
+
 ```tsx
-import { CustomEase, CustomWiggle, CustomBounce } from "gsap/CustomEase";
+import { CustomEase } from "gsap/CustomEase";
+import { CustomWiggle } from "gsap/CustomWiggle";
+import { CustomBounce } from "gsap/CustomBounce";
 gsap.registerPlugin(CustomEase, CustomWiggle, CustomBounce);
 
 CustomEase.create("heroEntrance", "M0,0 C0.25,0.46 0.45,0.94 1,1");
@@ -321,7 +329,13 @@ CustomWiggle.create("spooky", { oscillations: 4, intensity: 20 });
 CustomBounce.create("softBounce", { bounce: 4, amplitude: 40 });
 ```
 
-3.11+ EasePack includes RoughEase, SlowMo, ExpoScaleEase.
+EasePack exports `RoughEase`, `SlowMo`, `ExpoScaleEase` [verified] https://raw.githubusercontent.com/greensock/GSAP/refs/tags/3.15.1/src/EasePack.js:
+
+```tsx
+import { RoughEase, SlowMo, ExpoScaleEase } from "gsap/EasePack";
+gsap.registerPlugin(RoughEase, SlowMo, ExpoScaleEase);
+// registered names: "rough" | "slow" | "expoScale"
+```
 
 ---
 
@@ -381,13 +395,23 @@ gsap.to(el, { inertia: { y: { velocity: 500, deceleration: -500 } }, duration: 1
 
 ---
 
-## UIPlugin (v3.12+)
+## ScrollToPlugin
+
+Animates scroll position on `window` or a scroll container. There is **no** `UIPlugin` in GSAP — `scrollTo` belongs to this plugin [verified] https://raw.githubusercontent.com/greensock/GSAP/refs/tags/3.15.1/src/ScrollToPlugin.js.
 
 ```tsx
-import { UIPlugin } from "gsap/UIPlugin";
-gsap.registerPlugin(UIPlugin);
-gsap.to(window, { scrollTo: "#bottom", y: 500, ease: "power2.inOut" });
+import { ScrollToPlugin } from "gsap/ScrollToPlugin";
+gsap.registerPlugin(ScrollToPlugin);
+
+// numeric with offset, released as soon as the user scrolls
+gsap.to(window, { duration: 0.6, scrollTo: { y: 500, offsetY: 80, autoKill: true } });
+gsap.to(window, { duration: 0.6, scrollTo: "#bottom" }); // selector or element
+gsap.to("#panel", { duration: 0.6, scrollTo: { y: 200 } }); // scroll container
 ```
+
+Options: `x`/`y`, `offsetX`/`offsetY`, `autoKill` (abort if the user scrolls), `onAutoKill`. Global kill threshold: `gsap.config({ autoKillThreshold: 7 })`. If the container has CSS `scroll-snap-type`, the plugin disables it for the duration and restores it — don't rely on snap points mid-tween.
+
+Avoid pairing it with ScrollSmoother on the same page: ScrollSmoother owns the scroll position, so animate the smoother (`smoother.scrollTo(...)`) instead.
 
 ---
 
@@ -407,6 +431,22 @@ Interactive timeline scrubber and keyframe visualization.
 **Verified:** 3.14+ `smooth` and `curveMode` options confirmed.
 
 See `references/extra-plugins.md` for: MorphSVG 3.14 `smooth`/`curveMode` details, MotionPathHelper, Physics2DPlugin, PhysicsPropsPlugin, CSSRulePlugin, EaselPlugin, GSAP Demo Hub, GSAP AI Skills.
+
+---
+
+## DrawSVGPlugin
+
+Reveals or hides SVG strokes by animating `stroke-dasharray`/`stroke-dashoffset` [verified] https://raw.githubusercontent.com/greensock/GSAP/refs/tags/3.15.1/src/DrawSVGPlugin.js. The element needs a real stroke (`stroke`, `stroke-width`) — fill-only shapes are not affected.
+
+```tsx
+import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
+gsap.registerPlugin(DrawSVGPlugin);
+
+gsap.from("#route-line", { drawSVG: "0%", duration: 1.2, ease: "power2.inOut" });
+gsap.to("#route-line", { drawSVG: "20% 80%" }); // keep middle segment
+```
+
+Value syntax: `"A B"` = stroke visible from A to B (`"20% 80%"`), `"0%"` shorthand becomes `"0 0%"`, `"true"` means `"0 100%"`. `live` re-measures the path length on every render and is auto-enabled for `vector-effect="non-scaling-stroke"`. `DrawSVGPlugin.getPosition(el)` returns `[start, end]`. On the Ronin landing, this is the cheapest way to "draw" network/roadmap lines under ScrollTrigger scrub — Framer Motion has no equivalent without hand-written dash math.
 
 ---
 
@@ -434,6 +474,8 @@ See `references/extra-plugins.md` for full details.
 | Flip | Landing / lobby | Layout transitions |
 | CustomEase | Landing | Signature brand curves |
 | CustomWiggle/Bounce | Landing | Micro-interactions |
+| DrawSVG | Landing | Draw SVG route/roadmap lines (scrubbed) |
+| ScrollToPlugin | Landing | Anchor "Ver duelos" → scroll to section |
 
 **NEVER** use GSAP plugins for in-game animations — use Framer Motion.
 
@@ -443,7 +485,8 @@ See `references/extra-plugins.md` for full details.
 ✅ Register at module scope (`"use client"`), not inside hooks
 ✅ Use `gsap.context()` or `useGSAP` for cleanup
 ✅ SplitText `autoSplit: true` (3.13+); `kill()` (3.14+); duplicate-split guard (3.14.2+); `clamp()` for ScrollTrigger start/end (3.12+)
-✅ `ScrollTrigger.observe()` for lightweight scroll/pointer tracking (3.14+)
+✅ `ScrollTrigger.observe()` for lightweight scroll/pointer tracking (3.14+) — it is `new Observer(vars)` underneath [verified] https://raw.githubusercontent.com/greensock/GSAP/refs/tags/3.15.1/src/ScrollTrigger.js
+✅ `scrollTo` lives in `gsap/ScrollToPlugin`; there is no `gsap/UIPlugin`
 ✅ `easeReverse` replaces deprecated `yoyoEase` (3.15+); MorphSVG `smooth`/`curveMode` (3.14+)
 ✅ All plugins free — no Club membership, no private npm registry (sunset 2025-06-01)
 
@@ -451,6 +494,8 @@ See `references/extra-plugins.md` for full details.
 ❌ ScrollSmoother landing page only — degrades UX in game/lobby views
 ❌ Don't register plugins inside hooks or component functions
 ❌ Don't mix GSAP plugins with Framer Motion in the same component tree
+❌ Don't import `CustomWiggle`/`CustomBounce` from `gsap/CustomEase` (separate modules)
+❌ Don't migrate to gsap 4.x while only `4.0.0-beta.4` exists on the `beta` tag
 
 ---
 

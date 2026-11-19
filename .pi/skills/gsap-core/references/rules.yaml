@@ -6,8 +6,8 @@ rules:
   - id: gsap-core/version-gsap
     type: version
     target: "apps/web/package.json"
-    expect: "gsap@^3.15.0"
-    description: "CryptoDuels usa GSAP 3.15.0 con todos los plugins free"
+    expect: "gsap@^3.15.1"
+    description: "CryptoDuels usa GSAP 3.15.1 (major 3 pineado a proposito: gsap@4 es beta incompatible)"
     severity: error
 
   - id: gsap-core/version-gsap-react
@@ -19,16 +19,23 @@ rules:
 
   - id: gsap-core/anti-pattern-mix-gsap-framer
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
     expect: "framer-motion"
-    description: "NO mezclar GSAP y Framer Motion en el mismo component tree — ambos manipulan transforms"
+    description: "NO mezclar GSAP y Framer Motion en el mismo component tree — framer-motion prohibido en landing/"
     severity: error
 
-  - id: gsap-core/anti-pattern-gsap-in-domain
+  - id: gsap-core/anti-pattern-gsap-in-games
     type: anti-pattern
-    target: "apps/web/src/games/**/*.tsx|apps/web/src/duels/**/*.tsx"
+    target: "apps/web/src/games/**/*.{ts,tsx}"
     expect: "gsap"
-    description: "GSAP NO debe usarse en domains/ — usar Framer Motion para in-game UI"
+    description: "GSAP NO debe usarse en games/ — usar Framer Motion para in-game UI"
+    severity: error
+
+  - id: gsap-core/anti-pattern-gsap-in-duels
+    type: anti-pattern
+    target: "apps/web/src/duels/**/*.{ts,tsx}"
+    expect: "gsap"
+    description: "GSAP NO debe usarse en duels/ — usar Framer Motion para in-game UI"
     severity: error
 
   - id: gsap-core/config-animation-boundary
@@ -37,6 +44,34 @@ rules:
     expect: "gsap"
     description: "GSAP solo en src/landing/ para landing page scrolltelling"
     severity: error
+
+  - id: gsap-core/pattern-lazy-gsap-registration
+    type: pattern
+    target: "apps/web/src/landing/gsap-config.ts"
+    expect: "initGsap"
+    description: "Plugins GSAP se cargan por import dinamico y se registran DESPUES de resolver (gsap toca window al importar; el import estatico revienta SSR y jsdom)"
+    severity: error
+
+  - id: gsap-core/pattern-register-before-expose
+    type: pattern
+    target: "apps/web/src/landing/gsap-config.ts"
+    expect: "registerPlugin"
+    description: "registerPlugin antes de exponer getters — plugin cargado pero no registrado = crash de landing (TypeError: p is not a function)"
+    severity: error
+
+  - id: gsap-core/pattern-fonts-ready-refresh
+    type: pattern
+    target: "apps/web/src/landing/gsap-config.ts"
+    expect: "fonts\\.ready"
+    description: "ScrollTrigger.refresh() anclado a document.fonts.ready (race F5: bundle de cache llega antes que las webfonts y los triggers miden con la fuente de fallback)"
+    severity: error
+
+  - id: gsap-core/anti-pattern-settimeout-refresh
+    type: anti-pattern
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
+    expect: "setTimeout\\(\\s*[^,]*,\\s*100\\s*\\)"
+    description: "NO usar setTimeout(100) como remedio de refresh — el repo usa document.fonts.ready"
+    severity: warn
 
   - id: gsap-core/pattern-register-plugin
     type: pattern
@@ -59,12 +94,8 @@ rules:
     description: "Usar useGSAP hook para cleanup automatico en React — envuelve gsap.context()"
     severity: error
 
-  - id: gsap-core/pattern-context-safe
-    type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "contextSafe"
-    description: "Tweens en event handlers deben usar contextSafe para cleanup"
-    severity: error
+  # Sin regla para contextSafe: 0 ocurrencias en apps/web (verificado 2026-11-16). Es una
+  # recomendacion en prosa en SKILL.md, no un hecho del codigo; no la reintroduzcas sin uso real.
 
   - id: gsap-core/pattern-auto-alpha
     type: pattern
@@ -98,7 +129,7 @@ rules:
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "matchMedia"
-    description: "Respetar prefers-reduced-motion con gsap.matchMedia() — duration: 0 cuando activo"
+    description: "Respetar prefers-reduced-motion: en la landing, guarda directa con window.matchMedia('(prefers-reduced-motion: reduce)') dentro de useGSAP y duration 0 — NO el wrapper gsap.matchMedia(), retirado tras no disparar en prod con Turbopack/React 19. Fuera de la landing el wrapper sigue siendo la API del vendor"
     severity: warn
 
   - id: gsap-core/pattern-ssr-safety

@@ -131,3 +131,32 @@ export function useDeposit(address: string) {
 4. **`onSettled` siempre invalida** — garantiza estado real del servidor tras tx confirmada
 5. **USDC como `string` BigInt** — jamás operar con `number` o `parseFloat`
 6. **Optimistic solo para datos propios** — no optimizar datos del chain que otro jugador puede cambiar
+
+---
+
+## Snippet de SKILL.md — escrow-only (referencia rápida)
+
+```ts
+return useMutation({
+  mutationFn: (amountUsdc: string) => executeWithdraw(address, amountUsdc),
+  onMutate: async (amountUsdc) => {
+    await queryClient.cancelQueries({ queryKey: queryKeys.wallet.escrow(address) });
+    const previousEscrow = queryClient.getQueryData(queryKeys.wallet.escrow(address));
+    if (previousEscrow) {
+      queryClient.setQueryData(queryKeys.wallet.escrow(address),
+        (BigInt(previousEscrow) - BigInt(amountUsdc)).toString());
+    }
+    return { previousEscrow };
+  },
+  // onError(error, variables, onMutateResult, context) — 4 args (v5.100+)
+  onError: (_err, _vars, _onMutateResult, context) => {
+    if (context?.previousEscrow)
+      queryClient.setQueryData(queryKeys.wallet.escrow(address), context.previousEscrow);
+  },
+  onSettled: () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.wallet.escrow(address) });
+  },
+});
+```
+
+> **Cuándo usar**: Si dato se muestra en múltiples lugares (header + modal + historial) → cache-level con `onMutate`/`onError`. Si se muestra en 1 lugar → `mutation.variables` + `isPending` directo.

@@ -6,8 +6,8 @@ rules:
   - id: next-best-practices/version-next
     type: version
     target: "apps/web/package.json"
-    expect: "next@16.4.3"
-    description: "CryptoDuels declares next: 16.4.3 (resolved 16.4.3 in pnpm-lock.yaml, npm latest 16.4.6 LTS active [verified] https://registry.npmjs.org/-/package/next/dist-tags). >=16.3.6 mandatory per GHSA-vcvr-r3jv-pc5j (RCE in next/og); 16.3.8+ patches 7 advisories disclosed 2026-09-30. DRIFT: 16.4.6 is latest stable LTS (2026-11-09), repo pins 16.4.3. No breaking changes 16.4.3→16.4.6 — backport bugfixes [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6."
+    expect: "next@16.4.5"
+    description: "CryptoDuels declares next: 16.4.5 (resolved 16.4.5 in pnpm-lock.yaml; npm latest 16.4.6 LTS active [verified] https://registry.npmjs.org/-/package/next/dist-tags). Floor security: >=16.4.5 patches the 7 Moderate advisories of 2026-11-03 [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5 ; >=16.3.6 mandatory per GHSA-vcvr-r3jv-pc5j (RCE in next/og). DRIFT: 16.4.6 is latest stable LTS (2026-11-09), repo pins 16.4.5. No breaking changes 16.4.5→16.4.6 — backport bugfixes [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6."
     severity: error
 
   - id: next-best-practices/version-react

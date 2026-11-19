@@ -1,21 +1,50 @@
 # Reglas verificables — Skill: pwa-mobile-optimization
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Sincronizado con el código el 2026-11-16 (@serwist/next 9.5.15 latest, lockfile 9.5.13).
 
 rules:
   - id: pwa-mobile-optimization/config/manifest
     type: config
     target: "apps/web/app/manifest.ts"
     expect: "manifest"
-    description: "Debe existir app/manifest.ts con display: 'standalone', icons, start_url"
+    description: "Debe existir app/manifest.ts con display: 'standalone', start_url: '/', theme/background desde BRAND_DARK"
     severity: error
+
+  - id: pwa-mobile-optimization/config/manifest-icons
+    type: config
+    target: "apps/web/app/manifest.ts"
+    expect: "icons: ["
+    description: "icons[] vacío no cumple instalabilidad — faltan 192x192 y 512x512 maskable"
+    severity: warn
+
+  - id: pwa-mobile-optimization/anti-pattern/manifest-hex
+    type: anti-pattern
+    target: "apps/web/app/manifest.ts"
+    expect: "#"
+    description: "Cero hex literals: theme_color/background_color vienen de _constants/branding.ts"
+    severity: warn
+
+  - id: pwa-mobile-optimization/anti-pattern/duplicate-manifest
+    type: anti-pattern
+    target: "apps/web/public/manifest.json"
+    expect: "start_url"
+    description: "Manifest estático duplicado (start_url /lobby) — la ruta app/manifest.ts gana; el fichero sobra"
+    severity: warn
 
   - id: pwa-mobile-optimization/config/service-worker
     type: config
     target: "apps/web/next.config.mjs"
     expect: "serwist"
-    description: "Service Worker configurado con Serwist (no next-pwa que está unmaintained)"
+    description: "Service Worker configurado con Serwist (next-pwa está unmaintained)"
     severity: error
+
+  - id: pwa-mobile-optimization/config/service-worker-mode
+    type: pattern
+    target: "apps/web/next.config.mjs"
+    expect: "withSerwist"
+    description: "Modo clásico (webpack) con @serwist/next. Objetivo: configurator mode (bundler-agnostic, soporta Turbopack). Ver SKILL.md §4.1"
+    severity: warn
 
   - id: pwa-mobile-optimization/anti-pattern/next-pwa
     type: anti-pattern
@@ -24,25 +53,32 @@ rules:
     description: "next-pwa (shadowwalker) está unmaintained — usar @serwist/next"
     severity: error
 
+  - id: pwa-mobile-optimization/config/offline-page
+    type: config
+    target: "apps/web/app/~offline/page.tsx"
+    expect: "CloudSlashIcon"
+    description: "Página de fallback estática (import de `CloudSlashIcon` de @phosphor-icons/react/dist/ssr: sin estado, sin fetch, sin client JS). El path `~offline` debe coincidir con additionalPrecacheEntries (next.config.mjs) y con fallbacks de sw.ts"
+    severity: error
+
   - id: pwa-mobile-optimization/config/viewport
     type: config
     target: "apps/web/app/layout.tsx"
-    expect: "viewport"
-    description: "Viewport export con userScalable: false, maximumScale: 1, viewportFit: 'cover'"
+    expect: "viewportFit"
+    description: "Viewport export con viewportFit: 'cover' y themeColor desde BRAND_DARK. NO maximumScale/userScalable: false (rompe zoom, WCAG 1.4.4)"
     severity: warn
+
+  - id: pwa-mobile-optimization/anti-pattern/zoom-blocked
+    type: anti-pattern
+    target: "apps/web/app/layout.tsx"
+    expect: "userScalable"
+    description: "Bloquear el zoom es drift de accesibilidad — MDN: user-scalable: no impide leer a baja visión y WCAG exige 2x"
+    severity: error
 
   - id: pwa-mobile-optimization/anti-pattern/sw-dev
     type: anti-pattern
-    target: "apps/web/app/layout.tsx"
+    target: "apps/web/src/shared/providers/ServiceWorkerProvider.tsx"
     expect: "disable"
-    description: "SW se deshabilita en desarrollo via SerwistProvider config en layout.tsx (SerwistProvider disable={...})"
-    severity: warn
-
-  - id: pwa-mobile-optimization/config/offline-page
-    type: n/a
-    target: "packages/shared/**/*.ts"
-    expect: "offline"
-    description: "N/A: /offline route not yet implemented — service worker fallback handled by Serwist config in next.config.mjs."
+    description: "SW deshabilitado en dev y en Vercel via prop `disable` de SerwistProvider (el provider vive fuera de app/layout.tsx)"
     severity: warn
 
   - id: pwa-mobile-optimization/anti-pattern/h-screen-game
@@ -63,7 +99,7 @@ rules:
     type: anti-pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "Notification.requestPermission"
-    description: "NO solicitar permiso de notificaciones en page load — hacerlo en primer matchmaking"
+    description: "NO solicitar permiso de notificaciones en page load — hacerlo en primer matchmaking (denied es irreversible)"
     severity: error
 
   - id: pwa-mobile-optimization/pattern/notification-tag
@@ -82,7 +118,7 @@ rules:
 
   - id: pwa-mobile-optimization/config/touch-action
     type: pattern
-    target: "apps/web/src/**|apps/web/app/**/*.css"
+    target: "apps/web/app/globals.css"
     expect: "touch-action"
     description: "globals.css debe incluir touch-action: manipulation para prevenir double-tap zoom"
     severity: warn

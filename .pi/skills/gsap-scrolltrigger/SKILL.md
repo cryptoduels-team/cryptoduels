@@ -24,13 +24,17 @@ metadata:
   priority: 65
 ---
 
-> Actualizado 2026-11-05: gsap **3.15.1** latest; corrige `ScrollTrigger.refresh()` que restauraba una posicion de scroll obsoleta [verified] https://github.com/greensock/GSAP/tags. Registrar ScrollTrigger despues del `<body>`: hacerlo en `<head>` dispara un listener de `DOMContentLoaded` [verified] mismo enlace.
+> Actualizado 2026-11-16: gsap **3.15.1** stable current; `4.0.0-beta.4` existe y **no se migra** [verified] https://registry.npmjs.org/gsap. 3.15.1 corrige `ScrollTrigger.refresh()` que restauraba una posicion de scroll obsoleta [verified] https://github.com/greensock/GSAP/tags. Registrar ScrollTrigger despues del `<body>`: hacerlo en `<head>` dispara un listener de `DOMContentLoaded` [verified] mismo enlace.
+>
+> En CryptoDuels el `refresh()` inicial lo programa `apps/web/src/landing/gsap-config.ts` una sola vez sobre `document.fonts.ready` — no anadas timers propios ni `ScrollTrigger.refresh()` en cada componente.
 
 # GSAP ScrollTrigger
 
 ## Version
 
-Current stable: **GSAP 3.15.0** (April 2026). GSAP is fully free for commercial use since the Webflow acquisition (2024).
+Current stable: **GSAP 3.15.1** — `apps/web/package.json` fija `^3.15.1`. GSAP es 100% free para uso comercial desde la adquisicion por Webflow (2024): https://webflow.com/blog/gsap-becomes-free
+
+**`gsap@4.0.0-beta.4` es pre-release: NO migrar.** No hay changelog de breaking changes publicado para 4.x y el camino estable sigue siendo 3.15.x [verified] https://registry.npmjs.org/gsap
 
 **Breaking change (3.12.7 → 3.13.0):** ScrollTriggers that fire when the bottom of the page reaches the bottom of the viewport may fire earlier than expected — test after upgrading.
 
@@ -45,35 +49,33 @@ Register once at module level (never inside a component):
 ```typescript
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 ```
+
+That is exactly what the landing components do today (`ScrollReveal.tsx`, `StatsCounter.tsx`, `LandingSmoothProvider.tsx`).
+
+### CryptoDuels wiring — `apps/web/src/landing/gsap-config.ts`
+
+Two constraints the vanilla setup above does not cover:
+
+1. **`gsap` touches `window` on import** → in Node/jsdom the import crashes. `gsap-config.ts` therefore loads core + plugins with `Promise.all` of dynamic imports and calls `registerPlugin` **after all of them resolve** (plugins exposed before registration = `TypeError: p is not a function` crash, prod 2026-10-02). Exports: `initGsap()` (idempotent, already invoked at module eval), `getSplitText()`, `getScrollSmoother()`, `quickTo()`. `ScrollTrigger` has no getter — components import it directly and use it as a tween config.
+2. **Fonts race (F5, prod 2026-10-03).** Cached JS arrives before the webfonts, effects measure against the fallback font, then layout shifts on swap and every trigger is misaligned. `scheduleFontsReadyRefresh()` runs `ScrollTrigger.refresh()` **once**, right after registration, chained on `document.fonts.ready`.
+
+Do not re-schedule that refresh elsewhere, and never replace it with `setTimeout(…, 100)` — a fixed delay races the webfonts instead of waiting: https://gsap.com/docs/v3/Plugins/ScrollTrigger/static.refresh()
 
 ## Core Properties
 
-| Property | Purpose |
-|----------|---------|
-| `trigger` | Element defining scroll position |
-| `start` / `end` | Format: `"triggerPos viewportPos"` (e.g. `"top 80%"`). Use `clamp()` (3.12+) to prevent off-screen start. Use function `() => \`+=${elem.offsetHeight}\`` for dynamic values |
-| `scrub` | Links animation to scroll (`true` or seconds lag) |
-| `pin` | Fixes element during active range |
-| `pinSpacing` | Add padding for pinned element (`false` disables, `"margin"` uses margin instead of padding) |
-| `pinReparent` | Reparents pinned element to `<body>` for correct `position: fixed` when ancestor has `transform`/`will-change` (3.5+, expensive — avoid unless necessary) |
-| `pinRevert` | Reverts pinned element to original position when inactive (3.13+) |
-| `pinType` | `"fixed"` (default for body scroller) or `"transform"` (for nested scenarios) |
-| `pinnedContainer` | Parent element that is also pinned — offsets start/end positions (3.7+) |
-| `preventOverlaps` | Forces preceding ScrollTriggers to their end state to avoid overlaps (string groups allowed) |
-| `refreshPriority` | Higher values calculated first during refresh — use when creating out-of-order pinned triggers |
-| `toggleActions` | Four actions: onEnter, onLeave, onEnterBack, onLeaveBack |
-| `toggleClass` | Adds/removes CSS class when trigger toggles active/inactive |
-| `fastScrollEnd` | Forces animation to completion on fast leave (default 2500px/s) |
-| `markers` | Dev-only visual debugging — remove before production |
-| `once` | Kills trigger after first completion (3.15+ batch+pin fix). Prevents replay on SPA back-navigation |
-| `invalidateOnRefresh` | Recalculates start values on window resize |
-| `containerAnimation` | For fake horizontal scroll |
-| `scroller` | Custom scroll container (default: `window`) |
-| `horizontal` | `true` for horizontal scrolling setups |
-| `id` | Unique identifier for `ScrollTrigger.getById()` |
+Las que se usan en la landing: `trigger`, `start`/`end` (siempre con `clamp()`
+cuando el elemento ya está en viewport al cargar), `scrub`, `pin`,
+`toggleActions`, `invalidateOnRefresh`, `once` (solo donde el replay se ve roto)
+y `markers` (solo dev).
+
+Catálogo completo de las 20 propiedades — `pinSpacing`, `pinReparent`, `pinType`,
+`pinnedContainer`, `preventOverlaps`, `refreshPriority`, `fastScrollEnd`,
+`containerAnimation`, `scroller`, `horizontal`, `id` — más `clamp()`, start/end
+por función y la config completa de `snap` (3.8+): references/scrolltrigger-properties.md
 
 ## React/Next.js Pattern (REQUIRED)
 
@@ -112,119 +114,42 @@ const { contextSafe } = useGSAP({
 
 - `scope`: React ref, DOM element, or CSS selector string
 - `dependencies`: React-like array — recreates animations when values change
-- `revertOnUpdate`: When `true` (default), reverts and re-runs on every dependency change
+- `revertOnUpdate`: default **`false`**. `useGSAP` only defers cleanup (`deferCleanup = dependencies.length && !revertOnUpdate`), so your animations from the previous run are **not reverted** when a dependency changes → stacked tweens and stale ScrollTriggers. Pass `revertOnUpdate: true` explicitly whenever `dependencies` is non-empty. https://gsap.com/resources/React/
+
+```tsx
+// dependencies without revertOnUpdate: previous context stays alive
+dependencies: [phase],
+revertOnUpdate: true, // required in this repo — see HeroReveal.tsx (gsapReady flip)
+```
 
 ## Start/End Values
 
-### `clamp()` for above-the-fold triggers (3.12+)
+- **`clamp()` (3.12+)** en `start`/`end` de todo trigger above-the-fold: sin él,
+  dispara antes del scroll 0 y la animación arranca a medias.
+- **Función, no string congelado**, cuando el valor depende del layout: `end:
+  () => \`+=${card.offsetHeight}\`` recalcula en cada refresh; el string plano se
+  queda con el valor del momento de creación.
+- `invalidateOnRefresh: true` cuando además quieres que se recalculen los valores
+  animados, no solo la posición del trigger.
 
-Wrap start/end in `clamp()` to prevent off-screen firing when the trigger is already in viewport on load:
-
-```javascript
-scrollTrigger: {
-  trigger: '.hero',
-  start: 'clamp(top bottom)',  // won't fire before scroll position 0
-  end: 'clamp(bottom top)',
-  scrub: true,
-}
-```
-
-Any normal string goes inside: `clamp(20px 80%)`. Prevents partially-scrubbed animations at page top.
-
-### Function-based start/end for dynamic values
-
-When start/end depends on element height or viewport size, use a function so it recalculates on refresh:
-
-```javascript
-// BAD — hardcoded at creation time, won't update on resize
-end: `+=${card.offsetHeight}`;
-
-// GOOD — recalculates on every refresh
-end: () => `+=${card.offsetHeight}`;
-```
-
-Also set `invalidateOnRefresh: true` on the animation when you want the animated values themselves to recalculate.
+Ejemplos y formatos: references/scrolltrigger-properties.md
 
 ## CryptoDuels Landing Page Patterns
 
-### 1. Hero Reveal (on load, not scroll)
+1. **Hero reveal** — `gsap.from` con `stagger` dentro de `useGSAP`, sin
+   ScrollTrigger (es on load, no on scroll).
+2. **Feature cards** — `ScrollReveal.tsx` escalona los hijos dentro de un solo
+   `useGSAP`; `ScrollTrigger.batch` queda para cuando el número de elementos no
+   se conoce al escribir el código (`batchMax` responsive incluido).
+3. **Stats counter** (`StatsCounter.tsx`) — anima `textContent` directo, con
+   `snap: { textContent: 1 }`, `immediateRender: false` e `invalidateOnRefresh`.
+4. **Parallax** — un `gsap.to` sobre la capa de fondo con `scrub: true`.
+5. **Sección pineada** — la landing **no tiene ninguna hoy**; si añades una,
+   `scrollTrigger` va en el **timeline**, nunca en los child tweens.
 
-```tsx
-useGSAP(() => {
-  gsap.from(['.hero-title', '.hero-subtitle', '.hero-cta'], {
-    y: 40, opacity: 0, duration: 0.9, stagger: 0.18, ease: 'power3.out', delay: 0.2,
-  });
-}, { scope: heroRef });
-```
+> **Pin rule**: nunca animes el elemento pineado — solo los hijos del wrapper.
 
-### 2. Feature Cards Stagger (ScrollTrigger.batch)
-
-```tsx
-useGSAP(() => {
-  ScrollTrigger.batch('.feature-card', {
-    onEnter: (elements) =>
-      gsap.from(elements, { y: 60, opacity: 0, stagger: 0.15, duration: 0.8, ease: 'power2.out', overwrite: true }),
-    start: 'top 85%',
-    once: true,
-    interval: 0.1,
-    batchMax: 3,
-  });
-}, { scope: sectionRef });
-```
-
-For **responsive** `batchMax`:
-
-```tsx
-ScrollTrigger.batch('.feature-card', {
-  batchMax: () => window.innerWidth >= 1024 ? 3 : 1,
-  onEnter: (elements) => gsap.from(elements, { y: 40, opacity: 0, stagger: 0.12 }),
-  once: true,
-});
-```
-
-### 3. Stats Counter Animation
-
-```tsx
-useGSAP(() => {
-  gsap.utils.toArray<HTMLElement>('.stat-number').forEach((el) => {
-    const target = Number(el.dataset.target);
-    gsap.from({ val: 0 }, {
-      val: target, duration: 1.5, ease: 'power1.out', snap: { val: 1 },
-      scrollTrigger: { trigger: el, start: 'top 85%', once: true },
-      onUpdate() { el.textContent = String(Math.round((this as any).targets()[0].val)); },
-    });
-  });
-}, { scope: statsRef });
-```
-
-### 4. Parallax Depth Layers
-
-```tsx
-useGSAP(() => {
-  gsap.to('.hero-bg-layer', {
-    y: 120, ease: 'none',
-    scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true, invalidateOnRefresh: true },
-  });
-}, { scope: heroRef });
-```
-
-### 5. Pinned Section (scrollytelling)
-
-```tsx
-useGSAP(() => {
-  const tl = gsap.timeline({
-    scrollTrigger: {
-      trigger: '.pin-section', start: 'top top', end: '+=2000',
-      pin: true, scrub: 1, anticipatePin: 1,
-    },
-  });
-  tl.to('.step-1', { opacity: 1, y: 0 }).to('.step-1', { opacity: 0 }).to('.step-2', { opacity: 1, y: 0 });
-}, { scope: sectionRef });
-```
-
-Put `scrollTrigger` on the **timeline**, never on child tweens.
-
-> **Pin rule**: never animate the pinned element itself — animate only children inside the pinned wrapper.
+Código exacto de los cinco patrones: references/landing-patterns.md
 
 ## Scrub
 
@@ -236,135 +161,66 @@ scrollTrigger: { scrub: 1 } // 1 second catch-up lag
 
 ## ScrollSmoother with Effects
 
+Only one smoother may exist per page. In CryptoDuels it lives in `LandingSmoothProvider.tsx` and follows the vendor registration order (`ScrollSmoother` registered in `gsap-config.ts` after its chunk resolves):
+
 ```tsx
-import { ScrollSmoother } from 'gsap/ScrollSmoother';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
-
-useGSAP(() => {
-  ScrollSmoother.create({
-    wrapper: '#smooth-wrapper',
-    content: '#smooth-content',
-    smooth: 1.2,
-    normalizeScroll: true,
-    effects: true, // 3.12+ — data-speed / data-lag attributes
-  });
+ScrollSmoother.create({
+  wrapper: '#smooth-wrapper',
+  content: '#smooth-content',
+  smooth: 0.65,        // seconds to catch up; 1.2 reads as lag, not polish
+  normalizeScroll: false,
+  smoothTouch: false,
 });
 ```
 
-Effects mode (3.12+):
+Repo-specific sequencing (all four are load-bearing):
 
-```html
-<div data-speed="0.5" class="hero-bg"></div>
-<div data-lag="0.3" class="floating-element"></div>
-<div data-speed="clamp(0.5)" class="hero-bg"></div>
-```
+- **Skip under `prefers-reduced-motion`** — `window.matchMedia('(prefers-reduced-motion: reduce)').matches` guard before creating.
+- **Defer two `requestAnimationFrame`s** after first paint, or the full-height wrapper collapses to viewport height after paint and the landing gets a large CLS.
+- **Set the wrapper height before GSAP takes over** (`style={{ height }}`) for the same reason.
+- Do not add a second `ScrollSmoother.create()` anywhere else — one smoother per page (`LandingSmoothProvider` owns it).
 
-### Lenis Integration (2026 standard)
+Effects mode (`data-speed` / `data-lag`) exige `effects: true` en
+`ScrollSmoother.create()`; la landing **no** lo activa, así que esos atributos
+son inertes allí. `lenis` **no** es dependencia de `apps/web` y no se instala:
+una sola superficie de smooth-scroll por página (`LandingSmoothProvider`), y
+adoptar Lenis exigiría una decisión de admisión (`evaluate-dependency`) más
+quitar `ScrollSmoother`.
 
-```typescript
-import Lenis from 'lenis';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-const lenis = new Lenis({ lerp: 0.08 });
-lenis.on('scroll', ScrollTrigger.update);
-gsap.ticker.add((time) => { lenis.raf(time * 1000); });
-gsap.ticker.lagSmoothing(0);
-```
-
-> Lenis + GSAP is fragile — get any step wrong and scrolling decouples from animation.
+Config de effects y snippet de Lenis (solo referencia): references/landing-patterns.md
 
 ## Mobile & Accessibility
 
-**Use `gsap.matchMedia()` — `ScrollTrigger.matchMedia()` is deprecated since 3.11.**
+**`ScrollTrigger.matchMedia()` is deprecated since 3.11** — never use it. `gsap.matchMedia()` is the vendor-recommended responsive API in general (https://gsap.com/docs/v3/GSAP/gsap.matchMedia()), **but not in this landing**: the wrapper was removed after its callback failed to fire under Turbopack/React 19 in production and animations never ran (`apps/web/src/landing/gsap-patterns.test.tsx` header note). Do not reintroduce it without reproducing the regression first.
 
-```typescript
-const mm = gsap.matchMedia();
+The repo pattern is a direct `window.matchMedia` guard inside the `useGSAP` callback — zero the duration, never skip rendering:
 
-mm.add('(prefers-reduced-motion: no-preference)', () => {
-  gsap.from('.feature-card', { y: 60, opacity: 0, stagger: 0.15, scrollTrigger: { trigger: '.features', start: 'top 80%' } });
-  return () => {};
-});
+```tsx
+useGSAP(() => {
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration = prefersReduced ? 0 : 0.5;
 
-mm.add('(prefers-reduced-motion: reduce)', () => {
-  gsap.from('.feature-card', { opacity: 0, duration: 0.4, scrollTrigger: { trigger: '.features', start: 'top 85%' } });
-});
+  gsap.fromTo('.feature-card', { y: 60, autoAlpha: 0 }, {
+    y: 0, autoAlpha: 1, duration,
+    scrollTrigger: { trigger: '.features', start: 'top 85%', invalidateOnRefresh: true },
+  });
+}, { scope: sectionRef });
 ```
 
-- `normalizeScroll(true)` smooths inconsistent mobile scroll events
-- Use `start: 'top 85%'` (not `80%`) on mobile
-- Avoid `pin` on mobile unless essential — causes layout shifts on iOS
+- Use `start: 'top 85%'` on mobile (repo standard — every landing trigger uses it)
+- Avoid `pin` on mobile unless essential — layout shifts on iOS
 - Test on 4x CPU throttle in DevTools
+- Re-running triggers (no `once`) is deliberate in `ScrollReveal.tsx`: the reveal replays on scroll-back. Add `once: true` only where replay looks broken.
 
-## ScrollTrigger Static Utilities (3.13+)
+## ScrollTrigger Static Utilities, observe() y snap
 
-### `isScrolling()`
+- `ScrollTrigger.isScrolling()` / `isInViewport()` / `labelToScroll()` (3.13+)
+- `ScrollTrigger.observe()` (3.14+) — observer de scroll más liviano que un trigger completo
+- `snap` (3.8+) — `snapTo`, `duration`, `ease`, `directional`, `snapThreshold`, `inertia`
 
-Check if any scroller is actively scrolling (returns `"down"`, `"up"`, or `false`). Useful for pausing animations while user scrolls fast:
-
-```javascript
-gsap.ticker.add(() => {
-  const scrolling = ScrollTrigger.isScrolling();
-  if (scrolling) { /* user is scrolling */ }
-});
-```
-
-### `isInViewport()`
-
-Check if an element is within the viewport:
-
-```javascript
-const inView = ScrollTrigger.isInViewport('.my-element');
-// Returns: true/false, or an array if multiple matches
-```
-
-### `labelToScroll()`
-
-Convert a timeline label to a scroll position — useful for creating scroll-driven timelines that sync with labeled animations:
-
-```javascript
-const scrollPos = ScrollTrigger.labelToScroll(myTimeline, 'myLabel');
-// Use with scroll snap or to position a trigger precisely
-```
-
-## ScrollTrigger.observe() (3.14+)
-
-Create a scroll event observer — lighter than a full ScrollTrigger for simple scroll tracking:
-
-```javascript
-ScrollTrigger.observe({
-  container: '.scroll-container',
-  wheel: true,
-  drag: true,
-  onMove: (y, prevY, yDiff) => {
-    // y = current scroll, yDiff = delta since last call
-    console.log('Moved', yDiff, 'px');
-  },
-});
-```
-
-Config: `container`, `wheel`, `drag`, `preventDefault`, `onMove`, `onDown`, `onUp`, `type`, `buffer`, `threshold`.
-
-## Snap Configuration
-
-Full Snap object config (3.8+):
-
-```javascript
-scrollTrigger: {
-  trigger: '.snap-section',
-  snap: {
-    snapTo: 'labels',           // 'labels', 'labels directional', or array of values
-    duration: { min: 0.2, max: 3 },  // animation duration bounds
-    delay: 0,                    // delay before snap starts
-    ease: 'power1',              // easing for snap animation
-    directional: false,          // animate in scroll direction
-    snapInterval: 100,           // divide section into segments
-    snapThreshold: 0.5,          // distance to activate nearest snap point
-    inertia: false,              // disable inertia-based snapping
-  },
-}
-```
+Ninguna de las tres se usa hoy en la landing, y ninguna autoriza a crear triggers
+fuera de `useGSAP`. Firmas y opciones: references/scrolltrigger-utilities.md ·
+config completa de `snap`: references/scrolltrigger-properties.md
 
 ## Refresh After Dynamic Content
 
@@ -372,7 +228,12 @@ scrollTrigger: {
 ScrollTrigger.refresh(); // after route transitions or when content dimensions change
 ```
 
-> Debounce `ScrollTrigger.refresh()` on resize — don't call on every pixel change.
+`refresh()` recalculates the start/end of **all** triggers and runs on creation and on resize — it is not evaluated per scroll tick: https://gsap.com/docs/v3/Plugins/ScrollTrigger/static.refresh()
+
+- **Debounce on resize** — don't call on every pixel change.
+- **Fonts:** the initial refresh is already chained on `document.fonts.ready` in `gsap-config.ts` (F5 race). Do not add a second one, and never a `setTimeout`-based approximation.
+- **Images / lazy content above a trigger:** call `refresh()` after the layout settles, otherwise every trigger below it is measured against the wrong offset.
+- `invalidateOnRefresh: true` on the tween is what makes the recalculated start values actually re-read layout; `refresh()` alone only repositions the triggers.
 
 ## Known CSS Conflicts
 
@@ -399,11 +260,12 @@ Some libraries (Bootstrap 5.x) set this by default.
 - Place `scrollTrigger` on the **timeline**, never on child tweens
 - Create triggers top-to-bottom in DOM, or set `refreshPriority`
 - `invalidateOnRefresh: true` for pixel values that depend on layout
-- `once: true` on entrance animations
+- `once: true` only where replay looks broken — `ScrollReveal.tsx` replays by design
+- `invalidateOnRefresh: true` on every landing trigger (repo standard)
 - Never combine `scrub` + `toggleActions` — scrub wins
 - `anticipatePin: 1` on pinned sections
 - `pinnedContainer` required when a pinned element is nested inside another pinned
-- **`gsap.matchMedia()` only** — `ScrollTrigger.matchMedia()` is deprecated
+- **Never `ScrollTrigger.matchMedia()`** (deprecated 3.11); in the landing use a `window.matchMedia` guard, not `gsap.matchMedia()`
 - **Prefer `gsap.set()` over `gsap.to()` inside scrub loops**
 - **Use `pinRevert: true`** (3.13+) to revert pinned element when inactive
 
@@ -415,7 +277,8 @@ Some libraries (Bootstrap 5.x) set this by default.
 - NEVER use `getAll().forEach(t => t.kill())` globally — use `scope` instead
 - NEVER hardcode pixel offsets without `invalidateOnRefresh: true`
 - NEVER animate the pinned element itself — animate children inside wrapper
-- NEVER use `ScrollTrigger.matchMedia()` — deprecated, use `gsap.matchMedia()`
+- NEVER wrap landing scroll animations in `gsap.matchMedia()` — the callback did not fire under Turbopack/React 19 in prod; guard with `window.matchMedia` instead
+- NEVER use `ScrollTrigger.matchMedia()` — deprecated since 3.11
 - NEVER use `pinReparent: true` unless truly unavoidable — reparenting to `<body>` is expensive and breaks CSS nesting selectors
 - NEVER animate `width`/`height`/`top`/`left` for movement — use `x`/`y`/`scale`
 - NEVER set `will-change` on every element — only on elements that actually animate
@@ -427,12 +290,9 @@ Some libraries (Bootstrap 5.x) set this by default.
 
 ## Manual Cleanup (when useGSAP is not available)
 
-```javascript
-const ctx = gsap.context(() => {
-  ScrollTrigger.batch('.box', { onEnter: (els) => gsap.from(els, { opacity: 0 }) });
-}, containerRef);
-return () => ctx.revert();
-```
+`gsap.context(...)` + `ctx.revert()` en el cleanup, apuntando al `containerRef`.
+En el landing `useGSAP` siempre está disponible, así que esto solo aplica a
+código no-React. Ejemplo: references/advanced-scenarios.md
 
 ## When to Skip GSAP (2026)
 
@@ -441,39 +301,19 @@ return () => ctx.revert();
 - **Micro-interactions** → CSS transitions or Framer Motion
 - **Reach for GSAP when** you need precise timing, complex sequences, or scroll-velocity reads
 
-## Same Element, Multiple ScrollTriggers
+## Same Element, Multiple ScrollTriggers / Triggers Out of Order
 
-When animating the same element/property from different ScrollTriggers, ScrollTrigger caches the starting value at creation time. Without care, the animation jumps back to 0 between triggers:
+ScrollTrigger cachea el valor inicial en el momento de creación: si dos triggers
+animan la misma propiedad del mismo elemento, el segundo salta a 0 al entrar.
+Tres salidas, en orden de preferencia: `immediateRender: false` en el trigger
+posterior, `fromTo()` en el posterior, o ambos tweens en un timeline con un solo
+ScrollTrigger.
 
-```javascript
-// PROBLEM — jumps back to x:0 between triggers
-gsap.to('h1', { x: 100, scrollTrigger: { trigger: 'h1', start: 'top bottom', end: 'center center', scrub: true } });
-gsap.to('h1', { x: 200, scrollTrigger: { trigger: 'h1', start: 'center center', end: 'bottom top', scrub: true } });
+Para pins creados fuera del orden del DOM, `refreshPriority` (mayor = se calcula
+antes) — dentro del config del tween, nunca vía `ScrollTrigger.create()`.
 
-// FIX 1 — immediateRender: false for later triggers
-gsap.to('h1', { x: 200, immediateRender: false, scrollTrigger: { ... } });
-
-// FIX 2 — use fromTo() for later triggers
-gsap.fromTo('h1', { x: 100 }, { x: 200, scrollTrigger: { ... } });
-
-// FIX 3 — put both tweens on a timeline with a single ScrollTrigger
-const tl = gsap.timeline({ scrollTrigger: { trigger: 'h1', start: 'top bottom', end: 'bottom top', scrub: true } });
-tl.to('h1', { x: 100 }).to('h1', { x: 200 });
-```
-
-## Creating Triggers Out of Order (Pinning)
-
-When multiple pinned ScrollTriggers exist, they must be created top-to-bottom in DOM order, OR use `refreshPriority` to control calculation order:
-
-```javascript
-// If you must create a pin earlier in code but lower in DOM:
-ScrollTrigger.create({
-  trigger: '.lower-panel',
-  start: 'top top',
-  pin: true,
-  refreshPriority: 1,  // higher = calculated earlier
-});
-```
+Ninguno de los dos casos existe hoy en la landing. Código de las tres salidas y
+del `refreshPriority`: references/advanced-scenarios.md
 
 ## Lo que NO se puede usar todavía (verificado 2026-11-12)
 
@@ -490,6 +330,11 @@ Firefox 151. Ver `tailwind-v4-shadcn`.
 ## Reference URLs
 
 - Official docs: https://gsap.com/docs/v3/Plugins/ScrollTrigger/
+- `ScrollTrigger.refresh()`: https://gsap.com/docs/v3/Plugins/ScrollTrigger/static.refresh()
+- `gsap.matchMedia()`: https://gsap.com/docs/v3/GSAP/gsap.matchMedia()
 - Common mistakes & tips: https://gsap.com/resources/st-mistakes
 - GSAP & React: https://gsap.com/resources/React
 - 3.15.0 changelog: https://github.com/greensock/GSAP/releases/tag/3.15.0
+- Versions (3.15.1 stable / 4.0.0-beta.4 pre-release): https://registry.npmjs.org/gsap
+- Free for commercial use (Webflow, 2024): https://webflow.com/blog/gsap-becomes-free
+- Security advisories (none open): https://github.com/greensock/GSAP/security/advisories

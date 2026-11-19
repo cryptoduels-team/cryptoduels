@@ -1,6 +1,9 @@
 # Reglas verificables — Skill: next-cache-components
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Sync 2026-11-16: docs nextjs.org (use-cache 2026-11-06, cacheComponents 2026-10-15, cacheLife 2026-09-29);
+# next estable 16.4.6, pin del proyecto 16.4.5. Estados cacheables: cacheComponents OFF (CSP-7),
+# sin ningún `use cache` en apps/ ni packages/ — todas las reglas de patron son pre-implementación.
 
 rules:
   - id: next-cache-components/config/cache-components-off
@@ -28,21 +31,28 @@ rules:
     type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "cacheTag"
-    description: "Máx 256 chars por tag, máx 128 tags por entrada cache"
+    description: "cacheTag(): máx 128 tags por llamada y máx 256 chars por tag; los que exceden se descartan con console warning (no fallan el build)"
     severity: warn
+
+  - id: next-cache-components/config/partial-prefetching-requires-cache-components
+    type: anti-pattern
+    target: "apps/web/next.config.mjs"
+    expect: "partialPrefetching"
+    description: "partialPrefetching requiere cacheComponents: sin él, `next dev` y `next build` lanzan error de config validation (https://nextjs.org/docs/app/api-reference/config/next-config-js/partialPrefetching). Con cacheComponents OFF en CryptoDuels (CSP-7), partialPrefetching NUNCA debe aparecer."
+    severity: error
 
   - id: next-cache-components/pattern/cache-life-profiles
     type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "cacheLife"
-    description: "Usar cacheLife con perfiles ('seconds'|'minutes'|'hours'|'days'|'weeks'|'max') o inline config"
+    description: "Usar cacheLife con perfil explícito. Valores vigentes (docs 2026-09-29): seconds 30s/1s/1m · minutes 5m/1m/1h · hours 5m/1h/1d · days 5m/1d/1w · weeks 5m/1w/30d · max 5m/30d/1y · default 5m/15m/never. max NO es permanente."
     severity: info
 
   - id: next-cache-components/anti-pattern/seconds-becomes-dynamic
     type: anti-pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "cacheLife.*seconds"
-    description: "cacheLife('seconds') se excluye automáticamente del prerender — usar 'minutes' o superior para PPR"
+    description: "cacheLife('seconds') (expire 1m) se excluye del prerender; también queda fuera del prerender cualquier scope con stale < 30s, y con stale 30s-5m queda fuera del App Shell."
     severity: warn
 
   - id: next-cache-components/pattern/update-tag-server-action-only

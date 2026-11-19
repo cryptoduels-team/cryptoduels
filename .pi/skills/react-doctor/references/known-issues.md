@@ -88,16 +88,16 @@ El output de react-doctor en Windows usa `\` (e.g. `e2e-integration\fixtures\two
 - Trade-off: ata version del binary al lockfile, requiere PRs para upgrades.
 - Decisión actual: `dlx` por ahora, evaluar después de varios ciclos de uso.
 
-### 4. `cacheComponents: true` + dynamic Suspense
+### 4. Suspense alrededor de `useSearchParams()`
 
-CryptoDuels tiene `cacheComponents: true` en `next.config.ts`. La regla `nextjs-no-use-search-params-without-suspense` se vuelve **más estricta** porque PPR con cache requiere boundary explícito. Verifying con scan post-config: la regla sigue flageando los 4 sites originales (`DuelContent`, `LiveDuelContent`, `MatchmakingContent`, `LiveMatchmaking`).
+`apps/web/next.config.mjs` activa **`reactCompiler: true`** (no hay `cacheComponents: true`: verificado 2026-11-18, el flag no existe en el config). La regla `nextjs-no-use-search-params-without-suspense` sigue siendo la que importa y flageaba 4 sites (`DuelContent`, `LiveDuelContent`, `MatchmakingContent`, `LiveMatchmaking`). Si algún día se activa `cacheComponents`, el boundary pasa a ser obligatorio también para datos cacheados y la regla se vuelve más estricta — pero hoy no es el caso.
 
 ### 5. Telemetry / share URL
 
 react-doctor por defecto sube un report a `https://www.react.doctor/share?p=...` y muestra un link. Para CryptoDuels (privacy + dev velocity):
 
-- En CI / hooks: pasar `--offline` explícitamente.
-- En sesiones agénticas con `CLAUDECODE` set: telemetry **sigue activa** (auto-offline solo se dispara con `GITHUB_ACTIONS` / `GITLAB_CI` / `CIRCLECI` / `CI=true`). Si preocupa privacidad, añadir `--offline` al comando default en SKILL.md.
+- En CI / hooks: pasar `--no-telemetry` explícitamente (`--offline` ya no existe).
+- En sesiones agénticas con `CLAUDECODE` set: telemetry **sigue activa** (el auto-apagado solo se dispara con `GITHUB_ACTIONS` / `GITLAB_CI` / `CIRCLECI` / `CI=true`). Si preocupa privacidad, añadir `--no-telemetry` al comando default en SKILL.md.
 
 ## Alternativa: ESLint plugin (v0.1.0+)
 

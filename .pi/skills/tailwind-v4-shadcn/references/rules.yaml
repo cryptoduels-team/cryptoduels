@@ -7,8 +7,15 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "tailwindcss@4"
-    description: "CryptoDuels usa Tailwind CSS v4 (pinned 4.2.4)"
+    description: "CryptoDuels usa Tailwind CSS v4 (pinned 4.2.4; latest upstream 4.3.5 — drift aceptado hasta el bump, pero las utilities 4.3 no compilan en 4.2.4)"
     severity: error
+
+  - id: tailwind-v4-shadcn/anti-pattern/deprecated-start-end
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "(^|[\"' `])(start|end)-(0|auto|full|px|[0-9])"
+    description: "start-*/end-* deprecadas desde Tailwind v4.2 — usar inset-s-*/inset-e-* (https://tailwindcss.com/blog/tailwindcss-v4-3)"
+    severity: warn
 
   - id: tailwind-v4-shadcn/config/no-tailwind-config
     type: config

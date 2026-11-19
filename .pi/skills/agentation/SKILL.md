@@ -4,88 +4,79 @@ description: Add Agentation visual feedback toolbar to a Next.js project
 scope: root
 auto_invoke:
   - "Use when relevant: Add Agentation visual feedback toolbar to a Next.js project"
+verified: 2026-11-16
 ---
 
 # Agentation Setup
 
-Set up the Agentation annotation toolbar for dev-only design feedback in a Next.js project.
+Set up the Agentation annotation toolbar for dev-only design feedback in CryptoDuels.
 
-**Current version:** latest stable is `3.1.2` (npm registry: <https://registry.npmjs.org/agentation>; package.json pins `^3.0.1`, lockfile resolves `3.0.2`). No breaking changes between 3.0.x and 3.1.x. Source: npm dist-tags `latest: 3.1.2` (2026-09-22).
+**Current version:** latest stable `3.1.2` (2026-09-22) — <https://registry.npmjs.org/agentation>.
+**Project pin (verified 2026-11-16):** `apps/web/package.json` → `"agentation": "^3.1.2"`, `pnpm-lock.yaml` resolves `agentation@3.1.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)`. No drift.
 
-> Actualizado 2026-11-05: agentation **3.1.2** sigue siendo el latest en npm (2026-09-22, sin release nueva); el proyecto pinna `^3.1.2` [verified] https://registry.npmjs.org/agentation.
+> **License: PolyForm Shield 1.0.0 — NOT Open Source** [verified] <https://registry.npmjs.org/agentation>. It is a **dev/QA dependency only**: guarded by `NODE_ENV === 'development'` in `apps/web/app/(interactive)/layout.tsx`, so it never reaches the production bundle. Do not import it from any module that ships to production, and do not treat it as redistributable.
 
 ## Version History
 
 | Version | Release | Key Changes | Source |
 |---------|---------|-------------|--------|
-| 3.1.2 | 2026-09-22 | Bug fix: improved annotation matching logic (replaced `Map`+`markerKeys` with `serverIds` map; added `!batch.includes()` guard to prevent duplicate annotations) | npm diff `3.1.1` → `3.1.2` (dist-only, same API surface) |
+| 3.1.2 | 2026-09-22 | Patch: annotation matching (`serverIds` map replaces `Map`+`markerKeys`; `!batch.includes()` guard against duplicates). No API change. | npm dist-only patch |
 | 3.1.1 | 2026-09-21 | Patch release | npm |
-| 3.1.0 | 2026-09-21 | **iframe support** — element picking inside same-origin iframes, nested frames, open shadow roots, frame navigation; **keyboard shortcuts**; **new programmatic props**: `copyFormat`, `identifyingAttributes`, `portalContainer`, `useHashLocation`, `webhookUrl` | npm registry `3.1.0` dist-tag; package `peerDependencies` (react `>=18.0.0`, react-dom `>=18.0.0`) |
-| 3.0.2 | 2026-03-25 | Baseline version in lockfile | npm |
+| 3.1.0 | 2026-09-21 | iframe selection (same-origin, nested frames), open shadow roots, opt-in hash routing (`useHashLocation`), disableable global shortcuts (`enableKeyboardShortcuts`), `copyFormat` / `identifyingAttributes` / `portalContainer` / `onOpenSource` / `appName` / `webhookUrl`, toolbar styles inside Shadow DOM, a11y (keyboard activation, accessible names, focus return) | <https://github.com/benjitaylor/agentation/releases/tag/v3.1.0> |
+| 3.0.2 | 2026-03-25 | Previous pin before the 3.1.x upgrade | npm |
+| 3.0.1 / 3.0.0 | 2026-03-24 | Initial 3.x line | npm |
+
+No breaking changes between 3.0.x and 3.1.x. Peer deps unchanged and optional: `react >=18.0.0`, `react-dom >=18.0.0`.
 
 ## Steps
 
 1. **Check if already installed**
-   - Look for `agentation` in `apps/web/package.json` dependencies or devDependencies
-   - If not found, run `pnpm add agentation` (this is a pnpm project)
-   - Verify version: `pnpm list agentation` should report `3.0.2` or higher (target ≥ 3.1.2)
+   - `agentation` lives in `apps/web/package.json` `dependencies`.
+   - If missing: `pnpm --filter web add agentation` (pnpm workspace — never `npm`/`npx`).
+   - Verify: `pnpm --filter web list agentation` → expect `3.1.2`.
 
 2. **Check if already configured**
-   - Search for `Agentation` import or `<Agentation` render in `apps/web/app/layout.tsx`
-   - If found, report that Agentation is already set up and exit
+   - Search `apps/web/app/(interactive)/layout.tsx` for `from 'agentation'`. If present, report it is already set up and exit.
 
-3. **Add the component to the root layout**
+3. **Add the component to the interactive layout**
 
-   This project uses Next.js App Router. Add to `apps/web/app/layout.tsx`:
-
-   ```tsx
-   import { Agentation } from 'agentation';
-
-   // Inside the body, after children — dev-only guard:
-   const devOverlaysEnabled = process.env.NODE_ENV === 'development' && !process.env.CI;
-   {devOverlaysEnabled && <Agentation />}
-   ```
-
-   **CryptoDuels variant** (with configurable endpoint):
+   It goes in the **route-group layout**, not `apps/web/app/layout.tsx`:
 
    ```tsx
    import { Agentation } from 'agentation';
+   import { webEnv } from '@/config/env.server';
 
-   const devOverlaysEnabled = process.env.NODE_ENV === 'development' && !process.env.CI;
-   {
-     devOverlaysEnabled && (
-       <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
-     );
-   }
+   const devOverlaysEnabled = process.env.NODE_ENV === 'development' && !webEnv.NEXT_PUBLIC_E2E;
+
+   // Render after {children}:
+   {devOverlaysEnabled && <Agentation endpoint={webEnv.NEXT_PUBLIC_AGENTATION_ENDPOINT} />}
    ```
 
-   > **Note:** The endpoint prop allows pointing to a self-hosted or custom Agentation server. Omit for the default setup.
+   **Do not move it to `app/layout.tsx`.** That layout is deliberately provider-free: one client component there puts React's hydration runtime back on every static route (measured −126 KB gzip / −48 % if it moves). `apps/web/src/shared/providers/lazy-motion-boundary.test.ts` guards that boundary.
 
-   **CryptoDuels 3.1.x+ — iframe support for embedded wallet UIs:**
+   **Why two guards, not `!CI`:** Playwright runs with `NODE_ENV=development`, so `NEXT_PUBLIC_E2E` is the only thing that keeps Agentation's third-party DOM out of the E2E accessibility scans (axe would flag nodes that are not part of the audited product surface).
 
-   Agentation 3.1.0 added iframe element picking. If CryptoDuels uses embedded wallet UIs (Tanto Widget, Ronin Stash/Privy) inside iframes, Agentation can now annotate elements inside same-origin iframes and nested frames automatically. No extra config needed — the toolbar discovers frame contents on hover.
+   `NEXT_PUBLIC_AGENTATION_ENDPOINT` is documented in `apps/web/.env.example` (undefined = local-only, localStorage sync) and asserted in `apps/web/src/config/env.parity.test.ts`. Read it through `webEnv`, never `process.env` directly.
+
+   **Iframes / shadow DOM (3.1.x):** selection now works inside same-origin iframes (nested frames included) and open shadow roots, with no config. Nothing in `apps/web` needs it today — this is a capability to remember, not plumbing to add speculatively.
 
 4. **Confirm component setup**
-   - Verify the import exists and the conditional render is guarded by `NODE_ENV === 'development'`
-   - Report to the user the Agentation toolbar component is configured
+   - Import present, `devOverlaysEnabled` guard present, rendered after `{children}`.
 
-5. **Recommend MCP server setup**
-   - Explain that for real-time annotation syncing with AI agents, set up the MCP server:
-     - **Universal (supports 9+ agents including Claude Code, Cursor, Codex, Windsurf, etc.):**
-       See [add-mcp](https://github.com/neondatabase/add-mcp) — run `npx add-mcp` and follow the prompts to add `agentation-mcp`
-     - **Claude Code only (interactive wizard):**
-       Run `agentation-mcp init` after installing the package
-   - Tell user to restart their coding agent after MCP setup
-   - Explain that annotations sync to the agent automatically once configured
+5. **Recommend MCP server setup** (only when the user wants agent-side sync)
+   - `pnpm dlx agentation-mcp init` (wizard) or `pnpm dlx agentation-mcp doctor` to diagnose. Official docs use `npx`; this repo forbids it — `pnpm dlx` only.
+   - Claude Code registration (official form: `claude mcp add agentation -- npx -y agentation-mcp server`).
+   - The toolbar must point at the same server: `<Agentation endpoint="http://localhost:4747" />`.
+   - Node 24 LTS is the repo runtime and the recommended one (Node 22 supported, 20 minimum).
+   - Details, tool catalog and CORS: `references/mcp-and-props.md`.
 
 ## Notes
 
-- The `NODE_ENV === 'development'` check ensures Agentation only loads in dev (never in production or CI)
-- Agentation is compatible with React 18+ (confirmed working on React 19.3.0 in this project)
-- The MCP server runs on port **4747** by default (HTTP)
-- MCP tools: `agentation_get_all_pending`, `agentation_resolve`, `agentation_watch_annotations`
-- Run `agentation-mcp doctor` to verify the MCP server after installing
-- In CryptoDuels, Agentation is guarded behind `devOverlaysEnabled` and annotated with a comment about E2E accessibility scan pollution (third-party DOM artifact)
-- **3.1.x keyboard shortcuts:** Agentation 3.1.x added keyboard shortcuts for toolbar actions. Refer to the npm package docs for the full shortcut list.
-- **3.1.x programmatic props:** New props available for customization — `copyFormat` (annotation text format), `identifyingAttributes` (custom element selectors), `portalContainer` (DOM portal target), `useHashLocation` (history mode), `webhookUrl` (webhook notifications). Not used in CryptoDuels default setup.
-- **Peer dependencies:** react `>=18.0.0` (optional), react-dom `>=18.0.0` (optional). Next.js 16.3+ with React 19.3.0 is fully compatible.
+- Toolbar surfaces are **desktop only** (per the vendor: "Agentation is currently desktop only") — irrelevant for the mobile PWA, but it means mobile-layout feedback must come from a desktop browser with a responsive viewport.
+- Endpoint undefined → annotations stay in `localStorage` (helpers `loadAnnotations`, `saveAnnotations`, `getStorageKey` are exported from the package).
+- MCP HTTP server default port **4747**. `--mcp-only` skips HTTP; `--host` binds loopback only by default.
+- 9 MCP tools in 1.3.x (the old 3-tool list is stale). Full table in `references/mcp-and-props.md`.
+- `AGENTATION_CORS_ORIGINS` gates browser origins for the MCP server. Unset = dev-server origins (localhost, loopback, private network, `.local`/`.test`/`.internal`). It is **not authentication** — on a public host, bind loopback or put it behind auth.
+- No security advisories published for `agentation` or `agentation-mcp` as of 2026-11-16 (<https://github.com/benjitaylor/agentation/security>).
+- peer deps are optional: react `>=18.0.0`, react-dom `>=18.0.0`. Repo runs React 19.3.1 on Next.js 16.4.5 — compatible.
+- Critique / self-driving modes ride on the `agentation-self-driving` skill plus `agent-browser`; this skill only covers installation of the toolbar.

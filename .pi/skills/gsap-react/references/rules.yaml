@@ -6,29 +6,29 @@ rules:
   - id: gsap-react/version-gsap
     type: version
     target: "apps/web/package.json"
-    expect: "gsap@^3.15.0"
-    description: "GSAP 3.15.0 con todos los plugins free desde v3.12"
+    expect: "gsap@^3.15.1"
+    description: "GSAP 3.15.1 stable current (3.15.0 en docs antiguas; gsap 4.0.0-beta.4 existe y NO se adopta) — plugins free desde v3.12"
     severity: error
 
   - id: gsap-react/version-gsap-react
     type: version
     target: "apps/web/package.json"
     expect: "@gsap/react@^2.1.2"
-    description: "@gsap/react 2.1.2 — peer dep gsap ^3.12.5, react >=17"
+    description: "@gsap/react 2.1.2 — peer dep gsap ^3.12.5 / react >=17 (compatible React 19.3.1); 4.0.0-beta NO se adopta"
     severity: error
 
   - id: gsap-react/anti-pattern-mix-gsap-framer
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "framer-motion"
-    description: "NO mezclar GSAP y Framer Motion en el mismo component tree"
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
+    expect: "motion/react"
+    description: "NO mezclar GSAP y Motion en el mismo component tree (el paquete legacy framer-motion ya no se usa: motion@^14.8.0 importa motion/react)"
     severity: error
 
   - id: gsap-react/anti-pattern-gsap-in-domains
     type: anti-pattern
-    target: "apps/web/src/games/**/*.tsx|apps/web/src/duels/**/*.tsx"
-    expect: "gsap"
-    description: "GSAP NO en apps/web/src/domains/ — usar Framer Motion para game UI"
+    target: "apps/web/src/{games,duels,lobby,practice}/**/*.tsx"
+    expect: "from 'gsap'"
+    description: "GSAP NO en game UI (games/duels/lobby/practice) — usar Motion (motion/react); GSAP solo en apps/web/src/landing/"
     severity: error
 
   - id: gsap-react/anti-pattern-register-in-hook
@@ -98,7 +98,7 @@ rules:
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "registerPlugin"
-    description: "Plugins registrados en archivo central (src/lib/gsap.ts) a nivel de modulo"
+    description: "Plugins registrados en apps/web/src/landing/gsap-config.ts (initGsap: imports dinamicos + registerPlugin despues de resolver), nunca dentro de hooks/render"
     severity: warn
 
   - id: gsap-react/anti-pattern-opacity-3d-parent
@@ -107,3 +107,10 @@ rules:
     expect: "opacity"
     description: "NO animar opacity en padre de elemento 3D GSAP — fuerza transform-style: flat"
     severity: error
+
+  - id: gsap-react/anti-pattern-gsap-matchmedia-landing
+    type: anti-pattern
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
+    expect: "gsap.matchMedia"
+    description: "NO envolver animaciones de landing en gsap.matchMedia() — el callback no disparo bajo Turbopack/React 19 (wrapper retirado tras fallo en produccion); guard reduced-motion via window.matchMedia"
+    severity: warn

@@ -8,8 +8,8 @@ Rate limiting en codigo es la 3a linea de defensa. Capas anteriores:
 |------|-----------|-------|
 | 1 | Cloudflare / Vercel Attack Challenge Mode (free, todos los planes) | DDoS volumetrico, bots |
 | 2 | Vercel WAF rate limiting + `@vercel/firewall` SDK | Reglas declarativas que aplican sin redeploy |
-| 3 | `proxy.ts` + `@upstash/ratelimit` | Logica fina por dominio (SIWE, matchmaking) |
-| 4 | `next.config.js` `serverActions.bodySizeLimit` | DoS por body inflado en Server Actions |
+| 3 | Route Handler + `createDistributedLimiter` → worker GCRA (Redis) | Logica fina por dominio (SIWE nonce, log, debug-env) |
+| 4 | `experimental.serverActions.bodySizeLimit` | DoS por body inflado en Server Actions |
 
 ```typescript
 // apps/web/lib/firewall.ts — rate limit con condiciones de aplicacion
@@ -50,22 +50,20 @@ El patrón DAL centraliza auth, authz, y rate limiting en un módulo `server-onl
 // lib/dal/rate-limit.ts — módulo server-only
 import 'server-only'
 import { headers } from 'next/headers'
-import { siweChallengeLimiter, fundsLimiter } from '@/lib/rate-limits'
+import { type DistributedLimitResult, createDistributedLimiter, getClientIp } from '@/shared/lib/rate-limit'
 
 export async function requireRateLimit(
-  limiter: typeof siweChallengeLimiter,
+  limiter: { limit(key: string): Promise<DistributedLimitResult> },
   key?: string,
 ) {
-  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0] ?? '127.0.0.1'
-  const identifier = key ?? ip
-  const { success, reset, limit } = await limiter.limit(identifier)
+  const ip = getClientIp(await headers())
+  const result = await limiter.limit(key ?? ip)
 
-  if (!success) {
-    const retryAfter = Math.ceil((reset - Date.now()) / 1000)
+  if (!result.success) {
+    const retryAfter = Math.max(1, Math.ceil(result.retryAfterMs / 1000))
     const error = Object.assign(new Error('Demasiadas peticiones'), {
       status: 429,
       retryAfter,
-      limit,
     })
     throw error
   }
@@ -74,19 +72,22 @@ export async function requireRateLimit(
 // Uso en Server Action
 'use server'
 import { requireRateLimit } from '@/lib/dal/rate-limit'
-import { siweChallengeLimiter } from '@/lib/rate-limits'
+
+const challengeLimiter = createDistributedLimiter({ limit: 5, windowMs: 60_000, name: 'siwe-challenge' })
 
 export async function requestSiweChallenge(address: string) {
-  await requireRateLimit(siweChallengeLimiter, address)
+  await requireRateLimit(challengeLimiter, address)
 }
 ```
 
-## bodySizeLimit en Route Handlers (Next.js 16.3+)
+## Cap manual de bytes en Route Handlers
 
-Nueva opcion en `RequestInit` para limitar el size del body directamente desde el handler. Previene DoS de body-stream a nivel handler cuando no se puede depender de `@upstash/ratelimit` (se ejecuta despues de `cloneBodyStream`).
+> No existe una opción `bodySizeLimit` en `RequestInit` para Route Handlers; `bodySizeLimit` solo aplica a Server Actions. En un handler el cap se escribe a mano (o se deja al reverse proxy / CDN).
+
+Previene DoS de body-stream a nivel handler: el rate limiter corre **después** de `cloneBodyStream`, así que no frena un stream infinito. Ver `apps/web/app/api/log/route.ts` (`MAX_BODY_BYTES = 4_096`) como implementación vigente en el repo.
 
 ```typescript
-// Route Handler bodySizeLimit (16.3+)
+// Cap de body en un Route Handler — no hay opción de config para esto
 export async function POST(request: Request) {
   // 1MB body limit en handler
   if (request.body) {

@@ -6,14 +6,14 @@ rules:
   - id: vercel-composition-patterns/version-react
     type: version
     target: "apps/web/package.json"
-    expect: "react@^19.2"
-    description: "CryptoDuels usa React 19 con patrones de composicion modernos (Activity stable, useEffectEvent, cacheSignal)"
+    expect: "react@^19.3"
+    description: "CryptoDuels usa React 19.3 (latest 19.3.1) con patrones de composicion modernos (Activity, useEffectEvent, cacheSignal, <ViewTransition> estable, browser()) "
     severity: error
   - id: vercel-composition-patterns/version-nextjs
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.2"
-    description: "Next.js 16.2 App Router con Server Components"
+    expect: "next@^16.4"
+    description: "Next.js 16.4.x App Router con Server Components"
     severity: error
   - id: vercel-composition-patterns/version-compiler
     type: version
@@ -43,7 +43,7 @@ rules:
     type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useEffectEvent"
-    description: "React 19.2.10+: useEffectEvent para separar handlers de UI de useEffect — usar para WS onMessage, event listeners, callbacks no-synconos"
+    description: "React 19.2+: useEffectEvent para separar handlers de UI de useEffect — usar para WS onMessage, event listeners, callbacks no-sincronos"
     severity: info
   - id: vercel-composition-patterns/pattern-cache-signal
     type: pattern
@@ -98,6 +98,9 @@ rules:
     expect: "export const [A-Z][a-zA-Z]+ = \\{"  
     description: "Next.js 16: namespace exports (export const Dialog = { Root, Trigger }) rompen SSR — usar named exports"
     severity: error
+  # react19-browser.md (browser() SSR opt-out) y nextjs-context-in-server-components.md
+  # (<Ctx value> en RSC) son guia en prosa: el repo aun no adopta ninguna de las dos,
+  # asi que no llevan regla machine-checkable aqui.
   - id: vercel-composition-patterns/pattern-server-client-boundary
     type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"

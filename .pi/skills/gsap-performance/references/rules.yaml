@@ -1,13 +1,21 @@
 # Reglas verificables — Skill: gsap-performance
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Verificado 2026-11-18 contra gsap 3.15.1 y @gsap/react 2.1.2 (npm) + docs gsap.com v3.15.
 
 rules:
   - id: gsap-performance/version-gsap
     type: version
     target: "apps/web/package.json"
-    expect: "gsap@^3.15.0"
-    description: "GSAP 3.15.0 con configuracion de performance optimizada"
+    expect: "gsap@^3.15.1"
+    description: "GSAP 3.15.1 (latest) con configuracion de performance optimizada. NO aceptar 4.0.0-beta.*"
+    severity: error
+
+  - id: gsap-performance/version-gsap-react
+    type: version
+    target: "apps/web/package.json"
+    expect: "@gsap/react@^2.1.2"
+    description: "@gsap/react 2.1.2 — peerDeps gsap ^3.12.5 + react >=17; bloquea gsap 4 beta"
     severity: error
 
   - id: gsap-performance/anti-pattern-animate-layout
@@ -84,8 +92,15 @@ rules:
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "matchMedia"
-    description: "Respetar prefers-reduced-motion con gsap.matchMedia() — gsap.set() en vez de gsap.to()"
+    description: "Respetar prefers-reduced-motion con guarda directa window.matchMedia('(prefers-reduced-motion: reduce)').matches dentro de useGSAP — duration: 0 cuando activo, nunca gsap.matchMedia() en la landing"
     severity: warn
+
+  - id: gsap-performance/anti-pattern-gsap-matchmedia-landing
+    type: anti-pattern
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
+    expect: "gsap[.]matchMedia"
+    description: "NO envolver animaciones de la landing en gsap.matchMedia(): el callback no disparaba en prod con Turbopack/React 19 (wrapper retirado, ver apps/web/src/landing/gsap-patterns.test.tsx). Guarda directa con window.matchMedia dentro de useGSAP"
+    severity: error
 
   - id: gsap-performance/pattern-ticker-remove
     type: pattern
@@ -100,6 +115,34 @@ rules:
     expect: "ticker.fps"
     description: "Caps a 30fps en caminos de baja bateria: gsap.ticker.fps(30)"
     severity: info
+
+  - id: gsap-performance/anti-pattern-yoyo-ease
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "yoyoEase"
+    description: "yoyoEase esta deprecado desde GSAP 3.15.0 — usar easeReverse"
+    severity: warn
+
+  - id: gsap-performance/anti-pattern-gsap-utils-import
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "@gsap/utils"
+    description: "El paquete @gsap/utils no existe — callAfterResize es una helper function que se copia al proyecto"
+    severity: error
+
+  - id: gsap-performance/anti-pattern-ticker-signal
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "ticker[.]add\\([^)]*signal"
+    description: "gsap.ticker.add() acepta (callback, once, prioritize) — no hay parametro AbortSignal"
+    severity: error
+
+  - id: gsap-performance/pattern-revert-on-update
+    type: pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "revertOnUpdate"
+    description: "revertOnUpdate por defecto es false en @gsap/react 2.1.2 — declararlo true cuando haya dependencies"
+    severity: warn
 
   - id: gsap-performance/anti-pattern-hundreds-tweens
     type: anti-pattern

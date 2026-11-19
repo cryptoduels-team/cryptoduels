@@ -1,24 +1,24 @@
 ---
 name: vercel-react-best-practices
-description: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.x basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, ensureStatic, React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion 13, GSAP).
+description: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.x basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, ensureStatic, React Performance Tracks, y las APIs estables de React 19.3 (ViewTransition, addTransitionType, Fragment Refs, browser(), Trusted Types, <Context> en RSC). Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, motion 14, GSAP).
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.12.0"
-  updated: "2026-11-11"
+  version: "2.13.0"
+  updated: "2026-11-18"
   stack:
     react: "19.3.1"
-    nextjs: "16.4.3 (pinned) — latest stable: 16.4.6"
+    nextjs: "16.4.5 (pinned) — latest stable: 16.4.6"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
     tailwind: "4.2.4"
     ui: "shadcn/ui"
-    animations: "Framer Motion 13 (game UI) + GSAP 3.15 (landing/scroll)"
+    animations: "motion 14.8.0 (game UI) + GSAP 3.15.1 (landing/scroll)"
 scope: frontend
 auto_invoke:
   - "Use when relevant: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.x basada en las directrices de Vercel Engineering"
 ---
 
-> Actualizado 2026-11-11: React 19.3.1 sigue siendo el latest estable; Next.js latest **16.4.6** (2026-11-10, security patch; 16.4.4+ corrige CVEs adicionales) [verified] https://registry.npmjs.org/next. `ensureStatic` estable en 16.4.x para forzar pages estaticas y reducir compute cost [verified] https://nextjs.org/blog/next-16-4. React 19.3.1: RSC performance tracking integrado en Chrome DevTools (Performance Tracks) [verified] https://github.com/facebook/react/releases.
+> Actualizado 2026-11-18: React 19.3.1 (latest estable) y Next.js **16.4.6** (latest, 2026-11-09) [verified] https://registry.npmjs.org/react · https://registry.npmjs.org/next. CryptoDuels pone **16.4.5** (`apps/web/package.json`). Novedades estables de React 19.3 que esta guia ya cubre: `<ViewTransition>` + `addTransitionType()`, Fragment Refs, `browser()` de `react-dom`, Trusted Types y `<Context>` renderizable en Server Components [verified] https://react.dev/blog/2026/09/09/react-19-3. Advisories `GHSA-xqc2-xf4c-x3h3` (Critical RCE RSC) y `GHSA-h3gv-c5rc-p453` (High DoS Server Functions) parchean en **19.3.1** — el proyecto ya esta protegido [verified] https://github.com/react/react/security/advisories/GHSA-xqc2-xf4c-x3h3.
 
 # Vercel React Best Practices (CryptoDuels)
 
@@ -27,12 +27,12 @@ Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por
 ## Stack de CryptoDuels
 
 - **React 19.3.1** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
-- **Next.js 16.4.3** (pinned, latest stable **16.4.6**) App Router — Server Components por defecto, `'use client'` solo cuando necesario
+- **Next.js 16.4.5** (pinned, latest stable **16.4.6**) App Router — Server Components por defecto, `'use client'` solo cuando necesario
 - **Tailwind CSS v4.2.4** (pinned, sin `^`) + **shadcn/ui** customizado
-- **Framer Motion 13.4.0** para game UI (coin flip, dice, reveals)
-- **GSAP 3.15** para landing page y scroll animations (useGSAP hook)
+- **`motion` 14.8.0** (sucesor de Framer Motion) para game UI (coin flip, dice, reveals)
+- **GSAP 3.15.1** para landing page y scroll animations (useGSAP hook)
 - **Turbopack** como bundler por defecto (dev y produccion)
-- **`use cache`** + **`cacheLife`** + **`cacheTag`** para Cache Components (PPR habilitado)
+- **`cacheComponents` OFF**: el CSP con nonce de `apps/web/proxy.ts` es incompatible con PPR (ver `references/rules.yaml`). Las APIs `use cache` / `cacheLife` / `cacheTag` se documentan aqui para la migracion futura, no estan activas — no escribir `'use cache'` asumiendo soporte
 
 ## Cuando aplicar
 
@@ -71,7 +71,7 @@ Referenciar estas guias al:
 ### 2. Optimizacion de bundle (CRITICO)
 
 - `bundle-barrel-imports` - Importar directo, evitar barrel files (convencion CryptoDuels: importar desde archivo fuente)
-- `bundle-conditional-loading` - Cargar modulos grandes solo cuando se necesitan (ej: frames de animacion lazy-load). Evita SSR overhead con `typeof window !== 'undefined'`
+- `bundle-conditional-loading` - Cargar modulos grandes solo cuando se necesitan (ej: frames de animacion lazy-load). Para excluir un componente del SSR usa `use(browser())` (React 19.3), no `typeof window` (ver seccion dedicada)
 - `bundle-analyzable-paths` - **NUEVA (Vercel oficial 2026-04)**: preferir paths estaticamente analizables (no `import(\`./games/${id}\`)`). Critico para output tracing en Vercel y para split correcto en Turbopack
 - `bundle-dynamic-imports` - Usar next/dynamic para componentes pesados (chess board, game animations)
 - `bundle-defer-third-party` - Cargar analytics/logging despues de hidratacion (error tracking, Vercel Analytics)
@@ -223,9 +223,64 @@ Nuevas APIs en 19.2:
 - `Activity.pre()` — pre-renderiza contenido oculto para navegacion rapida
 - `startTransition` obligatorio para que `<ViewTransition>` capture cambios de visibilidad
 
-### View Transitions API
+### View Transitions (React 19.3, estable)
 
-El flag `viewTransition` fue eliminado de `next.config.mjs` (commit 82844866, 2026-09-21). No usar `unstable_ViewTransition` de React — el repo ya no lo menciona. Para transiciones de ruta/layout, usar CSS `view-transition-name` directamente o Framer Motion.
+`<ViewTransition>` dejo de ser experimental en React 19.3: se importa de `react` (ya no `unstable_ViewTransition`) [verified] https://react.dev/blog/2026/09/09/react-19-3.
+
+- Solo funciona en DOM; anima `enter`, `exit`, `update` y `share` (un `<ViewTransition>` con `name` que se desmonta en un sitio y monta en otro).
+- La animacion se dispara dentro de una Transition: envolver el cambio de estado en `startTransition`.
+- Personalizacion: View Transition Class (CSS) via `enter` / `exit` / `update` / `share`, o imperativo con `onEnter` / `onExit` / `onShare` / `onUpdate`.
+- `addTransitionType('next' | 'previous' | ...)` junto al `startTransition` etiqueta la causa, y luego se mapea por clase: `enter={{ next: 'from-right', previous: 'from-left' }}`.
+
+Aplicacion en CryptoDuels (todavia no implementado: 0 usos en `apps/web`):
+- Cambio de fase del duelo (waiting → playing → resolved) con `addTransitionType('resolve')` para distinguir victoria de derrota.
+- Transiciones lobby → sala de duelo; el `share` sirve para el avatar del jugador que se mueve al panel de resultado.
+- No reemplaza a `motion` para animaciones de game UI: `<ViewTransition>` anima *cambios de arbol*, no coreografia de frames. Sigue siendo `motion` para coin flip / dice / reveals.
+
+El flag `viewTransition` que elimino Next de `next.config.mjs` (commit 82844866, 2026-09-21) era la integracion de Next, no la API de React: `<ViewTransition>` es un componente de React y no requiere flag.
+
+### browser() (React 19.3, estable)
+
+`use(browser())` de `react-dom` marca un subtree como browser-only sin `typeof window` y sin `useState`+`useEffect` de montaje [verified] https://react.dev/blog/2026/09/09/react-19-3.
+
+- En el servidor suspende (se sirve el fallback del `<Suspense>` mas cercano); en el cliente no suspende nunca.
+- Se puede llamar condicionalmente o tras un early return — a diferencia de otros hooks.
+
+```tsx
+'use client';
+import { use } from 'react';
+import { browser } from 'react-dom';
+
+function WalletBalance() {
+  use(browser()); // no suspende en cliente, solo en SSR
+  return <span>{readLocalWallet()}</span>;
+}
+```
+
+El componente debe ser cliente (`'use client'`) para renderizar en SSR y hidratar; el `<Suspense>` que lo envuelve lo pone el padre.
+
+Aplicacion en CryptoDuels: `apps/web` tiene 9 archivos con `typeof window !== 'undefined'`. Los que montan UI dependiente de `localStorage` / `window.ethereum` / `Intl` del dispositivo (balance del wallet, zona horaria del historial de duelos, tema persistido) son candidatos a `use(browser())`, siempre dentro de un `<Suspense>`. Regla: sigue siendo valido `typeof window` en modulos que no renderizan React (utils, adapters, guards); `browser()` solo aplica a componentes y hooks.
+
+### Trusted Types (React 19.3)
+
+React 19.3 deja de coercionar (`'' + value`) los valores que llegan a sinks DOM: pasa `TrustedHTML` / `TrustedScript` / `TrustedScriptURL` intactos, asi que las policies de Trusted Types funcionan cuando el sitio declara `Content-Security-Policy: require-trusted-types-for 'script'` [verified] https://react.dev/blog/2026/09/09/react-19-3.
+
+CryptoDuels ya declara esas directivas en el CSP de `apps/web/proxy.ts`; antes de 19.3 React podia romper la policy al convertir el objeto a string. No requiere cambios de codigo: es la razon por la que `dangerouslySetInnerHTML` con `TrustedHTML` ahora valida en vez de fallar.
+
+### <Context> renderizable en Server Components (React 19.3)
+
+Un Server Component no puede *crear* Context, pero desde 19.3 puede *renderizarlo* importandolo de un modulo `'use client'`, sin el wrapper `XProvider` de un solo prop [verified] https://react.dev/blog/2026/09/09/react-19-3:
+
+```tsx
+// wallet-context.tsx
+'use client';
+export const WalletContext = createContext<WalletState | null>(null);
+
+// app/layout.tsx (Server Component)
+<WalletContext value={walletState}>{children}</WalletContext>
+```
+
+Aplicacion en CryptoDuels: elimina providers de paso que solo reenvian un prop desde el layout (tema, locale, sesion SIWE ya verificada). No aplica a contexts con `useState`/acciones dentro: esos siguen necesitando su provider cliente.
 
 ### useOptimistic + useFormStatus (React 19.2+ estables)
 
@@ -245,8 +300,9 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 
 ### Next.js 16.4.x (Oct-Nov 2026)
 
-- **16.4.6** (Nov 2026, latest stable): patch release - mismo modelo PPR, no breaking changes
-- **16.4.3** (CryptoDuels pinned): incluye todos los fixes de seguridad de 16.4.1
+- **16.4.6** (2026-11-09, latest stable): patch release - mismo modelo PPR, no breaking changes [verified] https://registry.npmjs.org/next
+- **16.4.5** (CryptoDuels pinned, `apps/web/package.json` + `eslint-config-next` + `@next/bundle-analyzer`): incluye todos los fixes de seguridad de 16.4.1
+- **16.4.3/16.4.4** (Nov 2026): patches incrementales; `ensureStatic` estable desde 16.4.0
 - **16.4.2** (Oct 2026): viewTransition flag eliminado de next.config.mjs (commit 82844866)
 - **16.4.1** (Oct 2026): critical security fixes (ver CVEs abajo)
 ### React 19.3.1 (Oct 2026) — Ultima version estable
@@ -257,6 +313,20 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 ### React 19.3.0 (Sep 2026)
 
 - **RSC decoding performance improvement** — [PR #37087](https://github.com/facebook/react/pull/37087): 3.5x speedup en deserializacion de RSC payload. Flushes de Suspense mas rapidos. Batched Suspense boundaries for SSR — React agrupa reveals para revelar mas contenido junto. Performance tracking integrado en Chrome DevTools (panel "React") con Performance Tracks para scheduler, components, y render phases. **CryptoDuels**: beneficia los Server Components en App Router — RSC stream parsing mas rapido, mejor TTFB en SSR. No breaking.
+- **APIs estables en 19.3.0** (detalle en la seccion "Contexto CryptoDuels"): `<ViewTransition>` + `addTransitionType()`, Fragment Refs (`<Fragment ref>` → `FragmentInstance`), `browser()` de `react-dom`, Trusted Types, `<Context>` en RSC [verified] https://react.dev/blog/2026/09/09/react-19-3
+- **Cambios de comportamiento 19.3.0** (no rompen el render, si el codigo que asume lo anterior) [verified] https://react.dev/blog/2026/09/09/react-19-3:
+  - Las Transitions se renderizan de forma independiente: una Transition lenta ya no bloquea a las no relacionadas ([#37290](https://github.com/react/react/pull/37290)). Afecta a `startTransition` de matchmaking: menos acoplamiento, mismo codigo.
+  - Strict Mode ejecuta el doble los Effects durante la hidratacion, igual que en roots client-only ([#35961](https://github.com/react/react/pull/35961)). Los tests con `createRoot`/`hydrateRoot` en StrictMode pueden ver doble suscripcion WS.
+  - Warning en DEV cuando `use` se usa incorrectamente en un condicional ([#37104](https://github.com/react/react/pull/37104)).
+  - Mensajes de `useActionState` renombran "form state" → "action state" ([#35790](https://github.com/react/react/pull/35790)): rompe asserts de texto, no codigo.
+- **Bug fixes 19.3.0 relevantes para CryptoDuels** [verified] https://react.dev/blog/2026/09/09/react-19-3:
+  - Falso positivo de hydration mismatch en el atributo `nonce` ([#37030](https://github.com/react/react/pull/37030)) — directo para el CSP nonce de `proxy.ts`.
+  - `useSyncExternalStore` ya no pierde mutaciones ocurridas mientras un arbol `<Activity>` estaba oculto ([#36947](https://github.com/react/react/pull/36947)) — aplica al store del cliente WS.
+  - `useEffectEvent` lee los valores mas recientes en componentes `forwardRef` y `memo` ([#34831](https://github.com/react/react/pull/34831)).
+  - `fetchPriority` para module resources ([#36835](https://github.com/react/react/pull/36835)) — refuerza la regla `rendering-resource-hints`.
+  - Updates de `resize` se agrupan hasta el siguiente frame ([#35117](https://github.com/react/react/pull/35117)) — tableros y canvas en movil.
+  - Nuevos eventos `onFullscreenChange` / `onFullscreenError` ([#34621](https://github.com/react/react/pull/34621)) — modo pantalla completa del duelo.
+  - `<Activity>` soportado en Flight ([#34697](https://github.com/react/react/pull/34697)).
 - `useId` prefix cambiado de `:r:` → `_r_` (19.2+) — breaking si tienes tests que dependen del prefix
 - **Web Streams SSR para Node.js**: `renderToReadableStream` y `prerender` disponibles para Node (no solo browser)
 - **Bug fix 19.2.7** (Jun 1): missing `FormData` entries en Server Actions (regresion en 19.2.6) — [PR #36566](https://github.com/facebook/react/pull/36566)
@@ -356,28 +426,39 @@ Garantiza que una ruta NO renderice contenido dinamico (request-time), reduciend
 - Afecta Next.js App Router con Server Functions expuestos
 - Mitigacion: upgrade a Next.js 16.2.6+ (protegido) + WAF rules (Cloudflare Managed Ruleset activo por defecto)
 
+**GHSA-xqc2-xf4c-x3h3 — Unauthenticated RCE en React Server Components (Critical)**
+- Payloads crafteados contra frameworks que sirven RSC ejecutan codigo remoto (caso raro: responses que transportan multiples trees)
+- Afecta React 19.0.0 → 19.3.0. Parcheado en **19.0.9 / 19.1.10 / 19.2.9 / 19.3.1**
+- CryptoDuels usa **React 19.3.1** — protegido [verified] https://github.com/react/react/security/advisories/GHSA-xqc2-xf4c-x3h3
+
+**GHSA-h3gv-c5rc-p453 — DoS en Server Functions (High)**
+- HTTP requests crafteados a endpoints de Server Functions → out-of-memory / consumo excesivo
+- Afecta React 19.0.0 → 19.3.0. Parcheado en **19.0.9 / 19.1.10 / 19.2.9 / 19.3.1**
+- CryptoDuels protegido con **19.3.1** [verified] https://github.com/react/react/security/advisories/GHSA-h3gv-c5rc-p453
+
 **CVE-2026-96889 — RCE via Image Optimization SVG (Oct 2026)** — [GHSA-2464-fhr4-w9xw](https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw)
 - Unauthenticated Remote Code Execution in Image Optimization API when SVG files are used
 - Severity: **high**
 - Afecta Next.js 16.0.0 → 16.4.0
-- Fix en **16.4.1** (CryptoDuels protegido con 16.4.3)
+- Fix en **16.4.1** (CryptoDuels protegido con 16.4.5)
 
 **GHSA-673q-mjm6-r5xr — RCE in `use cache` typed arrays (Oct 2026)**
 - Unauthenticated Remote Code Execution in `use cache` functions returning typed arrays
 - Severity: **high**
 - Afecta Next.js 16.0.0 → 16.4.0
-- Fix en **16.4.1** (CryptoDuels protegido con 16.4.3)
+- Fix en **16.4.1** (CryptoDuels protegido con 16.4.5)
 
 **GHSA-p3m5-59mp-jv5r — DoS via Server Actions (Oct 2026)**
 - Denial of Service in App Router using Server Actions
 - Severity: **high**
 - Afecta Next.js 16.0.0 → 16.4.0
-- Fix en **16.4.1** (CryptoDuels protegido con 16.4.3)
+- Fix en **16.4.1** (CryptoDuels protegido con 16.4.5)
 
 ## Version history
 
 | Fecha | Version | Cambio | Fuentes |
 |-------|---------|--------|---------|
+| 2026-11-18 | 2.13.0 | React 19.3: ViewTransition/addTransitionType/Fragment Refs/browser()/Trusted Types/<Context> en RSC (+ changelog y bug fixes de 19.3.0), advisories 19.3.x, Next pinned 16.4.5, correction: cacheComponents OFF, motion 14.8.0 | [react.dev 19.3](https://react.dev/blog/2026/09/09/react-19-3), [advisory RCE](https://github.com/react/react/security/advisories/GHSA-xqc2-xf4c-x3h3), [advisory DoS](https://github.com/react/react/security/advisories/GHSA-h3gv-c5rc-p453), [npm registry](https://registry.npmjs.org/next), [apps/web/package.json](apps/web/package.json) |
 | 2026-11-11 | 2.12.0 | Next.js 16.4.3 (pinned), latest 16.4.6, ensureStatic, Tailwind 4.3.5 delta (irrelevantes para CryptoDuels) | [pnpm-lock.yaml](pnpm-lock.yaml), [apps/web/package.json](apps/web/package.json), [npm registry](https://registry.npmjs.org/next), [Next.js blog](https://nextjs.org/blog/next-16-4) |
 | 2026-10-21 | 2.11.0 | React 19.3.0 → 19.3.1, Next.js 16.3.8 → 16.4.2, CVE notes 16.4.1 | [pnpm-lock.yaml](pnpm-lock.yaml), [apps/web/package.json](apps/web/package.json) |
 | 2026-10-05 | 2.10.1 | Next.js 16.3.5 → 16.3.8, Framer Motion 12 → 13.4.0 | [pnpm-lock.yaml](pnpm-lock.yaml), [apps/web/package.json](apps/web/package.json) |
