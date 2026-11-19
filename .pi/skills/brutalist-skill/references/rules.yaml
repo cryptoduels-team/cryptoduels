@@ -86,27 +86,34 @@ rules:
   - id: industrial-brutalist-ui/react-version
     type: version
     target: "apps/web/package.json"
-    expect: "react@^19.2"
-    description: React 19.2+ required (project pin ^19.2.8; Compiler confirms compatibility)
+    expect: "react@^19.3"
+    description: React 19.3+ required (repo pin ^19.3.1; React Compiler active — no useMemo/useCallback)
     severity: error
 
   - id: industrial-brutalist-ui/tailwind-v4-theme
     type: version
     target: "package.json"
     expect: "tailwindcss@4.2.4"
-    description: Tailwind v4 @theme inline pattern required. Project pins exact 4.2.4 (NO ^, per AGENTS.md); v4.3+ features in SKILL.md gated on upgrade
+    description: "Tailwind v4 @theme inline pattern required. Repo pins exact 4.2.4 (NO ^, per AGENTS.md) — that pin is correct; package latest is 4.3.5 (2026-11-06), so every v4.3+ feature in SKILL.md stays gated on the upgrade. No breaking changes 4.2→4.3: https://tailwindcss.com/docs/upgrade-guide"
     severity: error
 
   - id: industrial-brutalist-ui/gsap-version
     type: version
     target: "apps/web/package.json"
-    expect: "gsap@^3.15.0"
-    description: "GSAP 3.15+ required for easeReverse (yoyoEase deprecated since 3.15.0). All bonus plugins free since 3.13.0 (2025-04-30, Webflow sponsorship — not acquisition). Landing-only scope: https://github.com/greensock/GSAP/releases/tag/3.15.0"
+    expect: "gsap@^3.15.1"
+    description: "Repo pin ^3.15.1 (= registry latest). GSAP 3.15+ provides easeReverse (yoyoEase deprecated since 3.15.0). All bonus plugins free since 3.13.0 (2025-04-30, Webflow sponsorship — not acquisition). GSAP 4.0.0-beta.4 is prerelease and NOT adopted. Landing-only scope: https://github.com/greensock/GSAP/releases/tag/3.15.0"
+    severity: warn
+
+  - id: industrial-brutalist-ui/motion-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "motion@^14"
+    description: "Repo pin ^14.8.0 (latest 14.14.0, no breaking changes for AnimatePresence/springs). Brutalist admin surfaces stay static — motion is for in-game UI only: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md"
     severity: warn
 
   - id: industrial-brutalist-ui/phosphor-icon-suffix
     type: version
     target: "apps/web/package.json"
     expect: "@phosphor-icons/react@^2.1"
-    description: "Use *Icon-suffixed exports (Light weight); unsuffixed aliases deprecated since v2.1.8: https://github.com/phosphor-icons/react/releases/tag/v2.1.8"
+    description: "Use *Icon-suffixed exports (Light weight); unsuffixed aliases deprecated since v2.1.8. Repo pin ^2.1.0 resolves to 2.1.10 (latest): https://github.com/phosphor-icons/react/releases/tag/v2.1.8"
     severity: warn

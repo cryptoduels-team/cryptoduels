@@ -24,15 +24,26 @@ if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 ```
 Source: https://react.dev/reference/react/ViewTransition
 
-### Next.js 16 — security patch 16.3.6 (CRÍTICO)
+### Next.js 16 — estado de seguridad del pin (16.4.5)
 
-**2026-09-22: GHSA-vcvr-r3jv-pc5j — RCE en `next/og ImageResponse`**.
+**Pin del repo: `"next": "16.4.5"` en `apps/web/package.json`.** Sin advisory abierto que lo
+alcance: los dos más recientes parchean exactamente en `>= 16.4.5`.
 
-Vulnerable: todas las versiones `>= 16.0.0 < 16.3.6`. El endpoint `next/og` (Next.js Image Response, usado para OG images generadas con `next/font` y `next/og`) permite Remote Code Execution mediante una cadena de deserialización en los parámetros de la URL.
+| Advisory | Afecta | Estado |
+|----------|--------|--------|
+| GHSA-vc7v-qv4w-wrv8 (CVE-2026-119351) — cache leak entre root params en `use cache` anidado | `>= 16.2.0, <= 16.4.4` | Cerrado por el pin |
+| GHSA-mfr8-8qww-v76h (CVE-2026-119790) — information disclosure con `unstable_cache()` | `>= 16.3.0, <= 16.4.4` | Cerrado por el pin |
 
-**Impacto CryptoDuels**: si se usa `next/og` para generar OG images (recomendado para social sharing), **actualizar inmediatamente**. Verificar con `npx next@16.3.6` o equivalente. Source: https://github.com/vercel/next.js/releases/tag/v16.3.6
+16.4.6 es la latest en npm; el bump no es requisito de a11y. Sources:
+https://github.com/advisories/GHSA-vc7v-qv4w-wrv8 · https://github.com/advisories/GHSA-mfr8-8qww-v76h
 
-**Acción a11y**: Ninguna directa, pero asegurarse de que las OG images generadas (`og:image` meta tags) sigan siendo accesibles: incluir texto alternativo visible en la imagen OG o usar `og:description` complementario.
+Histórico: **2026-09-22, GHSA-vcvr-r3jv-pc5j — RCE en `next/og ImageResponse`**, vulnerable
+`>= 16.0.0 < 16.3.6` (deserialización en parámetros de URL). Ya cerrado por el pin actual.
+Source: https://github.com/vercel/next.js/releases/tag/v16.3.6
+
+**Acción a11y**: si se generan OG images (`og:image`), que el texto alternativo de la imagen o el
+`og:description` describan el contenido — una imagen OG sin texto equivalente deja el enlace social
+sin nombre accesible útil.
 
 ### Next.js 16: metadata, lang, viewport
 

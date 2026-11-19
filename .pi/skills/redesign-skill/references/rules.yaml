@@ -53,6 +53,13 @@ rules:
     description: 3 equal card columns is generic AI layout — use 2-col zig-zag, asymmetric, or horizontal scroll
     severity: warn
 
+  - id: redesign-existing-projects/no-image-priority
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "<Image[^>]*\\bpriority\\b"
+    description: "next/image `priority` is deprecated since Next.js 16 — use preload (LCP hero) or loading=\"eager\" + fetchPriority=\"high\" (https://nextjs.org/docs/app/api-reference/components/image)"
+    severity: warn
+
   # --- PATTERN rules ---
   - id: redesign-existing-projects/incremental-migration
     type: pattern

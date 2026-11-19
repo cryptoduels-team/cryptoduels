@@ -99,3 +99,4 @@ Ninguna es una violación: son pre-implementación legítima o no automatizables
 - Ninguna de las 3 violaciones se detectó en las skills que se actualizaron en
   esta ejecución excepto V2, cuya causa es el regex de la regla, no el contenido
   recién escrito.
+- [ ] Verify-skills: fallo/resultado vacio el 2026-11-18 (revisar manualmente)

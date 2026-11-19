@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: apple-experience-design
 # Formato: v1
 # Mantenido por update-skills. Consumido por verify-skills.
-# Sincronizado con SKILL.md v2.7.0 (2026-11-06): Next 16.4.2 LTS, GSAP 3.15.0, Motion 14.10.0 (npm latest 14.10.0), Motion+ 4.0.0, Motion UI 4.0.0, shadcn 4.22.1, Phosphor 2.1.10.
+# Sincronizado con SKILL.md v2.8.0 (2026-11-17): HIG Materials realineado (Liquid Glass = capa funcional, variantes regular/clear, dimming 35%), 8 principios HIG, Motion 14.14.0, Tailwind 4.3.5 (utilidades nuevas son 4.3.0), Next 16.4.6, GSAP 3.15.1, Phosphor 2.1.10.
 
 rules:
   - id: apple-experience-design/motion-imports
@@ -39,6 +39,20 @@ rules:
     description: "Animar solo transform y opacity, nunca width/height/top/left"
     severity: warn
 
+  - id: apple-experience-design/liquid-glass-content-layer
+    type: llm-eval
+    target: "**/*.tsx"
+    expect: "Liquid Glass (backdrop-filter/glass utility) se aplica solo a capas de controles y navegacion (bottom nav, sticky HUD, toolbar, sheet); tarjetas de juego, tablas, formularios y fondos usan superficies solidas (standard materials), nunca glass — HIG: 'Don't use Liquid Glass in the content layer'"
+    description: "Glass solo en capa funcional; el content layer es solido (HIG Materials)"
+    severity: warn
+
+  - id: apple-experience-design/liquid-glass-clear-dimming
+    type: llm-eval
+    target: "**/*.tsx"
+    expect: "Si se usa la variante clear de glass sobre contenido claro/rico en media, hay un dimming layer oscuro (~35% de opacidad) detras; la variante regular (blur + ajuste de luminosidad) no lo necesita"
+    description: "Variante clear exige dimming layer del 35% si el fondo es claro (HIG Materials)"
+    severity: warn
+
   - id: apple-experience-design/liquid-glass-text-contrast
     type: llm-eval
     target: "**/*.tsx"
@@ -72,6 +86,13 @@ rules:
     target: "**/*.tsx"
     expect: "py-1[6-9]|py-2[0-9]|py-[3-9][0-9]"
     description: "Padding de seccion minimo py-16"
+    severity: warn
+
+  - id: apple-experience-design/logical-inset-props
+    type: anti-pattern
+    target: "**/*.tsx"
+    expect: "className=\"[^\"]*\\b(start|end)-(0|auto|px|full|[0-9]+\\b)"
+    description: "start-*/end-* estan deprecadas desde Tailwind 4.3.0 — usar inset-s-*/inset-e-* (o inset-bs-*/inset-be-*)"
     severity: warn
 
   - id: apple-experience-design/phosphor-icon-suffix

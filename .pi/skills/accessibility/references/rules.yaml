@@ -1,8 +1,9 @@
 # Reglas verificables — Skill: accessibility
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# axe_watch: axe-core / @axe-core/playwright 4.14.0 (2026-10-05) — https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
-# security: next — RCE GHSA-vcvr-r3jv-pc5j (16.3.6) + 7 advisories 2026-09-30 (16.3.8), upgrade to >=16.3.8
+# axe_watch: axe-core 4.14.1 (2026-11-16) / @axe-core/playwright 4.14.0 — https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
+# security: next 16.4.5 (pin) — sin advisory abierto; GHSA-vc7v-qv4w-wrv8 + GHSA-mfr8-8qww-v76h parchean en >=16.4.5
+# playwright: 1.65.0 (pin exacto) — texto no renderizado fuera de accessible names y aria snapshots, https://github.com/microsoft/playwright/releases/tag/v1.65.0
 # motion: 13.4.x — AnimatePresence reentry fix (13.4.4), Suspense replay fix (13.4.3), https://motion.dev/changelog
 
 rules:
@@ -11,7 +12,21 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "@axe-core/playwright@^4.14.0"
-    description: "axe_watch — axe-core/@axe-core/playwright 4.14.0 (2026-10-05). Al bump, re-verificar color-contrast en tokens oklch (umbral de luminancia 0.04045 desde axe 4.11.1, https://github.com/dequelabs/axe-core/releases/tag/v4.11.1) + label-content-name-mismatch (nueva en 4.14.0, https://github.com/dequelabs/axe-core/releases/tag/v4.14.0)"
+    description: "axe_watch — axe-core 4.14.1 (2026-11-16) / @axe-core/playwright 4.14.0. Al bump, re-verificar color-contrast y target-size en tokens oklch (umbral de luminancia 0.04045 desde axe 4.11.1, https://github.com/dequelabs/axe-core/releases/tag/v4.11.1; 4.14.1 reordena el stacking de absolute/fixed, https://github.com/dequelabs/axe-core/releases/tag/v4.14.1) + label-content-name-mismatch (nueva en 4.14.0, https://github.com/dequelabs/axe-core/releases/tag/v4.14.0)"
+    severity: warn
+
+  - id: accessibility/no-maximum-scale
+    type: anti-pattern
+    target: "apps/web/app/layout.tsx"
+    expect: "maximumScale"
+    description: "viewport sin user-scalable=no ni maximum-scale (WCAG 1.4.4) — axe 4.14.1 lo caza con meta-viewport-scale, https://github.com/dequelabs/axe-core/releases/tag/v4.14.1"
+    severity: error
+
+  - id: accessibility/playwright-pin
+    type: version
+    target: "apps/web/package.json"
+    expect: "@playwright/test@1.65.0"
+    description: "Pin exacto de Playwright; 1.65.0 saca el texto no renderizado de accessible names y aria snapshots (rompe getByRole(...,{name}) sobre <details> cerrado), https://github.com/microsoft/playwright/releases/tag/v1.65.0"
     severity: warn
 
   - id: accessibility/wcag-baseline

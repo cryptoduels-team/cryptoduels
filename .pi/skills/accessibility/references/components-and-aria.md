@@ -152,12 +152,14 @@ Reglas:
 
 ---
 
-### Playwright 1.63 — features a11y-testing
+### Playwright 1.65 — features a11y-testing
 
-Playwright 1.63 (package.json: `^1.63.0`) introduce cambios relevantes para a11y e2e:
+Playwright 1.65.0 (package.json del repo: `"@playwright/test": "1.65.0"` — pin exacto). Cambios
+relevantes para a11y e2e:
 
 | Feature | Utilidad a11y | Uso en CryptoDuels |
 |---------|--------------|--------------------|
+| **Accessible names sin texto no renderizado (1.65.0)** | Texto no asignado a un slot o dentro de `<details>` cerrado sale del name y de los aria snapshots | Rompe `getByRole('button', { name })` sobre acordeones FAQ/reglas plegados — nombrar el trigger con texto propio |
 | **AbortSignal** | Timeout-safe para `page.waitFor*` — previene hangs infinitos si el AT no responde | `page.waitForSelector(..., { signal: AbortSignal.timeout(5000) })` en e2e de WCAG |
 | **isolated retries** | Cada assertion retry en su propio contexto — previene cascada de fallos | Estabiliza `accessibility.spec.ts` al reintentar solo assertions a11y específicas |
 | **`locator.isVisible()` / `toBeVisible()`** | Verifica que el elemento sea visible y accesible al AT/usuario antes de interactuar | Pre-condición antes de `click()` en elementos focusable — `await expect(loc).toBeVisible()` |
@@ -166,10 +168,10 @@ Playwright 1.63 (package.json: `^1.63.0`) introduce cambios relevantes para a11y
 | **`scroll: 'none'` (opción de `page.goto`)** | Deshabilita scroll programático en navigation — útil para tests de focus | `page.goto(url, { scroll: false })` al entrar en game flows para verificar focus immediately |
 | **WebP screenshots** | Capturas optimizadas — menos overhead en CI | Aceptado en CI report de e2e a11y (diferencia visual conservada) |
 
-**Patrón recomendado para a11y e2e con Playwright 1.63**:
+**Patrón recomendado para a11y e2e con Playwright 1.65**:
 
 ```ts
-// accessibility.spec.ts — patrón Playwright 1.63
+// accessibility.spec.ts — patrón Playwright 1.65
 import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
@@ -185,7 +187,12 @@ test('landing — WCAG 2.2 AA', async ({ page }) => {
 })
 ```
 
-Source: [Playwright 1.63.0 release](https://github.com/microsoft/playwright/releases/tag/v1.63.0) + repo patterns en `.pi/skills/playwright-best-practices/references/`.
+Source: [Playwright 1.65.0 release](https://github.com/microsoft/playwright/releases/tag/v1.65.0) + repo patterns en `.pi/skills/playwright-best-practices/references/`.
+
+> **Nota (v2.8)**: el cambio de 1.65.0 sobre texto no renderizado es la causa más probable de un
+> spec que “deja de encontrar” un botón tras el bump sin que el markup haya cambiado: el nombre
+> accesible perdió la parte que vivía en un `<details>` cerrado o en un slot sin asignar.
+> Source: https://github.com/microsoft/playwright/releases/tag/v1.65.0
 
 > **Nota (v2.7)**: la regla `label-content-name-mismatch` de axe-core 4.14.0 puede detectar
 > falsos positivos en labels de formularios que combinan iconos Phosphor + texto en es-ES.

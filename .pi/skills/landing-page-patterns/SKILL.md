@@ -3,7 +3,7 @@ name: landing-page-patterns
 description: Landing page conversion patterns for Web3 gaming platforms. Hero sections, social proof, feature grids, CTA placement, and conversion copywriting. Use when building or improving landing pages, marketing pages, or product pages.
 trigger: "cuando construyas landing pages, paginas de marketing, o optimices conversion"
 scope: frontend
-last_verified: 2026-11-06
+last_verified: 2026-11-17
 auto_invoke:
   - "construir landing page"
   - "optimizar conversion/CTA"
@@ -14,13 +14,19 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Landing Page Patterns
 
-Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.4.x LTS (latest 16.4.2; project pinned `next@^16.3.8` — no breaking changes, upgrade at convenience), React 19.3, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion (package `motion`) — solo se usa in-app, NUNCA en la landing. TanStack Query 5.104.x para data fetching server-side (cross-ref `tanstack-query` en sections con datos dinamicos). web-vitals 6.2.2.
+Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16 App Router (repo pinned `next@16.4.5`; latest **16.4.6**, 2026-11-09 — backport-only, sin cambios de seguridad ni breaking), React 19.3.1, Tailwind v4.2.4 (`@theme` tokens), shadcn/ui. GSAP ^3.15.1 para scrolltelling. `motion` ^14.8.0 — solo in-app, NUNCA en la landing. TanStack Query ^5.107.1 para data fetching server-side (cross-ref `tanstack-query`). `web-vitals` standalone: latest **6.2.3**, y el repo NO lo instala — Next expone `useReportWebVitals` (cross-ref `core-web-vitals`).
 
-## Security Notes (2026-09-22+)
+> **Evidencia**: las cifras de conversion sin URL en este documento (porcentajes de filler words, bento +47%/+38%, CTA +202%, tabla de forms, thumb zone +15%) son heuristicas editoriales, no datos medidos. Lo que tiene fuente primaria lleva link inline; lo que no, no se cita como hecho.
 
-**Next.js 16.3.6 → 16.4.2 (LTS):** GHSA-vcvr-r3jv-pc5j — Remote Code Execution via `next/og` ImageResponse (patched in 16.3.6). Latest 16.4.2 LTS acumula 7+ advisories (2026-09-30). Upgrade path: `npx next@canary upgrade --agent=latest` for AI-assisted migration ([Next.js 16 guide](https://nextjs.org/docs/app/guides/upgrading/version-16)). Project pinned `next@^16.3.8` — no breaking changes, upgrade at convenience. See [next.js releases](https://github.com/vercel/next.js/releases/tag/v16.3.6) y [16.4.2](https://github.com/vercel/next.js/releases/tag/v16.4.2).
+## Security Notes (revalidado 2026-11-17)
 
-**web-vitals 6.2.2 (2026-09-14):** Fixes pending LoAF (Long Animation Frames) entries that could cause memory leaks. Note: project uses `next/web-vitals` (bundled with Next.js), not standalone `web-vitals` npm (which moved to 24.x). Standalone 6.2.2 was the last 6.x patch. See [web-vitals v6.2.2](https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.2).
+**next/image → Next.js 16:** `priority` **deprecado**. Ver [Hero image LCP](#hero-image-lcp--priority-esta-deprecado-nextjs-16).
+
+**Next.js 16.4.5 (repo pin) ya cubre los 7 advisories moderados de noviembre 2026**, incluido GHSA-vcvr-r3jv-pc5j (RCE via `next/og` ImageResponse, patcheado antes en 16.3.6). **16.4.6** (2026-11-09) es backport-only: sin arreglos de seguridad y sin fixes que afecten la landing — no hay urgencia de upgrade ([v16.4.6](https://github.com/vercel/next.js/releases/tag/v16.4.6), [v16.4.5](https://github.com/vercel/next.js/releases/tag/v16.4.5)). Si algun dia se migra: `pnpm dlx next@canary upgrade --agent=latest` (**nunca `npx`** — invariante del repo, [Next.js 16 guide](https://nextjs.org/docs/app/guides/upgrading/version-16)).
+
+**web-vitals 6.2.3 (2026-10-05):** arregla el memory leak de INP y `resourceLoadDuration` negativo. Sigue en 6.x — la version "24.x" no existe ([registry](https://registry.npmjs.org/web-vitals), [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md)).
+
+**CrUX (diagnostico, no gate):** variantes experimentales soft-navigation de LCP/INP/CLS estan en BigQuery y las APIs CrUX (release sept-2026 publicado 2026-10-13; expansion oct-2026 publicada 2026-11-11). Inclusion oficial prevista desde mayo 2027 — hoy solo sirve para explicar por que el field data de la landing→dapp discrepa del lab ([CrUX release notes](https://developer.chrome.com/docs/crux/release-notes)).
 
 ## Page Structure -- Above the Fold
 
@@ -100,6 +106,31 @@ export function HeroSection() {
   )
 }
 ```
+
+### Hero image LCP — `priority` esta deprecado (Next.js 16)
+
+`priority` de `next/image` fue deprecado en Next.js 16 junto con la prop `preload` — [next/image docs](https://nextjs.org/docs/app/api-reference/components/image#priority). La landing actual (`apps/web/src/landing/`) no usa `next/image`; si anades una imagen hero optimizada, esta es la regla:
+
+| Necesidad | Que usar |
+|---|---|
+| Precargar la imagen LCP (inserta `<link>` en `<head>`) | `preload` |
+| Solo desactivar lazy en above-fold | `loading="eager"` + `fetchPriority="high"` |
+
+`fetchPriority="high"` por si solo **no** desactiva lazy loading. No combinar `preload` con `loading="eager"` en la misma imagen.
+
+```tsx
+// apps/web/src/landing/HeroVisual.tsx — imagen LCP above-the-fold
+<Image
+  src="/hero-duel.webp"
+  alt=""
+  width={960}
+  height={720}
+  preload
+  sizes="(min-width: 768px) 45vw, 100vw"
+/>
+```
+
+**Config de imagenes que cambio en Next 16** (revisar si la landing usa `/_next/image`): `images.qualities` default paso de "todas" a `[75]` — un `quality` fuera del array se coercion al valor mas cercano y `q` no soportado devuelve 400; imagenes locales con query string exigen `images.localPatterns.search` — [upgrade guide v16](https://nextjs.org/docs/app/guides/upgrading/version-16).
 
 ## Copy Frameworks
 
@@ -384,7 +415,7 @@ Next.js 16.3 usa Server Components para metadata por defecto: `generateMetadata`
 
 **React Compiler:** Estable (`reactCompiler: true`). NO `useMemo`/`useCallback` manuales — React Compiler memoiza por vos.
 
-**Best practice — `queryClient.query()`:** Para reads solo de TanStack Query desde Server Components, usar `queryClient.query()` en vez de `queryClient.fetchQuery()` — es la API oficial actualizada (5.104.x). Retorna `data` directamente, no `{ data }`.
+**Best practice — `queryClient.query()`:** Para reads solo de TanStack Query desde Server Components, usar `queryClient.query()` en vez de `queryClient.fetchQuery()` — es la API oficial actualizada (5.107.x). Retorna `data` directamente, no `{ data }`.
 
 ### generateMetadata (streaming, no blocking)
 
@@ -482,7 +513,8 @@ export default function robots() {
 | FAQPage schema (seccion FAQ) | ✅ |
 | htmlLimitedBots OK | ✅ (automatico 16.3) |
 | `other: ['generative-ai']` en robots | ✅ (16.3 stable) |
+| `lastmod` real en sitemap | Google ignora `<priority>`/`<changefreq>` y solo usa `<lastmod>` si es consistentemente verificable — emitir fecha real, no relleno ([Google sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)) |
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/performance-cache-components-stable.md`](references/performance-cache-components-stable.md): Performance (Cache Components stable), AI Search Optimization, Anti-Patrones (actualizado 2026), Conversion Benchmarks (referencia 2024), Cross-References, Stack pinning.
+El contenido de profundidad de este documento vive en [`references/performance-cache-components-stable.md`](references/performance-cache-components-stable.md): Performance (Cache Components stable), AI Search Optimization, Anti-Patrones (actualizado 2026), Conversion Benchmarks (referencia 2024), Cross-References, Stack pinning. La lista MAL/BIEN expandida y los benchmarks de landing estan en [`references/details.md`](references/details.md).

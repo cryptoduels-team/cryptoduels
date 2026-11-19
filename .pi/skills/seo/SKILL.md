@@ -4,9 +4,9 @@ description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadat
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.11"
-  updated: "2026-10-13"
-  stack: "Next.js 16.3.8 (security-hardened), React 19.3.0 (reactCompiler stable), App Router, TanStack Query 5.103.1 (project pin) / 5.104.x (latest), web-vitals 6.2.x, Tailwind CSS 4, GSAP 3.15, PWA (Serwist 9.5+), ARIA 1.3"
+  version: "2.12"
+  updated: "2026-11-17"
+  stack: "Next.js 16.4.5 (project pin) / 16.4.6 (latest), React 19.3.1 (reactCompiler stable), App Router, TanStack Query 5.103.1 (project pin) / 5.104.x (latest), web-vitals 6.2.x, Tailwind CSS 4, GSAP 3.15, PWA (Serwist 9.5+), ARIA 1.3"
 scope: design
 auto_invoke:
   - "improve SEO"
@@ -39,9 +39,16 @@ SEO for a Web3 P2P gaming platform on Ronin. Focus on **public pages** (landing,
 
 ## Next.js 16 metadata API
 
-NEVER use `next/head` or `next-seo` — use the built-in Metadata API exclusively. Key patterns: `metadataBase` in root layout, `title.template`, `generateMetadata` with `ResolvingMetadata` parent, `htmlLimitedBots` for bot streaming control, React `cache()` for memoization. App screens use `robots: { index: false }` in `(app)/layout.tsx`.
+NEVER use `next/head` or `next-seo` — use the built-in Metadata API exclusively. Key patterns: `metadataBase` in root layout, `title.template`, `generateMetadata` with `ResolvingMetadata` parent, `htmlLimitedBots` for bot streaming control, React `cache()` for memoization. Private screens inherit `robots: { index: false }` from `privateRouteMetadata` (`apps/web/src/shared/lib/site-metadata.ts`), applied by `app/(interactive)/(app)/layout.tsx` and `app/(interactive)/(matchmaking)/layout.tsx`.
 
 **Note**: `experimental.useCache` was the experimental gateway to Cache Components in early Next.js 16 betas — it was stabilized as `cacheComponents` (now default). `edgeRuntime` and `dynamicIO` are fully removed in 16.3.5; do not reference them in config.
+
+**Canonical docs (verified 2026-11-17)** — the old `/docs/app/building-your-application/seo` path **returns 404**; do not cite it in ADRs, PRs or skills:
+
+- Metadata + OG images: <https://nextjs.org/docs/app/getting-started/metadata-and-og-images>
+- `generateMetadata` reference (full field list, incl. `pagination`): <https://nextjs.org/docs/app/api-reference/functions/generate-metadata>
+- `sitemap` file convention: <https://nextjs.org/docs/app/api-reference/file-conventions/metadata/sitemap>
+- `robots` file convention: <https://nextjs.org/docs/app/api-reference/file-conventions/metadata/robots>
 
 > **Full code examples** (root layout, dynamic metadata, noindex layout, streaming notes): see [references/metadata-examples.md](references/metadata-examples.md)
 
@@ -52,21 +59,19 @@ NEVER use `next/head` or `next-seo` — use the built-in Metadata API exclusivel
 ```tsx
 // apps/web/app/sitemap.ts
 import type { MetadataRoute } from 'next';
-
-const BASE = 'https://cryptoduels.gg';
+import { SITE_URL } from '@/shared/lib/site-metadata';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const staticPages = [
-    { url: BASE, lastModified: new Date(), changeFrequency: 'weekly' as const, priority: 1.0 },
-    { url: `${BASE}/games`, lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.8 },
-    { url: `${BASE}/faq`, lastModified: new Date(), changeFrequency: 'monthly' as const, priority: 0.5 },
-    { url: `${BASE}/terms`, lastModified: new Date(), changeFrequency: 'yearly' as const, priority: 0.3 },
-    { url: `${BASE}/privacy`, lastModified: new Date(), changeFrequency: 'yearly' as const, priority: 0.3 },
+    { url: SITE_URL, changeFrequency: 'weekly' as const, priority: 1.0 },
+    { url: `${SITE_URL}/games`, changeFrequency: 'monthly' as const, priority: 0.8 },
+    { url: `${SITE_URL}/faq`, changeFrequency: 'monthly' as const, priority: 0.5 },
+    { url: `${SITE_URL}/terms`, changeFrequency: 'yearly' as const, priority: 0.3 },
+    { url: `${SITE_URL}/privacy`, changeFrequency: 'yearly' as const, priority: 0.3 },
   ];
 
-const gamePages = ['coin-flip', 'dice', 'higher-lower'].map((slug) => ({
-    url: `${BASE}/games/${slug}`,
-    lastModified: new Date(),
+  const gamePages = ['coin-flip', 'dice', 'higher-lower'].map((slug) => ({
+    url: `${SITE_URL}/games/${slug}`,
     changeFrequency: 'monthly' as const,
     priority: 0.7,
   }));
@@ -76,6 +81,10 @@ const gamePages = ['coin-flip', 'dice', 'higher-lower'].map((slug) => ({
 ```
 
 Served automatically at `/sitemap.xml`. No plugin needed.
+
+**`lastmod` — do not fake it.** Google **ignores `<priority>` and `<changefreq>`** entirely and only uses `<lastmod>` "if it's consistently and verifiably (for example by comparing to the last modification of the page) accurate" ([Google — Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)). `lastModified: new Date()` emits the build timestamp, which is not a content-change date — omit the field instead (`apps/web/app/sitemap.ts` already does, and documents why). `<priority>`/`<changefreq>` stay in the `MetadataRoute` type, so emitting them is harmless, not useful.
+
+**Sitemap content rule**: only list indexable pages. Listing a route that inherits `noindex` (anything under `(interactive)/(app)` or `(interactive)/(matchmaking)` without an explicit opt-out such as `/games` or `/practica`) asks crawlers to fetch a page that refuses indexing.
 
 > **Next.js 16+**: Multiple sitemaps use `generateSitemaps()` + `id: Promise<string>`. Image/video sitemaps supported via `images` and `videos` properties. Localized via `alternates.languages` on each entry.
 
@@ -130,16 +139,18 @@ See [references/ai-search-2026.md](references/ai-search-2026.md) for full crawle
 
 **Action**: Audit `next.config.ts`/`.js` for any legacy `experimental.*` or `edgeRuntime` keys and remove them. If you need cache-aware components, set `cacheComponents: true` (stable default in 16.3.5+).
 
-### Version floor: Next.js 16.3.5 (security — 2026-08-31+)
+### Version floor: Next.js 16.4.5 (current project pin)
 
-Next.js 16.3.5 includes all fixes from 16.3.4 (AVIF RCE via [GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3), Windows RCE via [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/releases/tag/v16.3.3)) plus additional patch-level hardening.
+`apps/web/package.json` pins **`next: 16.4.5`** (published 2026-11-03). No advisory is open against it as of **2026-11-17** — it is itself the fix for the two newest ones:
 
-**Next.js 16.3.6 (2026-09-22) — CRITICAL: [GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/releases/tag/v16.3.6) — Remote Code Execution in `next/og` ImageResponse.** An attacker can craft a malicious URL in an Open Graph image dynamic route to execute arbitrary code on the server. **Action for CryptoDuels**: bump `next` to `16.3.8+` immediately if `next/og` is used in any dynamic route (OG images, Twitter cards). If your site uses `generateImageResponse()` or dynamic `og/image.tsx` routes, this is a P0.
+- [GHSA-vc7v-qv4w-wrv8](https://github.com/advisories/GHSA-vc7v-qv4w-wrv8) — cache leak across root `params` in nested `'use cache'` functions via delayed inner-stream metadata. Introduced 16.2.0, **fixed in 16.4.5**.
+- [GHSA-mfr8-8qww-v76h](https://github.com/advisories/GHSA-mfr8-8qww-v76h) — information disclosure across root params when a `'use cache'` function is called through `unstable_cache()`. Introduced 16.3.0, **fixed in 16.4.5**.
 
-- 16.3.7 (2026-09-29): backport bugfix (turbo-tasks-backend strongly consistent read hanging) — [release](https://github.com/vercel/next.js/releases)
-- 16.3.8 (2026-09-30): patches 7 advisories (GHSA-cjq9-62q9-8jv4 high SSRF in image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv). **This is the current project pin.**
+**`16.4.6` (2026-11-09)** is a bug-fix backport with **no security content** ([release](https://github.com/vercel/next.js/releases/tag/v16.4.6), `dist-tag latest` = 16.4.6). Bumping is housekeeping, not a P0.
 
-**Action for CryptoDuels**: bump `next` to `16.3.8+` in `apps/web/package.json`. Any SEO work touching `next/image` output formats is safe after this bump.
+Earlier floors, still relevant when reading pre-November PRs: 16.3.3 fixed the AVIF + Windows unauthenticated RCEs ([GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3), [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/releases/tag/v16.3.3)); **16.3.6 fixed the `next/og` ImageResponse RCE** ([GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/releases/tag/v16.3.6)) — that one matters for every dynamic OG route; 16.3.8 patched 7 advisories disclosed 2026-09-30 (incl. GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer).
+
+**Action for CryptoDuels**: keep `next` at **`>= 16.4.5`** in `apps/web/package.json`. Any SEO work touching `next/image` output formats, `next/og` dynamic routes, or `'use cache'` is safe only from that version up.
 
 ### Next.js 16+ async params in image/icon/sitemap (breaking)
 
@@ -187,21 +198,19 @@ Add `images` and `videos` properties to sitemap entries for media-rich site inde
 
 ```tsx
 import type { MetadataRoute } from 'next'
-
-const BASE = 'https://cryptoduels.gg'
+import { SITE_URL } from '@/shared/lib/site-metadata'
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: `${BASE}/games/coin-flip`,
-      lastModified: new Date(),
+      url: `${SITE_URL}/games/coin-flip`,
       changeFrequency: 'monthly' as const,
       priority: 0.7,
-      images: [`${BASE}/og/coin-flip.png`],
+      images: [`${SITE_URL}/og/coin-flip.png`],
       videos: [
         {
           title: 'Coin Flip — CryptoDuels Game',
-          thumbnail_loc: `${BASE}/thumbs/coin-flip.jpg`,
+          thumbnail_loc: `${SITE_URL}/thumbs/coin-flip.jpg`,
           description: 'Play Coin Flip P2P duels with USDC on Ronin',
         },
       ],
@@ -216,14 +225,12 @@ Add `alternates.languages` to each sitemap entry for hreflang support.
 
 ```tsx
 import type { MetadataRoute } from 'next'
-
-const BASE = 'https://cryptoduels.gg'
+import { SITE_URL } from '@/shared/lib/site-metadata'
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: BASE,
-      lastModified: new Date(),
+      url: SITE_URL,
       changeFrequency: 'weekly' as const,
       priority: 1.0,
       alternates: {
@@ -243,7 +250,28 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
 Next.js 16 streaming metadata improves perceived performance by rendering UI before `generateMetadata` resolves. Bots that can't execute JS (Googlebot runs JS, but Facebook/Slack don't) get blocking metadata via `htmlLimitedBots`.
 
-Cache Components are **stable and enabled by default** in Next.js 16.3.5 (previously `cacheComponents: true` was experimental). When enabled, `generateMetadata` follows the same caching rules as other Server Components: it is memoized across requests when possible, and defers to request time when accessing runtime data (`cookies()`, `headers()`, `params`, `searchParams`) or uncached data fetching.
+Cache Components are **stable and enabled by default** in Next.js 16.3.5+ (previously `cacheComponents: true` was experimental). When enabled, `generateMetadata` follows the same caching rules as other Server Components: it is memoized across requests when possible, and defers to request time when accessing runtime data (`cookies()`, `headers()`, `params`, `searchParams`) or uncached data fetching.
+
+### `generateMetadata` + `'use cache'` — return value must be serializable
+
+If `generateMetadata` is marked `'use cache'`, its return value goes through Cache Function serialization and **`URL` instances are not supported**. `metadataBase` must then be returned as a string (`new URL(SITE_URL).toString()`). Verbatim from the reference: "When `generateMetadata` uses `'use cache'`, its return value must be serializable. `URL` instances are not supported by Cache Functions, so values such as `metadataBase` should be returned as strings (for example, `url.toString()`)" ([generateMetadata reference](https://nextjs.org/docs/app/api-reference/functions/generate-metadata)).
+
+That constraint does **not** apply to the current `apps/web/src/shared/lib/site-metadata.ts`: it exports a static `metadata` object with `metadataBase: new URL(SITE_URL)`, which is not a cached function. Re-check it the day a page adds `'use cache'` to `generateMetadata`.
+
+### `pagination` metadata field (Next.js 16.4)
+
+Next.js 16.4 added `metadata.pagination` — "describes the previous and next pages in a paginated sequence" ([reference](https://nextjs.org/docs/app/api-reference/functions/generate-metadata), [v16.4.0 release](https://github.com/vercel/next.js/releases/tag/v16.4.0)):
+
+```tsx
+export const metadata: Metadata = {
+  pagination: {
+    previous: 'https://cryptoduels.gg/historial?page=1',
+    next: 'https://cryptoduels.gg/historial?page=3',
+  },
+};
+```
+
+Relevant only for **public, indexable paginated lists** (a public duel-history or leaderboard pager). It complements `alternates.canonical`, it does not replace it. If the list is behind wallet auth, `noindex` applies and `pagination` adds nothing.
 
 ### DynamicMarker pattern — forced deferred metadata with static content
 
@@ -447,36 +475,41 @@ Googlebot always sees the "disconnected wallet" state. SEO-critical content MUST
 
 | Content | Crawlable? | Action |
 |---------|-----------|--------|
-| Landing hero, feature grid, CTA | Yes | Fully SSR, public route |
-| Game rules, tier info | Yes | Static pages under `(public)/` |
+| Landing hero, feature grid, CTA | Yes | Fully SSR at `app/(interactive)/page.tsx` — static content, no wallet |
+| Game rules, tier info | Yes | Static pages at the top level (`app/privacy`, `app/terms`, `app/accesibilidad`, …) |
 | FAQ, terms, privacy | Yes | Static pages |
-| Lobby (requires auth) | No | `noindex` via `(app)/` layout |
+| Lobby (requires auth) | No | `noindex` via `app/(interactive)/(app)/layout.tsx` |
 | Duel UI, deposit flow | No | `noindex` + `robots.txt` disallow |
 | Live stats (if public) | Conditional | SSR with ISR if needed |
 
-**noindex must be server-side** (Google clarified 2026): `noindex` applied only from JavaScript has **undefined behavior** — Google may or may not honor it. The `robots: { index: false }` in `(app)/layout.tsx` must be emitted in the original server-rendered HTML; NEVER gate indexing client-side on wallet detection (e.g., flipping `index: true` after connect). If the crawler sees one HTML response, that response's robots directive is what counts ([Google — JavaScript SEO basics](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)).
+**noindex must be server-side** (Google clarified 2026): `noindex` applied only from JavaScript has **undefined behavior** — Google may or may not honor it. The `robots: { index: false }` emitted by `privateRouteMetadata` from `app/(interactive)/(app)/layout.tsx` and `app/(interactive)/(matchmaking)/layout.tsx` must ship in the original server-rendered HTML; NEVER gate indexing client-side on wallet detection (e.g., flipping `index: true` after connect). If the crawler sees one HTML response, that response's robots directive is what counts ([Google — JavaScript SEO basics](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)).
 
 ### Heavy Web3 libraries and performance
 
 Web3 libraries (wagmi, viem, wallet connectors) are large. They impact Core Web Vitals on pages where they load.
 
-**Rule**: NEVER import wallet/Web3 code on public SEO pages. The landing page should not load wagmi or wallet providers.
+**Rule**: NEVER import wallet/Web3 code on public SEO pages. In this repo the split is already in place and load-bearing: `apps/web/app/layout.tsx` is pure server HTML with **no client component and no Web3 provider** (measured 2026-11-08: a single client component there cost 126 KB gzip on every static page); the landing at `app/(interactive)/page.tsx` gets query/motion providers but **not** the wallet, which starts one level deeper in `app/(interactive)/(app)/layout.tsx`.
 
 ```tsx
-// apps/web/app/(public)/layout.tsx — NO WalletShell, NO QueryProvider with Web3
-export default function PublicLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
-}
+// apps/web/app/layout.tsx — no 'use client', no provider, no wallet
+import { rootMetadata } from '@/shared/lib/site-metadata';
+export const metadata = rootMetadata;
 
-// apps/web/app/(app)/layout.tsx — Web3 providers here only
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+// apps/web/app/(interactive)/(app)/layout.tsx — wallet + socket start here
+export const metadata = privateRouteMetadata; // robots: { index: false, follow: false }
+
+export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <QueryProvider>
-      <WalletShell>{children}</WalletShell>
-    </QueryProvider>
+    <WalletShell>
+      <WsShell>
+        <AppShell>{children}</AppShell>
+      </WsShell>
+    </WalletShell>
   );
 }
 ```
+
+Keeping the root layout free of client code is a SEO decision as much as a bundle one: it keeps LCP/INP on `/`, `/privacy`, `/terms` and `/accesibilidad` independent of the wallet stack.
 
 > **Core Web Vitals reminder**: INP became a ranking signal in March 2024 and remains the primary interaction metric in 2026. LCP threshold is still 2.5s (the "lowered to 2.0s" claim circulating in clickbait blogs is **false**). See `core-web-vitals` skill.
 
