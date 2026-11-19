@@ -61,7 +61,10 @@ export function useBatchRnsNames({
   return addresses.map((address, index) => {
     const result = data?.[index];
     const rnsName = result?.status === 'success' ? result.result : null;
-    const isError = result?.status === 'failure' || (data === undefined && !isLoading);
+    // Only an actual read failure is an error: `data === undefined` also means
+    // the read was disabled (unknown chainId has no resolver), which is a
+    // miss, not a mass failure.
+    const isError = result?.status === 'failure';
 
     return {
       address,

@@ -22,11 +22,4 @@ describe('app manifest', () => {
       icons: [],
     });
   });
-
-  it('MF.2 — theme and background stay on the brand dark color and icons is an array', () => {
-    const m = manifest();
-    expect(m.theme_color).toBe(BRAND_DARK);
-    expect(m.background_color).toBe(BRAND_DARK);
-    expect(Array.isArray(m.icons)).toBe(true);
-  });
 });

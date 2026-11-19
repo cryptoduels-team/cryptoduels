@@ -1,8 +1,10 @@
 /**
  * RnsAddressInput — controlled input that accepts a .ron name or 0x address.
  *
- * On `*.ron` input, resolves to an on-chain address via the RNS Public Resolver.
- * Debounce: 300 ms, cancels previous timer on new keystroke and on unmount.
+ * On a complete `*.ron` input, resolves to an on-chain address via the RNS
+ * Public Resolver. Partial names while typing ("alice.") never fire a read —
+ * only the complete-name predicate gates resolution. Stale reads are
+ * invalidated via the query nonce.
  *
  * States: idle | resolving | resolved | not-found | error
  *
@@ -71,7 +73,7 @@ function useRnsResolve(
   name: string | null,
   chainId: number,
   nonce: number,
-): { data: Address | null; isLoading: boolean; isError: boolean } {
+): { data: Address | undefined; isLoading: boolean; isError: boolean } {
   const resolverAddress = RNS_RESOLVER_ADDRESSES[chainId];
   return useReadContract({
     address: resolverAddress,
@@ -81,7 +83,7 @@ function useRnsResolve(
     // A miss (non-Ronin chainId) has no resolver — disable the read instead
     // of flowing `undefined` into wagmi.
     query: { enabled: !!resolverAddress && !!name && nonce > 0, refetchOnWindowFocus: false },
-  }) as { data: Address | null; isLoading: boolean; isError: boolean };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -91,9 +93,9 @@ function useRnsResolve(
 /**
  * RnsAddressInput — controlled input accepting `.ron` names or `0x` addresses.
  *
- * Resolves `.ron` names to addresses via the RNS Public Resolver with a
- * 300 ms debounce. On unmount or new keystroke, the previous resolution is
- * cancelled (via debounce clearTimeout + wagmi query nonce invalidation).
+ * Resolves complete `.ron` names to addresses via the RNS Public Resolver.
+ * On a new keystroke the previous resolution is invalidated (wagmi query
+ * nonce) and partial names never reach the resolver.
  *
  * @example
  * ```tsx
@@ -134,9 +136,6 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
       : null,
   );
 
-  // Debounce timer — cancelled on unmount or new keystroke.
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   // Nonce: advancing it invalidates stale reads from useRnsResolve.
   const nonceRef = useRef(0);
 
@@ -162,8 +161,10 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
 
   // ── Resolution hook ────────────────────────────────────────────────
 
+  // Only a complete `.ron` name reaches the resolver: a partial name while
+  // typing ("alice.") must not fire a read that would flash "no encontrado".
   const resolution = useRnsResolve(
-    state === 'resolving' ? inputValue.trim() : null,
+    state === 'resolving' && looksLikeRnsName(inputValue.trim()) ? inputValue.trim() : null,
     chainId,
     nonceRef.current,
   );
@@ -178,7 +179,17 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
       return;
     }
 
-    if (resolution.isError || resolution.data === null || resolution.data === '0x') {
+    if (resolution.isError) {
+      // A failed read (RPC error, contract revert) is not the same as the
+      // name not existing — surface the error state, not a silent not-found.
+      setState('error');
+      setResolvedAddress(null);
+      return;
+    }
+
+    if (!resolution.data || !viemIsAddress(resolution.data)) {
+      // Any non-address result (null from a miss, undefined from a disabled
+      // read) settles not-found — never 'resolved' with no address.
       setState('not-found');
       setResolvedAddress(null);
       return;
@@ -195,27 +206,11 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
     }
   }, [resolvedAddress, onChange]);
 
-  // Cleanup: cancel debounce timer on unmount.
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-    };
-  }, []);
-
   // ── Input handler ──────────────────────────────────────────────────
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value;
     setInputValue(newValue);
-
-    // Cancel any pending resolution.
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
 
     const trimmed = newValue.trim();
 
@@ -236,15 +231,12 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
       return;
     }
 
-    // Looks like a .ron name → debounce and resolve.
+    // Looks like a complete .ron name → resolve (the read itself only fires
+    // while the value still matches the complete-name predicate).
     if (looksLikeRnsName(trimmed)) {
       setState('resolving');
       setCustomError(null);
       nonceRef.current++;
-
-      debounceTimerRef.current = setTimeout(() => {
-        debounceTimerRef.current = null;
-      }, 300);
       return;
     }
 

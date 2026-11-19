@@ -441,8 +441,12 @@ describe('useDuelResultVerification', () => {
     });
   });
 
-  // ── grv-04: blockTag safe integration ──────────────────────────────────
+  // ── blockTag safe integration ──────────────────────────────────
   describe('blockTag safe integration', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
     it('reads the safe head via getBlock({ blockTag: "safe" }) for the finalized transition', async () => {
       mockSafeBlock = 500n;
       (useQuery as Mock).mockReturnValue({ data: mockSafeBlock });
@@ -494,8 +498,6 @@ describe('useDuelResultVerification', () => {
       expect(sent).toHaveLength(1);
       expect(sent[0]?.event).toBe('safe_head_error');
       expect(sent[0]?.fields).toMatchObject({ duelId: DUEL_ID.toString() });
-
-      vi.unstubAllGlobals();
     });
   });
 
@@ -506,6 +508,7 @@ describe('useDuelResultVerification', () => {
     });
 
     afterEach(() => {
+      vi.unstubAllGlobals();
       vi.useRealTimers();
     });
 
@@ -637,10 +640,12 @@ describe('useDuelResultVerification', () => {
       expect(mockClient.getContractEvents).toHaveBeenCalledTimes(4);
     });
 
-    it('re-arms polling once after the attempt cap and logs the exhaustion', async () => {
+    it('re-arms polling every 30 s after the attempt cap and logs each exhaustion with a round number', async () => {
       // After 10 failed attempts the fallback used to die for the duel's
-      // lifetime. It must log the exhaustion and re-arm once, 30 s later.
-      const sent: { event: string }[] = [];
+      // lifetime. It must log each exhaustion — round-numbered, so repeats are
+      // countable in monitoring, not a wall of identical lines — and re-arm
+      // every 30 s until the duel settles.
+      const sent: { event: string; fields: Record<string, unknown> }[] = [];
       vi.stubGlobal('navigator', { sendBeacon: undefined });
       vi.stubGlobal(
         'fetch',
@@ -668,8 +673,10 @@ describe('useDuelResultVerification', () => {
 
       expect(mockClient.getContractEvents).toHaveBeenCalledTimes(20);
       expect(result.current.state.kind).toBe('optimistic');
-      // The exhaustion is observable exactly once.
-      expect(sent.filter((s) => s.event === 'duel_polling_exhausted')).toHaveLength(1);
+      // The exhaustion is observable, and the log carries the re-arm round.
+      let exhaustions = sent.filter((s) => s.event === 'duel_polling_exhausted');
+      expect(exhaustions).toHaveLength(1);
+      expect(exhaustions[0]?.fields).toMatchObject({ rearm: 1 });
 
       // Nothing restarts before the 30 s re-arm…
       await act(async () => {
@@ -684,7 +691,24 @@ describe('useDuelResultVerification', () => {
       expect(mockClient.getContractEvents).toHaveBeenCalledTimes(22);
       expect(result.current.state.kind).toBe('optimistic');
 
-      vi.unstubAllGlobals();
+      // Re-exhaust the re-armed round: 9 more polls at 4 s → a second,
+      // round-numbered exhaustion — the re-arm is perpetual, not one-shot.
+      for (let i = 0; i < 9; i++) {
+        await act(async () => {
+          vi.advanceTimersByTime(4000);
+        });
+      }
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(40);
+      exhaustions = sent.filter((s) => s.event === 'duel_polling_exhausted');
+      expect(exhaustions).toHaveLength(2);
+      expect(exhaustions[1]?.fields).toMatchObject({ rearm: 2 });
+
+      // …and the fallback re-arms a third round at 30 s again.
+      await act(async () => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(42);
+      expect(result.current.state.kind).toBe('optimistic');
     });
 
     it('honors the terminal guard when a watch event lands mid-poll (no verified→mismatch downgrade)', async () => {
@@ -740,18 +764,17 @@ describe('useDuelResultVerification', () => {
       const trackEvent = getTrackEvent();
 
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
-        wrapper: walletWrapper({ address: TEST_WALLET_ADDRESS }),
+        wrapper: walletWrapper({ address: PLAYER_A }),
       });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
-      // TEST_WALLET_ADDRESS !== PLAYER_A, so this fires as outcome=loss
-      // (the account in the context is not the chain winner).
+      // The connected account IS the chain winner → outcome=win.
       expect(trackEvent).toHaveBeenCalledWith('duel_resolved', {
         gameType: 1,
-        outcome: 'loss',
+        outcome: 'win',
       });
     });
 
@@ -772,22 +795,21 @@ describe('useDuelResultVerification', () => {
       });
     });
 
-    it('fires duel_resolved without outcome when the account does not match the chain winner', () => {
+    it('fires duel_resolved without outcome when no wallet is connected', () => {
       const trackEvent = getTrackEvent();
 
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
-        wrapper: walletWrapper({ address: TEST_WALLET_ADDRESS }),
+        wrapper: walletWrapper(),
       });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
-      // The account from context (TEST_WALLET_ADDRESS) differs from the chain
-      // winner (PLAYER_A), so outcome=loss is emitted.
+      // No connected account → no `outcome` field (the call is asserted exact,
+      // so an extra key fails).
       expect(trackEvent).toHaveBeenCalledWith('duel_resolved', {
         gameType: 1,
-        outcome: 'loss',
       });
     });
 

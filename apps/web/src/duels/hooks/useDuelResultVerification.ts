@@ -87,13 +87,18 @@ export function useDuelResultVerification(
   const pollingRef = useRef(false);
   const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pollingAttemptsRef = useRef(0);
-  // One-shot delayed re-arm after the polling attempt cap is exhausted (M5).
-  const pollingRearmRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Re-arm rounds since this duelId started polling (per-duel observability: each
+  // `duel_polling_exhausted` log carries the round number, so repeats are a count).
+  const rearmCountRef = useRef(0);
   const clientRef = useRef<ReturnType<typeof usePublicClient>>(undefined);
   // The duel's own resolvable window, read from the chain once per duel and cleared
   // when `duelId` changes — a window from another duel would bound this scan to the
   // wrong blocks.
   const scanWindowRef = useRef<DuelScanWindow | null>(null);
+  // grv-04b: the safe-head read can reject persistently (RPC outage), in which
+  // case the verified → finalized transition never fires. The failure must at
+  // least be observable — one structured log per duel, no UI state change.
+  const safeHeadErrorLoggedRef = useRef(false);
 
   // Reset state machine when `duelId` changes (R3-01 cross-model fix).
   // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
@@ -102,7 +107,11 @@ export function useDuelResultVerification(
     firedResolvedRef.current = false;
     scanWindowRef.current = null;
     // A new duel id is a new subject, not a render-derived value: resetting here is
-    // the only place the previous duel's state can be cleared.
+    // the only place the previous duel's state can be cleared. Re-arm rounds and
+    // the safe-head failure flag are per-duel too — a failure logged for duel A
+    // must not suppress the log for duel B.
+    rearmCountRef.current = 0;
+    safeHeadErrorLoggedRef.current = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on duel change
     setState(PENDING);
   }, [duelId]);
@@ -171,10 +180,6 @@ export function useDuelResultVerification(
     enabled: !!VAULT_ADDRESS && !!duelId,
   });
 
-  // grv-04b: the safe-head read can reject persistently (RPC outage), in which
-  // case the verified → finalized transition never fires. The failure must at
-  // least be observable — one structured log per mount, no UI state change.
-  const safeHeadErrorLoggedRef = useRef(false);
   useEffect(() => {
     if (!safeHeadError || safeHeadErrorLoggedRef.current) return;
     safeHeadErrorLoggedRef.current = true;
@@ -219,7 +224,10 @@ export function useDuelResultVerification(
   // ── grv-06: polling fallback ────────────────────────────────────────────
   // When optimistic and no terminal event arrives, poll on-chain for DuelResolved
   // via viem getContractEvents. Max 10 attempts at 4s intervals, starting ~3s
-  // after optimistic. Monotonic: never downgrades from verified|mismatch.
+  // after optimistic; on exhaustion the fallback re-arms every 30 s until the
+  // duel reaches a terminal state (perpetual — it is the only path that can
+  // still settle the duel if the WS/watch path missed the log).
+  // Monotonic: never downgrades from verified|mismatch.
   // Ref-based guard prevents setState after unmount/terminal.
   useEffect(() => {
     // If no longer optimistic, stop all polling
@@ -229,10 +237,6 @@ export function useDuelResultVerification(
       if (pollingTimerRef.current) {
         clearTimeout(pollingTimerRef.current);
         pollingTimerRef.current = undefined;
-      }
-      if (pollingRearmRef.current) {
-        clearTimeout(pollingRearmRef.current);
-        pollingRearmRef.current = undefined;
       }
       return;
     }
@@ -249,20 +253,20 @@ export function useDuelResultVerification(
 
     // Start after ~3s to give useWatchContractEvent time to fire
     const initialDelay = setTimeout(() => {
-      // M5: the attempt cap is exhausted — the fallback is the only path that
-      // can still settle the duel if the WS/watch path missed the log, so log
-      // the exhaustion once and re-arm it once, 30 s later.
+      // M5: the attempt cap is exhausted. Log the exhaustion with the re-arm
+      // round number (repeats are countable in monitoring, not noise) and
+      // re-arm the SAME timer every 30 s until the duel settles.
       function giveUp() {
         pollingRef.current = false;
         if (terminalRef.current) return;
-        logEvent('duel_polling_exhausted', { duelId: activeDuelId.toString() });
-        pollingRearmRef.current = setTimeout(() => {
-          pollingRearmRef.current = undefined;
-          if (terminalRef.current) return;
-          pollingRef.current = true;
-          pollingAttemptsRef.current = 0;
-          poll();
-        }, 30_000);
+        rearmCountRef.current += 1;
+        logEvent('duel_polling_exhausted', {
+          duelId: activeDuelId.toString(),
+          rearm: rearmCountRef.current,
+        });
+        pollingRef.current = true;
+        pollingAttemptsRef.current = 0;
+        pollingTimerRef.current = setTimeout(poll, 30_000);
       }
 
       const poll = () => {
@@ -383,10 +387,6 @@ export function useDuelResultVerification(
       if (pollingTimerRef.current) {
         clearTimeout(pollingTimerRef.current);
         pollingTimerRef.current = undefined;
-      }
-      if (pollingRearmRef.current) {
-        clearTimeout(pollingRearmRef.current);
-        pollingRearmRef.current = undefined;
       }
     };
   }, [duelId, state, wsWinner]);

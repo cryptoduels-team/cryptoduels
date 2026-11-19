@@ -144,15 +144,26 @@ describe('useBatchRnsNames', () => {
     expect(result.current[2]).toMatchObject({ name: null, isError: true });
   });
 
-  it('BRN-7 — unknown chainId has no resolver, so the batch read is disabled', () => {
-    mockUseReadContracts.mockReturnValue({ data: [], isLoading: false });
+  it('BRN-7 — unknown chainId has no resolver: read disabled, entries report null without error', () => {
+    // A miss (non-Ronin chainId) has no resolver. Disabled query → wagmi
+    // resolves nothing: `data` stays undefined and `isLoading` stays false.
+    mockUseReadContracts.mockReturnValue({ data: undefined, isLoading: false });
 
-    renderHook(() => useBatchRnsNames({ addresses: [ADDR_A], chainId: 1 }));
+    const { result } = renderHook(() => useBatchRnsNames({ addresses: [ADDR_A], chainId: 1 }));
 
+    // Consumer-visible behavior (primary): unresolvable — but a miss is not
+    // a failure, so no entry may masquerade as `isError: true`.
+    expect(result.current[0]).toEqual({
+      address: ADDR_A,
+      name: null,
+      isLoading: false,
+      isError: false,
+    });
+    // Mechanism (documented, not the assertion under test): the miss is
+    // handled by disabling the read instead of flowing `undefined` into wagmi.
     const options = mockUseReadContracts.mock.calls[0]?.[0] as {
       query?: { enabled?: boolean };
     };
-    // A miss must not flow `undefined` into the wagmi read — the query is disabled instead.
     expect(options.query?.enabled).toBe(false);
   });
 });

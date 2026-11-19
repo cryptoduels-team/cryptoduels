@@ -1,5 +1,6 @@
 import type { Redis } from 'ioredis';
 import { describe, expect, it, vi } from 'vitest';
+import { logger } from '../logger.js';
 import { type ChainEvent, enqueueNotification } from './outbox.js';
 
 function createMockRedis(): Redis {
@@ -227,6 +228,47 @@ describe('enqueueNotification', () => {
 
       expect(redis.del).toHaveBeenCalledTimes(1);
       expect(redis.del).toHaveBeenCalledWith(`ws:processed:${txHash}:0`);
+    });
+
+    it('xadd rejects AND del rejects → the claim-release failure is logged, not swallowed', async () => {
+      // If the release also fails, a 24 h suppression window opens (the claim
+      // survives and every redelivery hits `!claimed`) — that has to be
+      // observable, and the original XADD error still propagates.
+      const redis = createMockRedis();
+      const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+      const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      (redis.xadd as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+        new Error('OOM command not allowed when used memory > maxmemory'),
+      );
+      (redis.del as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('connection lost'));
+
+      const txHash = `0x${'1'.repeat(64)}`;
+      const event = {
+        eventType: 'DuelCancelled',
+        duelId: '9',
+        player: '0x4444444444444444444444444444444444444444' as `0x${string}`,
+        transactionHash: txHash as `0x${string}`,
+        logIndex: 1,
+        timestamp: Date.now(),
+        aggregateId: '9',
+      } as ChainEvent;
+
+      // The original XADD error propagates — the del failure does not mask it.
+      await expect(enqueueNotification(redis, event)).rejects.toThrow('OOM command not allowed');
+
+      // The silent catch is gone: the failed release is warn-logged.
+      expect(warnSpy).toHaveBeenCalledWith('outbox:claim_release_failed', {
+        dedupKey: `${txHash}:1`,
+      });
+      // …and the xadd_failed log carries the error, so OOM is distinguishable
+      // from a connection drop.
+      expect(errorSpy).toHaveBeenCalledWith('outbox:xadd_failed', {
+        dedupKey: `${txHash}:1`,
+        stream: 'ws:outbox',
+        error: expect.stringContaining('OOM command not allowed'),
+      });
+      warnSpy.mockRestore();
+      errorSpy.mockRestore();
     });
   });
 });

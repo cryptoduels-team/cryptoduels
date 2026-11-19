@@ -26,7 +26,6 @@ export const queryKeys = {
   },
 
   chain: {
-    all: ['blockNumber'] as const,
     safeBlock: (chainId: number) => ['blockNumber', 'safe', chainId] as const,
   },
 } as const;

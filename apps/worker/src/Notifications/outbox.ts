@@ -110,9 +110,12 @@ export async function enqueueNotification(
     try {
       await redis.del(claimKey);
     } catch {
-      // Release is best-effort; the XADD failure is the one that surfaces.
+      // Release is best-effort and the XADD failure is the one that surfaces —
+      // but a failed release opens a 24 h suppression window, so it must not
+      // be silent.
+      logger.warn('outbox:claim_release_failed', { dedupKey });
     }
-    logger.error('outbox:xadd_failed', { dedupKey, stream: OUTBOX_STREAM });
+    logger.error('outbox:xadd_failed', { dedupKey, stream: OUTBOX_STREAM, error: String(error) });
     throw error;
   }
 

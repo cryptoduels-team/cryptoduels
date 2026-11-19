@@ -2,9 +2,10 @@
  * RnsAddressInput tests.
  *
  * Coverage:
- * - Debounce coalesces keystrokes into one resolution.
+ * - Only a complete `.ron` name fires a resolution (partial names stay idle).
  * - Stale resolution never overwrites newer result.
- * - Unmount cancels debounce timer.
+ * - Absent resolution data (undefined) settles not-found, never resolved.
+ * - RPC failure settles the error state, not not-found.
  * - not-found renders error, does not call onChange.
  * - Valid 0x address bypasses resolution entirely.
  * - Malformed input never calls the resolver.
@@ -52,18 +53,22 @@ vi.mock('viem', async (importOriginal) => {
 // ---------------------------------------------------------------------------
 
 /** Configure useReadContract mock for a given resolution outcome. */
-function configureResolution(data: string | null, isError = false, isLoading = false) {
+function configureResolution(data: string | null | undefined, isError = false, isLoading = false) {
   const base = {
-    data: data as string | null,
+    data: data as string | null | undefined,
     isLoading: isLoading as boolean,
     isError,
     error: null,
     isPending: false,
     isLoadingError: false,
     isRefetchError: false,
-    isSuccess: data !== null && !isError,
+    isSuccess: data !== null && data !== undefined && !isError,
     isPlaceholderData: false,
-    status: (data !== null && !isError ? 'success' : isError ? 'error' : 'loading') as string,
+    status: (data !== null && data !== undefined && !isError
+      ? 'success'
+      : isError
+        ? 'error'
+        : 'loading') as string,
     fetchStatus: 'idle' as string,
     dataUpdatedAt: 0,
     errorUpdatedAt: undefined,
@@ -141,7 +146,7 @@ describe('RnsAddressInput', () => {
   });
 
   // -----------------------------------------------------------------------
-  // A: Debounce coalesces keystrokes into one resolution
+  // A: A complete `.ron` name fires one resolution; partial names stay idle
   // -----------------------------------------------------------------------
 
   it('coalesces rapid keystrokes into a single resolution call', async () => {
@@ -169,7 +174,7 @@ describe('RnsAddressInput', () => {
     expect(onChange).toHaveBeenCalledWith('0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef');
   });
 
-  it('does NOT fire a resolution within the 300 ms window (debounce coalesces)', async () => {
+  it('does NOT fire a resolution for a partial name ("ali" / "alice.")', async () => {
     const onChange = vi.fn();
     configureResolution('0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef');
 
@@ -180,14 +185,19 @@ describe('RnsAddressInput', () => {
     // First batch: 'ali' — no .ron match → no resolution.
     await act(async () => {
       fireEvent.input(input, { target: { value: 'ali' } });
-      vi.advanceTimersByTime(200);
     });
     expect(isResolutionCall()).toBe(false);
 
-    // Finish typing: 'alice.ron' — resets debounce, fires at 350ms.
+    // 'alice.' — still a partial name while typing → no resolution, no flash.
+    vi.mocked(useReadContract).mockClear();
+    await act(async () => {
+      fireEvent.input(input, { target: { value: 'alice.' } });
+    });
+    expect(isResolutionCall()).toBe(false);
+
+    // Finish typing: 'alice.ron' — complete name → resolution fires.
     await act(async () => {
       fireEvent.input(input, { target: { value: 'alice.ron' } });
-      vi.advanceTimersByTime(350);
     });
     expect(isResolutionCall()).toBe(true);
   });
@@ -216,10 +226,10 @@ describe('RnsAddressInput', () => {
   });
 
   // -----------------------------------------------------------------------
-  // C: Unmount cancels debounce
+  // C: Unmount cancels a pending resolution
   // -----------------------------------------------------------------------
 
-  it('unmount cancels the pending debounce timer', async () => {
+  it('unmount leaves no resolution in flight (no stale writes)', async () => {
     const onChange = vi.fn();
     configureResolution('0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef');
 
@@ -230,17 +240,12 @@ describe('RnsAddressInput', () => {
     // Start typing: 'ali' — no .ron match → no setState → no resolution.
     await act(async () => {
       fireEvent.input(input, { target: { value: 'ali' } });
-      vi.advanceTimersByTime(100);
     });
     expect(isResolutionCall()).toBe(false);
 
-    // Unmount — cancels the debounce.
     unmount();
 
-    // Advance past the debounce — no resolution call.
-    await act(async () => {
-      vi.advanceTimersByTime(350);
-    });
+    // No later resolution call may land on an unmounted component.
     expect(isResolutionCall()).toBe(false);
   });
 
@@ -264,6 +269,39 @@ describe('RnsAddressInput', () => {
     // Shows not-found error.
     expect(screen.getByRole('status')).toHaveTextContent('Nombre .ron no encontrado');
     expect(input).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('absent resolution data (undefined, e.g. a disabled read) settles not-found, never resolved', async () => {
+    // A disabled query resolves to `data: undefined`, not `null`. The
+    // component must treat any non-address result as not-found — settling
+    // 'resolved' with an undefined address would be a silent failure.
+    const onChange = vi.fn();
+    configureResolution(undefined, false, false);
+
+    render(<RnsAddressInput value="" onChange={onChange} label="Test" />);
+
+    const input = screen.getByRole('textbox');
+
+    await typeAndDebounce(input, 'ghost.ron');
+
+    expect(screen.getByRole('status')).toHaveTextContent('Nombre .ron no encontrado');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('an RPC failure settles the error state, not not-found', async () => {
+    // A failed read (RPC error) is not the same as "the name does not
+    // exist" — it must surface the error state so the failure is not silent.
+    const onChange = vi.fn();
+    configureResolution(null, true, false);
+
+    render(<RnsAddressInput value="" onChange={onChange} label="Test" />);
+
+    const input = screen.getByRole('textbox');
+
+    await typeAndDebounce(input, 'alice.ron');
+
+    expect(screen.getByRole('status')).toHaveTextContent('Error de resolución');
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   // -----------------------------------------------------------------------
@@ -459,14 +497,14 @@ describe('RnsAddressInput', () => {
   // L: disabled input
   // -----------------------------------------------------------------------
 
-  it('disabled input does not fire resolution (input is disabled)', async () => {
+  it('renders the disabled attribute on the input (browsers block typing)', async () => {
     configureResolution('0x1234567890abcdef1234567890abcdef12345678');
 
     render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" disabled />);
 
     const input = screen.getByRole('textbox');
-    // The input should be disabled (browsers prevent focus/typing).
-    // fireEvent bypasses native disabled checks, so we only verify the attribute.
+    // The browser blocks focus/typing on a disabled input; fireEvent would
+    // bypass that, so the contract asserted here is the attribute itself.
     expect(input).toBeDisabled();
   });
 
