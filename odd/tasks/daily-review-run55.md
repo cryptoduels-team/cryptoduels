@@ -87,6 +87,8 @@ S28 (#1710 R1, director decision): topic_key convention for review phases
 | A6 VRFCoordinator refundAddress (T2) | S2 | contracts inline (deploy deferred to director) | 116820e13 |
 | A7 tooling rules (M19+M24) | S24,S25 | inline | 67b0160d4 |
 | A8 memory hygiene (R3+R6) | S26,S27 | inline sweep + automation fix | 82dab6e0d |
+| A10 L20 wire expiresAt (director-approved in-branch) | S20 | web+worker writer | 6d8d25807 |
+| A11 S28 topic_key convention (director option a) | S28 | inline doc | fe08ed20a |
 | A9 director decisions | S28 + L20 wire change scope | ask | |
 
 Excluded (already fixed / stale, evidence in triage): T4 (match:found carries
