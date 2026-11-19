@@ -1,7 +1,8 @@
 import type { Redis } from 'ioredis';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   clearPendingMatch,
+  PENDING_MATCH_READ_TIMEOUT_MS,
   PENDING_MATCH_TTL_MS,
   pendingMatchKey,
   readPendingMatch,
@@ -139,5 +140,46 @@ describe('pending match — timing', () => {
     // 60s is the contract's INTENT_TTL. The creator spends that window waiting for
     // the joiner, so the proposal must give up first and leave the joiner room.
     expect(PENDING_MATCH_TTL_MS).toBeLessThan(60_000);
+  });
+});
+
+describe('pending match — read timeout', () => {
+  it('rejects a hung hgetall instead of stalling the matchmaking path', async () => {
+    vi.useFakeTimers();
+    const hangingRedis = {
+      // hgetall never settles — a wedged Redis read
+      hgetall: () => new Promise<Record<string, string>>(() => {}),
+    } as unknown as Redis;
+
+    const pending = readPendingMatch(hangingRedis, A);
+
+    // Register the settlement handler before the production timeout fires,
+    // so the timeout rejection is never unhandled. Bounded by a sentinel so a
+    // missing timeout settles as 'hung' fast instead of hanging the test.
+    const outcomePromise = new Promise<'resolved' | 'rejected' | 'hung'>((resolve) => {
+      let settled = false;
+      const finish = (value: 'resolved' | 'rejected'): void => {
+        if (!settled) {
+          settled = true;
+          resolve(value);
+        }
+      };
+      pending.then(
+        () => finish('resolved'),
+        () => finish('rejected'),
+      );
+      setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve('hung');
+        }
+      }, PENDING_MATCH_READ_TIMEOUT_MS + 1_000);
+    });
+    await vi.advanceTimersByTimeAsync(PENDING_MATCH_READ_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(1_000);
+    const outcome = await outcomePromise;
+
+    expect(outcome).toBe('rejected');
+    await expect(pending).rejects.toThrow(/Timeout after \d+ms/);
   });
 });

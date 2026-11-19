@@ -7,10 +7,8 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
-import type { DuelStateManager } from '../duels/state.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import type { DeliveryManager } from '../ws/delivery-manager.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
 import { BOT_RETRY_DELAY_MS, MAX_BOT_RETRIES, MAX_DESYNC_RECOVERIES } from './bot-constants.js';
 import { buildBotSagaDeps } from './bot-saga-deps.js';
@@ -23,12 +21,12 @@ export type BotMatchDeps = Readonly<{
   publicClient: PublicClient;
   config: Config;
   bus?: { emit(event: string, payload: Record<string, unknown>): void };
-  /** Optional — lets the bot materialize DuelCreated immediately on receipt success (no listener lag). */
-  duelState?: DuelStateManager;
-  /** Optional — critical message delivery (match:found) via at-least-once. */
-  deliveryManager?: DeliveryManager;
-  /** Optional — vault address for parsing the DuelCreated event from receipts. */
-  vaultAddress?: `0x${string}`;
+  /**
+   * Test seam for the saga's inDuel pre-flight. Production leaves it unset:
+   * buildBotSagaDeps then wires the real `vault.inDuel` publicClient read
+   * (S6) — the saga never runs without a check in production.
+   */
+  onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
 }>;
 
 /**

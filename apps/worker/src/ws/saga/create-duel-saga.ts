@@ -100,8 +100,9 @@ export interface SagaDeps {
    *
    * The authority is the vault, not this check: `createDuelFromQueue`
    * requires both players to be escrowed for the same tier and game type.
-   * This only avoids a notification that is already doomed, so it stays
-   * optional on purpose and no production path wires it.
+   * This only avoids a notification that is already doomed. The bot path
+   * wires it (bot-saga-deps.buildBotSagaDeps); an RPC error still degrades
+   * to warn-and-proceed because the on-chain revert is the real guard.
    */
   readonly onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
   readonly matchmaking: IMatchmakingQueue;
@@ -187,6 +188,7 @@ export async function createDuelSaga(
       .add('gameType', gameType)
       .add('tierId', tierId)
       .add('outcome', 'ok')
+      .add('step', 'completed')
       .add('latencyMs', Date.now() - _wideStart)
       .info();
     return; // Success — all steps completed
@@ -195,43 +197,55 @@ export async function createDuelSaga(
   }
 
   // ── Compensation path ──
-
-  // Remove eventKey from processed set so a retry can proceed
-  if (options?.eventKey) {
-    await removeProcessedSafe(options.eventKey, deps.redis);
-  }
-
-  // Compensate as usual (pre-resolve failures)
-  // Stryker disable next-line CallExpression: log line; removal alters no behavior
-  logger.error('saga:duel:failed', { player1, player2, error: ctx.error });
-  const result = await sagaCompensate(match, gameType, tierId, deps, ctx.error);
-  // D4.2: saga catch-all emits CompensationEscalation with root error.
-  // Emit ONLY when the compensation produced no prior escalation of its own
-  // (clearDuelWithRetry and the partial-failure path already emitted) —
-  // otherwise the same saga failure would trigger duplicate escalations.
-  if (result.p1Cleared && result.p2Cleared && !result.escalated && ctx.error) {
-    try {
-      // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is swallowed by the adjacent empty catch, same outcome
-      deps.bus?.emit('CompensationEscalation', {
-        player: player1,
-        error: ctx.error ?? 'unknown',
-        step: 'createDuel_failed',
-      });
-      // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is swallowed by the adjacent empty catch, same outcome
-      deps.bus?.emit('CompensationEscalation', {
-        player: player2,
-        error: ctx.error ?? 'unknown',
-        step: 'createDuel_failed',
-      });
-    } catch (emitErr) {
-      // Stryker disable next-line CallExpression: log-only — bus throw must not propagate per INV-Atomicity
-      logger.error('saga:compensation_escalation:emit_failed', {
-        player1,
-        player2,
-        error: errorMsg(emitErr),
-        note: 'best-effort emit — escalation lost',
-      });
+  try {
+    // Remove eventKey from processed set so a retry can proceed
+    if (options?.eventKey) {
+      await removeProcessedSafe(options.eventKey, deps.redis);
     }
+
+    // Compensate as usual (pre-resolve failures)
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.error('saga:duel:failed', { player1, player2, error: ctx.error });
+    const result = await sagaCompensate(match, gameType, tierId, deps, ctx.error);
+    // D4.2: saga catch-all emits CompensationEscalation with root error.
+    // Emit ONLY when the compensation produced no prior escalation of its own
+    // (clearDuelWithRetry and the partial-failure path already emitted) —
+    // otherwise the same saga failure would trigger duplicate escalations.
+    if (result.p1Cleared && result.p2Cleared && !result.escalated && ctx.error) {
+      try {
+        // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is handled by the outer catch, same failed-operation outcome
+        deps.bus?.emit('CompensationEscalation', {
+          player: player1,
+          error: ctx.error ?? 'unknown',
+          step: 'createDuel_failed',
+        });
+        // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is handled by the outer catch, same failed-operation outcome
+        deps.bus?.emit('CompensationEscalation', {
+          player: player2,
+          error: ctx.error ?? 'unknown',
+          step: 'createDuel_failed',
+        });
+      } catch (emitErr) {
+        // A lost escalation on a funds path is not a log line: re-throw it so
+        // the saga's failure handling below treats the whole operation as
+        // failed. Both production callers run the saga fire-and-forget, so the
+        // error must land in that outer catch (an escape would be an unhandled
+        // rejection and crash the worker).
+        logger.error('saga:compensation_escalation:emit_failed', {
+          player1,
+          player2,
+          error: errorMsg(emitErr),
+          note: 'escalation lost — failing the saga operation',
+        });
+        throw emitErr;
+      }
+    }
+  } catch (err) {
+    // Compensation or escalation emit failed: treat the whole operation as
+    // failed and record it on the saga's error channel — the error WideEvent
+    // below must carry this, not the root error, so alerting sees the lost
+    // escalation on the funds path.
+    ctx.error = errorMsg(err);
   }
 
   // ── Wide event (canonical log line) ─────────────────────────────
@@ -241,6 +255,7 @@ export async function createDuelSaga(
     .add('tierId', tierId)
     .add('outcome', 'error')
     .add('errorCode', ctx.error ?? 'compensation_failed')
+    .add('step', steps[ctx.currentStep]?.name ?? String(ctx.currentStep))
     .add('latencyMs', Date.now() - _wideStart)
     .error();
 }

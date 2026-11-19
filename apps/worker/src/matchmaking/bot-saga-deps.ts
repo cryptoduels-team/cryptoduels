@@ -1,4 +1,5 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
+import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import type { BotMatchDeps } from './bot-queue-handler.js';
 import { queueKey } from './queue-keys.js';
@@ -19,9 +20,22 @@ export function buildBotSagaDeps(
     matchmaking: botDeps.matchmaking,
     sessions: botDeps.sessions,
     bus: botDeps.bus,
-    onChainDuelCheck: (
-      botDeps as { onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean> }
-    ).onChainDuelCheck,
+    // S6: the saga's inDuel pre-flight. An injected check (test seam)
+    // wins; production leaves it unset, so the real vault.inDuel read is
+    // what the saga runs — before this wiring it was undefined in
+    // production, and the saga notified match:commit_required to players
+    // already committed in another duel.
+    onChainDuelCheck:
+      botDeps.onChainDuelCheck ??
+      (async (address: `0x${string}`) => {
+        const inDuel = await botDeps.publicClient.readContract({
+          address: botDeps.config.vaultAddress as `0x${string}`,
+          abi: vaultAbi,
+          functionName: 'inDuel',
+          args: [address],
+        });
+        return Boolean(inDuel);
+      }),
     onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
       const rk = queueKey(tid, gt);
       retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
