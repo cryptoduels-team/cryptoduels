@@ -24,6 +24,14 @@ CryptoDuels usa Engram como memoria persistente cross-session. Las
 observaciones se acumulan con topic_keys como architecture/*, bugfix/*,
 automation/*, sdd/*, config/*, pattern/*, discovery/*.
 
+**Convención de topic_key para reviews (decisión del director, 2026-11-19,
+#1710 R1):** las memorias de review usan un topic_key ESTABLE por cambio —
+`review/<cambio>/state` — con la fase (R1/R2/R3/complete) y el SHA en el
+contenido, no en la clave. Así la rúbrica semanal puede emparejar fases del
+mismo review (`compatible`, nunca `supersedes`: las fases son complementarias)
+y `review_after` se reprograma por cambio, no por fase. Las claves antiguas
+`review/<cambio>/r1`, `/r2` siguen legibles pero no se crean más.
+
 PROBLEMA: Con el tiempo, las memorias antiguas se mezclan con las nuevas
 en los resultados de busqueda. Decisiones superseded aparecen junto a
 decisiones vigentes. Bugs resueltos aparecen como si siguieran abiertos.
