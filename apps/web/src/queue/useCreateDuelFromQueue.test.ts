@@ -3,18 +3,16 @@
  */
 
 import { act, renderHook } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { receiptWithoutEvents } from '@/test/harness-receipts';
 import {
   HARNESS_ADDRESS,
   HARNESS_TX_HASH,
-  harness,
   type RpcAnswers,
   receiptWithDuelCreated,
 } from '@/test/wagmi-harness';
-import { walletWrapper } from '@/test/wallet-context';
-import { CREATE_DUEL_TX_SENT_MESSAGE } from './errors';
+import { makeWalletWrapper } from '@/test/wallet-context';
+import { CREATE_DUEL_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './errors';
 import { useCreateDuelFromQueue } from './useCreateDuelFromQueue';
 
 const P1 = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as `0x${string}`;
@@ -90,24 +88,6 @@ function minedTxAnswer(): RpcAnswers {
   };
 }
 
-function makeWrapper(answers: RpcAnswers, address: `0x${string}` | null = HARNESS_ADDRESS) {
-  const h = harness(answers);
-  const WalletCtx = walletWrapper({ address });
-  const Wrapper = function WalletHarness({ children }: { children: ReactNode }) {
-    const walletElement = WalletCtx({ children });
-    return createElement(h.Wrapper, null, walletElement);
-  };
-  return {
-    Wrapper,
-    settle: async () => {
-      await act(async () => {
-        await h.settle();
-      });
-    },
-    sentTransactions: h.sentTransactions,
-  };
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -115,7 +95,7 @@ afterEach(() => {
 
 describe('useCreateDuelFromQueue', () => {
   it('CQ.1 — initial state is idle', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useCreateDuelFromQueue(), { wrapper: Wrapper });
     await settle();
     expect(result.current.step).toBe('idle');
@@ -124,7 +104,7 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.2 — success path: creates duel, returns duelId', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
       ...buildReceiptWithDuelCreated(),
     });
@@ -139,7 +119,7 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.3 — chance game attaches the VRF fee value', async () => {
-    const { Wrapper, settle, sentTransactions } = makeWrapper({
+    const { Wrapper, settle, sentTransactions } = makeWalletWrapper({
       eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
       ...buildReceiptWithDuelCreated(),
     });
@@ -158,7 +138,7 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.4 — skill game sends 0 value', async () => {
-    const { Wrapper, settle, sentTransactions } = makeWrapper({
+    const { Wrapper, settle, sentTransactions } = makeWalletWrapper({
       eth_call: skillOnlyEthCall(),
       ...buildReceiptWithDuelCreated(),
     });
@@ -175,7 +155,7 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.5 — NotReady error is mapped to Spanish', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       // The hook reads vrfFeeFallback before signing; a chance game must get a
       // valid fee answer or it fails on the fee read, never reaching the send.
       eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
@@ -195,7 +175,7 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.6 — reset returns to idle', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_sendTransaction: () => {
         throw new Error('execution reverted');
       },
@@ -214,7 +194,7 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.7 — zero vrfFee: skill game still sends 0', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: skillOnlyEthCall(),
       ...buildReceiptWithDuelCreated(),
     });
@@ -228,7 +208,7 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.8 — Pong (gameType 4) is a skill game, value 0', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: skillOnlyEthCall(),
       ...buildReceiptWithDuelCreated(),
     });
@@ -246,7 +226,7 @@ describe('useCreateDuelFromQueue', () => {
   it('CQ.9 — receipt-wait failure after send keeps the txHash and reports "sent"', async () => {
     // The tx was sent (the fee is paid); the RPC died while waiting for the
     // receipt. Retrying would revert, so the state must not offer one.
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
       ...minedTxAnswer(),
       eth_getTransactionReceipt: () => {
@@ -267,7 +247,7 @@ describe('useCreateDuelFromQueue', () => {
   it('CQ.10 — confirmed tx without a readable DuelCreated reports "sent" and keeps the txHash', async () => {
     // The tx confirmed but no DuelCreated could be decoded: the duel likely
     // exists on-chain and the WS match:found will navigate the player.
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
       eth_getTransactionReceipt: receiptWithoutEvents('0xc36fb6069f7104447553415d73b25eb9ffde3cac'),
     });
@@ -283,7 +263,7 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.11 — a rejected signature (nothing sent) stays "failed" with a retry message and no txHash', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
       eth_sendTransaction: () => {
         throw new Error('User rejected the request.');
@@ -303,8 +283,10 @@ describe('useCreateDuelFromQueue', () => {
   it('CQ.12 — a mined-but-reverted receipt fails with a retry, not "sent"', async () => {
     // waitForTransactionReceipt RESOLVES for a reverted tx: no duel exists,
     // the fee is refunded and the retry is safe. Reporting "sent" would
-    // block the retry that would actually succeed.
-    const { Wrapper, settle } = makeWrapper({
+    // block the retry that would actually succeed. The tx is still on-chain,
+    // so the hash is kept and the explorer link is offered in the failed
+    // branch — a reverted write is verifiable, not invisible.
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
       eth_getTransactionReceipt: receiptWithoutEvents(
         '0xc36fb6069f7104447553415d73b25eb9ffde3cac',
@@ -318,8 +300,32 @@ describe('useCreateDuelFromQueue', () => {
     });
     expect(result.current.step).toBe('failed');
     expect(result.current.canRetry).toBe(true);
-    expect(result.current.error).toBe('La transacción se revirtió. Inténtalo de nuevo.');
-    expect(result.current.txHash).toBeUndefined();
+    expect(result.current.error).toBe(TX_REVERTED_MESSAGE);
+    expect(result.current.txHash).toBe(HARNESS_TX_HASH);
     expect(result.current.duelId).toBeUndefined();
+  });
+
+  it('CQ.13 — the receipt-wait timeout reports "sent" with the txHash kept', async () => {
+    // The receipt wait is bounded (timeout: 120_000): a tx dropped from the
+    // mempool must not pin the flow forever. The tx is known on-chain (mined
+    // answer) but no receipt ever arrives, so only the timeout can end the
+    // wait: it throws into the catch, where an existing hash maps to
+    // SET_SENT — no retry offered, because the fee was paid.
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
+      ...minedTxAnswer(),
+    });
+    const { result } = renderHook(() => useCreateDuelFromQueue(), { wrapper: Wrapper });
+    await settle();
+    vi.useFakeTimers();
+    const pending = result.current.create({ p1: P1, p2: P2, gameType: 0, tierId: 1 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120_000 + 200);
+      await pending;
+    });
+    vi.useRealTimers();
+    expect(result.current.step).toBe('sent');
+    expect(result.current.txHash).toBe(HARNESS_TX_HASH);
+    expect(result.current.error).toBe(CREATE_DUEL_TX_SENT_MESSAGE);
   });
 });

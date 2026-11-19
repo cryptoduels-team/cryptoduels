@@ -22,6 +22,12 @@ export const QUEUE_TX_SENT_MESSAGE =
 export const CREATE_DUEL_TX_SENT_MESSAGE =
   'La transacción se ha enviado. Comprueba su estado en el explorador; si se confirma, el duelo ya existe en la cadena y la app lo mostrará cuando llegue el emparejamiento.';
 
+/**
+ * A mined-but-reverted write: the tx is on-chain (the player can verify it in
+ * the explorer) and the retry is safe — the write never landed.
+ */
+export const TX_REVERTED_MESSAGE = 'La transacción se revirtió. Inténtalo de nuevo.';
+
 // ── Error message map ──────────────────────────────────────────────────────
 
 const QUEUE_ERROR_MESSAGES: Readonly<Record<string, string>> = {

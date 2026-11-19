@@ -6,7 +6,7 @@ import type { ContractFunctionArgs, Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
-import { parseQueueError, QUEUE_TX_SENT_MESSAGE } from './errors';
+import { parseQueueError, QUEUE_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './errors';
 
 export type QueueWriteFnName = 'enterQueue' | 'leaveQueue' | 'renewEntry';
 
@@ -58,7 +58,9 @@ function reducer(state: QueueWriteState, action: Action): QueueWriteState {
     case 'SET_PENDING':
       return { ...state, step: 'pending', error: null, txHash: action.txHash };
     case 'SET_FAILED':
-      return { ...state, step: 'failed', error: action.error, txHash: undefined };
+      // Keep the hash when one exists: a reverted tx is still on-chain and
+      // the player may want the explorer link to verify the revert.
+      return { ...state, step: 'failed', error: action.error };
     case 'SET_SENT':
       // The write left the wallet but its confirmation could not be verified:
       // keep the hash so the player can verify it on-chain, and do not offer
@@ -131,12 +133,17 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
       dispatch({ type: 'SET_SIGNING' });
       txHash = await send();
       dispatch({ type: 'SET_PENDING', txHash });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+      // Bounded like useCreateDuelFromQueue: a dropped tx must not pin the
+      // flow — the timeout throws into the catch, landing in 'sent'.
+      const receipt = await publicClient.waitForTransactionReceipt({
+        hash: txHash,
+        timeout: 120_000,
+      });
       // waitForTransactionReceipt RESOLVES for a mined-but-reverted tx: a
       // revert is a failure (the write did not land), and resetting would
       // swallow the mapped error hint.
       if (receipt.status !== 'success') {
-        dispatch({ type: 'SET_FAILED', error: 'La transacción se revirtió. Inténtalo de nuevo.' });
+        dispatch({ type: 'SET_FAILED', error: TX_REVERTED_MESSAGE });
         return;
       }
       dispatch({ type: 'RESET' });

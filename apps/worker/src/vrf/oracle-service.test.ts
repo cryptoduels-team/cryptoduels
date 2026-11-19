@@ -259,9 +259,14 @@ describe('fulfill (core logic)', () => {
     const writeContract = vi.fn().mockResolvedValue('0x1234');
     const walletClient = makeMockWalletClient({ writeContract });
 
-    // getRequest throws — should NOT propagate.
+    // The FIRST pre-check throws (transient RPC outage); the second returns a
+    // live request, so a healthy second poll must proceed to submit instead
+    // of being poisoned by the transient failure.
     const publicClient = makeMockPublicClient({
-      readContract: vi.fn().mockRejectedValue(new Error('RPC connection failed')),
+      readContract: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('RPC connection failed'))
+        .mockResolvedValueOnce({ fulfilled: false }),
     });
 
     const deps = makeDeps({ publicClient, walletClient });
@@ -277,11 +282,19 @@ describe('fulfill (core logic)', () => {
     // writeContract not called because readContract failed.
     expect(writeContract).not.toHaveBeenCalled();
 
-    // A transient pre-check failure must not poison the request: the next
-    // poll retries instead of deduping.
+    // The transient pre-check failure must not poison the request: the next
+    // poll retries instead of deduping, and — now that the chain answers —
+    // proceeds to submit the fulfilment (the effect of the retry, not just
+    // its call count).
     await service.__testFulfill(REQ_HASH, now);
     expect(publicClient.readContract).toHaveBeenCalledTimes(2);
-    expect(writeContract).not.toHaveBeenCalled();
+    expect(writeContract).toHaveBeenCalledTimes(1);
+    expect(writeContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: COORDINATOR,
+        functionName: 'fulfillRandomSeed',
+      }),
+    );
 
     service.stop();
   });

@@ -135,7 +135,7 @@ describe('createDuelSaga', () => {
         expect.objectContaining({
           type: 'match:commit_required',
           payload: expect.objectContaining({
-            role: 'creator',
+            role: 'joiner',
             opponent: PLAYER_1,
             gameType: COIN_FLIP,
             tier: TIER_1,

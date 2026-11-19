@@ -139,7 +139,8 @@ export function QueueSection({
           <div className="mt-2 flex items-center gap-2">
             <ClockIcon size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
             <p className="text-[13px] text-text-secondary">
-              Tiempo restante: <CommitCountdown expiresAt={commitRequired.expiresAt} />
+              Tiempo restante:
+              <CommitCountdown remainingSeconds={commitRemaining} />
             </p>
           </div>
 

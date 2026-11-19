@@ -10,7 +10,7 @@ import { decodeEventLog, type Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
-import { CREATE_DUEL_TX_SENT_MESSAGE, parseQueueError } from './errors';
+import { CREATE_DUEL_TX_SENT_MESSAGE, parseQueueError, TX_REVERTED_MESSAGE } from './errors';
 import { isSkillGame } from './skill-classification';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -51,7 +51,9 @@ function reducer(state: CreateDuelFromQueueState, action: Action): CreateDuelFro
     case 'SET_CREATED':
       return { ...state, step: 'idle', duelId: action.duelId, error: null };
     case 'SET_FAILED':
-      return { ...state, step: 'failed', error: action.error, txHash: undefined };
+      // Keep the hash when one exists: a reverted tx is still on-chain and
+      // the player may want the explorer link to verify the revert.
+      return { ...state, step: 'failed', error: action.error };
     case 'SET_SENT':
       // The tx was sent but its outcome could not be verified here: keep the
       // hash so the player can verify it on-chain, and do not offer a retry —
@@ -143,13 +145,19 @@ export function useCreateDuelFromQueue() {
       });
       dispatch({ type: 'SET_PENDING', txHash });
 
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+      // Bounded: a tx dropped from the mempool must not pin the flow forever —
+      // the timeout throws into the catch below, which lands in 'sent' (hash
+      // preserved, in-flight lock released, explorer link offered).
+      const receipt = await publicClient.waitForTransactionReceipt({
+        hash: txHash,
+        timeout: 120_000,
+      });
 
       // waitForTransactionReceipt RESOLVES for a mined-but-reverted tx: a
       // revert means no duel exists and the fee is refunded, so a retry is
       // safe — report it as a retryable failure, never as "sent".
       if (receipt.status !== 'success') {
-        dispatch({ type: 'SET_FAILED', error: 'La transacción se revirtió. Inténtalo de nuevo.' });
+        dispatch({ type: 'SET_FAILED', error: TX_REVERTED_MESSAGE });
         return;
       }
 

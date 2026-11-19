@@ -3,16 +3,14 @@
  */
 
 import { act, renderHook } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HARNESS_ADDRESS,
   HARNESS_TX_HASH,
-  harness,
   type RpcAnswers,
   receiptWithQueueEntered,
 } from '@/test/wagmi-harness';
-import { walletWrapper } from '@/test/wallet-context';
+import { makeWalletWrapper } from '@/test/wallet-context';
 import { QUEUE_TX_SENT_MESSAGE } from './errors';
 import { useLeaveQueue, useRenewEntry } from './useLeaveQueue';
 
@@ -68,23 +66,6 @@ function minedTxAnswer(): RpcAnswers {
   };
 }
 
-function makeWrapper(answers: RpcAnswers, address: `0x${string}` | null = HARNESS_ADDRESS) {
-  const h = harness(answers);
-  const WalletCtx = walletWrapper({ address });
-  const Wrapper = function WalletHarness({ children }: { children: ReactNode }) {
-    const walletElement = WalletCtx({ children });
-    return createElement(h.Wrapper, null, walletElement);
-  };
-  return {
-    Wrapper,
-    settle: async () => {
-      await act(async () => {
-        await h.settle();
-      });
-    },
-  };
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -94,7 +75,7 @@ afterEach(() => {
 
 describe('useLeaveQueue', () => {
   it('LQ.1 — initial state is idle', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useLeaveQueue(), { wrapper: Wrapper });
     await settle();
     expect(result.current.step).toBe('idle');
@@ -104,7 +85,7 @@ describe('useLeaveQueue', () => {
   });
 
   it('LQ.2 — success flow: execute → signing → pending → reset', async () => {
-    const { Wrapper, settle } = makeWrapper(buildSuccessReceipt());
+    const { Wrapper, settle } = makeWalletWrapper(buildSuccessReceipt());
     const { result } = renderHook(() => useLeaveQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -115,7 +96,7 @@ describe('useLeaveQueue', () => {
   });
 
   it('LQ.3 — on-chain revert maps to Spanish', async () => {
-    const { Wrapper, settle } = makeWrapper(buildRevertAnswer('NotReady'));
+    const { Wrapper, settle } = makeWalletWrapper(buildRevertAnswer('NotReady'));
     const { result } = renderHook(() => useLeaveQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -127,7 +108,7 @@ describe('useLeaveQueue', () => {
   });
 
   it('LQ.4 — user rejection maps to "Transacción cancelada."', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_sendTransaction: () => {
         throw new Error('User rejected the request.');
       },
@@ -142,7 +123,7 @@ describe('useLeaveQueue', () => {
   });
 
   it('LQ.5 — reset returns to idle', async () => {
-    const { Wrapper, settle } = makeWrapper(buildRevertAnswer('EnforcedPause'));
+    const { Wrapper, settle } = makeWalletWrapper(buildRevertAnswer('EnforcedPause'));
     const { result } = renderHook(() => useLeaveQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -157,7 +138,7 @@ describe('useLeaveQueue', () => {
   });
 
   it('LQ.6 — concurrent execute calls are guarded (inFlightRef)', async () => {
-    const { Wrapper, settle } = makeWrapper(buildSuccessReceipt());
+    const { Wrapper, settle } = makeWalletWrapper(buildSuccessReceipt());
     const { result } = renderHook(() => useLeaveQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -169,7 +150,7 @@ describe('useLeaveQueue', () => {
   });
 
   it('LQ.7 — no wallet connected yields error', async () => {
-    const { Wrapper, settle } = makeWrapper(buildRevertAnswer(''), null);
+    const { Wrapper, settle } = makeWalletWrapper(buildRevertAnswer(''), null);
     const { result } = renderHook(() => useLeaveQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -182,7 +163,7 @@ describe('useLeaveQueue', () => {
   it('LQ.8 — receipt-wait failure after send keeps the txHash and reports "sent" without a retry', async () => {
     // The leave tx was sent; if it confirms on-chain a retry would revert,
     // so the state must keep the hash and not offer "Inténtalo de nuevo".
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       ...minedTxAnswer(),
       eth_getTransactionReceipt: () => {
         throw new Error('RPC error: internal error');
@@ -204,7 +185,7 @@ describe('useLeaveQueue', () => {
 
 describe('useRenewEntry', () => {
   it('RE.1 — initial state is idle', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useRenewEntry(), { wrapper: Wrapper });
     await settle();
     expect(result.current.step).toBe('idle');
@@ -214,7 +195,7 @@ describe('useRenewEntry', () => {
   });
 
   it('RE.2 — success flow: execute → signing → pending → reset', async () => {
-    const { Wrapper, settle } = makeWrapper(buildSuccessReceipt());
+    const { Wrapper, settle } = makeWalletWrapper(buildSuccessReceipt());
     const { result } = renderHook(() => useRenewEntry(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -225,7 +206,7 @@ describe('useRenewEntry', () => {
   });
 
   it('RE.3 — error state after revert', async () => {
-    const { Wrapper, settle } = makeWrapper(buildRevertAnswer('EnforcedPause'));
+    const { Wrapper, settle } = makeWalletWrapper(buildRevertAnswer('EnforcedPause'));
     const { result } = renderHook(() => useRenewEntry(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -238,7 +219,7 @@ describe('useRenewEntry', () => {
   });
 
   it('RE.4 — reset clears error', async () => {
-    const { Wrapper, settle } = makeWrapper(buildRevertAnswer('EnforcedPause'));
+    const { Wrapper, settle } = makeWalletWrapper(buildRevertAnswer('EnforcedPause'));
     const { result } = renderHook(() => useRenewEntry(), { wrapper: Wrapper });
     await settle();
     await act(async () => {

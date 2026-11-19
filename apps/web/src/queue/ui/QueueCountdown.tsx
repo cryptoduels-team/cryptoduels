@@ -48,13 +48,16 @@ export function Countdown({ expiresAt }: { expiresAt: bigint }) {
 }
 
 /**
- * Commit-window countdown. The deadline is optional on purpose: a payload with
- * no deadline fields stores 0, and a NaN would render "NaN:NaN" next to the
- * commit CTA — anything non-finite reads as already expired (0:00).
+ * Commit-window countdown. The parent computes the remaining seconds once
+ * (it gates the create-duel CTA on the same value): two components ticking the
+ * same deadline would run two 1s intervals for one number. Anything non-finite
+ * reads as already expired (0:00).
  */
-export function CommitCountdown({ expiresAt }: { expiresAt?: number }) {
-  const deadline = typeof expiresAt === 'number' && Number.isFinite(expiresAt) ? expiresAt : 0;
-  const remaining = useRemainingSeconds(deadline);
+export function CommitCountdown({ remainingSeconds }: { remainingSeconds?: number }) {
+  const remaining =
+    typeof remainingSeconds === 'number' && Number.isFinite(remainingSeconds)
+      ? remainingSeconds
+      : 0;
   const minutes = Math.floor(remaining / 60);
   const secs = remaining % 60;
 

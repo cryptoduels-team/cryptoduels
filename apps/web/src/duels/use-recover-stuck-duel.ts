@@ -7,7 +7,7 @@ import {
 import { useReducer } from 'react';
 import { useBlockNumber, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
-import { parseDuelError } from '@/queue/errors';
+import { parseDuelError, TX_REVERTED_MESSAGE } from '@/queue/errors';
 import { useWallet } from '@/wallet/context/WalletContext';
 
 /** DuelStatus.ACTIVE on-chain: NONE=0, ACTIVE=1, RESOLVED=2, CANCELLED=3, EXPIRED=4. */
@@ -153,7 +153,7 @@ export function useRecoverStuckDuel() {
       dispatch({ type: 'SET_PENDING', txHash });
       const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
       if (receipt.status !== 'success') {
-        dispatch({ type: 'SET_FAILED', error: 'La transacción se revirtió. Inténtalo de nuevo.' });
+        dispatch({ type: 'SET_FAILED', error: TX_REVERTED_MESSAGE });
         return;
       }
       dispatch({ type: 'SET_DONE', txHash });

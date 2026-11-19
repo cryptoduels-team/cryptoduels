@@ -72,13 +72,29 @@ export function TxStatusNotice({
     return <TxSentNotice message={error} txHash={txHash} />;
   }
   if (error) {
+    const txUrl = txHash !== undefined ? explorerTxUrl(CHAIN_ID, txHash) : undefined;
     return (
       <div
         role="alert"
         className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
       >
         <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-        <span>{error}</span>
+        <span>
+          {error}
+          {txUrl !== undefined && (
+            <>
+              {' '}
+              <a
+                href={txUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2"
+              >
+                Ver transacción
+              </a>
+            </>
+          )}
+        </span>
       </div>
     );
   }

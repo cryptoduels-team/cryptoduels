@@ -69,8 +69,8 @@ export function createNotifyCommitStep(deps: SagaDeps): SagaStep<DuelSagaContext
       const expiresAt = Math.floor(Date.now() / 1000) + Math.floor(PENDING_MATCH_TTL_MS / 1000);
       // Deprecated alias for the pre-L20 clients, sent during the alias window.
       const expiresInMs = PENDING_MATCH_TTL_MS;
-      // Each player gets the OTHER address as opponent, role=creator.
-      // Under ADR-0036 there is no creator/joiner — role is a client tiebreaker.
+      // role is a client tiebreaker (the contract enforces first-creator-wins);
+      // player1/player2 mirror the FIFO order propose-commit uses.
       const payload1 = {
         role: 'creator' as const,
         opponent: ctx.player2,
@@ -95,7 +95,7 @@ export function createNotifyCommitStep(deps: SagaDeps): SagaStep<DuelSagaContext
         });
       }
       const payload2 = {
-        role: 'creator' as const,
+        role: 'joiner' as const,
         opponent: ctx.player1,
         gameType: ctx.gameType,
         tier: ctx.tierId,

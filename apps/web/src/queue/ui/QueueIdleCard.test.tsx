@@ -8,6 +8,10 @@
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { CHAIN_ID } from '@/contracts/addresses';
+import { explorerTxUrl } from '@/shared/lib/explorer';
+import { HARNESS_TX_HASH } from '@/test/harness-constants';
+import { TX_REVERTED_MESSAGE } from '../errors';
 import type { useEnterQueue } from '../useEnterQueue';
 import { QueueIdleCard } from './QueueIdleCard';
 
@@ -86,5 +90,35 @@ describe('QueueIdleCard', () => {
     );
     expect(screen.getByText('4.1 RON')).toBeTruthy();
     expect(screen.queryByText(/no hace falta/)).toBeNull();
+  });
+
+  it('QI.5 — a failed write with a txHash offers the explorer link', () => {
+    // A reverted tx is on-chain: the failed notice must keep the hash and link
+    // it so the player can verify the revert without leaving the screen.
+    const failedEnterQueue: ReturnType<typeof useEnterQueue> = {
+      step: 'failed',
+      error: TX_REVERTED_MESSAGE,
+      txHash: HARNESS_TX_HASH,
+      enter: async () => {},
+      reset: () => {},
+      isBusy: false,
+      canRetry: true,
+    };
+    render(
+      <QueueIdleCard
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        isConnected
+        entryLoading={false}
+        tierAmount={1_000_000n}
+        enterQueue={failedEnterQueue}
+      />,
+    );
+    expect(screen.getByText(TX_REVERTED_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Ver transacción/ })).toHaveAttribute(
+      'href',
+      explorerTxUrl(CHAIN_ID, HARNESS_TX_HASH) as string,
+    );
   });
 });

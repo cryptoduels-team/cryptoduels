@@ -13,11 +13,10 @@
  */
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { receiptWithoutEvents } from '@/test/harness-receipts';
-import { HARNESS_ADDRESS, HARNESS_TX_HASH, harness, type RpcAnswers } from '@/test/wagmi-harness';
-import { walletWrapper } from '@/test/wallet-context';
+import { HARNESS_ADDRESS, HARNESS_TX_HASH } from '@/test/wagmi-harness';
+import { makeWalletWrapper } from '@/test/wallet-context';
 import { StuckDuelRecovery } from './StuckDuelRecovery';
 
 const DUEL_ID = 21n;
@@ -76,23 +75,6 @@ function buildDuelCallAnswer(options: {
   };
 }
 
-function makeWrapper(answers: RpcAnswers, address: `0x${string}` | null = null) {
-  const h = harness(answers);
-  const WalletCtx = walletWrapper({ address: address ?? undefined });
-  const Wrapper = function WalletHarness({ children }: { children: ReactNode }) {
-    const walletElement = WalletCtx({ children });
-    return createElement(h.Wrapper, null, walletElement);
-  };
-  return {
-    Wrapper,
-    settle: async () => {
-      await act(async () => {
-        await h.settle();
-      });
-    },
-  };
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -100,7 +82,7 @@ afterEach(() => {
 
 describe('StuckDuelRecovery', () => {
   it('SR.1 — a duel past its deadline shows the recover button', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
     });
     render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
@@ -111,7 +93,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.2 — an active duel inside its window shows nothing', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 200n }),
     });
     render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
@@ -120,7 +102,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.3 — a resolved duel shows nothing, whatever the deadline', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildDuelCallAnswer({ status: 2, createdBlock: 40n, expiryBlocks: 50n }),
     });
     render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
@@ -129,7 +111,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.4 — no duelId renders nothing at all', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     render(<StuckDuelRecovery duelId={undefined} />, { wrapper: Wrapper });
     await settle();
     expect(screen.queryByRole('button', { name: /Recuperar fondos/ })).toBeNull();
@@ -137,7 +119,7 @@ describe('StuckDuelRecovery', () => {
 
   it('SR.5 — clicking sends expireDuel and confirms success', async () => {
     let sentExpireDuel = false;
-    const { Wrapper, settle } = makeWrapper(
+    const { Wrapper, settle } = makeWalletWrapper(
       {
         eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
         eth_sendTransaction: (params: unknown) => {
@@ -173,7 +155,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.6 — a reverted expiry surfaces an error and the button again', async () => {
-    const { Wrapper, settle } = makeWrapper(
+    const { Wrapper, settle } = makeWalletWrapper(
       {
         eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
         eth_sendTransaction: () => {
@@ -200,7 +182,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.7 — a transaction mined as reverted surfaces the revert message', async () => {
-    const { Wrapper, settle } = makeWrapper(
+    const { Wrapper, settle } = makeWalletWrapper(
       {
         eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
         eth_sendTransaction: () => HARNESS_TX_HASH,
@@ -226,7 +208,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.8 — a wallet rejection reads as cancelled, not as a failure', async () => {
-    const { Wrapper, settle } = makeWrapper(
+    const { Wrapper, settle } = makeWalletWrapper(
       {
         eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
         eth_sendTransaction: () => {

@@ -48,17 +48,21 @@ describe('Countdown', () => {
 });
 
 describe('CommitCountdown', () => {
-  it('QC.4 — a later expiresAt prop resets the countdown to the new deadline', () => {
+  // F-D adaptation: CommitCountdown now receives the remaining seconds
+  // computed by its parent (one interval per deadline, not one per
+  // component), so these tests feed the remaining value directly — the
+  // prop-change semantics (new deadline → display follows) are preserved.
+  it('QC.4 — a later remainingSeconds value resets the countdown', () => {
     vi.useFakeTimers();
-    const { rerender } = render(<CommitCountdown expiresAt={nowSecs() + 100} />);
+    const { rerender } = render(<CommitCountdown remainingSeconds={100} />);
     expect(screen.getByText('1:40')).toBeInTheDocument();
-    rerender(<CommitCountdown expiresAt={nowSecs() + 300} />);
+    rerender(<CommitCountdown remainingSeconds={300} />);
     expect(screen.getByText('5:00')).toBeInTheDocument();
   });
 
-  it('QC.5 — a missing deadline (undefined on the wire) renders 0:00, not NaN', () => {
+  it('QC.5 — a missing remaining value (undefined on the wire) renders 0:00, not NaN', () => {
     vi.useFakeTimers();
-    render(<CommitCountdown expiresAt={undefined} />);
+    render(<CommitCountdown remainingSeconds={undefined} />);
     expect(screen.getByText('0:00')).toBeInTheDocument();
   });
 });
