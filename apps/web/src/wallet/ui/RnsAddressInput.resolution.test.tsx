@@ -6,6 +6,7 @@
  * - Stale resolution never overwrites newer result.
  * - Unmount leaves no resolution in flight.
  * - Absent resolution data (undefined) settles not-found, never resolved.
+ * - Unregistered names (zero-address answer) settle not-found, never resolved.
  * - RPC failure settles the error state, not not-found.
  * - not-found renders error, does not call onChange.
  * - Valid 0x address bypasses resolution entirely.
@@ -32,7 +33,7 @@
  * next test's transport is wired (no cross-test call bleed).
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { encodeFunctionData, getAddress, namehash } from 'viem';
+import { encodeFunctionData, getAddress, namehash, zeroAddress } from 'viem';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RNS_ADDR_ABI, RNS_RESOLVER_ADDRESSES } from '@/shared/lib/rns';
@@ -295,6 +296,37 @@ describe('RnsAddressInput — resolution contract', () => {
       TMO,
     );
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('a nonexistent name resolving to the zero address settles not-found, never resolved', async () => {
+    // On-chain proof (2026-11-19): the real RNS resolver does NOT revert for
+    // an unregistered name — it answers the zero address. Settling 'resolved'
+    // with 0x0…0 would route a future withdraw/deposit to the burn address.
+    // The harness scripts the same JSON-RPC edge: addr(namehash) returns the
+    // all-zero word, exactly as the production resolver does.
+    const onChange = vi.fn();
+    const r = rnsHarness({ 'ghost.ron': zeroAddress });
+
+    render(<RnsAddressInput value="" onChange={onChange} label="Test" />, {
+      wrapper: r.Wrapper,
+    });
+    await r.settle();
+
+    const input = screen.getByRole('textbox');
+
+    await typeValue(input, 'ghost.ron');
+
+    // The read fired (real namehash calldata to the resolver) ...
+    await waitFor(() => expect(sawCall(r.calls, 'ghost.ron')).toBe(true), TMO);
+
+    // ... and the zero-address answer settles not-found, never resolved.
+    await waitFor(
+      () => expect(screen.getByRole('status')).toHaveTextContent('Nombre .ron no encontrado'),
+      TMO,
+    );
+    // The zero address must never flow to the parent as a resolved address.
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('an RPC failure settles the error state, not not-found', async () => {

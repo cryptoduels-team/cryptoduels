@@ -15,7 +15,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { type Address, namehash, isAddress as viemIsAddress } from 'viem';
+import {
+  type Address,
+  isAddressEqual,
+  namehash,
+  isAddress as viemIsAddress,
+  zeroAddress,
+} from 'viem';
 import { useReadContract } from 'wagmi';
 import { RNS_ADDR_ABI, RNS_RESOLVER_ADDRESSES } from '@/shared/lib/rns';
 
@@ -226,9 +232,16 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
       return;
     }
 
-    if (!resolution.data || !viemIsAddress(resolution.data)) {
+    if (
+      !resolution.data ||
+      !viemIsAddress(resolution.data) ||
+      isAddressEqual(resolution.data, zeroAddress)
+    ) {
       // Any non-address result (null from a miss, undefined from a disabled
-      // read) settles not-found — never 'resolved' with no address.
+      // read) settles not-found — never 'resolved' with no address. Neither
+      // does the zero address: the real RNS resolver answers unregistered
+      // names with 0x0…0 instead of reverting, and resolving to it would
+      // route future withdraw/deposit flows to the burn address.
       setState('not-found');
       setResolvedAddress(null);
       return;

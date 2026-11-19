@@ -167,9 +167,13 @@ export function useDuelResultVerification(
   // confirmation the finalized transition is named after.
   const { data: safeBlock, error: safeHeadError } = useQuery({
     queryKey: queryKeys.chain.safeBlock(CHAIN_ID),
-    queryFn: () => publicClient?.getBlock({ blockTag: 'safe' }).then((block) => block.number),
+    queryFn: () => {
+      // Total function: the throw is unreachable under the enabled guard.
+      if (!publicClient) throw new Error('publicClient unavailable');
+      return publicClient.getBlock({ blockTag: 'safe' }).then((b) => b.number);
+    },
     refetchInterval: 2_000,
-    enabled: !!VAULT_ADDRESS && !!duelId,
+    enabled: !!VAULT_ADDRESS && !!duelId && !!publicClient,
   });
 
   useEffect(() => {
@@ -201,12 +205,11 @@ export function useDuelResultVerification(
 
   // ── grv-06: polling fallback ────────────────────────────────────────────
   // When optimistic and no terminal event arrives, poll on-chain for DuelResolved
-  // via viem getContractEvents. Max 10 attempts at 4s intervals, starting ~3s
-  // after optimistic; on exhaustion the fallback re-arms every 30 s until the
-  // duel reaches a terminal state (perpetual — it is the only path that can
-  // still settle the duel if the WS/watch path missed the log).
-  // Monotonic: never downgrades from verified|mismatch.
-  // Ref-based guard prevents setState after unmount/terminal.
+  // via viem getContractEvents. Max 10 attempts at 4s intervals from ~3s after
+  // optimistic. Every exhaustion (no match, RPC error, missing client) funnels
+  // through endRound: log the round, then bounded exponential backoff (30 s
+  // doubling, 5-min ceiling) for 10 rounds, then a final log and an honest stop.
+  // Monotonic: never downgrades from verified|mismatch; ref guards prevent post-unmount setState.
   useEffect(() => {
     // If no longer optimistic, stop all polling
     if (state.kind !== 'optimistic' || !duelId) {
@@ -231,38 +234,36 @@ export function useDuelResultVerification(
 
     // Start after ~3s to give useWatchContractEvent time to fire
     const initialDelay = setTimeout(() => {
-      // M5: the attempt cap is exhausted. Log the exhaustion with the re-arm
-      // round number (repeats are countable in monitoring, not noise) and
-      // re-arm the SAME timer every 30 s until the duel settles.
+      // M5: every exhaustion path funnels here — log the round and re-arm
+      // with bounded backoff; round 10 logs `final: true` and schedules nothing.
       function endRound() {
-        // Single-point guard for every call site: if polling was stopped
-        // (unmount / duel change) between the attempt and the re-arm, no
-        // timer may be scheduled on a dead subject.
+        // Single-point guard: no timer may be scheduled on a dead subject.
         if (!pollingRef.current) return;
         pollingRef.current = false;
         if (terminalRef.current) return;
-        rearmCountRef.current += 1;
+        const round = ++rearmCountRef.current;
         logEvent('duel_polling_exhausted', {
           duelId: activeDuelId.toString(),
-          rearm: rearmCountRef.current,
+          rearm: round,
+          ...(round >= 10 ? { final: true } : {}),
         });
+        if (round >= 10) return;
         pollingRef.current = true;
         pollingAttemptsRef.current = 0;
-        pollingTimerRef.current = setTimeout(poll, 30_000);
+        pollingTimerRef.current = setTimeout(poll, Math.min(30_000 * 2 ** (round - 1), 300_000));
       }
 
       const poll = () => {
         // Guard: not polling anymore or max attempts reached
-        if (!pollingRef.current || pollingAttemptsRef.current >= 10) {
-          return;
-        }
-
+        if (!pollingRef.current || pollingAttemptsRef.current >= 10) return;
         pollingAttemptsRef.current++;
         const client = clientRef.current;
 
         if (!client) {
-          // RPC unavailable — keep trying
-          pollingTimerRef.current = setTimeout(poll, 4_000);
+          // RPC unavailable — keep trying; the cap funnels through endRound.
+          if (pollingAttemptsRef.current < 10) {
+            pollingTimerRef.current = setTimeout(poll, 4_000);
+          } else endRound();
           return;
         }
 
@@ -318,7 +319,10 @@ export function useDuelResultVerification(
             );
           } catch {
             if (!pollingRef.current) return;
-            pollingTimerRef.current = setTimeout(poll, 4_000);
+            // Chunk read failed — keep trying; the cap funnels through endRound.
+            if (pollingAttemptsRef.current < 10) {
+              pollingTimerRef.current = setTimeout(poll, 4_000);
+            } else endRound();
             return;
           }
 
