@@ -179,7 +179,7 @@ CryptoDuels rule (global `AGENTS.md`): NEVER add `Co-Authored-By: Claude` or sim
 
 ### Don't: commit directly to `main`
 
-`main` is protected. Always branch (`feature/*`, `fix/*`, `refactor/*`, `chore/*`) and PR.
+`main` is protected and `hooks-guard` denies pushing to it. Always branch (`feat/*`, `fix/*`, `refactor/*`, `chore/*` — the prefixes the real branches use) and open a PR.
 
 ### Don't: scope with commas
 

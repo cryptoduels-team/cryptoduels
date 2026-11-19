@@ -1,7 +1,8 @@
 # k6 Test Examples — CryptoDuels
 
-> Referencia completa de scripts k6 v2.0 para load testing. Ver skill principal para contexto.
-> `k6/websockets` es el módulo estable — NO usar `k6/ws` (legacy) ni `k6/experimental/websockets` (eliminado).
+> Referencia completa de scripts k6 **v2.4.0** para load testing. Ver skill principal para contexto.
+> `k6/websockets` es el módulo moderno; **los tres scripts WS del repo usan `k6/ws`** (legacy, sigue soportado y su `ws.connect(url, params, cb)` con callback encaja con medir handshake y round-trip). No mezclar APIs en un mismo script: los métricas y el ciclo de vida son distintos. `k6/experimental/websockets` ya no existe.
+> Desde v2.4.0, crear una conexión en el **init context** es un error explícito ([#6379](https://github.com/grafana/k6/pull/6379)): los ejemplos de abajo conectan dentro de la función del escenario, no a nivel de módulo.
 
 ## Test basico: Average Load
 

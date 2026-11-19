@@ -58,18 +58,36 @@ export const redis = new Redis(process.env.REDIS_URL!, {
 | App fails to bind on legacy env | Bound a `0.0.0.0` solo | Cambia a `::` (dual-stack) — IPv6-only legacy envs lo requieren |
 | Stale service name en logs (Locomotive) | Metadata cache 10–20 min | Esperar refresh o reiniciar Locomotive; aplica solo si renombraste el servicio |
 | Cloud Agent session no aparece | `railway ca` requiere auth; anon deploys no crean sessions persistentes | Verificar `railway login` y plan activo |
-| IaC SDK: `railway.toml` no reconocido en nuevo proyecto | New projects (post-Aug 28 2026) use IaC SDK, not Config as Code | Migrar a IaC SDK: https://docs.railway.com/infrastructure-as-code. **CryptoDuels**: ya migrado a `.railway/railway.ts`.
+| IaC SDK: `railway.toml` no reconocido en nuevo proyecto | Los servicios nuevos no pueden optar a Config as Code (hard cutoff 2026-12-01) | Migrar con `railway config migrate` → https://docs.railway.com/infrastructure-as-code. **CryptoDuels**: ya migrado a `.railway/railway.ts`. |
 | Sandboxes GA (Sep 18 2026) | `railway sandbox` crea entornos ephemerales auto-destruidos tras 24h | Ideal para PR workflows — reemplaza Focused PR Environments en algunos casos
 
 ---
 
-## Config as Code → IaC SDK Migration
+## Config as Code → IaC SDK Migration (COMPLETADA)
 
-Railway sunsetting Config as Code (deprecated since 2022) in favor of IaC SDK.
-- **New projects** (after Aug 28 2026): services no longer use Config as Code
-- **Dec 1 2026**: old system fully removed
-- **Migration**: review https://docs.railway.com/infrastructure-as-code#migrating-from-config-as-code
-- **CryptoDuels**: MIGRADO a IaC SDK via `.railway/railway.ts` (2026-09-22). Usa `defineRailway()`, `service()`, `preserve()` para secrets. No necesita migracion.
+Config as Code (`railway.json` / `railway.toml`) está **deprecado** y sus archivos dejan de leerse
+el **2026-12-01**; los servicios nuevos no pueden optar a ese sistema.
+[fuente: https://docs.railway.com/infrastructure-as-code]
+
+- **CryptoDuels**: MIGRADO — `.railway/railway.ts` con `defineRailway()`, `service()`, `partial`,
+  `preserve()` para secretos; gate en `scripts/check-railway-iac.mjs`.
+- **Trampa principal**: el archivo **no** se aplica en el deploy. `git push` construye y despliega
+  la imagen, pero la infraestructura (variables, healthcheck, builder, réplicas) solo cambia con
+  `railway config plan` + `railway config apply`. Un merge "que no hace nada" suele ser esto.
+- `railway config migrate status` dice qué servicio sigue en el sistema viejo; `cutover` hace el
+  switch y `undo` lo revierte. Detalle en [`iac-sdk.md`](iac-sdk.md).
+
+---
+
+## Incidente de seguridad 21-oct-2026 — qué revisar
+
+| Síntoma / pregunta | Qué hacer |
+|---|---|
+| "¿Tengo que rotar algo?" | Sí: secretos guardados en Railway antes del 21-oct (en este repo `OPERATOR_PRIVATE_KEY`, `BOT_PRIVATE_KEY`, headers de Axiom, `REDIS_URL`), más los tokens de CI/workspace. Ver `SKILL.md` §7a |
+| Roté `REDIS_URL` y el worker sigue con la vieja | El valor es literal (`preserve()`), no `${{...}}`: el redeploy automático no aplica. Actualizar la variable y redeployar |
+| Un servicio no se redeployó al regenerar la password de la DB | Solo se redeployan los servicios que referencian la credencial por variable de Railway [fuente: https://railway.com/changelog/2026-10-30-automatic-security-updates] |
+| ¿Puedo consultar quién creó un token? | Workspace Settings → Tokens (desde 5-nov-2026), con audit log de creación/revocación [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management] |
+| La CA de Redis expone acceso público | Quitar TCP proxy y dominio público: el worker entra por `redis.railway.internal`, nunca por internet |
 
 ---
 
@@ -92,7 +110,7 @@ Converting a standalone Redis service to HA (Sentinel + HAProxy):
 | Store session/nonce state in-memory only | Use Redis or DB for persistent state |
 | Enable scale-to-zero on WS worker | Set `sleepApplication = false` |
 | Set `rootDirectory` in monorepo | Use `buildCommand` with `--filter` instead |
-| Commit secrets to `railway.toml` | Use `railway variables set` or sealed vars |
+| Commit secrets to `railway.toml` | Variables en Railway o `preserve()` en `.railway/railway.ts` |
 | Use `ON_FAILURE` for critical worker | Use `ALWAYS` (paid) for guaranteed uptime |
 | Ignore `drainingSeconds` | Set 20–60s for graceful WS connection drain |
 | Use volume for ephemeral worker data | Volumes block zero-downtime; use external store |
@@ -100,5 +118,5 @@ Converting a standalone Redis service to HA (Sentinel + HAProxy):
 | Deploy from local with `railway up` in CI | Use GitHub integration for reproducible CI deploys |
 | Bind a `0.0.0.0` (legado) | Bind a `::` para soportar dual-stack y legacy IPv6-only envs |
 | Confiar solo en `railway logs` para auditoria | Shipear a Axiom/SigNoz via Locomotive — el dashboard no es queryable a largo plazo |
-| Asumir que Railway = uptime garantizado | Worker idempotente + on-chain state recovery; Railway tuvo incidente 20-nov-2025 que retraso deploys por queue |
+| Asumir que Railway = uptime garantizado | Worker idempotente + on-chain state recovery; Railway tuvo incidentes (20-nov-2025 queue de deploys; 21-oct-2026 acceso a sistemas internos con rotación de credenciales obligatoria) |
 | Rely on Config as Code (deprecated) | Sunsetting Dec 1 2026. Migrar a IaC SDK antes de deadline |

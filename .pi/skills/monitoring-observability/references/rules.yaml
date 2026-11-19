@@ -5,23 +5,25 @@
 rules:
   - id: monitoring-observability/config-speed-insights
     type: config
-    target: "apps/web/app/layout.tsx"
+    target: "apps/web/app/(interactive)/layout.tsx"
     expect: "SpeedInsights"
-    description: "Root layout must include SpeedInsights for Core Web Vitals tracking"
+    description: "Interactive route-group layout must include SpeedInsights for Core Web Vitals tracking"
+    note: "NOT in app/layout.tsx: the root layout is deliberately server-only (measured 2026-11-08, +126 KB gzip on static pages when it carries one client component). Changing this target means changing that decision."
     severity: warn
 
   - id: monitoring-observability/config-analytics
     type: config
-    target: "apps/web/app/layout.tsx"
+    target: "apps/web/app/(interactive)/layout.tsx"
     expect: "Analytics"
-    description: "Root layout must include Analytics for traffic tracking"
+    description: "Interactive route-group layout must include Analytics for traffic tracking"
+    note: "Same server-only root layout rule as config-speed-insights."
     severity: warn
 
   - id: monitoring-observability/config-speed-insights-version
     type: version
     target: "apps/web/package.json"
-    expect: "@vercel/speed-insights@^2"
-    description: "Speed Insights must be v2.x (resilient intake)"
+    expect: "@vercel/speed-insights@^2.1"
+    description: "Speed Insights must be v2.x (resilient intake); v2.1.0 is latest upstream"
     severity: warn
 
   - id: monitoring-observability/config-health-endpoint
@@ -37,7 +39,23 @@ rules:
     target: "apps/worker/src/**/*.ts"
     expect: "invariant"
     description: "Worker must implement accounting invariant check (sum balances + escrows == vault)"
+    note: "NOT IMPLEMENTED at 2026-11-18: only duel/queue reconcile exists (apps/worker/src/duels/reconcile.ts). The check would match comments in games/{chess,pong}/resolver.ts and report a false OK, so it is opt-in until the gauge actually ships."
+    severity: info
+    opt_in: true
+
+  - id: monitoring-observability/config-axiom-alerts
+    type: pattern
+    target: "ops/axiom-alerts.json"
+    expect: "attributes\\.[a-zA-Z_]+"
+    description: "Axiom monitors must query flattened OTLP fields (attributes.<campo>); a bare 'where action == ...' fails with invalid field"
     severity: error
+
+  - id: monitoring-observability/config-alerts-gate
+    type: pattern
+    target: "package.json"
+    expect: "check:alerts"
+    description: "GitHub/CI gate that validates the alert contract must stay wired (scripts.check:alerts)"
+    severity: warn
 
   - id: monitoring-observability/config-wide-events
     type: pattern
@@ -49,17 +67,26 @@ rules:
   - id: monitoring-observability/config-otlp
     type: config
     target: "apps/worker/src/**/*.ts"
-    expect: "OTEL"
-    description: "Worker should export OTLP spans to a vendor-neutral OTLP backend for cross-service tracing"
-    severity: info
-    opt_in: true
+    expect: "OTEL_EXPORTER_OTLP"
+    description: "Worker exports OTLP spans and metrics to a vendor-neutral backend (Axiom) via standard env vars"
+    note: "Implemented at 2026-11-18: apps/worker/src/infra/otel.ts + otel-bootstrap.ts preload (--import), fail-open, off by default."
+    severity: warn
 
   - id: monitoring-observability/anti-console-log
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "console.log"
+    expect: "console\\.log"
     description: "NEVER use console.log — use structured logging (Pino wide events)"
+    note: "Exception: apps/worker/src/otel-bootstrap.ts warns via console.warn on purpose — a bootstrap must not depend on the logger it is starting."
     severity: error
+
+  - id: monitoring-observability/anti-vercel-monitoring-tab
+    type: anti-pattern
+    target: "docs/**/*.md"
+    expect: "\\(Vercel → Monitoring\\)|Vercel Monitoring tab|tab Monitoring"
+    description: "Vercel Monitoring is deprecated (Pro sunset end of Nov 2025 billing cycle): saved charts belong to Observability Query + Notebooks"
+    note: "Source: https://vercel.com/docs/query/monitoring/ (updated 2026-08-11)"
+    severity: info
 
   - id: monitoring-observability/config-game-analytics
     type: pattern

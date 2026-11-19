@@ -4,9 +4,13 @@ description: >-
   Railway platform general knowledge — project setup, service configuration, Turborepo
   monorepo builds, persistent WebSocket workers, environment variables, custom domains,
   CLI operations, GitHub integration, volumes, scaling, health checks, networking,
-  logs, and troubleshooting.
+  logs, and troubleshooting. Covers Infrastructure as Code (.railway/railway.ts, GA) and
+  the Config as Code cutoff (2026-12-01), plus the Oct-2026 security incident and the
+  credential-rotation procedure.
   Triggers on Railway, railway, deploy worker, persistent WebSocket, railway up,
-  railway link, railway service, railway domain, railway logs, railway variables.
+  railway link, railway service, railway domain, railway logs, railway variables,
+  railway config plan, railway config apply, .railway/railway.ts, IaC drift,
+  credential rotation, workspace token.
 trigger: "cuando se deploya a Railway o se configura el worker backend"
 scope: root
 auto_invoke:
@@ -14,24 +18,35 @@ auto_invoke:
   - "Configuring Railway services or networking"
   - "Setting up Railway CLI or GitHub integration"
   - "Troubleshooting Railway deployments or logs"
+  - "Editing .railway/railway.ts or gating IaC drift in CI"
+  - "Rotating Railway credentials after the Oct-2026 incident"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
     - "**/railway.toml"
     - "**/railway.json"
+    - "**/.railway/railway.ts"
     - "**/Procfile"
     - "**/nixpacks.toml"
   bashPattern:
     - "railway"
     - "railway up"
+    - "railway config"
     - "railway deploy"
     - "railway link"
     - "railway logs"
   priority: 85
+verified: 2026-11-18
 ---
 
-> Verificado: 2026-09-22. CLI latest stable v5.59.0. Railpack 0.39.0 (latest, 2026-09-03).
+> Verificado: 2026-11-18. CLI `@railway/cli` latest **5.75.0** (2026-11-17) [fuente: https://registry.npmjs.org/@railway/cli]; SDK `railway` (IaC) latest **3.17.0** (2026-11-13) [fuente: https://registry.npmjs.org/railway] — el repo pinnea `^3.16.0`. Railpack 0.39.0 (2026-09-03).
 >
+> **Delta oct–nov 2026 (leer antes de tocar infra):**
+> - **Config as Code (`railway.json` / `railway.toml`) está DEPRECADO**, hard cutoff **2026-12-01**. IaC `.railway/railway.ts` es GA y es lo que usa este repo. Railway **no lee `.railway/` durante el deploy**: se aplica con `railway config apply` o la Action `railwayapp/config@v1` — un `git push` no propaga infraestructura. [fuente: https://docs.railway.com/infrastructure-as-code]
+> - **Incidente de seguridad 21-oct-2026**: hasta 1.85% de los workspaces (~100k) tuvieron variables de entorno expuestas cifradas y un subconjunto descifrado; Railway revocó todos los access tokens. Recomendación oficial: revocar y reemplazar las credenciales guardadas en Railway antes del 21-oct y quitar acceso público a las bases de datos. Procedimiento en **§7a**. [fuente: https://blog.railway.com/p/preliminary-report-october-security-incident]
+> - **Rotación de credenciales (30-oct y 5-nov-2026)**: regenerar la password de una DB **solo** redeploya automáticamente a los servicios que la referencian por variable de Railway; con valor literal (`preserve()` en IaC) hay que actualizar y redeployar a mano. [fuente: https://railway.com/changelog/2026-10-30-automatic-security-updates] [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management]
+> - **Workspace tokens (5-nov-2026)**: los admins ven y revocan **todos** los tokens del workspace, no solo los propios. Requiere rotar el `RAILWAY_TOKEN` de CI tras el incidente. [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management]
+> - **CLI**: `railway config migrate` (migración guiada, 16-oct), `railway cron`, `railway trace`, `railway upgrade`. [fuente: https://railway.com/changelog/2026-10-16-activity-feed-filters]
 > **Railpack 0.39.0** (latest, 2026-09-03) — Fix crash TanStack Start Nitro + dependency section warning. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.39.0]
 > **Railpack 0.38.0 (BREAKING)** — pnpm se instala via Mise en vez de Corepack. `devEngines` en package.json tiene precedencia sobre `engines`, `.nvmrc` y lockfiles para resolucion de Node.js y pnpm. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0]
 > **Railpack 0.37.1** — Debian 13 (trixie), GCC 14, `RAILPACK_DISABLE_CACHES` via `--env`. [PR #696](https://github.com/railwayapp/railpack/pull/696) [PR #698](https://github.com/railwayapp/railpack/pull/698) [PR #705](https://github.com/railwayapp/railpack/pull/705)
@@ -47,7 +62,7 @@ metadata:
 > - **ioredis `family: 0` OBLIGATORIO** — sin este flag el worker no conecta a Redis via `redis.railway.internal`. DNS privado tarda ~3s al arrancar: retry/backoff en startup. Ver Gotchas + `references/troubleshooting.md`.
 > - **Redis template oficial desactualizado** — Railway official Redis = v7.x. Para Redis 8 + HGETEX (cross-ref `redis-patterns` Q2): usar community-maintained (8.6.1) o Redis Stack (8.2.1).
 > - **`rootDirectory` rompe pnpm** — Railway cae a npm si rootDirectory apunta a subdirectorio (lock file esta en raiz). NUNCA en shared monorepo.
-> - **Build/start commands** corregidos a `pnpm turbo build` / `pnpm --filter worker start`. **Region** = Pro-only; Hobby = US West.
+> - **Build/start del worker** — el build es `tsup` dentro de `apps/worker/Dockerfile` (builder `DOCKERFILE`); el start que Railway ejecuta es `node --import ./apps/worker/dist/otel-bootstrap.js apps/worker/dist/index.js`, declarado en `start` del IaC y **no** en el CMD del Dockerfile. **Region** = Pro-only; Hobby = US West.
 >
 > Delta abril 2026 integrado: #0284 Skip Rebuilds, #0286 Remote MCP+Agent CLI, #0287 IPv6 outbound; Q1 2026: Series B, Railpack default, Locomotive log drain, dashboard nuevo. Riesgo reliability: incident 20-nov-2025 — worker idempotente + on-chain recovery.
 
@@ -56,14 +71,27 @@ metadata:
 ## 1. Deploy Pipeline
 
 ```
-Git push → Railway detects change → Railpack build → Health check → Swap (zero-downtime) → Live
+Git push → Railway detects change → build (Railpack | Dockerfile) → Health check → Swap (zero-downtime) → Live
                                           ↓ (if build fails)
                                     Previous deploy stays active
 ```
 
-Build system auto-detects language/framework. Override with `railway.toml` or `railway.json` `builder` field.
+Build system auto-detects language/framework. El builder se declara en `.railway/railway.ts`
+(ver §3); `railway.toml` / `railway.json` solo siguen leyéndose para servicios legacy hasta el
+**2026-12-01**.
 
-> **Nixpacks is deprecated** — new services default to Railpack. Existing Nixpacks services keep working but receive no new features. Migrate by setting `"builder": "RAILPACK"` in `railway.json`.
+```
+Railway NO aplica .railway/railway.ts en el deploy:
+  git push ──► build ──► deploy          (runtime)
+  railway config plan/apply  ──► infraestructura (servicios, variables, dominios, réplicas)
+```
+
+Esa separación es la trampa operativa del modelo nuevo: un cambio en `.railway/railway.ts`
+mergeado a `main` no existe en producción hasta que se aplica. El gate local/CI del repo
+(`node scripts/check-railway-iac.mjs`, en `.github/workflows/hooks.yml`) valida los
+invariantes del archivo —ver `references/iac-sdk.md` §5— pero no lo aplica.
+
+> **Nixpacks is deprecated** — new services default to Railpack. Existing Nixpacks services keep working but receive no new features. Migrate by setting `builder: 'RAILPACK'` in `.railway/railway.ts` (el equivalente en Config as Code, `"builder": "RAILPACK"` en `railway.json`, deja de leerse el 2026-12-01).
 
 ---
 
@@ -71,10 +99,12 @@ Build system auto-detects language/framework. Override with `railway.toml` or `r
 
 | Item | Detail |
 |------|--------|
-| CLI | `npm i -g @railway/cli` (or `brew install railway`) |
+| CLI | `npm i -g @railway/cli` (latest 5.75.0) o `brew install railway`; actualizar con `railway upgrade` |
+| SDK de IaC | `railway` en `devDependencies` del repo (`^3.16.0`) — requerido para `railway config plan/apply` sobre `.railway/railway.ts` |
 | Account | `railway login` (browser OAuth) |
-| Project token | `RAILWAY_TOKEN` (project-scoped, for CI) |
+| Project token | `RAILWAY_TOKEN` (scoped a **un entorno**, el que necesita el gate de drift en CI) |
 | Account token | `RAILWAY_API_TOKEN` (account-scoped, broader access) |
+| Workspace token | Revisable/revocable por admins en Workspace Settings → Tokens desde el 5-nov-2026 [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management] |
 | GitHub linked | Required for auto-deploy; connect in dashboard Settings |
 
 ---
@@ -88,21 +118,34 @@ railway link           # Link local dir to existing project
 railway status         # Show linked project/environment/service
 ```
 
-### `railway.toml` / `railway.json` — Full Field Reference
+### Infrastructure as Code — `.railway/railway.ts` (GA, el modelo actual)
 
-Both formats supported. JSON is recommended for IDE schema validation:
+El estado deseado del proyecto Railway se declara en un archivo TypeScript versionado y se
+aplica con el CLI. Detalle completo (DSL, comandos, flags de CI, partials) en
+[`references/iac-sdk.md`](references/iac-sdk.md).
 
-```json
-{
-  "$schema": "https://railway.com/railway.schema.json",
-  "build": {
-    "builder": "RAILPACK"
-  },
-  "deploy": {
-    "startCommand": "node apps/worker/dist/index.js"
-  }
-}
+```bash
+railway link                 # proyecto + entorno sobre el que se planifica
+railway config pull          # importar el estado actual (secretos → preserve())
+railway config plan          # preview; --detailed-exit-code para gatear drift en CI
+railway config apply --yes   # aplicar tras confirmar; destructivo exige --confirm-destructive
+railway config migrate status  # si aún hay servicios en Config as Code
 ```
+
+Reglas duras del modelo (documentadas, no interpretación):
+
+- Un servicio **no** puede estar gestionado por Config as Code y por IaC a la vez.
+- **Un solo archivo de autoría** por entorno (`.ts`, `.py` o `.go`).
+- Los servicios nuevos no pueden optar a Config as Code; los archivos existentes
+  **dejan de leerse el 2026-12-01**.
+- `preserve()` significa "mantén el valor que ya está en Railway": el archivo nunca
+  contiene el secreto. Es la forma correcta de declarar los secretos del worker.
+
+### `railway.toml` / `railway.json` — DEPRECADO (legacy, cutoff 2026-12-01)
+
+Solo relevante para servicios todavía en Config as Code. Si un servicio está en este
+sistema, `railway config plan` se detiene y dice qué servicio migrar antes de que
+`.railway/railway.ts` pueda gestionarlo.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -125,12 +168,21 @@ Both formats supported. JSON is recommended for IDE schema validation:
 | `[environments.NAME]` | section | Per-environment overrides (e.g., `environments.pr`) |
 
 > Note: Railway always uses a Dockerfile if one is found, regardless of builder setting.
+> En IaC, el builder se declara explícitamente en el bloque `build` del servicio
+> (este repo usa `builder: 'DOCKERFILE'` con `dockerfilePath: 'apps/worker/Dockerfile'`).
+> Claves equivalentes en el shape IaC: `healthcheck` (no `healthcheckPath`),
+> `healthcheckTimeout`, `replicas`, `start`, `preDeploy`. `drainingSeconds`,
+> `restartPolicyType`, `watchPatterns`, `sleepApplication` y `multiRegionConfig` **no
+> aparecen** en la reference de IaC y el repo los usa igualmente: verificar con
+> `railway config plan`, no asumirlos. [fuente: https://docs.railway.com/infrastructure-as-code/reference]
 
 ---
 
 ## 4. Railpack — Build System (Default)
 
 Railpack replaced Nixpacks as Railway's default builder. Go-based, uses BuildKit directly.
+**En este repo el builder del worker es `DOCKERFILE`** (la imagen debe llevar el binario Stockfish),
+así que lo de abajo aplica a cualquier servicio que sí use Railpack — no al worker actual.
 
 | Feature | Railpack | Nixpacks (deprecated) |
 |---------|----------|-----------------------|
@@ -236,43 +288,48 @@ Or create `.nvmrc`:
 
 ## 5. Monorepo Config (CryptoDuels-specific)
 
-**Strategy:** Keep a single Railway project linked to the monorepo root. Each Railway service declares its own `buildCommand` and `startCommand`. **NEVER set `rootDirectory`** in a shared monorepo — Railway falls back to npm (abandona pnpm) porque el lock file esta en la raiz, no en el subdirectorio.
+**Strategy:** un solo proyecto de Railway linkeado a la raíz del monorepo, con la forma real
+de este repo: **un único `.railway/railway.ts`** que declara `export const partial = "worker"`
+(slice del worker; `apps/web` vive en Vercel). **NUNCA setear `rootDirectory`** en un monorepo
+compartido — Railway busca el lock file en la raíz y cae a npm si apunta a un subdirectorio.
 
-### Example `railway.toml` for `apps/worker/` (Railpack)
+### Forma real del servicio `worker` (verificado en `.railway/railway.ts`, 2026-11-18)
+
+| Clave | Valor en el repo | Por qué |
+|---|---|---|
+| `export const partial` | `"worker"` | Ownership del slice para `railway config partials` |
+| `build.builder` | `'DOCKERFILE'` | La imagen debe llevar el binario Stockfish pineado; Railpack no tiene build step para él |
+| `build.dockerfilePath` | `'apps/worker/Dockerfile'` | Multistage build + runtime con el motor en `/app/bin` |
+| `build.watchPatterns` | `apps/worker/**`, `packages/shared/**`, `scripts/**`, Dockerfile, `package.json`, `pnpm-lock.yaml`, `turbo.json` | El Dockerfile hace `COPY . .` + `scripts/verify-stockfish.mjs`: un cambio en `scripts/` cambia la imagen y debe invalidar el build |
+| `start` | `node --import ./apps/worker/dist/otel-bootstrap.js apps/worker/dist/index.js` | Railway **sobreescribe** el CMD/ENTRYPOINT del Dockerfile; el preload de OTel tiene que estar aquí o el worker arranca sin telemetría |
+| `healthcheck` | `/healthz` | Ruta de liveness que expone `apps/worker/src/health/server.ts` |
+| `healthcheckTimeout` | `60` | |
+| `deploy.drainingSeconds` | `30` | Drain de WS + flush de la nonce queue; watchdog de hard-exit a los 28s |
+| `deploy.restartPolicyType` | `"ALWAYS"` | Persistencia del WS worker |
+| `variables` | flags no secretos literales (`TRUST_PROXY`, `ENGINE_DETECTION_ENABLED`, `STOCKFISH_PATH`) + `preserve()` para todo secreto | Los valores reales viven en el store cifrado de Railway |
+
+El build del worker es `tsup` (`postbuild` copia los Lua a `dist/lua`); Turbo entra para
+construir `@cryptoduels/shared` antes (`^build`), si no el checkout limpio de Railway falla con
+imports sin resolver. `--env-mode=loose` sigue siendo necesario si un build lee env vars.
+
+### Variante Config as Code (solo legacy, cutoff 2026-12-01)
+
+Si algún servicio del proyecto sigue en `railway.toml`, el equivalente funcional es:
 
 ```toml
 [build]
-builder = "RAILPACK"
-buildCommand = "pnpm turbo build --filter=worker --env-mode=loose"
-watchPatterns = ["apps/worker/**", "packages/shared/**"]
+builder = "DOCKERFILE"
 
 [deploy]
-startCommand = "pnpm --filter worker start"
-healthcheckPath = "/health"
+startCommand = "node --import ./apps/worker/dist/otel-bootstrap.js apps/worker/dist/index.js"
+healthcheckPath = "/healthz"
 healthcheckTimeout = 60
 restartPolicyType = "ALWAYS"
 drainingSeconds = 30
 ```
 
-Or as `railway.json`:
-
-```json
-{
-  "$schema": "https://railway.com/railway.schema.json",
-  "build": {
-    "builder": "RAILPACK",
-    "buildCommand": "pnpm turbo build --filter=worker --env-mode=loose",
-    "watchPatterns": ["apps/worker/**", "packages/shared/**"]
-  },
-  "deploy": {
-    "startCommand": "pnpm --filter worker start",
-    "healthcheckPath": "/health",
-    "healthcheckTimeout": 60,
-    "restartPolicyType": "ALWAYS",
-    "drainingSeconds": 30
-  }
-}
-```
+No mover este repo de vuelta a ese formato: Config as Code está deprecado y `railway config plan`
+se detiene si un servicio está gestionado por ambos sistemas.
 
 ### Turborepo Gotchas
 
@@ -393,9 +450,42 @@ railway run node script.js                               # Run locally with Rail
 | Concept | Detail |
 |---------|--------|
 | Sealed variables | Set once, never readable again in dashboard (for secrets) |
-| Shared variable sets | Reusable sets referenced by `${{shared.KEY}}` |
-| Reference syntax | `${{ServiceName.VAR}}` — live-linked, updates automatically |
+| Shared variable sets | Reusable sets referenced by `${{shared.KEY}}` (en IaC: `ctx.shared.KEY`) |
+| Reference syntax | `${{ServiceName.VAR}}` — live-linked, **y** es lo que hace que la rotación propague |
+| Valor literal / `preserve()` | No es una referencia: rotar la credencial obliga a actualizar el valor y redeployar a mano |
 | Git variables | Auto-injected: `RAILWAY_GIT_COMMIT_SHA`, `RAILWAY_GIT_BRANCH`, `RAILWAY_GIT_AUTHOR` |
+
+### 7a. Rotación de credenciales tras el incidente del 21-oct-2026
+
+Qué pasó (primario, no rumor): acceso no autorizado a sistemas internos entre el 20-oct 13:58 UTC
+y el 22-oct 03:32 UTC; los builds/deploys se pausaron, los servicios ya corriendo **siguieron
+online**, dashboard/API/CLI caídos por tramos. Hasta el **1.85% de los workspaces (~100k)**
+tuvieron variables de entorno expuestas en forma cifrada y un subconjunto descifrado; el atacante
+buscaba claves de proveedores de IA. Railway revocó **todos** los access tokens (sesiones
+invalidadas) y notificó a los proveedores externos para revocar claves.
+[fuente: https://blog.railway.com/p/preliminary-report-october-security-incident]
+[fuente: https://railway.com/changelog/2026-10-23-october-21-security-incident]
+
+Procedimiento para el proyecto CryptoDuels (mapea 1:1 con la recomendación oficial y con la regla
+GGA de secretos — nunca en git, nunca en prosa, rotación por el dashboard/CLI):
+
+| Paso | Acción concreta en este repo |
+|---|---|
+| 1 | Rotar los secretos que vivan en Railway: `OPERATOR_PRIVATE_KEY`, `BOT_PRIVATE_KEY`, `OTEL_EXPORTER_OTLP_LOGS_HEADERS` (token de Axiom), `REDIS_URL`. Se actualizan en el store de Railway; `.railway/railway.ts` solo declara `preserve()` y **no** cambia |
+| 2 | Revocar y regenerar el `RAILWAY_TOKEN` de CI y cualquier token de workspace/account. Desde el 5-nov-2026 un admin ve y revoca **todos** los tokens del workspace (antes solo el creador). Revisar también los audit logs del workspace. [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management]
+| 3 | Quitar acceso público a las DBs: la Redis gestionada no debe tener TCP proxy ni dominio público; el worker entra por `redis.railway.internal` |
+| 4 | Revisar GitHub audit logs y app installations (Railway usa GitHub App) y los audit logs del container registry |
+| 5 | Redeployar el worker para que tome las credenciales nuevas. Si el valor es literal (`preserve()`), el redeploy automático **no** se dispara: es manual. [fuente: https://railway.com/changelog/2026-10-30-automatic-security-updates]
+
+Contexto que reduce el blast radius pero no lo elimina: las claves se guardan envelope-encrypted y
+la rotación de credenciales de DB **sí** redeploya automáticamente los servicios conectados por
+variable de Railway (30-oct/5-nov-2026), incluida Redis HA con failover coordinado
+[fuente: https://railway.com/changelog/2026-11-06-workspace-token-management].
+Lo que no cubre: nada de eso detecta un secreto ya filtrado fuera de Railway — de ahí la rotación.
+
+Higiene permanente: parcheo automático de CVEs en servicios (30-oct-2026) redeploya la imagen
+parcheada sin intervención y avisa al admin [fuente: https://railway.com/changelog/2026-10-30-automatic-security-updates]
+— eso cubre el runtime de la plataforma, **no** las dependencias npm del worker (eso es Renovate/gate del repo).
 
 ---
 
@@ -420,6 +510,13 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 
 | Category | Command | Description |
 |----------|---------|-------------|
+| IaC | `railway config init` | Crear `.railway/railway.ts` (TS por defecto) |
+| IaC | `railway config pull` | Importar el proyecto linkeado al archivo de autoría |
+| IaC | `railway config plan` | Preview; `--detailed-exit-code` (0 sin cambios / 2 pendiente), `--json`, `--out <file>` |
+| IaC | `railway config apply` | Plan + apply; `--yes`, `--confirm-destructive`, `--plan <file>` |
+| IaC | `railway config migrate [status\|cutover\|undo]` / `--apply` | Migración guiada desde Config as Code (16-oct-2026) |
+| IaC | `railway config partials` | Listar / liberar / transferir ownership de un partial |
+| Upgrade | `railway upgrade` | Actualizar el CLI (necesario para features nuevas) |
 | Auth | `railway login` | Authenticate via browser |
 | Auth | `railway logout` | Clear credentials |
 | Project | `railway init` | Create/link project |
@@ -448,10 +545,13 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 | Volumes (files) | `railway volume files download` | Download file from volume |
 | Volumes (files) | `railway volume files upload` | Upload file to volume |
 | Postgres | `railway postgres` | Manage Postgres from CLI (Sep 2026). Create, connect, backup. [fuente: https://railway.com/changelog/2026-09-04-postgres-in-the-railway-cli] |
+| Cron | `railway cron list` / `railway cron run` | Ejecuciones recientes (estado, duración, próxima) y disparo on-demand. [fuente: https://docs.railway.com/cli/cron] |
+| Tracing | `railway trace` | Activar tracing y recorrer los spans de una request desde el terminal (5-nov-2026). [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management] |
 | Networking | `railway domain` | Manage domains |
 | AI Agent | `railway agent` | Interactive Railway Agent session |
 | AI Agent (apr 2026+) | `railway agent -p "prompt"` | Single-shot natural-language query |
 | Cloud Agents (ago 2026) | `railway ca` | List and manage cloud agent sessions (VM-based, railway-mcp included) |
+| Cloud Agent tasks (nov 2026) | `railway ca task run "<prompt>" --repo owner/repo` | Tarea en background con task ID; `railway ca task status <id> [--watch]`; `--interactive` para pausar; consume VM facturable |
 | AI Agent flags | `--thread-id <ID>` | Continue existing chat thread |
 | AI Agent flags | `--list` | List existing agent threads |
 | AI Agent flags | `--service <NAME>` | Scope conversation to a service |
@@ -488,8 +588,33 @@ Automatically installs the `use-railway` skill for supported tools (Claude Code,
 | Remote MCP (CLI proxy) | `--remote` | Reuses `railway login` session via `railway mcp proxy` |
 | Remote MCP (OAuth) | `--remote --oauth` | Writes `https://mcp.railway.com` directly; client handles OAuth flow |
 
+### Railway Authentication (9-oct-2026)
+
+Gatea los dominios públicos de los **deployments nuevos** detrás de un login; pensado para dominios
+de preview de PR environments. Enterprise-only, SAML en camino. Para CryptoDuels no aplica (plan
+actual y sin previews de Railway); no confundir con los tokens de CLI/API, que son cosa aparte.
+[fuente: https://railway.com/changelog/railway-ios-auth-openrouter]
+
+---
+
+## Línea de carga (por qué aguanta miles de concurrentes)
+
+El worker no escala por magia de la plataforma: cada instancia mantiene sus propias conexiones WS
+(el upgrade HTTP queda clavado a la réplica que lo atendió), el fan-out entre instancias va por
+Redis pub/sub y el techo se sube con `replicas` (mapa por región en IaC). Un redeploy no mata
+duelos en curso: `drainingSeconds: 30` da margen al drain de sockets y al flush de la nonce queue,
+con watchdog de hard-exit a los 28s. La correctness no depende del uptime de la plataforma: el
+worker reconstruye estado desde eventos on-chain al arrancar — esa es la razón por la que un
+incidente de Railway (21-oct-2026 incluido) no pierde duelos, y también por la que el worker puede
+reiniciarse sin ceremonia.
+
 ---
 
 ## Reference material
 
-El contenido de profundidad de este documento vive en [`references/9-github-integration.md`](references/9-github-integration.md): 9. GitHub Integration, 9a. Platform Updates — septiembre 2026, 10. Volumes & Persistence, 11. Scaling & Resources, 12. Health Checks, 13. Restart Policy, 14. Logs & Observability, 15. Troubleshooting & Anti-Patterns, 16. Gotchas — CryptoDuels, 17. Reference Map, 18. Vercel Delta (Split Deploy — Web).
+El contenido de profundidad vive en:
+
+- [`references/iac-sdk.md`](references/iac-sdk.md) — IaC `.railway/railway.ts`: DSL, `config plan/apply/pull/migrate`, flags de CI, partials, gate de drift del repo.
+- [`references/9-github-integration.md`](references/9-github-integration.md) — 9. GitHub Integration, 10. Volumes & Persistence, 11. Scaling & Resources, 12. Health Checks, 13. Restart Policy, 14. Logs & Observability, 15. Troubleshooting & Anti-Patterns, 16. Gotchas — CryptoDuels, 17. Reference Map, 18. Vercel Delta (Split Deploy — Web).
+- [`references/platform-updates-2026.md`](references/platform-updates-2026.md) — 9a. Platform Updates (sep → nov 2026): IaC GA, incidente de seguridad 21-oct, Cloud Agents, cambios de CLI.
+- [`references/troubleshooting.md`](references/troubleshooting.md) — tabla situacional de fallos de deploy/runtime/red y anti-patrones.

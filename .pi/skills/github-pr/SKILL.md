@@ -5,9 +5,9 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.9"
-  gh_cli: ">=2.102.0"
-verified: 2026-10-06
+  version: "1.10"
+  gh_cli: ">=2.105.0"
+verified: 2026-11-18
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
@@ -27,26 +27,25 @@ auto_invoke:
 **Branches** — NEVER work on `main`. One branch per change:
 
 ```
-feature/<short-name>      New feature
+feat/<short-name>         New feature
 fix/<short-name>          Bug fix
 refactor/<short-name>     Refactor (no behavior change)
 chore/<short-name>        Tooling, deps, config
 ```
 
-**Allowed scopes** (from `AGENTS.md`):
+Ese prefijo es el que usan las ramas reales del repo (`feat/queue-entry-payments`, `fix/axiom-monitors-live`). Los despachos automáticos usan `cryptoduels-team/<task>`; no los renombres.
 
-```
-contracts  vault    resolver  worker   ws
-frontend   lobby    games     wallet   shared    deploy
-```
+**Allowed scopes** — fuente única: el `scope-enum` de `.commitlintrc.json`. Hoy incluye los de dominio (`contracts vault resolver worker ws frontend lobby games wallet shared deploy`) y los de tooling (`pi hooks skills tooling lint bdd deps review openspec spec repo web`). No copies la lista aquí ni en otro sitio: si tu cambio no encaja en ningún scope, pregunta antes de inventar uno.
 
-If your change does not fit one of those scopes, ask before inventing a new one.
+**Fuente de verdad del commit**: `commitlint ^21.2.4` (`@commitlint/config-conventional` + reglas locales) validado por `simple-git-hooks`. El hook GGA es una segunda barrera, no la definición.
 
 **Commit attribution rule** (global `AGENTS.md`):
 
 > NEVER add `Co-Authored-By: Claude` or any AI attribution to commits or PR bodies. Conventional commits only.
 
 **Review gate before merge** — run `/enterprise-review` or `/pr-review-toolkit:review-pr`.
+
+**El PR es el único camino**: `hooks-guard` deniega en duro el push a `main` y los secretos en el diff. No se negocia, no se rodea y no hay `--no-verify` que lo desbloquee — si algo no pasa, se arregla en la rama. El formato no se discute en prosa ni en el PR: no es trabajo del agente, `biome` lo resuelve.
 
 ---
 
@@ -56,7 +55,7 @@ The GGA pre-commit hook enforces Conventional Commits at write time. Key rules:
 
 - **Scope must be a single token** — no commas allowed. `fix(skills,docs)` is rejected; use `fix(skills)` or split into two commits.
 - **Scope must match** one of the allowed scopes above. An unknown scope fails immediately.
-- **Type must be one of**: `feat fix docs refactor test chore perf ci build style`
+- **Type must be one of** (`.commitlintrc.json` `type-enum`): `feat fix chore docs style refactor perf test build ci revert`
 - The hook fires on every `git commit` — there is no bypass in normal workflow.
 
 If the hook rejects your commit, fix the message and re-run. Do NOT use `--no-verify`.
@@ -106,36 +105,45 @@ For contracts changes, prefer Form 2: the footer gives on-chain context and the 
 
 ### PR Description Structure
 
-```markdown
-## Summary
-- 1-3 bullets: WHAT changed and WHY (motivation, not restating the diff)
+> La plantilla real es `.github/PULL_REQUEST_TEMPLATE.md`. No inventes otra: copia sus secciones a `pr-body.md` y respétalas en el orden que tienen.
 
-## Changes
-- Specific changes, grouped if multiple files
+```markdown
+# Summary
+<!-- One-line description of what changed and why. -->
+
+## What changed
+- Bullet list of specific changes (code, config, deps).
+
+## Why
+<!-- Business or technical rationale. Link issue/ADR if applicable. -->
 
 ## Test plan
-- [ ] Unit/integration tests added or updated
-- [ ] Manual testing done (describe how)
-- [ ] Saigon testnet verified (if contracts changed)
+- [ ] `pnpm -w turbo run type-check` passes
+- [ ] `pnpm biome check` passes on touched files
+- [ ] Relevant unit tests run and pass (`pnpm vitest run`)
+- [ ] No new lint warnings introduced
 
-## Risks / Rollback
-- Anything reviewers should look hard at
-- Rollback plan if this needs to be reverted (required for contracts and worker)
+## Verification evidence
+<!-- Evidence, not a claim. One block per main change:
+- How it runs: exact command or click path (Deposit -> 5 -> approve -> confirm)
+- What was observed: exit code, log line, on-screen message, DB row, WS message
+- Artifact: screenshot path, test name, pasted output
+- Counter-case: which input was rejected and what stayed intact -->
 
-## Files excluded
-- List files intentionally excluded from this PR (generated, env-specific, etc.)
-
-## Cross-references
-- Related PRs: #NNN
-- Related skills: /chained-pr, /enterprise-review
-
-Closes #123
+## Rollback plan
+<!-- How to revert if this breaks prod: exact command or upgrade, state to verify
+reverting, and who approves. Critical paths (contracts/, apps/worker/, wallet/, auth/,
+shared constants, workflows, hooks) add the SLI to watch: metric, threshold and window. -->
 ```
 
-Optional sections — add only when relevant:
+Bloques que no son opcionales en este repo:
 
-- `## Screenshots` — for UI-only changes
-- `## On-chain impact` — for contracts (storage layout, upgrade safety, gas delta)
+- **`## Verification evidence` vacío bloquea la review**: `/enterprise-review` lo exige en R0 (paso 0.0). Evidencia —comando ejecutado, salida, artefacto, contra-caso—, no una afirmación de que funciona.
+- **`## Rollback plan` obligatorio** si el PR toca `contracts/`, `apps/worker/`, `wallet/`, auth, constantes compartidas, `.github/workflows` o hooks. Incluye la SLI a vigilar (métrica, umbral, ventana).
+
+Añade solo cuando aporte: `## Screenshots` (UI), `## On-chain impact` (storage layout, upgrade safety, gas delta), `## Exception: size` (ver gate de tamaño).
+
+Fuera del cuerpo: `Closes #123` para el issue (cierra al mergear a la default branch) y la referencia a PRs/skills relacionados (`/chained-pr`, `/enterprise-review`) como línea final.
 
 ### PR Size Gate
 
@@ -251,6 +259,16 @@ gh pr create \
   --label "bug,security"
 ```
 
+### Qué checks corren de verdad en un PR (desde 2026-11-11)
+
+El CI de CryptoDuels es **schedule-only**: 22 de los 23 workflows de `.github/workflows` se disparan solo por `schedule` (`cron '0 3 */4 * *'`, una pasada completa cada 4 días) más `workflow_dispatch` bloqueado por `_policy-guard.yml`. La única excepción es `type-check.yml`, que sí corre en `pull_request` a `main` pero **filtrado por paths**: `apps/web/**`, `apps/worker/**`, `packages/shared/**`, `tsconfig*`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`.
+
+Consecuencias directas para el flujo de PR:
+
+- **No esperes checks que nunca van a aparecer**: un PR que solo toca `contracts/`, docs o skills no dispara ningún workflow. `gh pr checks --watch` se queda colgado hasta el timeout.
+- **La evidencia es local**: `pnpm ci:local` es el gate completo (AGENTS.md) y lo que se pega en `## Verification evidence`. Los workflows son la red de seguridad de la rama, no la del PR.
+- **Auto-merge**: solo tiene sentido cuando hay checks requeridos; si el PR no dispara ninguno, la puerta real es la review humana + `/enterprise-review`.
+
 ### Auto-merge: behavioral change (2026-03-25, BREAKING)
 
 gh CLI no longer allows enabling auto-merge until **ALL** required checks have passed.
@@ -288,19 +306,19 @@ New preview commands let agents inspect repository content without a full checko
 
 ```bash
 # Read a single file to stdout
-gh repo read-file README.md --repo crypto-duels/cryptoduels
+gh repo read-file README.md --repo cryptoduels-team/cryptoduels
 
 # Read from a specific branch, tag, or commit
-gh repo read-file contracts/Vault.sol --ref feat/vault-upgrade --repo crypto-duels/cryptoduels
+gh repo read-file contracts/Vault.sol --ref feat-vault-upgrade --repo cryptoduels-team/cryptoduels
 
 # Write to disk (use --clobber to overwrite)
-gh repo read-file packages/shared/types.ts --output ./types.ts --repo crypto-duels/cryptoduels
+gh repo read-file packages/shared/types.ts --output ./types.ts --repo cryptoduels-team/cryptoduels
 
 # List directory entries
-gh repo read-dir apps/web/src/wallet --repo crypto-duels/cryptoduels
+gh repo read-dir apps/web/src/wallet --repo cryptoduels-team/cryptoduels
 
 # Scriptable output
-gh repo read-file contracts/Vault.sol --json path,object,oid --repo crypto-duels/cryptoduels
+gh repo read-file contracts/Vault.sol --json path,object,oid --repo cryptoduels-team/cryptoduels
 ```
 
 Both commands default to the repository's default branch, accept `--ref` to target any branch/tag/commit, and support `--json`, `--jq`, and `--template` for scripting. Useful for pre-flight checks before creating a PR (e.g., reading CODEOWNERS, existing types, or config).
@@ -391,9 +409,9 @@ This complements the existing `/enterprise-review` workflow — use `gh skills` 
 
 ---
 
-## Security — gh CLI ≥ 2.102.0 (CRITICAL — update immediately)
+## Security — gh CLI ≥ 2.105.0 (CRITICAL — update immediately)
 
-**Minimum version bumped to `≥2.102.0`** due to a supply-chain security cluster in v2.102.0. All contributors MUST update before any PR workflow that downloads CI artifacts or verifies attestations.
+**Minimum version: `≥2.105.0`** (última release estable, 2026-11-18). El suelo duro sigue siendo v2.102.0 — las 4 CVEs de abajo — pero por debajo de 2.105.0 faltan los fixes de tokens/`--attach` y las mejoras de `gh auth`. Verifica con `gh version` antes de cualquier PR workflow que descargue artefactos de CI o verifique atestaciones.
 
 ### v2.102.0 — 4 CVEs (1 CRITICAL, 2 HIGH, 1 MEDIUM — actualizar a ≥2.102.0)
 
@@ -412,7 +430,7 @@ Released 2026-09-30. Fixes four security vulnerabilities that directly affect CI
 - **Attestation verification**: if you use `gh attestation verify` for SBOM or supply chain integrity, GHSA-4mq3-hpgx-9cx8 and GHSA-wjmr-j3rp-mh2g could bypass branch/workflow policies.
 - **Skill installs**: `gh skill install` from search results is safe only on ≥2.102.0.
 
-**Action**: `gh version` → must report ≥ 2.102.0. If not, update before any PR workflow.
+**Action**: `gh version` → must report ≥ 2.105.0. If not, update before any PR workflow.
 
 ### v2.101.0 — Linux package signing key rotation
 
@@ -443,7 +461,90 @@ Source: [GitHub Security Advisory](https://github.com/cli/cli/security/advisorie
 
 ---
 
-## Features — gh CLI ≥ 2.102.0
+## Tokens, `--attach` y `gh repo delete` (v2.103.0 → v2.104.0)
+
+### OAuth tokens con expiración y auto-refresh (v2.103.0, preview)
+
+`gh` puede guardar un access token corto + refresh token rotatorio y refrescarlo solo:
+
+```bash
+gh auth login --expiring                       # solo esta sesión
+gh config set expiring_credentials enabled     # preferencia global
+gh auth status                                 # muestra si es refrescable y cuándo caduca
+gh auth token                                  # refresca si hace falta y lo imprime
+```
+
+**Regla para scripts, agentes y hooks de este repo**: nunca caches la salida de `gh auth token`. Un script que la guarda en una variable o fichero acabará usando un token caducado. Los tokens inyectados por `GH_TOKEN` / `GITHUB_TOKEN` **no se refrescan nunca**: su caducidad la gestiona quien los emite, no `gh`.
+
+Follow-ups que ya están en el canal estable:
+
+| Versión | Fix |
+|---|---|
+| v2.103.1 | `gh auth login` sugiere `--expiring` cuando no hay preferencia fijada |
+| v2.103.2 | `--attach` acepta GitHub App installation tokens; el servidor decide cuáles (desbloquea adjuntar evidencia QA desde Actions) |
+| v2.103.3 | `gh auth status --no-refresh` explica el token expirado en vez de imprimir un estado vacío |
+| v2.104.0 | `gh auth status` muestra los errores de rate-limit / servidor / red subyacentes |
+
+Si usas HTTPS como protocolo git, `gh auth setup-git` hace que `gh` actúe de credential helper y refresque el token (con git ≥ 2.46 recomendado, ver nota de la release).
+
+> Fuente: [gh CLI v2.103.0](https://github.com/cli/cli/releases/tag/v2.103.0) y tags v2.103.1–v2.104.0.
+
+### `gh repo delete` y forks privados (v2.104.0 — irreversible)
+
+Borrar un repo privado o interno borra también sus forks, y `--yes` ya **no** basta: hay que aceptar el borrado en cascada explícitamente, o el comando se queda esperando confirmación.
+
+```bash
+gh repo delete cryptoduels-team/cryptoduels --yes --accept-cascading-deletion-of-private-forks
+```
+
+Esto cae de lleno en la tabla "Cuándo parar y preguntar" de `AGENTS.md`: acción irreversible → confirmación humana explícita antes de ejecutar. Ni script ni agente lo lanzan por su cuenta.
+
+> Fuente: [gh CLI v2.104.0](https://github.com/cli/cli/releases/tag/v2.104.0).
+
+### `pull_request_target` bloqueado por defecto (2026-12-02)
+
+Desde el **2026-12-02** GitHub Actions bloquea por defecto los eventos `pull_request_target` en repos públicos, salvo que una Actions event policy lo permita explícitamente. Motivo: `pull_request_target` corre en el contexto del repo base y con sus secretos; si ejecuta código del fork, ese código puede comprometer el pipeline. Repos privados e internos no se ven afectados. Los brownouts de aviso (9 y 16 nov, 16:00–18:00 UTC) ya pasaron.
+
+**CryptoDuels**: ninguno de los workflows de `.github/workflows` usa `pull_request_target` — mantenlo así. Si algún día hace falta comentar en PRs de forks, declara la excepción en la event policy y limita el alcance con workflow file targeting; no lo añadas "porque otros repos lo hacen".
+
+> Fuente: [GitHub Changelog — pull_request_target blocked by default December 2](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/).
+
+---
+
+## Features — gh CLI ≥ 2.105.0
+
+### `gh event` — esperar reviews y checks sin polling (v2.105.0, preview)
+
+El repo tiene 23 ficheros en `.github/workflows` (22 gatillables + `_policy-guard.yml` reutilizable). Hasta ahora esperar un review o un check significaba `gh pr checks --watch` o un bucle de `gh pr view --json`, y cada agente esperando el mismo PR multiplicaba las llamadas a la API. `gh event listen` abre una conexión al stream de eventos (SSE) y sale al primer evento:
+
+```bash
+# Esperar el review de un humano o de @copilot
+gh event listen \
+  --resource https://github.com/cryptoduels-team/cryptoduels/pull/NUMBER \
+  --event com.github.pull_request.review.submitted.v1 --timeout 30m
+
+# Esperar a que termine el check suite y leer la conclusión
+gh event listen \
+  --resource https://github.com/cryptoduels-team/cryptoduels/pull/NUMBER \
+  --event com.github.pull_request.check_suite.status.changed.v1 \
+  --jq .data.conclusion
+
+# Gestionar suscripciones persistentes
+gh event subscription list
+gh event subscription create | view | delete
+```
+
+- Por defecto sale al primer evento; `--count N` espera varios y `--follow` sigue escuchando.
+- Cubre reviews enviadas, cambios de estado/head del PR, conflictos de merge y check suites completadas (un evento por check suite).
+- Salida: objetos CloudEvent JSON; `data.api_url` apunta al recurso que cambió.
+- No necesita endpoint webhook público: sirve aunque el agente corra en un portátil.
+- **Ojo en este repo**: el evento de check suite solo llega si el PR disparó `type-check.yml` (ver "Qué checks corren de verdad" arriba). El evento de review sí funciona siempre — es el caso de uso real aquí.
+
+**Línea de carga**: no es una ruta de runtime del producto — no escala con miles de jugadores ni toca `apps/web`/`apps/worker`. Lo que escala es el *número de agentes esperando el mismo PR*: con polling cada agente repite la pregunta "¿cambió algo?" y quema presupuesto de rate limit en respuestas vacías; con SSE hay una suscripción por recurso y el agente duerme hasta que hay trabajo. Un solo watcher por PR, no uno por agente.
+
+> **Preview**: GitHub Event Streams requiere estar aprobado en la waitlist (https://gh.io/event-streams-signup); disponible en todos los planes una vez aprobado. Si el repo no está enrolado, `gh event` no funciona: vuelve a `gh pr checks --watch` (bloquea la terminal hasta que todos los checks terminan) o a `gh pr view --json statusCheckRollup`.
+>
+> Fuente: [gh CLI v2.105.0](https://github.com/cli/cli/releases/tag/v2.105.0) · [GitHub Event Streams is now in preview](https://github.blog/changelog/2026-11-17-github-event-streams-is-now-in-preview/) · [Docs](https://docs.github.com/en/integrations/how-tos/using-github-event-streams)
 
 ### `gh pr checkout --worktree PATH` (v2.98.0)
 

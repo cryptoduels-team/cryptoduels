@@ -25,7 +25,7 @@ Ronin Sidechain (DPoS, 22 validators)
 ├── Consensus: DPoS with finality gadget
 ├── DA: Ronin validators store all data
 ├── Bridge: Ronin Bridge (federated)
-└── Gas: RON, EIP-1559 (floor 21 gwei)
+└── Gas: RON, EIP-1559 (base fee + 20 gwei priority floor)
 ```
 
 ### After (OP Stack L2)
@@ -43,7 +43,7 @@ Ronin L2 (OP Stack)
 
 ### Gas Model
 
-**Current**: Single EIP-1559 fee (base_fee + priority_fee, floor 21 gwei).
+**Current**: EIP-1559 fee (base_fee + priority_fee). Minimum is **20 gwei of priority fee + base fee** (not 20 gwei total): pre-1559 the minimum was a flat 20 gwei. Source: [EIP-1559](https://docs.roninchain.com/developers/network/eip-1559/).
 
 **Post-migration**: Two-component fee:
 1. **L2 execution fee**: Similar to current (base_fee + priority_fee)
@@ -51,16 +51,16 @@ Ronin L2 (OP Stack)
 
 **Impact**: Transactions will cost slightly more due to L1 data fee. The increase should be minimal with EigenDA (much cheaper than posting to Ethereum directly).
 
-**Action**: No code changes needed IF gas prices are not hardcoded (CryptoDuels uses dynamic gas via `--gasprice` flag and `provider.getFeeData()`).
+**Action**: No code changes needed as long as gas is not hardcoded — CryptoDuels reads fees dynamically (`provider.getFeeData()` / `publicClient.estimateFeesPerGas()`; `contracts/rocketh/tx-fees.ts` for rocketh txs).
 
 ### VRF Coordinator
 
 The VRF coordinator contract addresses may change post-migration:
 
-| Network | Current Address | Post-migration |
-|---------|----------------|----------------|
-| Mainnet | `0x16a62a921e7fec5bf867ff5c805b662db757b778` | TBD — monitor Ronin docs |
-| Saigon | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` | May already be updated |
+| Network | Current Address | Status |
+|---------|----------------|--------|
+| Mainnet | `0x16a62a921e7fec5bf867ff5c805b662db757b778` | Sin cambios — oráculo oficial de Ronin, cumple (medido 123/123) |
+| Saigon | `0x997021d723f3d91fa6491e34c1f980c6352d144b` | **Coordinador propio** (ADR-0034): el oficial `0xa60c1e07…` recibió 5 peticiones en 4,6 días y cumplió 0. Detalle: `docs/runbooks/vrf-coordinator-deploy.md` |
 
 **Action**: VRF coordinator is passed via env var in deploy scripts. If address changes:
 1. Update `.env` with new VRF address
@@ -98,7 +98,7 @@ Endpoints may change post-migration. Current endpoints might redirect or be depr
 
 | # | Acción | Prioridad | Estado |
 |---|--------|-----------|--------|
-| 1 | Confirmar VRF coordinator address mainnet post-hardfork | Crítico | Pendiente verificación |
+| 1 | VRF coordinator confirmado: mainnet oficial `0x16a62a…b778`; Saigon coordinador propio (ADR-0034) | Crítico | Resuelto |
 | 2 | RPC en `.env` apunta a Dwellir/Alchemy/QuickNode/Chainstack | Crítico | Pendiente (Skynet sunset) |
 | 3 | Worker: polling intervals ajustados (100-200ms bloques) | Alto | Pendiente |
 | 4 | Frontend: `query.refetchInterval >= 2000ms` | Alto | Pendiente |

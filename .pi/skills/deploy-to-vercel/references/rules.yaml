@@ -1,14 +1,30 @@
 # Reglas verificables — Skill: deploy-to-vercel
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Verificado: 2026-11-18
 
 rules:
   - id: deploy-to-vercel/config-root-directory
     type: config
-    target: "apps/web/package.json"
-    expect: "buildCommand"
-    description: "Vercel must target apps/web with correct build command using turbo"
-    note: "N/A — Vercel auto-detects monorepo Next.js projects"
+    target: "apps/web/vercel.json"
+    expect: '"installCommand"'
+    description: "Vercel config lives in apps/web/vercel.json (rootDirectory is apps/web) and must pin the pnpm install command"
+    note: "A vercel.json/vercel.toml at the monorepo root is silently ignored — rootDirectory is apps/web."
+    severity: error
+
+  - id: deploy-to-vercel/config-install-command-frozen
+    type: config
+    target: "apps/web/vercel.json"
+    expect: "--frozen-lockfile"
+    description: "Install command must use --frozen-lockfile, mirroring CI"
+    severity: error
+
+  - id: deploy-to-vercel/anti-daemons
+    type: anti-pattern
+    target: "apps/web/vercel.json"
+    expect: "\"daemons\""
+    description: "Do NOT declare daemons — the WS worker stays on Railway until Vercel GA supports long-lived WS with session affinity (Daemons is Public Beta, production-only, no autoscaling)"
+    note: "Source: https://vercel.com/docs/daemons"
     severity: error
 
   - id: deploy-to-vercel/anti-edge-runtime
@@ -22,9 +38,9 @@ rules:
     type: config
     target: "apps/web/next.config.mjs"
     expect: "qualities"
-    description: "next.config.mjs must define images.qualities array (Next.js 16 requirement)"
-    note: "qualities config pending decision"
-    severity: error
+    description: "IF next.config.mjs defines a custom images block with non-default quality values, images.qualities is required (Next.js 16)"
+    note: "N/A today: apps/web/next.config.mjs has no images block, so defaults apply. Re-arm as error the moment a custom images config lands."
+    severity: warn
 
   - id: deploy-to-vercel/anti-priority-prop
     type: anti-pattern
@@ -36,8 +52,8 @@ rules:
   - id: deploy-to-vercel/config-node-version
     type: config
     target: "apps/web/package.json"
-    expect: "22"
-    description: "Node.js version must be 22 (v20 causes vague build errors)"
+    expect: "\"24.x\""
+    description: "Node.js version must be 24.x (repo runtime; v20 causes vague build errors)"
     severity: error
 
   - id: deploy-to-vercel/config-turbo-build
@@ -56,21 +72,28 @@ rules:
 
   - id: deploy-to-vercel/config-speed-insights
     type: config
-    target: "apps/web/app/layout.tsx"
+    target: "apps/web/app/(interactive)/layout.tsx"
     expect: "SpeedInsights"
-    description: "Root layout must include SpeedInsights component"
+    description: "SpeedInsights must be mounted in the interactive layout (soft navigations now measured by default)"
     severity: warn
 
   - id: deploy-to-vercel/config-analytics
     type: config
-    target: "apps/web/app/layout.tsx"
+    target: "apps/web/app/(interactive)/layout.tsx"
     expect: "Analytics"
-    description: "Root layout must include Analytics component"
+    description: "Vercel Analytics must be mounted in the interactive layout"
     severity: warn
+
+  - id: deploy-to-vercel/serwist-skip-on-vercel
+    type: config
+    target: "apps/web/next.config.mjs"
+    expect: "process.env.VERCEL"
+    description: "Serwist must stay disabled on Vercel builds — public/sw.js is prebuilt and committed"
+    severity: error
 
   - id: deploy-to-vercel/next-version
     type: version
     target: "apps/web/package.json"
-    expect: "next@16.3"
-    description: "Next.js must be >= 16.3.3 (CVE-2026-23870 + Aug 2026 security fixes: GHSA-2xp9-vwfh-vxw4 AVIF RCE, GHSA-p293-qw3h-jr36 Windows RCE)"
+    expect: "16.4.5"
+    description: "Next.js floor is 16.4.5 (7 medium advisories of 2026-11-03 + criticals of Aug/Oct 2026). 16.4.6 is latest stable on npm (2026-11-09)."
     severity: error

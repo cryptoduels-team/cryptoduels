@@ -38,3 +38,40 @@ rules:
     description: "Skill must document the 3-level severity classification (SEV1 funds at risk, SEV2 core flow degraded, SEV3 cosmetic)"
     severity: error
 
+  # --- Added 2026-11-18 (family D refresh) ---
+
+  - id: incident-response/runbook-catalog-canonical
+    type: config
+    target: "docs/runbooks/README.md"
+    expect: "Catálogo de runbooks"
+    description: "docs/runbooks/README.md is the canonical runbook catalog (severity + last-tested); the skill defers to it on discrepancies"
+    severity: error
+
+  - id: incident-response/sevr1-runbooks-indexed
+    type: config
+    target: "docs/runbooks/vrf-coordinator-mismatch.md"
+    expect: "VRF|coordinator|mismatch"
+    description: "SEV1-at-boot VRF coordinator mismatch runbook must exist; the skill indexes it alongside mass-cancel and SAFE-RUNBOOK"
+    severity: error
+
+  - id: incident-response/safe-runbook-indexed
+    type: config
+    target: "docs/product/SAFE-RUNBOOK.md"
+    expect: "Safe|multisig|owner"
+    description: "Multisig emergency runbook must exist; the skill indexes it for owner-compromise / malicious-upgrade SEV1"
+    severity: error
+
+  - id: incident-response/detection-escalation-path
+    type: pattern
+    target: ".pi/skills/incident-response/SKILL.md"
+    expect: "alerts-axiom|Vercel Alerts|incident\\.io"
+    description: "Skill must state the paging path per zone (Axiom worker alerts, Vercel Alerts + incident.io destination) without duplicating monitoring tool setup"
+    severity: warn
+
+  - id: incident-response/vendor-incident-primary-source
+    type: pattern
+    target: ".pi/skills/incident-response/SKILL.md"
+    expect: "railway\\.com/changelog"
+    description: "Third-party provider incident guidance must keep its primary source URL (Railway Oct-21-2026 security incident) so the rotation-first rule stays evidence-backed"
+    severity: warn
+

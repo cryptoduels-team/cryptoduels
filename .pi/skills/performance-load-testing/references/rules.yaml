@@ -69,7 +69,28 @@ rules:
   - id: performance-load-testing/version-lhci
     type: version
     target: "apps/web/package.json"
-    expect: "@lhci/cli@0.15"
-    description: "Lighthouse CI CLI must be 0.15.x (Lighthouse 12 requires Node 22.19+ unsupported)"
+    expect: "@lhci/cli@0.16"
+    description: "Lighthouse CI CLI must be 0.16.x (ships Lighthouse 13.6.0, Node 22+ minimum; repo runs Node 24)"
     severity: info
-    note: "N/A if @lhci/cli not installed — CI uses alternate perf tooling"
+    note: "N/A if @lhci/cli is not installed — as of 2026-11-18 it is NOT: apps/web/lighthouserc.cjs is orphaned"
+
+  - id: performance-load-testing/config-lighthouse-prod-server
+    type: anti-pattern
+    target: "apps/web/lighthouserc.cjs"
+    expect: "pnpm dev"
+    description: "Lighthouse must measure a production build (build + start), never the dev server — no minification, no realistic CWV"
+    severity: warn
+
+  - id: performance-load-testing/config-k6-inspect-gate
+    type: config
+    target: ".github/workflows/performance.yml"
+    expect: "k6 inspect"
+    description: "The PR gate parses every tests/load/*.ts with k6 inspect (no network, no secrets)"
+    severity: error
+
+  - id: performance-load-testing/anti-production-ws-smoke
+    type: anti-pattern
+    target: ".github/workflows/performance.yml"
+    expect: "wss://worker.cryptoduels.com"
+    description: "WS smoke must target a staging secret, never the production worker URL (ghost players in real queues), and must never default to it"
+    severity: error

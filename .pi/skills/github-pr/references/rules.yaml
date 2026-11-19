@@ -12,9 +12,9 @@ rules:
 
   - id: github-pr/convention-branch-naming
     type: convention
-    target: ".github/PULL_REQUEST_TEMPLATE.md"
+    target: ".pi/skills/github-pr/SKILL.md"
     expect: "feat/|fix/|chore/|refactor/"
-    description: "Branch names must follow Conventional-Commit-style prefixes (feat/, fix/, chore/, refactor/) — not feature/"
+    description: "Branch names use Conventional-Commit-style prefixes (feat/, fix/, chore/, refactor/) — never feature/. Real branches: feat/queue-entry-payments, fix/axiom-monitors-live. Automated dispatches use cryptoduels-team/<task>."
     severity: warn
 
   - id: github-pr/anti-scope-commas
@@ -58,3 +58,17 @@ rules:
     expect: "fix bug"
     description: "PR titles must NOT use vague descriptions like 'fix bug' or 'update stuff'"
     severity: warn
+
+  - id: github-pr/config-gh-min-version
+    type: config
+    target: ".pi/skills/github-pr/SKILL.md"
+    expect: ">=2.105.0"
+    description: "gh CLI minimum pinned to the latest stable release. 2.102.0 is the hard security floor (4 CVEs); below 2.105.0 the token/--attach fixes are missing. Sources: https://github.com/cli/cli/releases/tag/v2.105.0"
+    severity: warn
+
+  - id: github-pr/config-verification-evidence
+    type: pattern
+    target: "**/PULL_REQUEST_TEMPLATE.md"
+    expect: "Verification evidence"
+    description: "PR descriptions must carry evidence (command, output, artifact, counter-case) — a missing block fails enterprise-review at R0 step 0.0"
+    severity: error

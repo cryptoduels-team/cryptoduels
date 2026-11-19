@@ -19,108 +19,7 @@ startCommand = "node apps/worker/dist/index.js --debug"
 
 ---
 
-## 9a. Platform Updates — septiembre 2026
-
-### Postgres en CLI (Sep 4 2026)
-
-- `railway postgres` — gestionar Postgres directamente desde CLI (crear, conectar, backups)
-- **One-click Postgres major version upgrades** (Sep 11 2026) — upgrade from dashboard without manual dump/restore or downtime planning. Railway handles the in-place migration.
-  - **CryptoDuels impact**: No aplica actualmente (Redis-backed), pero relevante si se agrega Postgres para auditoría de duels, historial on-chain, o logging de analytics.
-  - **Reference**: https://railway.com/changelog/2026-09-11-one-click-postgres-major-version-upgrades
-- **CryptoDuels impact**: Si el worker migrara de Redis a Postgres para persistencia de estado de duels, esta CLI simplifica la operacion. Actualmente Redis via ioredis es suficiente para session/cache/matchmaking.
-- **Reference**: https://railway.com/changelog/2026-09-04-postgres-in-the-railway-cli
-
-### MySQL High Availability (Aug 28 2026)
-
-- MySQL ahora disponible con HA (junto a Redis HA y Postgres HA existentes)
-- Failover automatico via MySQL InnoDB Cluster + Router
-- **CryptoDuels impact**: Opcion alternativa a Postgres si se necesitara una relational DB en el futuro. Para el worker actual (Redis-backed), no aplica.
-- **Reference**: https://railway.com/changelog/2026-08-28-railway-plugin-for-grok-bot
-
-### Feature Flags nativos (Jul 10 2026)
-
-- Feature flags integrados en el dashboard de Railway — activar/desactivar features por environment sin redeploy
-- **CryptoDuels impact**: Alternativa a restarts manuales o rollback del worker para habilitar/deshabilitar features de juego. Por ejemplo: deshabilitar un juego nuevo sin redeploy, o habilitar matchmaking en un environment de staging antes de production. Reducir risk de deploy para cambios operacionales.
-- **Reference**: https://railway.com/changelog/2026-07-10-feature-flags
-
-### IaC SDK replaces Config as Code (BREAKING — Dec 2026)
-
-- **Config as Code going away** — Starting Aug 28 2026, services in new projects no longer use Config as Code. Old system sunsetting Dec 1 2026.
-- **New: Infrastructure as Code (IaC) SDK** — `railway.com/infrastructure-as-code`
-- **Impact on CryptoDuels**: Both `apps/web` and `apps/worker` already use `railway.toml` / `railway.json`. The existing config-as-code files will continue to work until Dec 2026 migration deadline. Plan IaC SDK migration before Dec 1 2026.
-- **Reference**: https://docs.railway.com/infrastructure-as-code#migrating-from-config-as-code
-
-### Cloud Agents (`railway ca`)
-
-- `railway ca` — list and manage cloud agent sessions from CLI
-- Sessions run on dedicated VMs, accessible from terminal, web, and iOS app
-- Each session includes `railway-mcp` for agent-to-deployment workflows
-- **Reference**: https://railway.com/changelog/2026-08-20-railway-anon
-
-### Railway Sandboxes (GA — Sep 18 2026)
-
-- Sandboxes now generally available — ephemeral, pre-built dev environments from a branch or commit
-- Auto-destroyed after 24h idle or 72h max lifetime (configurable)
-- Each sandbox gets its own project, services, Redis, Postgres, domains, and variables
-- Perfect for PR-based development: `railway sandbox` spins up a full copy of the prod-like environment
-- **CryptoDuels impact**: Podria reemplazar Focused PR Environments para entornos de desarrollo aislados por feature branch. Cada sandbox es un proyecto completo con sus propios services y variables.
-- **Reference**: https://railway.com/changelog/2026-09-18-railway-sandboxes
-
-### Railway iOS / Mobile App
-
-- Railway iOS app available — deploy, view logs, manage variables, and trigger deploys from mobile
-- Also available for Android via web progressive app
-- **Reference**: https://railway.com/changelog/2026-06-19-railway-mobile-app-for-ios
-
-### Railway for iOS (May 15 2026)
-
-- Mobile deployment capability — trigger deploys, check logs, manage services from iOS
-- Full OAuth login with `railway login` session sync
-- **Reference**: https://railway.com/changelog/2026-05-15-railway-for-ios
-
-### Railway Agent CLI (May 2026)
-
-- `railway setup agent` — auto-installs the `use-railway` skill for Claude Code, Cursor, OpenCode, OpenAI Codex, Factory Droid, and GitHub Copilot, and configures the Railway MCP server
-- Idempotent — safe to re-run
-- **Reference**: https://docs.railway.com/ai/agent-setup
-
-### Chat Agent Sandbox (May 22 2026)
-
-- Railway Agent runs in an isolated sandbox — no access to your codebase, variables, or production services unless explicitly granted
-- Sandboxed agent can still deploy, read logs, and run commands — but cannot access secrets or production resources without approval
-- **Reference**: https://railway.com/changelog/2026-05-22-chat-agent-sandbox
-
-### Edge Rules
-
-- Customize Railway's edge behavior before requests reach your service
-- Conditions: client IP, CIDR ranges, hostnames, paths, request headers
-- Actions: Allow, Block (4xx), Challenge, Redirect (301/302/307/308), Override caching
-- **Reference**: https://docs.railway.com/networking/edge-rules
-
-### Redis High Availability
-
-- Convert existing Redis service to cluster with Redis Sentinel + HAProxy
-- Automatic failover via Sentinel; HAProxy routes to current primary
-- Endpoint variable references auto-updated; hardcoded connection strings need manual update
-- **Reference**: https://docs.railway.com/databases/redis-ha
-
-### Access Groups (Enterprise)
-
-- Workspace-level access control: group users, assign roles, attach to projects
-- **Reference**: https://docs.railway.com/enterprise/access-groups
-
-### Railway Agent Connectors (beta)
-
-- Connect Notion, Linear, Servicios de error tracking via OAuth, or custom remote MCP server
-- **Reference**: https://docs.railway.com/ai/agent-connectors
-
-### Anonymous Deploys (`dev.new`)
-
-- Deploy without an account at `railway.com/new` or `dev.new`
-- 60-minute window to build and claim the project
-- **Reference**: https://railway.com/changelog/2026-08-20-railway-anon
-
----
+> 9a. Platform Updates (sep → nov 2026) moved to [platform-updates-2026.md](platform-updates-2026.md).
 
 ## 10. Volumes & Persistence
 
@@ -201,16 +100,17 @@ Services with volumes support both manual and scheduled backups. [fuente: https:
 
 | Item | Detail |
 |------|--------|
-| Type | HTTP only (`healthcheckPath` must return 200) |
+| Type | HTTP only (`healthcheckPath` en Config as Code, `healthcheck` en IaC; debe devolver 200) |
 | Default timeout | 300 seconds |
 | Zero-downtime | Old deploy stays live until new replica passes health check |
 | Health check origin | Requests come from `healthcheck.railway.app` — whitelist if needed |
 | External monitoring | Railway has no built-in uptime monitoring; use Uptime Kuma or Better Uptime |
-| Worker health endpoint | Implement `GET /health` returning `{"status":"ok"}` + HTTP 200 |
+| Worker health endpoint | `apps/worker/src/health/server.ts` sirve `/healthz` (liveness, siempre 200 si el proceso vive), `/readyz` (readiness → 503 cuando degradado), `/metricsz`, `/sloz`, `/activityz`. Railway apunta a **`/healthz`**: un readiness como healthcheck reiniciaría el worker en un pico de carga, que es peor que el pico |
 
 ```typescript
-// apps/worker/src/health.ts — minimal health endpoint
-app.get('/health', (_req, res) => res.json({ status: 'ok', uptime: process.uptime() }));
+// apps/worker/src/health/server.ts — patrón real (no una ruta única /health)
+case '/healthz':  // liveness: Railway healthcheckPath
+case '/readyz':   // readiness: 200 ready / 503 degraded
 ```
 
 ---
@@ -290,7 +190,8 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 | Bind a `::` no `0.0.0.0` | Private networking dual-stack (IPv4+IPv6 nuevo / IPv6-only legacy) — bind a todas las interfaces |
 | Reliability mitigation | Worker reconstruye estado on-chain en startup (Ronin events). NO depender de Railway uptime para correctness — el worker debe ser idempotente y crash-safe |
 | Log shipping | Railway sin log drain nativo. Deployar **Locomotive** (mismo proyecto que worker) o app-side via error tracking SDK |
-| IaC SDK migration | Config as Code sunsetting Dec 1 2026. Planear migration a IaC SDK. Ver Platform Updates §9a. |
+| IaC migration | **Completada** en este repo: `.railway/railway.ts` es la fuente de verdad y `scripts/check-railway-iac.mjs` la gatea. Config as Code (`railway.json`/`railway.toml`) está deprecado con hard cutoff 2026-12-01. Railway **no aplica** el archivo en el deploy: `railway config apply`. Ver §9a y [`iac-sdk.md`](iac-sdk.md). |
+| Rotación post-incidente (21-oct-2026) | Secretos en Railway anteriores al 21-oct se consideran expuestos: rotar + redeployar. Los valores literales (`preserve()`) **no** se redeployan solos. Ver `SKILL.md` §7a. [fuente: https://blog.railway.com/p/preliminary-report-october-security-incident] |
 | Redis HA (ago 2026) | Railway ahora ofrece Redis HA (Sentinel + HAProxy) via Service → Database → Config → High Availability. Convertir service existente a cluster con failover automatico. Endpoint vars actualizadas automaticamente. Hardcoded connection strings requieren update manual. Ver §9a. |
 | Railpack devEngines (v0.38.0) | `devEngines` en package.json tiene precedencia sobre `engines` y `.nvmrc`. Si la raiz del monorepo tiene `devEngines.node` o `devEngines.pnpm`, esos valores ganan. Verificar que no haya conflictos. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0] |
 | Railpack pnpm via Mise (v0.38.0) | pnpm se instala via Mise, no Corepack. No afecta el behavior del build pero puede cambiar la version de pnpm resuelta si hay pinning via Corepack que ya no aplica. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0] |
@@ -301,11 +202,14 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 
 | File / Location | Purpose |
 |----------------|---------|
-| `apps/worker/railway.toml` | Worker service Railway config |
+| `.railway/railway.ts` | **Fuente de verdad** de la infraestructura del worker (IaC SDK); se aplica con `railway config apply`, no en el deploy |
+| `scripts/check-railway-iac.mjs` | Gate de drift de IaC (corre en `.github/workflows/hooks.yml`) |
+| `apps/worker/Dockerfile` | Imagen multistage con el binario Stockfish en `/app/bin` |
 | `apps/worker/src/index.ts` | Entry point — must use `process.env.PORT` |
-| `apps/worker/src/health.ts` | `GET /health` endpoint for Railway health check |
+| `apps/worker/src/health/server.ts` | `/healthz` (liveness, healthcheck de Railway), `/readyz`, `/metricsz`, `/sloz` |
 | `.railwayignore` | Files excluded from `railway up` uploads |
 | `packages/shared/` | Shared types/constants — included in `watchPatterns` |
+| `references/iac-sdk.md` | DSL IaC + comandos `railway config` + gate de drift |
 | Railway dashboard → Variables | Set `RONIN_RPC_URL`, `VAULT_ADDRESS`, error tracking DSN, etc. |
 | Railway dashboard → Networking | TCP proxy config, custom domains, private networking |
 | Railway dashboard → Deployments | Rollback, build logs, deployment history |
@@ -314,6 +218,13 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 ## 18. Vercel Delta (Split Deploy — Web)
 
 CryptoDuels usa deploy split: Vercel para `apps/web`, Railway para `apps/worker`.
+
+**Daemons (Vercel, Public Beta nov-2026)**: se evalúa como alternativa al worker y **no se migra** —
+los bindings documentados son HTTP y no hay garantía primaria de session affinity / upgrades WS
+bidireccionales; además consume Provisioned Memory en idle, el peor caso para un WS worker.
+Railway sigue siendo la fuente de verdad del worker; si esa evaluación se reabre, se decide en la
+skill `deploy-to-vercel` y este archivo solo refleja el resultado.
+[fuente: https://vercel.com/docs/daemons]
 
 ### Vercel v58.0.0 (2026-07-27) — Breaking Changes
 

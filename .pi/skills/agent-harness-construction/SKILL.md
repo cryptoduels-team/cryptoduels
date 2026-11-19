@@ -4,20 +4,24 @@ description: >
   Design and optimize AI agent action spaces, tool definitions, and observation
   formatting for higher completion rates. Apply when defining or revising an
   agent's tool set, action space, or observation format.
-trigger: "agent harness, action space, tool definition, observation format, disenar skill, disenar agente, prompt de agente"
-# No hace afirmaciones sobre el codigo de CryptoDuels: es teoria de diseno de
-# action spaces. Sin rules.yaml por decision, no por deuda.
+trigger: "agent harness, action space, tool definition, observation format, strict tool use, tool search, defer_loading, schema de tool, disenar skill, disenar agente, prompt de agente"
+# Teoria de diseno de action spaces + hechos verificados de la API. No impone
+# reglas machine-checkable sobre el codigo, asi que no lleva rules.yaml.
 rules: none
 scope: root
 auto_invoke:
   - "crear o revisar skills, prompts o definiciones de agente"
   - "mejorar herramientas u output de un agente"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+verified: 2026-11-18
 ---
 
 # Agent Harness Construction
 
-> Verificado: 2026-10-03 — Adapted from ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
+> Verificado: 2026-11-18 — Adapted from ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
+> Superficie de API cubierta: Messages API `anthropic-version: 2026-10-21`, familia Claude 5.5
+> (Opus / Sonnet / Haiku). Hechos verificados y URLs en
+> `references/anthropic-tool-use-2026-11.md`.
 
 Use this skill when improving how an agent plans, calls tools, recovers from
 errors, and converges on completion. In CryptoDuels, apply it when authoring
@@ -34,10 +38,44 @@ Agent output quality is constrained by:
 
 ## Action Space Design
 
-1. Use stable, explicit tool/command names.
+1. Use stable, explicit tool/command names, prefixed by the service that owns them
+   (`github_list_prs`, no `list`). In this repo the namespace is the skill name:
+   `tanstack-query`, `deploy-ronin`, `hooks-guard`.
 2. Keep inputs schema-first and narrow (Zod at every boundary).
 3. Return deterministic output shapes.
 4. Avoid catch-all tools unless isolation is impossible.
+5. Turn on `strict: true` when the tool is called by a model you do not supervise
+   turn by turn (see below).
+
+### Tool definition contract
+
+Shapes an agent's action space. Each rule has a primary source in
+`references/anthropic-tool-use-2026-11.md`.
+
+| Rule | Why | Where it lands in this repo |
+|---|---|---|
+| Description of 3–4 sentences minimum: what it does, when to use it, when **not** to, what it returns | Anthropic calls this "by far the most important factor in tool performance" | `description:` in `.pi/skills/*/SKILL.md` frontmatter; skill selection reads this and nothing else |
+| `strict: true` on the tool definition | Grammar-constrained sampling: input always matches the JSON Schema, so no validate-and-retry loop | Any tool/handler we hand to a model; parity with the Zod schemas that already guard the WS boundary |
+| Schema generated from one source, never hand-written twice | Two copies drift; the failing copy is always the one the model reads | `packages/shared` Zod 4.6 schemas → `z.toJSONSchema()` → `input_schema`. `z.object()` already emits `required` (all keys) + `additionalProperties: false`, which is exactly the shape strict mode wants |
+| `input_examples` on tools with nested or format-sensitive inputs | Examples beat prose for shapes a schema cannot express | Discriminated-union WS messages, USDC amounts as `parseUnits` strings, chain IDs |
+| Consolidate related operations behind an `action` parameter | Fewer, capable tools lower selection ambiguity | `update-skills --group`, `ship --skip-review`: flags, not parallel skills |
+| Return only high-signal fields plus semantic stable identifiers | Bloated responses consume the context you need for the next step | Observation blocks below: `status`, `summary`, `next_actions`, `artifacts` |
+
+Two limits worth stating out loud:
+
+- `strict` guarantees **shape**, not **semantics**. It will happily accept
+  `amount: 1000000` meaning 1 USDC or 1e6 USDC. Validate against the repo rules
+  (`parseUnits(v, 6)`, address allow-list, `inDuel`) exactly as before.
+- `strict` is not universal across models/providers. Check the supported-model
+  list before depending on it for a provider you have not pinned.
+
+### Single-writer determinism
+
+`tool_choice: {"type": "auto", "disable_parallel_tool_use": true}` caps a turn at
+one tool call. Use it for any agent that mutates shared state — the CryptoDuels
+analogue is a writer agent (`skill-updater` in `.pi/agents/`) whose two parallel
+`edit` calls can interleave on the same file, or a destructive bash path that
+`hooks-guard` would have denied had the calls been serialized.
 
 ## Granularity Rules
 
@@ -45,6 +83,29 @@ Agent output quality is constrained by:
   ownership changes) — matching our `hooks-guard` denial zones.
 - Use medium tools for common edit/read/search loops (`tgrep-exploration`).
 - Use macro-tools only when round-trip overhead is the dominant cost.
+
+### Skill sprawl is a selection problem, not a storage problem
+
+Anthropic's measurement: selection accuracy degrades past **30–50 available
+tools**, and a five-server tool set can burn ~55k tokens of definitions before
+the model does any work. `.pi/skills/` holds **128** skills plus the user-level
+packs; `.atl/skill-registry.md` is the JIT index that compensates.
+
+Consequences for how we build:
+
+- The registry entry is the retrieval surface: one trigger line + exact path,
+  never a summary. A skill whose `description:` does not contain the words a
+  delegator would search for is invisible at 128 siblings.
+- Load paths on demand (delegator reads the registry, then the `SKILL.md`), which
+  is the manual equivalent of the API's `defer_loading: true` + tool search: you
+  pay one extra hop in exchange for not shipping the whole catalogue.
+- If the surface ever moves into a real Messages API call, use the platform's
+  tool search (`tool_search_tool_regex_20251119` / `..._bm25_20251119`) and
+  `defer_loading` instead of hand-rolling the index.
+- `hooks-guard` is the enforcement half of the same action space: it turns a
+  policy (no lockfile edits, no `--no-verify`, no config edits to silence a
+  linter) into a tool-level denial. Guardrails belong in the harness, not in a
+  sentence the model can talk itself out of.
 
 ## Observation Design
 
@@ -69,11 +130,37 @@ For every error path, include:
 3. Prefer references to files over inlining long documents.
 4. Compact at phase boundaries, not arbitrary token thresholds.
 
+Four levers, each for a different source of pressure — mixing them up wastes the
+cheap one on the expensive problem:
+
+| Pressure | Lever | Cost |
+|---|---|---|
+| Tool definitions loaded up front | Tool search + `defer_loading` | One extra turn |
+| `tool_result` roundtrips in a chain | Programmatic tool calling (one script in the sandbox) | Intermediate results never enter history |
+| Same stable definitions re-sent | Prompt caching (cache write ~25% markup, pays back on the second hit) | None in context size |
+| Old `tool_result` blocks | Context editing | Loses the detail you trimmed |
+
+Order of adoption: prompt caching first, tool search once you hold 10+ tools or
+baseline context gets noticeable, context editing once conversations get long.
+
 ## Architecture Pattern Guidance
 
 - ReAct: best for exploratory tasks with uncertain path.
 - Function-calling: best for structured deterministic flows.
 - Hybrid (recommended): ReAct planning + typed tool execution.
+
+## Platform tools you inherit instead of building
+
+Server-executed tools (Anthropic runs them, `server_tool_use` blocks in the
+response, `pause_turn` to continue): Web Search, Web Fetch, Code Execution,
+Advisor, Tool Search, Memory, Computer Use, Browser Use. The MCP connector
+(`mcp_servers` + `mcp_toolset` on the Messages API) is **beta**
+(`mcp-client-2026-09-15`) — do not put it on a fund-adjacent path.
+
+Stance for this repo: none of these replace an organ. Memory is Engram, not
+Memory Tool. Web fetch already exists as the research step of `update-skills`.
+Reach for the server tool when the alternative is writing the sandbox,
+browser, or search runtime yourself — not before.
 
 ## Benchmarking
 
@@ -91,3 +178,14 @@ Track:
 - Error-only output without next steps.
 - Context overloading with irrelevant references (AGENTS.md tables stay
   one-line triggers; depth lives inside the skill).
+- One-line tool descriptions ("Gets the stock price"). At 128 skills this is
+  the difference between dispatch and a coin flip.
+- Assuming `strict: true` enforces business rules — it enforces the schema.
+- Treating `hooks-guard` denials as something to route around. A denial is the
+  guardrail working; the fix is in the code, not in the tool call.
+
+## References
+
+- `references/anthropic-tool-use-2026-11.md` — verified facts and primary-source
+  URLs for every claim above (strict tool use, tool search, tool-use system
+  prompt tokens, `disable_parallel_tool_use`, server tools, MCP connector).
