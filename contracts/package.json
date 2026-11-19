@@ -39,15 +39,15 @@
     "@rocketh/read-execute": "0.23.1",
     "@rocketh/signer": "^0.20.4",
     "@rocketh/viem": "^0.20.5",
-    "dotenv": "18.0.9",
+    "dotenv": "18.0.10",
     "fast-check": "^4.10.1",
     "forge-std": "github:foundry-rs/forge-std#bf647bd6046f2f7da30d0c2bf435e5c76a780c1b",
-    "hardhat": "^3.21.2",
+    "hardhat": "^3.22.0",
     "hardhat-deploy": "^2.3.0",
     "rocketh": "^0.26.2",
     "typescript": "7.0.2",
-    "viem": "2.57.16",
-    "ws": "8.22.2"
+    "viem": "2.57.20",
+    "ws": "8.23.0"
   },
   "dependencies": {
     "@noble/curves": "^1.9.7",
