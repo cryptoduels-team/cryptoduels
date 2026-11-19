@@ -8,6 +8,7 @@ import { useReducer } from 'react';
 import { useBlockNumber, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { parseDuelError, TX_REVERTED_MESSAGE } from '@/queue/errors';
+import { RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { useWallet } from '@/wallet/context/WalletContext';
 
 /** DuelStatus.ACTIVE on-chain: NONE=0, ACTIVE=1, RESOLVED=2, CANCELLED=3, EXPIRED=4. */
@@ -116,7 +117,12 @@ function reducer(state: RecoveryState, action: Action): RecoveryState {
     case 'SET_DONE':
       return { step: 'done', error: null, txHash: action.txHash };
     case 'SET_FAILED':
-      return { step: 'failed', error: action.error, txHash: undefined };
+      // Keep the hash when one exists — the same convention as the queue
+      // write machines: a reverted (or sent-but-unverified) tx is on-chain
+      // and the player may want the explorer link to verify it. Honest here
+      // because a retry is safe: a duplicate expireDuel reverts 'not
+      // expired' if the first one confirmed.
+      return { step: 'failed', error: action.error, txHash: state.txHash };
     case 'RESET':
       return INITIAL_STATE;
     default:
@@ -151,7 +157,14 @@ export function useRecoverStuckDuel() {
         chainId: CHAIN_ID,
       });
       dispatch({ type: 'SET_PENDING', txHash });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+      // Bounded (RECEIPT_WAIT_TIMEOUT_MS): a tx dropped from the mempool must
+      // not pin the flow. The timeout throws into the catch → SET_FAILED with
+      // the hash kept, which is honest: the tx may still confirm, and a
+      // duplicate expireDuel is safe (the second reverts 'not expired').
+      const receipt = await publicClient.waitForTransactionReceipt({
+        hash: txHash,
+        timeout: RECEIPT_WAIT_TIMEOUT_MS,
+      });
       if (receipt.status !== 'success') {
         dispatch({ type: 'SET_FAILED', error: TX_REVERTED_MESSAGE });
         return;

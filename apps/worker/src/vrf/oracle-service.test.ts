@@ -255,7 +255,7 @@ describe('fulfill (core logic)', () => {
     service.stop();
   });
 
-  it('(e) handler exception does not propagate', async () => {
+  it('(e) transient pre-check failure leaves the request retryable and the next poll submits', async () => {
     const writeContract = vi.fn().mockResolvedValue('0x1234');
     const walletClient = makeMockWalletClient({ writeContract });
 

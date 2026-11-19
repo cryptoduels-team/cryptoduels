@@ -14,6 +14,7 @@
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { receiptWithoutEvents } from '@/test/harness-receipts';
 import { HARNESS_ADDRESS, HARNESS_TX_HASH } from '@/test/wagmi-harness';
 import { makeWalletWrapper } from '@/test/wallet-context';
@@ -228,5 +229,65 @@ describe('StuckDuelRecovery', () => {
     await waitFor(() => {
       expect(screen.getByText('Transacción cancelada.')).toBeInTheDocument();
     });
+  });
+
+  it('SR.9 — a receipt-wait timeout fails with the hash kept and the explorer link', async () => {
+    // The receipt wait is bounded (RECEIPT_WAIT_TIMEOUT_MS): a tx dropped
+    // from the mempool must not pin the flow forever. The timeout throws into
+    // SET_FAILED with the hash kept — a duplicate expireDuel is safe (if the
+    // first confirmed, the second reverts 'not expired'), so a retryable
+    // failure is honest, and the link lets the player verify on-chain.
+    // Mined-tx answer so viem skips its replacement lookup (whose retry
+    // backoff would exceed the test timeout); no receipt ever arrives.
+    const { Wrapper, settle } = makeWalletWrapper(
+      {
+        eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
+        eth_getTransactionByHash: {
+          blockHash: `0x${'11'.repeat(32)}`,
+          blockNumber: 100n,
+          from: HARNESS_ADDRESS,
+          gas: 21_000n,
+          gasPrice: 20_000_000_000n,
+          hash: HARNESS_TX_HASH,
+          input: '0x',
+          maxFeePerGas: 20_000_000_000n,
+          maxPriorityFeePerGas: 20_000_000_000n,
+          nonce: 0,
+          r: `0x${'01'.repeat(32)}`,
+          s: `0x${'01'.repeat(32)}`,
+          to: '0x3333333333333333333333333333333333333333',
+          transactionIndex: 0,
+          type: 'eip1559',
+          v: 0n,
+          value: 0n,
+          yParity: 0,
+        },
+      },
+      HARNESS_ADDRESS,
+    );
+    render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
+    await settle();
+
+    const button = await screen.findByRole('button', { name: /Recuperar fondos/ });
+    act(() => {
+      fireEvent.click(button);
+    });
+    vi.useFakeTimers();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECEIPT_WAIT_TIMEOUT_MS + 200);
+    });
+    vi.useRealTimers();
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/falló/)).toBeInTheDocument();
+    // The hash is kept: the player can verify whether the expiry landed.
+    expect(screen.getByRole('link', { name: /Ver transacci/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining(HARNESS_TX_HASH.slice(2, 10)),
+    );
+    // The failed path re-enables the button: a retry must be possible.
+    expect(screen.getByRole('button', { name: /Recuperar fondos/ })).not.toBeDisabled();
   });
 });

@@ -6,9 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Mocks — vi.mock calls are hoisted before imports
 // ---------------------------------------------------------------------------
 
+const receiptTimeoutError = () => Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+
 const mockWriteApprove = vi.fn();
 const mockWriteDeposit = vi.fn();
 const mockRefetchAllowance = vi.fn();
+
+/** Shared render boilerplate: every test mounts the hook with the harness wallet. */
+function renderFlow() {
+  return renderHook(() => useDepositFlow(), { wrapper: walletWrapper({ address: ADDRESS }) });
+}
 
 vi.mock('wagmi', () => ({
   usePublicClient: vi.fn(),
@@ -143,9 +150,7 @@ describe('useDepositFlow', () => {
 
   it('starts in idle state', () => {
     setupDefaultMocks();
-    const { result } = renderHook(() => useDepositFlow(), {
-      wrapper: walletWrapper({ address: ADDRESS }),
-    });
+    const { result } = renderFlow();
 
     expect(result.current.step).toBe('idle');
     expect(result.current.error).toBeNull();
@@ -164,12 +169,10 @@ describe('useDepositFlow', () => {
     mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
 
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ status: 'success', logs: [] }) // approve receipt
-      .mockResolvedValueOnce(receipt); // deposit receipt
+      .mockResolvedValueOnce({ status: 'success', logs: [] })
+      .mockResolvedValueOnce(receipt);
 
-    const { result } = renderHook(() => useDepositFlow(), {
-      wrapper: walletWrapper({ address: ADDRESS }),
-    });
+    const { result } = renderFlow();
 
     await act(async () => {
       await result.current.deposit('5');
@@ -181,6 +184,46 @@ describe('useDepositFlow', () => {
     expect(result.current.depositTxHash).toBe(DEPOSIT_TX);
     expect(result.current.confirmedAmount).toBe(amount);
     expect(result.current.isBusy).toBe(false);
+  });
+
+  it('deposit receipt timeout: stays in deposit-confirming, hash kept', async () => {
+    const { publicClient } = setupDefaultMocks();
+    mockWriteApprove.mockResolvedValue(APPROVE_TX);
+    mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce({ status: 'success', logs: [] })
+      .mockRejectedValueOnce(receiptTimeoutError()); // deposit receipt
+
+    const { result } = renderFlow();
+
+    await act(async () => {
+      await result.current.deposit('5');
+    });
+
+    expect(result.current.step).toBe('deposit-confirming');
+    expect(result.current.depositTxHash).toBe(DEPOSIT_TX);
+    expect(result.current.error).toBeNull();
+    expect(result.current.isBusy).toBe(true);
+  });
+
+  it('approve receipt timeout: stays in approve-confirming, hash kept', async () => {
+    const { publicClient } = setupDefaultMocks();
+    mockWriteApprove.mockResolvedValue(APPROVE_TX);
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      receiptTimeoutError(),
+    );
+
+    const { result } = renderFlow();
+
+    await act(async () => {
+      await result.current.deposit('5');
+    });
+
+    expect(result.current.step).toBe('approve-confirming');
+    expect(result.current.approveTxHash).toBe(APPROVE_TX);
+    expect(result.current.error).toBeNull();
+    expect(result.current.isBusy).toBe(true);
+    expect(mockWriteDeposit).not.toHaveBeenCalled();
   });
 
   it('skips approve when allowance >= amount', async () => {
@@ -198,9 +241,7 @@ describe('useDepositFlow', () => {
       .mockResolvedValueOnce(receipt) // deposit
       .mockResolvedValueOnce({ status: 'success', logs: [] }); // approve(0) revoke
 
-    const { result } = renderHook(() => useDepositFlow(), {
-      wrapper: walletWrapper({ address: ADDRESS }),
-    });
+    const { result } = renderFlow();
 
     await act(async () => {
       await result.current.deposit('5');
@@ -232,9 +273,7 @@ describe('useDepositFlow', () => {
   it('error: publicClient undefined', async () => {
     setupDefaultMocks({ publicClient: undefined });
 
-    const { result } = renderHook(() => useDepositFlow(), {
-      wrapper: walletWrapper({ address: ADDRESS }),
-    });
+    const { result } = renderFlow();
 
     await act(async () => {
       await result.current.deposit('10');
@@ -258,9 +297,7 @@ describe('useDepositFlow', () => {
     });
 
     try {
-      const { result } = renderHook(() => useDepositFlow(), {
-        wrapper: walletWrapper({ address: ADDRESS }),
-      });
+      const { result } = renderFlow();
 
       await act(async () => {
         await result.current.deposit('10');
@@ -292,9 +329,7 @@ describe('useDepositFlow', () => {
     });
 
     try {
-      const { result } = renderHook(() => useDepositFlow(), {
-        wrapper: walletWrapper({ address: ADDRESS }),
-      });
+      const { result } = renderFlow();
 
       await act(async () => {
         await result.current.deposit('10');
@@ -316,9 +351,7 @@ describe('useDepositFlow', () => {
   it('error: insufficient USDC balance (pre-flight)', async () => {
     setupDefaultMocks({ usdcBalance: 1_000_000n }); // 1 USDC
 
-    const { result } = renderHook(() => useDepositFlow(), {
-      wrapper: walletWrapper({ address: ADDRESS }),
-    });
+    const { result } = renderFlow();
 
     await act(async () => {
       await result.current.deposit('10'); // Requesting 10 USDC but only have 1
@@ -333,9 +366,7 @@ describe('useDepositFlow', () => {
 
     mockWriteApprove.mockRejectedValue(new Error('User rejected the request'));
 
-    const { result } = renderHook(() => useDepositFlow(), {
-      wrapper: walletWrapper({ address: ADDRESS }),
-    });
+    const { result } = renderFlow();
 
     await act(async () => {
       await result.current.deposit('5');
@@ -356,9 +387,7 @@ describe('useDepositFlow', () => {
 
     mockWriteDeposit.mockRejectedValue(new Error('User rejected the request'));
 
-    const { result } = renderHook(() => useDepositFlow(), {
-      wrapper: walletWrapper({ address: ADDRESS }),
-    });
+    const { result } = renderFlow();
 
     await act(async () => {
       await result.current.deposit('5');
@@ -381,9 +410,7 @@ describe('useDepositFlow', () => {
       new Error('Transaction reverted: reason: InsufficientBalance'),
     );
 
-    const { result } = renderHook(() => useDepositFlow(), {
-      wrapper: walletWrapper({ address: ADDRESS }),
-    });
+    const { result } = renderFlow();
 
     await act(async () => {
       await result.current.deposit('5');
@@ -406,9 +433,7 @@ describe('useDepositFlow', () => {
       new Error('Transaction reverted: reason: VaultPaused'),
     );
 
-    const { result } = renderHook(() => useDepositFlow(), {
-      wrapper: walletWrapper({ address: ADDRESS }),
-    });
+    const { result } = renderFlow();
 
     await act(async () => {
       await result.current.deposit('5');
@@ -435,9 +460,7 @@ describe('useDepositFlow', () => {
         .mockResolvedValueOnce(receipt) // deposit
         .mockResolvedValueOnce({ status: 'success', logs: [] }); // approve(0)
 
-      const { result } = renderHook(() => useDepositFlow(), {
-        wrapper: walletWrapper({ address: ADDRESS }),
-      });
+      const { result } = renderFlow();
 
       await act(async () => {
         await result.current.deposit('5');
@@ -468,9 +491,7 @@ describe('useDepositFlow', () => {
         .mockResolvedValueOnce({ status: 'success', logs: [] }) // approve
         .mockResolvedValueOnce(receipt); // deposit
 
-      const { result } = renderHook(() => useDepositFlow(), {
-        wrapper: walletWrapper({ address: ADDRESS }),
-      });
+      const { result } = renderFlow();
 
       await act(async () => {
         await result.current.deposit('5');
@@ -495,9 +516,7 @@ describe('useDepositFlow', () => {
         .mockResolvedValueOnce(receipt) // deposit
         .mockResolvedValueOnce({ status: 'success', logs: [] }); // approve(0)
 
-      const { result } = renderHook(() => useDepositFlow(), {
-        wrapper: walletWrapper({ address: ADDRESS }),
-      });
+      const { result } = renderFlow();
 
       await act(async () => {
         await result.current.deposit('5');
@@ -521,12 +540,10 @@ describe('useDepositFlow', () => {
       mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
 
       (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-        .mockResolvedValueOnce({ status: 'success', logs: [] }) // approve receipt
+        .mockResolvedValueOnce({ status: 'success', logs: [] })
         .mockResolvedValueOnce(receipt); // deposit receipt
 
-      const { result } = renderHook(() => useDepositFlow(), {
-        wrapper: walletWrapper({ address: ADDRESS }),
-      });
+      const { result } = renderFlow();
 
       await act(async () => {
         await result.current.deposit('5');
@@ -544,9 +561,7 @@ describe('useDepositFlow', () => {
 
       mockWriteApprove.mockRejectedValue(new Error('User rejected'));
 
-      const { result } = renderHook(() => useDepositFlow(), {
-        wrapper: walletWrapper({ address: ADDRESS }),
-      });
+      const { result } = renderFlow();
 
       await act(async () => {
         await result.current.deposit('5');

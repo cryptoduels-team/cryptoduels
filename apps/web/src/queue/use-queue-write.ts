@@ -5,6 +5,7 @@ import { useReducer, useRef } from 'react';
 import type { ContractFunctionArgs, Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { parseQueueError, QUEUE_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './errors';
 
@@ -54,7 +55,9 @@ type Action =
 function reducer(state: QueueWriteState, action: Action): QueueWriteState {
   switch (action.type) {
     case 'SET_SIGNING':
-      return { ...state, step: 'signing', error: null };
+      // Clear any previous attempt's hash: a pre-send failure's explorer link
+      // must not point at a reverted tx from an earlier attempt.
+      return { ...state, step: 'signing', error: null, txHash: undefined };
     case 'SET_PENDING':
       return { ...state, step: 'pending', error: null, txHash: action.txHash };
     case 'SET_FAILED':
@@ -133,11 +136,12 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
       dispatch({ type: 'SET_SIGNING' });
       txHash = await send();
       dispatch({ type: 'SET_PENDING', txHash });
-      // Bounded like useCreateDuelFromQueue: a dropped tx must not pin the
-      // flow — the timeout throws into the catch, landing in 'sent'.
+      // Bounded like useCreateDuelFromQueue (RECEIPT_WAIT_TIMEOUT_MS): a
+      // dropped tx must not pin the flow — the timeout throws into the catch,
+      // landing in 'sent'.
       const receipt = await publicClient.waitForTransactionReceipt({
         hash: txHash,
-        timeout: 120_000,
+        timeout: RECEIPT_WAIT_TIMEOUT_MS,
       });
       // waitForTransactionReceipt RESOLVES for a mined-but-reverted tx: a
       // revert is a failure (the write did not land), and resetting would

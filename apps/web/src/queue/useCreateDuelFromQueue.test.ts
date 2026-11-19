@@ -4,6 +4,7 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { receiptWithoutEvents } from '@/test/harness-receipts';
 import {
   HARNESS_ADDRESS,
@@ -91,6 +92,9 @@ function minedTxAnswer(): RpcAnswers {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  // No-op under real timers; restores fake timers if a test failed before
+  // its own vi.useRealTimers() could run.
+  vi.useRealTimers();
 });
 
 describe('useCreateDuelFromQueue', () => {
@@ -306,10 +310,10 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.13 — the receipt-wait timeout reports "sent" with the txHash kept', async () => {
-    // The receipt wait is bounded (timeout: 120_000): a tx dropped from the
-    // mempool must not pin the flow forever. The tx is known on-chain (mined
-    // answer) but no receipt ever arrives, so only the timeout can end the
-    // wait: it throws into the catch, where an existing hash maps to
+    // The receipt wait is bounded (RECEIPT_WAIT_TIMEOUT_MS): a tx dropped from
+    // the mempool must not pin the flow forever. The tx is known on-chain
+    // (mined answer) but no receipt ever arrives, so only the timeout can end
+    // the wait: it throws into the catch, where an existing hash maps to
     // SET_SENT — no retry offered, because the fee was paid.
     const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
@@ -320,7 +324,7 @@ describe('useCreateDuelFromQueue', () => {
     vi.useFakeTimers();
     const pending = result.current.create({ p1: P1, p2: P2, gameType: 0, tierId: 1 });
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(120_000 + 200);
+      await vi.advanceTimersByTimeAsync(RECEIPT_WAIT_TIMEOUT_MS + 200);
       await pending;
     });
     vi.useRealTimers();

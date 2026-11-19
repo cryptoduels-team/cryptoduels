@@ -40,4 +40,33 @@ describe('useQueueWrite — receipt status gate', () => {
     // offer the explorer link to verify the revert.
     expect(result.current.txHash).toBe(HARNESS_TX_HASH);
   });
+
+  it("UQW.2 — a retry does not carry a reverted attempt's hash into a pre-send failure", async () => {
+    // Attempt 1: mined-but-reverted receipt → failed, hash kept (UQW.1).
+    // Attempt 2: rejected signature (pre-send). The signing step must clear
+    // attempt 1's hash, otherwise a pre-send failure's explorer link would
+    // point at attempt 1's reverted tx.
+    let sends = 0;
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x0'),
+      eth_sendTransaction: () => {
+        sends += 1;
+        if (sends === 2) throw new Error('User rejected the request.');
+        return HARNESS_TX_HASH;
+      },
+    });
+    const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
+    await settle();
+    await act(async () => {
+      await result.current.enter(0, 1);
+    });
+    expect(result.current.step).toBe('failed');
+    expect(result.current.txHash).toBe(HARNESS_TX_HASH);
+    await act(async () => {
+      await result.current.enter(0, 1);
+    });
+    expect(result.current.step).toBe('failed');
+    expect(result.current.error).toBe('Transacción cancelada.');
+    expect(result.current.txHash).toBeUndefined();
+  });
 });

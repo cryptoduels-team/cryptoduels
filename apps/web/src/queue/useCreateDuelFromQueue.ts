@@ -9,6 +9,7 @@ import { useReducer, useRef } from 'react';
 import { decodeEventLog, type Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { CREATE_DUEL_TX_SENT_MESSAGE, parseQueueError, TX_REVERTED_MESSAGE } from './errors';
 import { isSkillGame } from './skill-classification';
@@ -145,12 +146,13 @@ export function useCreateDuelFromQueue() {
       });
       dispatch({ type: 'SET_PENDING', txHash });
 
-      // Bounded: a tx dropped from the mempool must not pin the flow forever —
-      // the timeout throws into the catch below, which lands in 'sent' (hash
-      // preserved, in-flight lock released, explorer link offered).
+      // Bounded (RECEIPT_WAIT_TIMEOUT_MS): a tx dropped from the mempool must
+      // not pin the flow forever — the timeout throws into the catch below,
+      // which lands in 'sent' (hash preserved, in-flight lock released,
+      // explorer link offered).
       const receipt = await publicClient.waitForTransactionReceipt({
         hash: txHash,
-        timeout: 120_000,
+        timeout: RECEIPT_WAIT_TIMEOUT_MS,
       });
 
       // waitForTransactionReceipt RESOLVES for a mined-but-reverted tx: a

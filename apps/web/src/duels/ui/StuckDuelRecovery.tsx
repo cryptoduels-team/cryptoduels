@@ -4,6 +4,7 @@ import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/ssr';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { useRecoverStuckDuel, useStuckDuel } from '@/duels/use-recover-stuck-duel';
 import { explorerTxUrl } from '@/shared/lib/explorer';
+import { TxExplorerLink } from '@/shared/ui/TxExplorerLink';
 
 const BUTTON_LABEL: Partial<Record<'idle' | 'signing' | 'pending' | 'done' | 'failed', string>> = {
   signing: 'Firmando…',
@@ -33,14 +34,10 @@ export function StuckDuelRecovery({ duelId }: { duelId: bigint | undefined }) {
           Fondos recuperados — vuelve al lobby para verlos en tu saldo.
         </p>
         {txUrl !== undefined && (
-          <a
-            href={txUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <TxExplorerLink
+            txUrl={txUrl}
             className="font-body text-[12px] text-text-muted underline"
-          >
-            Ver transacción
-          </a>
+          />
         )}
       </div>
     );
@@ -60,6 +57,17 @@ export function StuckDuelRecovery({ duelId }: { duelId: bigint | undefined }) {
       {recovery.error !== null && (
         <p className="font-body text-[12px] text-danger" role="alert">
           {recovery.error}
+          {/* A reverted (or sent-but-unverified) expireDuel is on-chain: the
+              hash is kept and linked so the player can verify the outcome. */}
+          {recovery.txHash !== undefined && (
+            <>
+              {' '}
+              <TxExplorerLink
+                txUrl={explorerTxUrl(CHAIN_ID, recovery.txHash)}
+                className="font-body text-[12px] text-text-muted underline"
+              />
+            </>
+          )}
         </p>
       )}
     </div>

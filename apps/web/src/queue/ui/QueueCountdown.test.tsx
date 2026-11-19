@@ -48,10 +48,7 @@ describe('Countdown', () => {
 });
 
 describe('CommitCountdown', () => {
-  // F-D adaptation: CommitCountdown now receives the remaining seconds
-  // computed by its parent (one interval per deadline, not one per
-  // component), so these tests feed the remaining value directly — the
-  // prop-change semantics (new deadline → display follows) are preserved.
+  // Parent now computes remainingSeconds; prop-change semantics preserved.
   it('QC.4 — a later remainingSeconds value resets the countdown', () => {
     vi.useFakeTimers();
     const { rerender } = render(<CommitCountdown remainingSeconds={100} />);

@@ -8,8 +8,15 @@ import { CHAIN_ID } from '@/contracts/addresses';
 import { isSkillGame } from '@/queue/skill-classification';
 import { cn } from '@/shared/lib/cn';
 import { explorerTxUrl } from '@/shared/lib/explorer';
+import { TxExplorerLink } from '@/shared/ui/TxExplorerLink';
 import type { useEnterQueue } from '../useEnterQueue';
 
+/**
+ * The "Ver transacción" anchor every txHash-carrying notice shares: a link to
+ * the wrong network is worse than no link, so the URL comes from the
+ * chain-aware explorer helper and there is nothing to render when there is
+ * nothing honest to link.
+ */
 /**
  * The honest outcome of a queue write that left the wallet but whose
  * confirmation could not be verified: the message plus an explorer link to
@@ -35,14 +42,7 @@ export function TxSentNotice({
         {txUrl !== undefined && (
           <>
             {' '}
-            <a
-              href={txUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2"
-            >
-              Ver transacción
-            </a>
+            <TxExplorerLink txUrl={txUrl} />
           </>
         )}
       </span>
@@ -84,14 +84,7 @@ export function TxStatusNotice({
           {txUrl !== undefined && (
             <>
               {' '}
-              <a
-                href={txUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline underline-offset-2"
-              >
-                Ver transacción
-              </a>
+              <TxExplorerLink txUrl={txUrl} />
             </>
           )}
         </span>
