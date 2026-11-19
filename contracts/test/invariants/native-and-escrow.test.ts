@@ -72,22 +72,6 @@ async function _settleSkillWithAttestation(
 
 // ─── Helpers ──────────────────────────────────────────────────────────
 
-function _getIntentId(receipt: Awaited<ReturnType<any['waitForTransactionReceipt']>>): bigint {
-  for (const l of receipt.logs) {
-    try {
-      const e = decodeEventLog({
-        data: l.data,
-        topics: l.topics,
-        abi: Artifact_CryptoDuelsVault.abi,
-      });
-      if (e.eventName === 'DuelIntentCreated') return BigInt(e.args.intentId);
-    } catch {
-      /* skip */
-    }
-  }
-  throw new Error('DuelIntentCreated event not found');
-}
-
 function getDuelId(receipt: Awaited<ReturnType<any['waitForTransactionReceipt']>>): bigint {
   for (const l of receipt.logs) {
     try {
