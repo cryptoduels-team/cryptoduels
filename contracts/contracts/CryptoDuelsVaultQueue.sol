@@ -10,11 +10,9 @@ import {CryptoDuelsVaultIntents} from "./CryptoDuelsVaultIntents.sol";
  *         becomes available for that tier and game type until the entry expires.
  *         The duel itself is created later, by a player's own transaction, once
  *         two compatible entries exist.
- * @dev Why this exists next to the intent path. The intent is a public, addressed
- *      offer with a 60-second life: a player who is not matched in a minute signs
- *      again, and the money is only freed by cancelling a specific id. The entry
- *      is the same escrow without the offer book: no id to join, no public list,
- *      ten minutes of life, and it can always be reclaimed.
+ * @dev ADR-0036 retired the intent path; the queue entry is now THE
+ *      duel-creation path: no id to join, no public list, ten minutes of life,
+ *      and the stake can always be reclaimed.
  *
  *      Storage is appended at the end of the inheritance chain on purpose: the
  *      vault is a UUPS proxy, so a new mapping must come after every existing
@@ -278,11 +276,6 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         QueueEntry memory entry = _queue[player];
         return
             entry.expiresAt > block.timestamp && entry.tier == tierId && entry.gameType == gameType;
-    }
-
-    /// @dev The stored entry for an address, for internal consumers.
-    function _queueEntryOf(address player) internal view returns (QueueEntry memory) {
-        return _queue[player];
     }
 
     /// @dev Consume a player's entry once the duel exists: the stake has already
