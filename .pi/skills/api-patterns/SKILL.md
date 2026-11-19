@@ -9,13 +9,14 @@ auto_invoke:
   - "implementar versionado API"
   - "configurar paginacion"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-lastVerified: 2026-11-10
+lastVerified: 2026-11-18
 ---
 
 # API Patterns
 
-> API design principles and decision-making. Verificado: 2026-11-10.
+> API design principles and decision-making. Verificado: 2026-11-18.
 > **Learn to THINK, not copy fixed patterns.**
+> Primary sources: [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) (HTTP problem details) · [OpenAPI 3.2.1](https://spec.openapis.org/oas/v3.2.1.html) · [AIP-158](https://google.aip.dev/158) (pagination).
 
 ## 2026 Landscape (Refresh)
 
@@ -25,7 +26,7 @@ The 2026 API landscape is **co-existence and specialization**, NOT replacement. 
 - **TS Monorepo internal tools ↔ tRPC** (admin, dashboards)
 - **Real-time ↔ WebSocket / SSE**
 
-For CryptoDuels: **WebSocket is the API**. HTTP surfaces are auxiliary (health check, SIWE nonce, optional Server Actions for forms). NO GraphQL, NO tRPC — over-engineering without benefit given the current deployment topology.
+For CryptoDuels: **WebSocket is the API**. HTTP surfaces are auxiliary (health check, SIWE nonce, optional Server Actions for forms). NO GraphQL, NO tRPC — over-engineering without benefit given the current deployment topology. No REST-2026 standard has appeared beyond OpenAPI 3.2 and RFC 9457; the paradigm mix below is still the state of the art.
 
 ## Project-Specific Context (CryptoDuels)
 
@@ -113,6 +114,8 @@ export async function GET(req: Request) {
 }
 ```
 
+> **Error bodies:** the five existing routes return `{ error }` + a status code. That is the current state, not the target contract. For any **new or changed** error path use RFC 9457 `application/problem+json` (`type`/`title`/`status`/`detail` + extensions) instead of inventing a third shape — full contract and rationale in `response.md`. Source: <https://www.rfc-editor.org/rfc/rfc9457>.
+
 ### Anti-Patterns (CryptoDuels-specific)
 
 - **Agregar GraphQL o tRPC al worker** — sobre-ingeniería. El worker no necesita un servidor HTTP con API pública.
@@ -141,7 +144,7 @@ export async function GET(req: Request) {
 | `versioning.md` | URI/Header/Query versioning | API evolution planning |
 | `auth.md` | JWT, OAuth, Passkey, API Keys | Auth pattern selection |
 | `rate-limiting.md` | Token bucket, sliding window | API protection |
-| `documentation.md` | OpenAPI/Swagger best practices | Documentation |
+| `documentation.md` | OpenAPI 3.2.1 spec pin, when a CryptoDuels HTTP API is even worth documenting | Documentation |
 | `security-testing.md` | OWASP API Top 10, auth/authz testing | Security audits |
 
 ---
@@ -267,18 +270,20 @@ For CryptoDuels REST reads (duel history, leaderboard, transaction log), **curso
 {
   data: [...],
   pagination: {
-    nextCursor: "eyJpZCI6MTAwLCJjcmVhdGVkQXQiOiIyMDI2LTA1LTAxIn0",
+    nextCursor: "q2Xr7Zc9-fOpaque", // opaque: NOT base64 of readable JSON
     hasMore: true,
   }
 }
 ```
 
 ### Rules
-- **Opaque cursors**: Base64-encode `{lastId, lastSortKey}`. NEVER expose raw DB IDs as the cursor (clients hard-code them, breaking future schema changes).
+- **Opaque cursors**: the client must not be able to decode the cursor into your schema. Base64 of readable JSON (`{"lastId":100}`) is **not** opacity — [AIP-158](https://google.aip.dev/158) says base64-encoding a transparent token is insufficient. Use a compact binary blob, an HMAC-signed value, or a server-side key.
 - **Keyset SQL underneath**: `WHERE (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`. Composite index `(created_at DESC, id DESC)` mandatory.
 - **Server-enforced max page size** (e.g. 100). NEVER trust client `limit`.
-- **Invalid/expired cursor → `410 Gone`** with clear error: client must restart.
+- **Invalid/expired cursor → `410 Gone`** with clear error: client must restart. Cursors may expire (AIP-158: ~3 days when server-stored).
 - **Always include `hasMore`** so clients don't infer end-of-data from short pages.
+- **Estado actual (deuda documentada, 2026-11-18)**: `apps/worker/src/infra/cursor-pagination.ts` todavía usa `btoa(JSON.stringify(...))` — parseable y no-keyset. La regla `api-patterns/opaque-cursors` (warn) fija este comportamiento real hasta que se migre a HMAC/blob/servidor; la migración es trabajo de código, no de esta skill.
+- **Pagination goes in up front**: retrofitting it onto an unpaginated read is a breaking change (AIP-158).
 - For duel history specifically: use `(blockNumber DESC, logIndex DESC)` as the keyset — guarantees deterministic order matching on-chain causality, even if `created_at` collides.
 
 ### When NOT cursor
@@ -310,7 +315,7 @@ Before designing an API:
 **DON'T:**
 - Default to REST for everything
 - Use verbs in REST endpoints (/getUsers)
-- Return inconsistent response formats
+- Return inconsistent response formats — HTTP errors use RFC 9457 `application/problem+json`, WS errors use the `{ type: 'error', code, message }` envelope, and BigInt is a string in both
 - Expose internal errors to clients
 - Skip rate limiting
 - Use `error.flatten()` — genera formato diferente a `error.format()`, mantener consistencia

@@ -6,14 +6,14 @@ description: >
 license: Apache-2.0
 metadata:
   author: gentleman-programming
-  version: "1.4"
-  lastVerified: "2026-10-13"
+  version: "1.5"
+  lastVerified: "2026-11-17"
 scope: shared
 auto_invoke:
   - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
-> Verificado: 2026-10-13. **Zod 4.6.7 stable** (latest, release 2026-10-12, fuentes: [4.6.6](https://github.com/colinhacks/zod/releases/tag/v4.6.6) · [4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7)) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **4.6.6** (2026-10-11): release security — se reescribió el historial de `main` para eliminar commits maliciosos pushados con credencial comprometida (PR #6620); NUNCA se publicaron a npm, el provenance de npm nombra copia pre-rewrite (#6620). Cambios visibles: docs locales (importar desde `zod/locales` no `z.locales`, tree-shaking note) + release engineering. **4.6.7** (2026-10-12): chore commit sin cambios de API. **4.6.x (2026-09-09)**: `.validate()` error maps lazy (#6519), `z.properties()` revertido a check-only, standalone eliminado (#6594), `z.withParser()` para CSP (#6575), `z.email()` regex simplificado ~2x más rápido (#6573), `z.base64()` linear sin stack overflow (#6534), `z.emoji()` rechaza componentes sueltos (#6532), `z.base64()` rechaza whitespace (#5888), numeric enum `.options()` sin reverse mapping (#6542), memory retention fix en recursive schemas (#6572).
+> Verificado: 2026-11-17. **Zod 4.6.7 stable** (latest, release 2026-10-12, fuentes: [4.6.6](https://github.com/colinhacks/zod/releases/tag/v4.6.6) · [4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7)) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **4.6.6** (2026-10-11): release security — se reescribió el historial de `main` para eliminar commits maliciosos pushados con credencial comprometida (PR #6620); NUNCA se publicaron a npm, el provenance de npm nombra copia pre-rewrite (#6620). Cambios visibles: docs locales (importar desde `zod/locales` no `z.locales`, tree-shaking note) + release engineering. **4.6.7** (2026-10-12): chore commit sin cambios de API. **4.6.x (2026-09-09)**: `.validate()` error maps lazy (#6519), `z.properties()` revertido a check-only, standalone eliminado (#6594), `z.withParser()` para instalar un parser generado en build time (#6575), `z.email()` regex simplificado ~2x más rápido (#6573), `z.base64()` linear sin stack overflow (#6534), `z.emoji()` rechaza componentes sueltos (#6532), `z.base64()` rechaza whitespace (#5888), numeric enum `.options()` sin reverse mapping (#6542), memory retention fix en recursive schemas (#6572).
 
 ## Breaking Changes from Zod 3 (resumen)
 
@@ -61,17 +61,29 @@ Codemod oficial: `npx @zod/codemod --transform v3-to-v4 --dry-run ./src` (tambi�
 - **`z.emoji()` rechaza componentes sueltos** (PR #6532) — antes aceptaba strings con emojis sueltos (sin combinar); ahora rechaza. No afecta a CryptoDuels (no validamos emojis).
 - **Numeric enum `.options()` sin reverse mapping** (PR #6542) — solo acepta valores numéricos del enum, no mapea reverse. Útil para asegurar que el schema no acepta valores arbitrarios.
 - **`z.base64()` rechaza whitespace** (PR #5888) — más estricto. Si tenías base64 con whitespace, ahora falla.
-- **Memory retention fix en schemas recursivos** (PR #6572) — schemas recursivos ya no retienen memoria. Si usas `z.interface()` con recursion (v4.5+), esto es relevante.
+- **Memory retention fix en schemas recursivos** (PR #6572) — schemas recursivos ya no retienen memoria. Si usas `z.interface()` con recursion (v4.5+), esto es relevante. Fuente: https://zod.dev/blog/zod-4-6?id=memory-retention-in-recursive-schemas
+- **Los checks encadenados se pliegan en conjunción para JSON Schema** (PR #6554, #6553) — antes cada check escribía sus bounds encima del anterior; ahora `z.number().min(0).max(23).int()` emite `minimum: 0, maximum: 23` (en 4.5 emitía el rango de `Number.MAX_SAFE_INTEGER`) y `z.string().min(8).length(5)` emite `minLength: 8`. El runtime siempre rechazó lo correcto: **solo estaba mal el schema emitido**. Importa si algún consumidor externo (validador no-ECMAScript, OpenAPI, contrato de API) lee la salida de `z.toJSONSchema()`.
+- **Los miembros de metadata se materializan al primer read** (PR #6554) — `.format`, `.minLength`, `.maxLength`, `.minValue`, `.maxValue`, `.isInt`, `.minDate`, `.maxDate` pasan de own properties en construcción a prototype getters. `Object.keys(schema)` en 4.6 devuelve solo `["def","type"]` hasta que algo los lee, así que `Object.assign({}, schema)` copia únicamente los ya leídos. No afecta a `schema.shape` (lo que usa el repo en `apps/web/scripts/check-env.ts`).
 
 ### Features nuevas
 
-- **`z.withParser()` para CSP estricta** (PR #6575) — alternativa a `z.compile()` que no usa `new Function()`. En CryptoDuels: apps/web si CSP bloquea `new Function`, usar `z.withParser()` para compilar schemas seguros sin `unsafe-inline`. Worker sigue usando `z.compile()` / `import 'zod/compile'`.
+- **`z.withParser()` para instalar un parser externo (CSP estricta)** (PR #6575) — instala un parser **generado fuera del runtime** (build step o compilador nativo) con el mismo contrato que `z.compile()`, sin `new Function()`. **No es un reemplazo drop-in**: tú aportas el type guard y él responde por el resultado completo; devolver `z.INVALID` delega al runtime, única fuente de `ZodError`. Si el guard devuelve un objeto distinto al del schema (p. ej. sin las keys que `z.object()` strippea), ese es el output.
+
+  ```typescript
+  const Player = z.object({ username: z.string(), xp: z.number() });
+  const Fast = z.withParser(Player, (input) =>
+    isPlayer(input) ? { username: input.username, xp: input.xp } : z.INVALID,
+  );
+  ```
+
+  En CryptoDuels `apps/web` no tiene paso de build que genere el guard, así que hoy le queda el parser estándar (suficiente para forms); `z.compile()` sigue prohibido en el navegador. Worker sigue usando `z.compile()` / `import 'zod/compile'`.
 - **`z.currencyCode()` ISO 4217** (PR #6595) — valida códigos de moneda ISO 4217 (USD, EUR, etc.). No relevante para CryptoDuels (USDC only).
 
 ### Performance
 
-- **`z.validate()` boolean-only hasta 35x más rápido** que `safeParse().success` (PR #6547). Para guards internos en worker (checkear si un mensaje es válido sin necesidad de errores), usar `.validate()` en hot paths. **NO reemplaza `safeParse` en fronteras** WS/API.
-- **`z.email()` regex simplificado ~2x más rápido** (PR #6573) — cambia `z.regexes.email`. Mejora de perf transparente.
+- **`z.validate()` boolean-only hasta 35x más rápido** que `safeParse().success` (PR #6547). Para guards internos en worker (checkear si un mensaje es válido sin necesidad de errores), usar `.validate()` en hot paths. **NO reemplaza `safeParse` en fronteras** WS/API. También existe como método: `Player.validate(data)` es un type guard que estrecha el tipo (`data.username` en el bloque `if`), sin construir `ZodError`. Short-circuita en el primer issue en orden de parse. Fuente: https://zod.dev/blog/zod-4-6?id=validate
+- **`z.email()` regex simplificado ~2x más rápido** (PR #6573) — acepta y rechaza exactamente lo mismo, pero el pattern cambia en tres sitios observables: `z.regexes.email` (ya sin capture groups), `issue.pattern` de un `z.email()` fallido, y el pattern que emite `z.toJSONSchema()`. Componer `z.email()` en un `templateLiteral` deja de aplicar la regla de puntos consecutivos al resto del string.
+- **`z.url()` rechaza ~50x más rápido desde 4.6.4** (PR #6588) — `URL.canParse()` en vez de un constructor que lanza: ~90 ns en input inválido contra ~4.6 µs. Con `hostname`/`protocol`/`normalize` usa `URL.parse()` y una URL válida normalizada queda ~5% más lenta. En CryptoDuels `z.url()` solo corre al arrancar (`packages/shared/src/env/env-schema.ts` valida las RPC URLs), así que el ahorro es irrelevante en runtime pero el fail-fast del arranque no cambia.
 - **`z.base64()` linear sin stack overflow** (PR #6534) — regex lineal, no recursivo. Más seguro contra ReDoS.
 
 ## Performance (motivación del jump)
@@ -97,7 +109,7 @@ Otras novedades 4.5 **documentadas y NO adoptadas** en CryptoDuels: `z.creditCar
 
 > **CryptoDuels**: el worker activa auto-compile global con `import 'zod/compile'` como primera sentencia de `apps/worker/src/index.ts` (zod queda external en tsup, asi que en `dist` el import se evalua antes de cualquier modulo con schemas). Web y shared permanecen **sin compilar**: el compilador usa `new Function()` y no debe correr en el navegador (CSP); shared no tiene entry propio. La ganancia real cae sobre el `ClientMessageSchema` del worker (12 variantes), no sobre el `InboundMessageSchema` de shared.
 >
-> **CSP 4.6+**: si apps/web necesita validacion compilar bajo CSP estricta (sin `unsafe-inline`), usar `z.withParser()` (PR #6575) como alternativa a `z.compile()` — no usa `new Function()`. El worker sigue usando `z.compile()` / `import 'zod/compile'` (CSP no aplica a server).
+> **CSP 4.6+**: `z.withParser()` (PR #6575) instala un parser generado en build time sin `new Function()`, pero **exige que tú aportes el type guard** — no compila el schema por ti. Sin un paso de build que lo genere, `apps/web` se queda con el parser estándar y `z.compile()` sigue prohibido en el navegador. El worker sigue usando `z.compile()` / `import 'zod/compile'` (CSP no aplica a server).
 
 ## Top-level string formats (preferir SIEMPRE sobre `z.string().X()`)
 
@@ -434,6 +446,7 @@ const reconstructed = z.fromJSONSchema(jsonSchemaDoc);
 ```
 
 > `z.fromJSONSchema()` es **experimental**. Round-trip (`Zod → JSONSchema → Zod`) **no garantiza** equivalencia 1:1.
+> Desde 4.6, la salida de `z.toJSONSchema()` pliega los checks encadenados en conjunción (PR #6554, #6553): antes `.min(0).max(23).int()` emitía el rango de `Number.MAX_SAFE_INTEGER`. Si algún consumidor externo lee ese JSON Schema, el output cambió.
 
 ## React Hook Form Integration
 
@@ -469,6 +482,8 @@ z.string().optional().nullable()
 import { z } from "zod/mini";
 z.nullable(z.optional(z.string()))
 ```
+
+> Desde 4.5 Zod Mini también se publica como paquete standalone `@zod/mini`, versionado en lockstep con `zod` (https://zod.dev/blog/zod-4-6): útil si quieres el subconjunto mini sin arrastrar el paquete completo en el árbol de deps.
 
 **Gotcha**: `zod/mini` no carga el locale `en` automáticamente — todos los errores muestran "Invalid input" por defecto. Si necesitas mensajes de error legibles, configurar locale explícitamente.
 

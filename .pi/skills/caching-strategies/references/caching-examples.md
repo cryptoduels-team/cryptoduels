@@ -2,6 +2,12 @@
 
 Full TypeScript implementations for both cache layers.
 
+> **Leer antes de copiar**: los módulos de *balance* y *config* de este archivo son la **forma** del patrón, no código
+> existente en el repo. Hoy no hay ninguna familia de cache de lectura en Redis: el keyspace es normativo
+> (`docs/product/REDIS-KEYSPACE.md`) y `pnpm test:redis-keyspace` falla ante una familia sin fila. Si copias
+> `cryptoduels:balance:` tal cual, el gate se pone rojo. El código real y verificado de conexión, pub/sub y
+> auto-pipelining está en `apps/worker/src/infra/redis.ts`.
+
 ---
 
 ## Worker Layer
@@ -9,29 +15,31 @@ Full TypeScript implementations for both cache layers.
 ### redis-client.ts
 
 ```typescript
-// apps/worker/src/infrastructure/redis/redis-client.ts
-import Redis from "ioredis";
+// forma correcta; el real está en apps/worker/src/infra/redis.ts
+import { Redis } from "ioredis";
 
 if (!process.env.REDIS_HOST) {
   throw new Error("REDIS_HOST environment variable is required");
 }
 
 export const redis = new Redis({
+  family: 0,                    // MANDATORIO en Railway (red interna IPv6-only)
   host: process.env.REDIS_HOST,
   port: Number(process.env.REDIS_PORT ?? 6379),
   password: process.env.REDIS_PASSWORD,
   enableAutoPipelining: true,   // batch commands in same event loop tick
   commandTimeout: 3000,
+  blockingTimeout: 30_000,      // > commandTimeout, o BLPOP/XREAD muere al vencer
   maxRetriesPerRequest: 3,
   retryStrategy(times: number) {
     if (times > 10) return null;
-    return Math.min(times * 50, 2000);
+    return Math.min(times * 200, 5000);
   },
   reconnectOnError(err: Error) {
-    return err.message.includes("READONLY") ? 2 : false;
+    return err.message.includes("READONLY");
   },
-  // RESP3 (default en ioredis v6+) — habilita CSC, MAP, SET, bool, double
-  // protocol: 2 // descomentar para mantener RESP2 legacy
+  // RESP3 es el wire default en ioredis v6; replyMapping:'legacy' mantiene las
+  // replies con forma RESP2. protocol: 2 fuerza RESP2 completo.
 });
 
 redis.on("error",       (err: Error)    => console.error("[redis] error:", err.message));
@@ -194,7 +202,11 @@ export async function invalidate(...keys: string[]): Promise<void> {
 
 ---
 
-### balance-cache.ts
+### balance-cache.ts (NO implementado — forma del patrón)
+
+> `cryptoduels:balance:` no está declarada en el keyspace. El balance real se lee con `useReadContract`
+> (`functionName: 'balances'`, no `balanceOf`) y se refresca por `refetchInterval` + evento. Usá este archivo como
+> plantilla sólo si el keyspace doc llega a declarar la familia.
 
 ```typescript
 // apps/worker/src/domains/wallet/balance-cache.ts
@@ -217,7 +229,7 @@ export async function getCachedBalance(
     async () => publicClient.readContract({
       address: VAULT_ADDRESS,
       abi: vaultAbi,
-      functionName: "balanceOf",
+      functionName: "balances",
       args: [address],
     }) as Promise<bigint>,
     BALANCE_TTL_S,
@@ -267,7 +279,10 @@ export function registerBalanceInvalidationListeners(
 
 ---
 
-### config-cache.ts
+### config-cache.ts (NO implementado — forma del patrón)
+
+> La config real se lee en el frontend con `staleTime` de 5 min y se invalida con `TierUpdated`, que ya trae
+> `feeBps` en el mismo evento (no existe `FeeBpsSet`). `TierSet`/`FeeBpsSet` no son eventos de este vault.
 
 ```typescript
 // apps/worker/src/domains/games/config-cache.ts
@@ -309,14 +324,9 @@ export function registerConfigInvalidationListeners(
 ): Array<() => void> {
   return [
     publicClient.watchContractEvent({
-      address: VAULT_ADDRESS, abi: vaultAbi, eventName: "TierSet",
-      onLogs: async () => invalidate(TIERS_KEY),
-      onError: (err) => console.error("[cache] TierSet watch error:", err),
-    }),
-    publicClient.watchContractEvent({
-      address: VAULT_ADDRESS, abi: vaultAbi, eventName: "FeeBpsSet",
-      onLogs: async () => invalidate(FEES_KEY),
-      onError: (err) => console.error("[cache] FeeBpsSet watch error:", err),
+      address: VAULT_ADDRESS, abi: vaultAbi, eventName: "TierUpdated",
+      onLogs: async () => { await invalidate(TIERS_KEY); await invalidate(FEES_KEY); },
+      onError: (err) => console.error("[cache] TierUpdated watch error:", err),
     }),
   ];
 }
@@ -327,28 +337,31 @@ export function registerConfigInvalidationListeners(
 ### cache-broadcast.ts (Multi-instance)
 
 ```typescript
-// apps/worker/src/infrastructure/redis/cache-broadcast.ts
-// Only instantiate if running multiple worker instances.
+// El repo ya tiene esto: apps/worker/src/infra/redis-pubsub.ts
+// Canales por jugador, no un canal único de invalidación:
+//   worker:notify:{address}   — entrega dirigida
+//   worker:broadcast          — coordinación entre instancias
 import { redis } from "./redis-client";
 
-const INVALIDATION_CHANNEL = "cryptoduels:cache:invalidate";
+const NOTIFY_PREFIX = "worker:notify:";
 
 export const redisSub = redis.duplicate();
 
-/** Start listening for invalidation events from other instances. */
-export async function startCacheBroadcastSubscriber(): Promise<void> {
-  await redisSub.subscribe(INVALIDATION_CHANNEL);
-  redisSub.on("message", (_channel, key) => {
-    redis.del(key).catch((err) => console.error("[cache] broadcast del failed:", err));
+/** Suscriptor dedicado: un client en SUBSCRIBE no puede mandar comandos. */
+export async function startSubscriber(deliver: (address: string, raw: string) => void): Promise<void> {
+  await redisSub.psubscribe(`${NOTIFY_PREFIX}*`);
+  redisSub.on("pmessage", (_pattern, channel, raw) => {
+    deliver(channel.slice(NOTIFY_PREFIX.length), raw);
   });
 }
 
-/** Delete key locally and broadcast to other instances. */
-export async function invalidateAndBroadcast(key: string): Promise<void> {
-  await redis.del(key);
-  await redis.publish(INVALIDATION_CHANNEL, key);
+export async function notifyPlayer(address: string, payload: unknown): Promise<void> {
+  await redis.publish(`${NOTIFY_PREFIX}${address.toLowerCase()}`, JSON.stringify(payload));
 }
 ```
+
+**CSC no es una alternativa**: ioredis descarta los frames push que no sean pub/sub (`returnPush` en
+`lib/DataHandler.ts`), así que no hay invalidación push del servidor. `redis.on('cache-change', ...)` no existe.
 
 ---
 
@@ -390,19 +403,30 @@ export function shouldRecompute(
 ### query-client.ts
 
 ```typescript
-// apps/web/src/lib/query-client.ts
-import { QueryClient } from "@tanstack/react-query";
+// apps/web/src/shared/lib/query-client.ts — real
+import type { DefaultOptions } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 0,
-      gcTime: 1000 * 60 * 5,    // 5 min inactive → GC
-      retry: 2,
-      refetchOnWindowFocus: false,
-    },
+export const DEFAULT_QUERY_OPTIONS: DefaultOptions = {
+  queries: {
+    staleTime: 60_000,          // default del repo, no 0
+    gcTime: 5 * 60_000,
+    retry: 2,
+    refetchOnWindowFocus: false,
   },
-});
+};
+
+export function makeQueryClient({ defaultOptions }: { defaultOptions?: DefaultOptions } = {}) {
+  return new QueryClient({ defaultOptions: defaultOptions ?? DEFAULT_QUERY_OPTIONS });
+}
+
+// Server: client nuevo por request. Browser: singleton.
+let browserQueryClient: QueryClient | undefined;
+export function getQueryClient(): QueryClient {
+  if (typeof window === 'undefined') return makeQueryClient();
+  browserQueryClient ??= makeQueryClient();
+  return browserQueryClient;
+}
 ```
 
 ---
@@ -410,20 +434,35 @@ export const queryClient = new QueryClient({
 ### query-keys.ts
 
 ```typescript
-// apps/web/src/lib/query-keys.ts
+// apps/web/src/shared/lib/query-keys.ts — real (resumido)
 export const queryKeys = {
-  balance: (address: string) => ["balance", address.toLowerCase()] as const,
-  inDuel:  (address: string) => ["inDuel",  address.toLowerCase()] as const,
-  rns:     (address: string) => ["rns",     address.toLowerCase()] as const,
-  tiers:   ()                => ["tiers"]                          as const,
-};
+  wallet: {
+    all: ['wallet'] as const,
+    balance: (address: string) => ['wallet', 'balance', address] as const,
+    escrow: (address: string) => ['wallet', 'escrow', address] as const,
+    allowance: (address: string) => ['wallet', 'allowance', address] as const,
+  },
+  config: {
+    all: ['config'] as const,
+    feeTiers: () => ['config', 'feeTiers'] as const,
+    supportedGames: () => ['config', 'supportedGames'] as const,
+  },
+  // duels, transactions...
+} as const;
+```
 
-// staleTime constants — co-locate with keys to avoid drift
-export const STALE = {
-  BALANCE_MS:  5_000,           // L2 block ~3s; 5s acceptable for UI display
-  IN_DUEL_MS:  5_000,
-  RNS_MS:      86_400_000,      // 24h — RNS changes are rare
-  TIERS_MS:    60_000,          // 1 min — governance changes are infrequent
+> Estas keys son las tuyas, no las de wagmi. Para invalidar un `useReadContract` hay que usar
+> `readContractQueryKey` de `wagmi/query` o un `predicate` (§2c del SKILL.md).
+
+```typescript
+// apps/web/src/shared/lib/query-options.ts — real
+export const staleTimes = {
+  balance: 5_000,
+  inDuel: 5_000,
+  rns: 24 * 60_000,
+  config: 5 * 60_000,
+  history: 60_000,
+  transactions: 60_000,
 } as const;
 ```
 
@@ -432,61 +471,21 @@ export const STALE = {
 ### use-balance-invalidation.ts
 
 ```typescript
-// apps/web/src/domains/wallet/hooks/use-balance-invalidation.ts
-"use client";
-import { useWatchContractEvent } from "wagmi";
-import { useQueryClient } from "@tanstack/react-query";
-import { vaultAbi } from "@cryptoduels/shared/src/abi/vault";
-import { queryKeys } from "@/lib/query-keys";
-
-const VAULT_ADDRESS = process.env.NEXT_PUBLIC_VAULT_ADDRESS as `0x${string}`;
-
-/** Mount in a top-level layout component to maintain a persistent event subscription. */
-export function useBalanceInvalidation() {
-  const queryClient = useQueryClient();
-
-  useWatchContractEvent({
-    address: VAULT_ADDRESS,
-    abi: vaultAbi,
-    eventName: "Deposited",
-    onLogs: (logs) => {
-      for (const log of logs) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.balance(log.args.player as string),
-        });
-      }
-    },
-  });
-
-  useWatchContractEvent({
-    address: VAULT_ADDRESS,
-    abi: vaultAbi,
-    eventName: "Withdrawn",
-    onLogs: (logs) => {
-      for (const log of logs) {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.balance(log.args.player as string),
-        });
-      }
-    },
-  });
-
-  useWatchContractEvent({
-    address: VAULT_ADDRESS,
-    abi: vaultAbi,
-    eventName: "DuelResolved",
-    onLogs: (logs) => {
-      for (const log of logs) {
-        const winner = log.args.winner as string;
-        const loser  = log.args.loser  as string;
-        queryClient.invalidateQueries({ queryKey: queryKeys.balance(winner) });
-        queryClient.invalidateQueries({ queryKey: queryKeys.balance(loser)  });
-        queryClient.invalidateQueries({ queryKey: queryKeys.inDuel(winner)  });
-        queryClient.invalidateQueries({ queryKey: queryKeys.inDuel(loser)   });
-      }
-    },
-  });
+// apps/web/src/wallet/lib/invalidate-contract.ts — real
+export function invalidateContractRead(
+  queryClient: QueryClient,
+  params: Parameters<typeof readContractQueryKey>[0],
+): Promise<void> {
+  return queryClient.invalidateQueries({ queryKey: readContractQueryKey(params) });
 }
+
+// Uso: tras confirmar un depósito, reconciliar el read exacto
+await invalidateContractRead(queryClient, {
+  address: VAULT_ADDRESS,
+  abi: vaultAbi,
+  functionName: 'balances',
+  args: [player],
+});
 ```
 
 ---
@@ -494,28 +493,25 @@ export function useBalanceInvalidation() {
 ### use-player-balance.ts
 
 ```typescript
-// apps/web/src/domains/wallet/hooks/use-player-balance.ts
-"use client";
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys, STALE } from "@/lib/query-keys";
-
+// apps/web/src/wallet/hooks/usePlayerBalance.ts — real (resumido)
 export function usePlayerBalance(address: `0x${string}` | undefined) {
-  return useQuery({
-    queryKey:  queryKeys.balance(address ?? ""),
-    queryFn:   () => fetchBalanceFromWorkerAPI(address!),
-    staleTime: STALE.BALANCE_MS,
-    enabled:   !!address,
+  return useReadContract({
+    address: VAULT_ADDRESS,
+    abi: vaultAbi,
+    functionName: 'balances',       // no 'balanceOf'
+    args: address ? [address] : undefined,
+    chainId: CHAIN_ID,
+    query: {
+      enabled: !!VAULT_ADDRESS && !!address,
+      refetchInterval: 10_000,      // esto, no staleTime, es lo que mantiene el número vivo
+    },
   });
-}
-
-async function fetchBalanceFromWorkerAPI(address: string): Promise<bigint> {
-  const res = await fetch(`/api/balance/${address.toLowerCase()}`);
-  if (!res.ok) throw new Error("Failed to fetch balance");
-  const { balance } = await res.json() as { balance: string };
-  return BigInt(balance);
 }
 ```
 
+No hay endpoint `/api/balance/:address` en este repo. El balance se lee de la cadena desde el cliente y llega al
+worker sólo como evento (`BalanceChanged`) para empujar al WS.
+
 ---
 
-> **Reliability note (2026)**: viem `watchContractEvent` / wagmi `useWatchContractEvent` may silently drop events on filter regeneration loops or WebSocket death. Both layers (TanStack Query staleTime + Redis TTL) act as safety nets for missed invalidations. Never rely solely on event-driven invalidation for correctness.
+> **Reliability note (2026)**: viem `watchContractEvent` / wagmi `useWatchContractEvent` may silently drop events on filter regeneration loops or WebSocket death. `refetchInterval` on the balance read and the `ws:*` TTLs are the safety nets for missed pushes. Never rely solely on event-driven invalidation for correctness.

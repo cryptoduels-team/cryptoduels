@@ -1,6 +1,7 @@
 # Reglas verificables — Skill: typescript-advanced-types
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido by verify-skills.
+# Revisado: 2026-11-18 (TS 7.0.2 dual-TS: apps/web 6.0.2, resto 7.0.2)
 
 rules:
   - id: typescript-advanced-types/branded-domain-types
@@ -34,9 +35,9 @@ rules:
   - id: typescript-advanced-types/abi-const
     type: pattern
     target: "**/*.ts"
-    expect: "as const.*abi|abi.*as const"
-    description: "ABI must be defined as const for Wagmi/viem type inference"
-    note: "Repo loads ABIs from artifacts JSON + parseAbi() — both patterns acceptable. Rule accepts both abi as const and parseAbi() imports."
+    expect: 'as const.*abi|abi.*as const|parseAbi\('
+    description: "ABI must be typed for Wagmi/viem inference"
+    note: "Dos patrones reales: módulo `as const` compuesto por fragmentos (`apps/web/src/contracts/vault-abi.ts`) y `parseAbi()` en scripts de contracts. Ambos preservan la inferencia; un JSON ABI importado no."
     severity: error
 
   - id: typescript-advanced-types/discriminated-union-ws

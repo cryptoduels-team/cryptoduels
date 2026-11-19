@@ -5,6 +5,7 @@
 - If the repo is large, decide explicitly whether you are doing full coverage or representative sampling.
 - For monorepos, identify workspace/package boundaries before describing the repo as one system.
 - For monorepos, read root manifests and CI before going deep into packages.
+- Use the repo's own search paths: `codegraph` for structure (callers, impact), `tgrep <pattern>` for text (index in `.tgrep/`). Recursive `grep -r` is refused by `hooks-guard` on this tree.
 - Find run, build, and test commands in docs and config.
 - Check contribution and workflow artifacts: `.github/`, `CONTRIBUTING*`, PR templates, ownership files.
 - Open the main entrypoint and 2-5 critical modules on the execution path.

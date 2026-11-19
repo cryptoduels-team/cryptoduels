@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-11-10 — Zod 4.6.5 (https://github.com/colinhacks/zod/releases); Effect 4.1.2 pin (apps/worker/package.json:33), latest 4.1.3 (https://github.com/Effect-TS/effect/releases/tag/effect%404.1.3); viem 2.57.17 latest (https://github.com/wevm/viem/releases/tag/viem%402.57.17), sin breaking changes entre 2.56.7 y 2.57.x — HTTP transport retry para JSON-RPC errors desde no-2xx + `Retry-After` header, `watchContractEvent` eth_getLogs fallback ya no se bloquea con rango de bloques excedido (fix relevante para worker). Effect 4.x stable GA 2026-09-30; 4.1.3 añade `Rational`, `ByteSize`, Schema perf; `transformOrFail` renombrado a `transformEffect` (search-and-replace). Base: viem 2.57.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22+), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, Effect-TS CircuitBreaker 4.1.x (repo pin 4.1.2). URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals, https://effect.website/blog/releases/effect/40, https://github.com/wevm/viem/releases/tag/viem%402.57.17
+> Verificado: 2026-11-17 — Zod 4.6.7 latest (https://github.com/colinhacks/zod/releases/tag/v4.6.7), repo pin 4.6.7 (`apps/worker`, `apps/web`) / `^4.6.7` (`packages/shared`); Effect latest 4.1.4 (2026-11-11, https://github.com/Effect-TS/effect/releases/tag/effect%404.1.4), repo pin 4.1.2 (`apps/worker/package.json:43`); viem latest 2.58.0 (2026-11-17, https://github.com/wevm/viem/releases/tag/viem%402.58.0), repo pin 2.57.16 — los fixes de error handling de 2.57.18+ NO estan aplicados (ver §viem); pino 10.4.0 (https://github.com/pinojs/pino/releases/tag/v10.4.0). Effect 4.x stable GA 2026-09-30, LTS hasta Sep 2029; 4.1.4 solo cambia schemas de OpenRouter/MCP (no afecta resilience RPC del worker). Base: viem 2.58.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22+), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, Effect-TS CircuitBreaker. URLs: https://github.com/colinhacks/zod/releases/tag/v4.6.6, https://github.com/tc39/proposals, https://effect.website/blog/releases/effect/40, https://github.com/wevm/viem/releases/tag/viem%402.58.0
 
 # Error Handling Patterns
 
@@ -117,9 +117,9 @@ Usar `BaseError.walk()` + `ContractFunctionRevertedError` para capturar custom e
 
 > Ver detalle completo (codigo, comparativa con `decodeErrorResult`, `Error.cause` chain walking) en `references/viem-error-walking.md`.
 
-### viem 2.57.x — Delta relevante para CryptoDuels (actualizado 2026-11-10, latest 2.57.17)
+### viem 2.57.x → 2.58.0 — Delta relevante para CryptoDuels (actualizado 2026-11-17, latest 2.58.0)
 
-viem 2.57.x (latest 2.57.17, https://github.com/wevm/viem/releases/tag/viem%402.57.17) — breaking changes de modular entrypoints REMOVED y `logIndex`/`transactionIndex` bigint→number no afectan error handling. **Sin breaking changes relevantes para error handling.** Cambios relevantes:
+viem 2.57.x/2.58.0 (latest 2.58.0, https://github.com/wevm/viem/releases/tag/viem%402.58.0) — breaking changes de modular entrypoints REMOVED y `logIndex`/`transactionIndex` bigint→number no afectan error handling. **Sin breaking changes relevantes para error handling.** El repo pinnea `viem 2.57.16` (exacto, sin `^`): todo lo de 2.57.18+ sigue fuera hasta el bump. Cambios relevantes:
 
 1. **parseSiweMessage: fix para `resources` truncamiento** (PR [#5132](https://github.com/wevm/viem/pull/5132)) — corregía pérdida/truncamiento del campo `resources` cuando aparecía en `statement`/`URI`. **ALTO impacto**: CryptoDuels usa SIWE para autenticacion WS. Si algun cliente envia un SIWE message con `Resources:` en el body, este fix es critico. Ver: https://github.com/wevm/viem/pull/5132
 
@@ -132,6 +132,16 @@ viem 2.57.x (latest 2.57.17, https://github.com/wevm/viem/releases/tag/viem%402.
 5. **HTTP transport: retry JSON-RPC errors from non-2xx + Retry-After** (2.57.x) — el transport `http` ahora reintent automaticamente errores JSON-RPC que llegan desde respuestas HTTP no-2xx, y respeta el header `Retry-After`. **ALTO impacto para resiliencia RPC del worker**: las llamadas a Ronin node que reciben 5xx transitorias se reintentan sin cambiar el codigo del caller. Ver: https://github.com/wevm/viem/releases/tag/viem%402.57.17
 
 6. **watchContractEvent: eth_getLogs fallback no se bloquea** (2.57.x) — cuando el rango de bloques excede el limite de la RPC, el fallback `eth_getLogs` no se queda colgado (stalled). **ALTO impacto worker**: la suscripcion on-chain de eventos (DuelResolved, Deposited, etc.) no se congela por rangos grandes. Ver: https://github.com/wevm/viem/releases/tag/viem%402.57.17
+
+7. **`decodeAbiParameters` con límite de tamaño** (2.57.18, PR [#5483](https://github.com/wevm/viem/pull/5483)) — los `bytes`/`string` decodificados se limitan a 32× el tamaño de entrada; por encima lanza `AbiDecodingSizeLimitExceededError`. **ALTO impacto fondos**: el worker decodifica `receipt.logs` y resultados de `eth_call`; una respuesta RPC malformada deja de poder inflar memoria. Clasificar el error nuevo como `RPC_MALFORMED_OUTPUT` (reintentar es inútil), no como `INTERNAL_ERROR`. **No incluido en el pin 2.57.16.**
+
+8. **`waitForTransactionReceipt`: sin poller huérfano si el `timeout` saltó en la primera lectura** (2.58.0, PR [#5543](https://github.com/wevm/viem/pull/5543)) — antes el polling arrancaba igual y quedaba vivo contra la RPC. **ALTO impacto**: el monitor de tx del operator wallet y la verificación de resultado usan receipts con timeout; un poller huérfano consume la cuota RPC de Ronin que necesitan el resto de jugadores concurrentes.
+
+9. **OP Stack: `getWithdrawalStatus`/`waitToProve`/`getTimeToProve`/`getGame`/`getL2Output` ya no lanzan `TypeError`** en cadenas fault-proof sin `disputeGameFactory` (2.58.0, PR [#5548](https://github.com/wevm/viem/pull/5548)): leen la factory desde el portal. **Relevante para retiros USDC en Ronin** (OP Stack): un `TypeError` no es `BaseError`, así que `catch (error instanceof BaseError)` no lo captura y se escapa como `INTERNAL_ERROR` sin código accionable.
+
+10. **Clases de error ABI con `name` correcto** (2.58.0, PR [#5524](https://github.com/wevm/viem/pull/5524)) — `InvalidAbiEncodingTypeError`, `InvalidAbiDecodingTypeError`, `InvalidSerializedTransactionTypeError` ahora setean su `name` documentado. En <2.58.0 no ramifiques por `error.name` para esas clases: usa `instanceof`.
+
+11. **`parseEventLogs`/`decodeEventLog` y `formatLog` más rápidos** (2.58.0, PR [#5543](https://github.com/wevm/viem/pull/5543)) — eventos preparados una vez por llamada y lookup por selector; `formatLog` asigna `args`/`eventName` en vez de spread. Beneficio directo en la ruta de verificación de fondos (un `parseEventLogs` por receipt) y en el log de wide events por cada movimiento de fondos.
 
 > Para la lista completa de breaking changes en 2.57.x (modular entrypoints REMOVED, `logIndex`/`transactionIndex` bigint→number): ver skill `frontend-web3` §14 y skill `usdc-erc20-approval-flows`.
 
@@ -168,6 +178,7 @@ logger.info('funds_moved', {
 ```
 
 - Loggear en el handler raíz, no en cada capa (evita duplicados)
+- Logger: **pino 10.4.0** (`apps/worker/src/logger.ts`, último estable, https://github.com/pinojs/pino/releases/tag/v10.4.0) con `redact` de paths sensibles. El wide event de fondos va en **una** línea: con miles de conexiones concurrentes, N líneas por operación son N× el coste de serialización y de ingesta en el log drain.
 ### On-chain verification: receipt OK pero event incorrecto
 
 Un receipt con `status: 'success'` NO garantiza que el evento esperado exista o tenga los args correctos. Siempre verificar con `parseEventLogs` (viem):
@@ -224,13 +235,30 @@ Dominio devuelve `Result<T, DuelError>`; el boundary WS convierte a mensaje de r
 
 Zod 4.x introdujo cambios que afectan directamente error handling y validacion de inputs en CryptoDuels.
 
-### Zod 4.6.x: lazy error maps (4.6+) — latest: 4.6.5 (https://github.com/colinhacks/zod/releases/tag/v4.6.5)
+### Zod 4.6.x: lazy error maps (4.6+) — latest: 4.6.7 (https://github.com/colinhacks/zod/releases/tag/v4.6.7)
 
 Error maps en Zod ahora corren de forma lazy: se ejecutan al primer `.read()` de `result.error`, no al `.parse()`/`.safeParse()`. Esto significa que **side-effects en error map no corren si nadie lee el error**, y `.validate()` (boolean-only) NO expone los issues — `safeParse` sigue siendo necesario en fronteras para logging/respuesta de error.
 
 **Impacto en CryptoDuels**: en los boundaries del WS donde se loguea `result.error` para debugging, los error maps se ejecutarán correctamente al acceder a la propiedad. Pero en caminos donde se descarta el error sin lectura (`if (!result.ok) return` sin log), el error map NO se ejecuta. No es un bug — es intencional. Ver: https://github.com/colinhacks/zod/pull/6519 y https://github.com/colinhacks/zod/pull/6547
 
-### Zod 4.4.3: catch() behavior restaurado (#5939) — latest: 4.6.5
+### Zod 4.6.6: bounds de tamaño antes de parsear elementos (DoS en el boundary WS)
+
+4.6.6 comprueba los límites de `array`/`set`/`map` **antes** de parsear los elementos (commit `fix(v4): check array, set and map size bounds before parsing elements`, #6652): un array sobredimensionado se rechaza sin recorrer sus elementos.
+
+```typescript
+// Boundary WS: el .max() ahora corta ANTES de iterar los elementos
+const duelActionsSchema = z.object({ actions: z.array(actionSchema).max(64) })
+```
+
+**Impacto en CryptoDuels**: en las fronteras del WS un array sin `.max()` sigue siendo un vector de coste lineal por mensaje — el fix no sustituye al límite, lo hace barato. Declarar siempre `.max()` en arrays de entrada del cliente (`actions`, `leaderboard`, lotes de mensajes): con miles de conexiones concurrentes, un parse completo por elemento y por mensaje multiplica el CPU del worker single-thread. Ver: https://github.com/colinhacks/zod/releases/tag/v4.6.6
+
+### Zod 4.6.6: incidente de supply chain (credencial git comprometida)
+
+Seis commits maliciosos se empujaron a `main` el 21 de septiembre con una credencial git comprometida; se revirtieron el mismo día (#6620) y **ninguno llegó a npm**. El release 4.6.6 documenta su procedencia npm (`284243fb`, copia pre-rewrite de `9c219833` con contenido idéntico).
+
+**Acción en CryptoDuels**: la garantía ya está aplicada por `hooks-guard` + `pnpm install --frozen-lockfile` (lockfiles solo los escribe pnpm); no instalar `zod` por fuera de `pnpm`, no ejecutar `npm install` y no aceptar un `zod` sin provenance en revisión de PR. Ver: https://github.com/colinhacks/zod/releases/tag/v4.6.6
+
+### Zod 4.4.3: catch() behavior restaurado (#5939) — latest: 4.6.7
 
 En v4.4.0-4.4.2, `z.object().catch()` y `z.object().prefault()` perdian validaciones cuando las keys no existian en el input. La validacion se saltaba silenciosamente, causando que errores de formato se perdieran.
 
@@ -414,8 +442,7 @@ const data = await breaker.call(() => externalApi.getData());
 
 > **Nota CryptoDuels**: el proyecto usa **Effect-TS** como production path para resiliencia RPC. Su `CircuitBreaker` + `Schedule` retry con backoff + `Effect.timeout` ya implementan estos patrones en la base de codigo. Usar Effect-TS CircuitBreaker sobre el patron manual cuando se trabaja con RPC calls del worker (Ronin node, VRF oracle). Ver `.pi/skills/resilience-patterns` para el catalogo completo de patrones Effect-TS.
 >
-> **Estado version**: `effect@4.1.3` latest (2026-11-10, https://github.com/Effect-TS/effect/releases/tag/effect%404.1.3); repo pinna `4.1.2` (apps/worker/package.json:33). El stable GA fue 2026-09-30 (https://effect.website/blog/releases/effect/40): core rebuild zero-dependency, ~5x bundle menor, 86% menos memoria por fiber. 4.1.3 añade `Rational` type, `ByteSize` branded bigint, Schema performance (recursive equivalence compilada una vez). `transformOrFail` renombrado a `transformEffect` (search-and-replace): ver https://effect.website/blog/releases/effect/40.
-```
+> **Estado version**: `effect@4.1.4` latest (2026-11-11, https://github.com/Effect-TS/effect/releases/tag/effect%404.1.4); repo pinna `4.1.2` (`apps/worker/package.json:43`). El stable GA fue 2026-09-30 con LTS: bug fixes hasta Sep 2029 (mínimo 3 años desde cualquier 5.0) — https://effect.website/blog/releases/effect/40; core rebuild zero-dependency, ~5x bundle menor, 86% menos memoria por fiber. 4.1.3 añadió `Rational`, `ByteSize` branded bigint y Schema perf; `transformOrFail` renombrado a `transformEffect` (search-and-replace). **4.1.4 no afecta este stack**: sus breaking changes son schemas generados de OpenRouter/MCP (`GenerationContentData.error`, campos nuevos en fixtures de `Model`/`BYOKKey`/`PublicEndpoint`) y `HttpApi.RedactedNames`; la resiliencia RPC (`CircuitBreaker`, `Schedule`, `Effect.timeout`, `Cause`) no cambia. `TestClock` ya no interrumpe finalizers uninterruptible en el primer sleep — solo relevante para tests con fake clock del worker.
 
 ### Graceful Degradation
 
@@ -485,6 +512,8 @@ const data = await retry(() => fetch(url).then(r => r.json()), 3);
 ## Error.cause (ES2022 — Node 20+)
 
 Estandar para encadenar errores preservando el original. Reemplaza patrones legacy (`error.originalError`, `error.inner`).
+
+**Estado en el repo (2026-11-18): patrón implementado en al menos una ruta.** El worker usa `{ cause }` para preservar la causa original en errores de transaccion — por ejemplo `apps/worker/src/duels/creator.ts:226` envuelve un error de VRF: `throw new DuelTxHashError(txHash, { cause: err })`. Otros casos (logging de `err.cause` en `operator/effect-operator-resilience.ts`, `matchmaking/bot.ts`) acceden a `cause` en logs, pero no construyen el error con `{ cause }`. La adopcion total del patron es parcial — no todos los re-throws lo usan, pero el camino esta marcado.
 
 **Reglas `cause` no negociables**:
 

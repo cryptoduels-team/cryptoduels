@@ -1,55 +1,57 @@
 # Reglas verificables — Skill: caching-strategies
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Versiones de referencia (2026-11-17): ioredis 6.0.0 (beta 6.1.0-beta.1),
+# @tanstack/react-query 5.108.0 (repo ^5.107.1), Redis floor 8.10.0 (MIN_REDIS_VERSION).
 
 rules:
   - id: caching-strategies/two-layer-architecture
     type: pattern
-    target: "**/*.ts"
-    expect: "TanStack Query|useQuery"
-    description: "Frontend must use TanStack Query for on-chain reads with per-query staleTime"
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "useQuery|useReadContract|queryOptions"
+    description: "Frontend must read on-chain data through TanStack Query with per-domain staleTime, never raw fetch in a component"
     severity: warn
 
   - id: caching-strategies/redis-cache-aside
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "redis\\.get|cache.?aside"
-    description: "Worker must use cache-aside pattern: check Redis → fetch on-chain → write back"
+    description: "Worker read caches use cache-aside: check Redis → fetch → write back with TTL"
     severity: warn
 
   - id: caching-strategies/event-driven-invalidation
     type: pattern
     target: "**/*.ts"
-    expect: "watchContractEvent|Deposited|DuelResolved"
-    description: "Cache invalidation must be event-driven via on-chain events, not polling"
+    expect: "watchContractEvent|BalanceChanged|DuelResolved"
+    description: "Cache/data invalidation must be event-driven via on-chain events, not polling"
     severity: error
 
   - id: caching-strategies/ttl-jitter
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "Math\\.random|jitter"
-    description: "Redis TTL must include jitter (0-N seconds) to prevent synchronized expiry stampede"
+    description: "Redis TTL must include jitter to prevent synchronized expiry across instances"
     severity: warn
 
   - id: caching-strategies/singleflight
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "singleflight|inflight"
-    description: "High-traffic cache keys must use singleflight to prevent stampede on cache miss"
+    description: "High-traffic keys must coalesce concurrent fetches (singleflight) to prevent stampede"
     severity: warn
 
   - id: caching-strategies/redis-key-naming
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "cryptoduels:"
-    description: "Redis keys must follow pattern: cryptoduels:{scope}:{identifier}"
-    severity: warn
+    description: "New Redis families must follow cryptoduels:{scope}:{identifier} and be declared in docs/product/REDIS-KEYSPACE.md"
+    severity: error
 
   - id: caching-strategies/address-lowercase
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "toLowerCase\\(\\)"
-    description: "Address keys in Redis must be lowercased to prevent collision (0xAbc vs 0xabc)"
+    expect: "toLowerCase\\(\\)|normalizeAddress"
+    description: "Address keys must be lowercased to prevent 0xAbc vs 0xabc collision"
     severity: error
 
   - id: caching-strategies/redis-null-check
@@ -63,7 +65,7 @@ rules:
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "bigIntReplacer|bigIntReviver|.toString\\(\\)"
-    description: "BigInt values in Redis must be serialized as strings, not JSON.stringify"
+    description: "BigInt values in Redis must be serialized as strings, never JSON.stringify'd"
     severity: error
 
   - id: caching-strategies/balance-not-trust-cache
@@ -72,3 +74,38 @@ rules:
     expect: "cache.*balance.*withdraw"
     description: "Never serve cached balance as source of truth for on-chain financial decisions"
     severity: error
+
+  - id: caching-strategies/ioredis-named-import
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "^import Redis from ['\"]ioredis['\"]"
+    description: "Use `import { Redis } from 'ioredis'`; the default import is deprecated for the next major (ioredis README)"
+    severity: error
+
+  - id: caching-strategies/no-csc-cache-event
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "cache-change|CLIENT['\"].*TRACKING"
+    description: "ioredis drops non-pubsub RESP3 push frames: there is no client-side caching event. Use application pub/sub (worker:notify:{address})"
+    severity: error
+
+  - id: caching-strategies/redis-version-contract
+    type: pattern
+    target: "apps/worker/src/infra/redis-contract.ts"
+    expect: "MIN_REDIS_VERSION\\s*=\\s*'8\\.10"
+    description: "The Redis floor (>= 8.10.0) is enforced at boot, not in prose — bump the constant with the server image"
+    severity: error
+
+  - id: caching-strategies/tanstack-no-fetch-query
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "queryClient\\.(fetchQuery|fetchInfiniteQuery|ensureQueryData)\\("
+    description: "Those are deprecated in TanStack Query 5.105+: use queryClient.query() / infiniteQuery() (staleTime: 'static' replaces ensureQueryData)"
+    severity: warn
+
+  - id: caching-strategies/invalidate-exact-wagmi-key
+    type: pattern
+    target: "apps/web/src/wallet/**/*.ts"
+    expect: "readContractQueryKey|predicate:"
+    description: "Invalidate the exact wagmi key (readContractQueryKey) or a typed predicate; invalidating a hand-made ['balance', addr] key never touches the data the hook reads"
+    severity: warn

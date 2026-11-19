@@ -111,27 +111,34 @@ rules:
     description: "D2 simplification should use specific refactoring techniques from mapping — not generic 'clean up'"
     severity: info
 
-  # --- Biome 2.5.x linting (repo pin 2.5.14) ---
+  # --- Biome 2.6.x linting (repo pin 2.6.6; biome.json $schema 2.6.6) ---
 
   - id: code-review/d1-biome-unused-imports
     type: pattern
     target: "biome.json"
     expect: "\"noUnusedImports\""
-    description: "Biome 2.5.x noUnusedImports must stay enabled in biome.json (enforcement delegated to Biome CLI, not grep)"
+    description: "Biome 2.6.x noUnusedImports must stay enabled (error) in biome.json — enforcement delegated to Biome CLI, not grep"
     severity: warn
 
   - id: code-review/d1-biome-unused-vars
     type: pattern
     target: "biome.json"
     expect: "\"noUnusedVariables\""
-    description: "Biome 2.5.x noUnusedVariables must stay enabled in biome.json (enforcement delegated to Biome CLI, not grep)"
+    description: "Biome 2.6.x noUnusedVariables must stay enabled (error) in biome.json — enforcement delegated to Biome CLI, not grep"
     severity: warn
 
   - id: code-review/d1-biome-any-type
     type: anti-pattern
     target: "apps/*/src/**/*.ts|packages/shared/src/**/*.ts"
     expect: "(:|as)\\s+any($|[^a-z])"
-    description: "Biome 2.5.x noExplicitAny active in business logic — prefer unknown + type guard (covers ': any' and 'as any', incl. end of line)"
+    description: "Biome 2.6.x noExplicitAny active as error in business logic — prefer unknown + type guard (covers ': any' and 'as any', incl. end of line)"
+    severity: warn
+
+  - id: code-review/d1-biome-no-console
+    type: pattern
+    target: "biome.json"
+    expect: "\"noConsole\""
+    description: "Biome 2.6.x noConsole (allow error/warn/info) must stay enabled in biome.json — console.log/debug in reviewed code is HIGH"
     severity: warn
 
   # --- Pino / WideEvent (worker fund-moving ops) ---
@@ -150,13 +157,13 @@ rules:
     description: "Fund-moving operations MUST emit a WideEvent builder — check for new WideEvent('fund:...') call nearby"
     severity: warn
 
-  # --- jscpd 5.4 DRY + dead-code ---
+  # --- jscpd 5.4.3 clones + knip 6.44.1 dead-code (two different tools) ---
 
   - id: code-review/d2-jscpd-dead-code
     type: anti-pattern
     target: "**/*.ts"
     expect: "if\\s*\\(\\s*(false|0)\\s*\\)|//\\s*dead\\b"
-    description: "jscpd 5.4 dead-code scan (confidence≥75) — dead code paths should be removed, not commented out"
+    description: "Dead code is gated by knip (check:dead-code:gate against .knip-baseline.json), NOT jscpd --dead-code; dead paths should be removed, not commented out"
     severity: warn
 
   - id: code-review/d2-jscpd-semantic-clone

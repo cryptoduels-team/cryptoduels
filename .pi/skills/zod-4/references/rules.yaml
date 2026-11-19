@@ -20,8 +20,8 @@ rules:
   - id: zod-4/error-param
     type: anti-pattern
     target: "**/*.ts"
-    expect: "message:.*Zod|"
-    description: "Zod v4 uses unified { error } param, not message/required_error/invalid_type_error"
+    expect: "required_error:|invalid_type_error:"
+    description: "Zod v4 uses unified { error } param, not required_error/invalid_type_error"
     severity: warn
 
   - id: zod-4/strict-object
@@ -94,7 +94,7 @@ rules:
     type: config
     target: "**/package.json"
     expect: "zod.*\\^4\\.(6|[7-9]|[1-9][0-9]+)"
-    description: "Zod >=4.6 required — compiled schemas fast path (zod/compile), z.withParser() for CSP (PR #6575), z.validate() 35x perf (PR #6547). Floor also covers the 4.3.6 prototype pollution fix (CWE-1321)"
+    description: "Zod >=4.6 required — compiled schemas fast path (zod/compile), z.validate() 35x perf (PR #6547), lazy error maps (PR #6519). Floor also covers the 4.3.6 prototype pollution fix (CWE-1321). Latest stable checked: 4.6.7 (2026-10-12) — repo pins ^4.6.7 / 4.6.7"
     severity: error
 
   - id: zod-4/worker-compile-import-present
@@ -108,7 +108,7 @@ rules:
     type: anti-pattern
     target: "apps/web/src/**|apps/web/app/**/*.ts"
     expect: "z\\.compile\\("
-    description: "apps/web must NOT use z.compile() — uses new Function(), breaks CSP. Use z.withParser() (PR #6575) if CSP-safe compilation is needed, or rely on standard parser."
+    description: "apps/web must NOT use z.compile() — uses new Function(), breaks CSP. z.withParser() (PR #6575) only works with a parser generated at build time (you supply the type guard); it is not a drop-in replacement, so without a build step rely on the standard parser."
     severity: error
 
   - id: zod-4/validate-hot-path

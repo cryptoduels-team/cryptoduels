@@ -59,4 +59,18 @@ function onWsMessage(msg: WsMessage) {
 
 **Por que Outbox + Inbox**: end-to-end exactly-once. Outbox garantiza que el evento se entrega al menos una vez (durable en Redis Stream); Inbox descarta duplicados en el cliente. Combinado con `DuelStatus` on-chain, hay **3 capas defensivas**.
 
+## Colapsar las dos escrituras en una (Redis >= 8.6)
+
+El enqueue de arriba hace `SET NX` + `XADD`: dos comandos, y un crash entre ambos deja la clave de dedup tomada **sin** mensaje en el stream (perdida silenciosa, sin retry posible).
+
+Desde Redis 8.6, `XADD ... IDMP producer-id idempotent-id` da produccion at-most-once en un solo comando: si el par `producer/idempotent-id` ya se uso, devuelve el ID del entry original en vez de duplicar. Solo con ID autogenerado (`*`). Retencion con `XCFGSET key IDMP-DURATION/IDMP-MAXSIZE`.
+
+```bash
+XADD ws:outbox IDMP worker-1 0xabc123:7 * dedupKey 0xabc123:7 duelId 42
+```
+
+**Gate**: la instancia desplegada esta en la linea 8.2 (`docs/runbooks/redis-loss.md`), que no reconoce el token `IDMP` (cualquier Redis anterior a 8.6 lo rechaza). No migrar hasta tener servidor >= 8.6 y `aof-use-rdb-preamble yes` (los release notes piden evitar `IDMP` con `appendonly yes` + `aof-use-rdb-preamble no`).
+
+Fuente: https://redis.io/docs/latest/commands/xadd/ · https://redis.io/docs/latest/commands/xcfgset/ · https://github.com/redis/redis/blob/8.6/00-RELEASENOTES
+
 Fuentes: [Transactional Outbox Pattern](https://james-carr.org/posts/2026-01-15-transactional-outbox-pattern/), [Exactly-once Delivery (OneUptime, 2026)](https://oneuptime.com/blog/post/2026-01-30-exactly-once-delivery/view).

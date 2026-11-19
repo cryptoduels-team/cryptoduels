@@ -12,7 +12,9 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-10-06. Principios de codigo limpio evergreen. React 19 + Compiler: anti-pattern `useMemo`/`useCallback` manual confirmado. TS 6.0 breaking changes auditados (sin JSDoc deprecation — claim falso eliminado). Biome 2.5.14 = pin del repo, reglas nuevas `noReturnInFinally`/`noSvelteAtDebugTags`/`useValidTestTitle` registradas en rules.yaml. jscpd 5.4 DRY gate + dead-code/semantic scans integrados (package.json `check:dead-code`, `check:semantic`, `check:file-size`; `.github/workflows/dry-gate.yml`). Vigente.
+> Verificado: 2026-11-18. Principios de codigo limpio evergreen. React 19 + Compiler: anti-pattern `useMemo`/`useCallback` manual confirmado.
+> TypeScript 7.0.2 = pin en `package.json`, `apps/worker`, `contracts`, `packages/shared`; `apps/web` fija `"typescript": "npm:@typescript/typescript6@6.0.2"` porque TS 7.0 **no publica API de compilador** y el tooling que la necesita tiene que quedarse en 6.0 via alias (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). JSDoc sigue vigente: ni deprecado ni roto.
+> Biome 2.6.6 = pin del repo (`biome.json` `$schema`), 2.6.8 = ultimo patch (fuente: https://github.com/biomejs/biome/blob/main/packages/%40biomejs/biome/CHANGELOG.md). Gates: jscpd 5.4.3 (`test:dry`, `check:semantic`), knip 6.44.1 (`check:dead-code` — jscpd ya no cubre dead-code), `check:file-size`. Vigente.
 
 # Clean Code - Pragmatic AI Coding Standards
 
@@ -219,9 +221,30 @@ Rules specific to this project. They extend (never replace) the general principl
 | **`unknown` with narrowing** | Acceptable for external data (API responses, `catch` clauses) — narrow with type guard before use |
 | **`BigInt` → `string` in JSON** | Never serialize `BigInt` directly; call `.toString()` first |
 | **Explicit type exports** | In `packages/shared/`, always `export type { Foo }` — no value exports |
-| **`import type` para tipos** | Biome 2.5.x `useImportType` activo — `import type { Foo }` cuando solo se usa como tipo, evita imports en runtime. Obligatorio en todo el stack (shared, worker, frontend). |
-| **JSDoc en TS 6.0** | `@param`, `@returns` NO están deprecados — ese rumor es falso (no aparece en el announcement de TS 6.0). JSDoc sigue funcionando normalmente. Usar preferiblemente type annotations inline de TypeScript siempre que sea posible para claridad, pero no por deprecacion. |
-| **Biome 2.5.x** | Pin repo = 2.5.14 (2026-09-16). Reglas nuevas: `noReturnInFinally`, `noSvelteAtDebugTags`, `useValidTestTitle`. `source.fixAll` fix de rendimiento cuadrático. No breaking changes en reglas de clean code. |
+| **`import type` para tipos** | `useImportType: "error"` en `biome.json` (Biome 2.6.6) — `import type { Foo }` cuando solo se usa como tipo, evita el import en runtime. Obligatorio en todo el stack (shared, worker, frontend). |
+| **Dual TypeScript: 7.0.2 y 6.0.2** | `apps/web` NO esta desactualizado por descuido: TS 7.0 no trae API de compilador (la nueva API llega en 7.1), asi que las herramientas que necesitan acceso programatico al compilador — el caso documentado es typescript-eslint — siguen en 6.0 via el paquete de compatibilidad `@typescript/typescript6`, que ademas expone el binario `tsc6` para convivir con el `tsc` de 7.0. No "arregles" ese pin a 7.x en `apps/web` sin comprobar ESLint: rompe el tooling que importa la API. El resto del monorepo usa 7.0.2. |
+| **JSDoc sigue vigente** | `@param`, `@returns` NO estan deprecados en TS 7.0 — el announcement no menciona deprecacion de JSDoc; lo que reescribio es el soporte de archivos `.js`, que ahora se analiza de forma mas consistente con los `.ts`. Preferir type annotations inline por claridad, no por deprecacion. |
+| **Biome 2.6.6 (pin)** | `$schema` = `2.6.6/schema.json`, 2.6.8 es el ultimo patch. Sin breaking changes en reglas de clean code entre 2.6.6 y 2.6.8: todo lo anadido son reglas `nursery` opt-in (ver tabla siguiente) y fixes. |
+
+### Biome 2.6.6 → 2.6.8: reglas que si aplican aqui
+
+Son `nursery`, o sea **no activas** con el pin actual: citarlas como "ya lo pilla Biome" es falso. La columna dice cuando existen.
+
+| Regla | Que detecta | Por que importa en CryptoDuels |
+|-------|-------------|-------------------------------|
+| `useTanstackQueryStableQueryClient` (2.6.6) | `new QueryClient()` dentro de un componente o hook | Cache vacia en cada render en `apps/web`. El `QueryClient` va en el provider del modulo, una sola vez. |
+| `noMapSpread` (2.6.6) | Spread de objeto/array en el valor devuelto por `map`/`flatMap` | Copia un objeto entero por item: en el hot path del worker (lista de jugadores, mensajes WS) es O(n) de allocations. |
+| `noMismatchedMapKey` (2.6.6) | `has(k1)` seguido de `get(k2)`/`set(k2)` | Copy-paste en los mapas de sesion y de colas: compruebas una key y escribes otra. |
+| `noMissingThrow` (2.6.6) | `new Error(...)` creado y nunca lanzado | Fallo silencioso: el error se construye, se descarta y la operacion continua. En paths con fondos, el rechazo previsto no frena nada. |
+| `noConstantComparisons` (2.6.6) | Condiciones AND/OR que nunca pueden ser true/false | Guards de tier/monto que jamas se cumplen. |
+| `noMisusedSpread` (2.6.8) | Spreads que producen resultados inesperados con info de tipos: promise/funcion/Map/clase/instancia hacia un objeto o atributo JSX | Misma familia que el anti-patron `{...userInput, systemField}` de arriba: lo que esparces no tiene las propiedades que crees. Requiere bump a 2.6.8. |
+| `useAtomicUpdates` (2.6.7) | Asignacion en `async`/generator que puede partir de un valor viejo porque la funcion pauso en `await`/`yield` tras leerlo | Estado del worker (balance, nonce, cola) escrito despues de un `await` sin mutex. Es la version lint de `concurrency-patterns`. Requiere bump a 2.6.8. |
+| `noDisabledAttribute` (2.6.7) | `disabled` nativo en botones y controles de formulario | Un control `disabled` no se alcanza con Tab: en las pantallas de duelo y wallet el estado "no se puede jugar" debe ser `aria-disabled` + guard en el handler, no `disabled`. Cruza con `accessibility`. |
+| `noBufferConstructor` (2.6.8) | `Buffer()` y `new Buffer()` | Node 24 en `apps/worker`: `Buffer.from()` / `Buffer.alloc()`. Los constructores estan deprecados por Node. |
+| `useGlobalRegexInReplaceAll` (2.6.7) | Regex sin flag `g` pasado a `replaceAll()` | **Lanza `TypeError` en runtime**, no es ruido de lint: crash directo al sanitizar texto de usuario. |
+| `useCalledWith` / `useExpectToHaveBeenCalledTimes` / `useSpyOn` (2.6.8) | `toHaveBeenCalled()` sin argumentos; longitud de `mock.calls` comparada con `toHaveLength`; propiedad sobrescrita con `vi.fn()` | Aserciones que pasan sin comprobar nada. `useSpyOn` no prohibe las factorias `vi.fn()` de modulo que ya usa el worker: apunta a pisar una propiedad de un objeto (`obj.metodo = vi.fn()`), donde `vi.spyOn` conserva el original y se puede restaurar. |
+
+Nota de version: 2.6.8 corrige la inferencia de tipos interseccion como `string & "a"`, que se resolvia a `never`; eso cambia el output de las reglas type-aware `useExhaustiveSwitchCases` y `noFloatingPromises`. Fuente de todo el bloque: `packages/@biomejs/biome/CHANGELOG.md` (https://github.com/biomejs/biome/blob/main/packages/%40biomejs/biome/CHANGELOG.md).
 
 ### Language rules
 
@@ -266,5 +289,6 @@ Never fix a bug without a failing test first.
 |---------|-------|
 | Folder/module structure | `clean-architecture` |
 | Boundary validation (Zod, parse-don't-validate) | `data-validation-patterns` |
+| Mutex, locks, read-then-await-then-write | `concurrency-patterns` |
 | Response format, no truncation | `output-skill` |
 

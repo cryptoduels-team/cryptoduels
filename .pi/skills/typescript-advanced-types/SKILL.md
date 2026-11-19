@@ -3,6 +3,7 @@ name: typescript-advanced-types
 description: Advanced TypeScript type system - branded/nominal types, conditional types, mapped types, template literals, infer, discriminated unions, const type params, satisfies, viem/wagmi ABI inference. Complementa a typescript-expert (generics básicos, built-ins). Usar cuando implementes type gymnastics, domain modeling con tipos nominales, o APIs type-safe para Web3.
 trigger: "cuando implementes branded types, conditional/mapped types, APIs type-safe, ABI inference con wagmi/viem, o discriminated unions"
 scope: shared
+verified: 2026-11-18
 auto_invoke:
   - "crear branded/nominal types"
   - "crear tipos condicionales/mapped"
@@ -13,7 +14,8 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-11-10. TS 7.0.2 estable (20 ago 2026, fuente: https://github.com/microsoft/TypeScript/releases/tag/v7.0.2). Go-native, ~10x faster, ~3x memory, >95% parity con TS 6.0 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). NO migrar CryptoDuels: @wagmi/cli no soporta TS 7.0 (no expone API programática estable), typescript-eslint necesita `@typescript/typescript6` package (npm alias `npm:@typescript/typescript6@6.0.2`) para side-by-side. Compilado con TS 6.x en apps/worker, TS 7.0.2 en apps/web (con alias typescript6 para tooling). TS 7.1 beta (2026-10-20, fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/) añade source phase imports, `Promise.allKeyed`, `Iterator.zip` — aún no estable. Biome 2.6.6 no tiene statement de compat published con TS 7.x (fuente: https://registry.npmjs.org/@biomejs/biome). Evaluar migración total cuando @wagmi/cli + tooling ecosistema soporten TS 7 stable.
+> Verificado: 2026-11-18. TS 7.0.2 es el estable actual (fuente: https://github.com/microsoft/TypeScript/releases/tag/v7.0.2; anuncio: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). Go-native ("10x faster native port", misma fuente). TS 7 **no trae API programática**: hasta que TS 7.1 publique la suya (https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/), el tooling que necesita el compilador clásico usa el paquete `@typescript/typescript6` (expone la API de TS 6.0 y el binario `tsc6` para convivir con `tsc` de TS 7).
+> **Dual-TS en este repo**: `apps/web` compila con TS 6.0.2 vía alias `typescript: npm:@typescript/typescript6@6.0.2`; root, `apps/worker`, `packages/shared` y `contracts` usan TS 7.0.2. El linter es Biome 2.6.6 (el repo **no** usa typescript-eslint): no es bloqueador de la convivencia. TS 7.1.0-beta (2026-10-20) añade `Promise.allKeyed`/`allSettledKeyed`, `Iterator.zip*`, `--target es2026`, la nueva API y source phase imports — sigue en beta, no migrar.
 > Complementa: `typescript-expert` (generics basicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<> y z.codec()), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
 
 # TypeScript Advanced Types
@@ -220,7 +222,7 @@ type VaultReadFunctions = ExtractAbiFunctionNames<typeof vaultAbi, 'view' | 'pur
 // 'balances' | 'escrows' | ...
 ```
 
-> **Nota**: JSON ABI imports no soportan `as const` en TypeScript. Usar `@wagmi/cli` para generar ABIs tipados desde Foundry/Hardhat.
+> **En este repo**: el ABI vive como módulo `as const` compuesto por fragmentos de `packages/shared/src/constants/vault-abi.ts` (ver `apps/web/src/contracts/vault-abi.ts`, cierra con `] as const`). Un JSON ABI importado pierde la inferencia; si se importa JSON, proyectarlo a `as const` o generarlo con `@wagmi/cli` (no instalado hoy).
 
 ---
 
@@ -439,9 +441,13 @@ El contenido de profundidad de este documento vive en [`references/typescript-7-
 |---|---|
 | `strict: true` | Ya en root tsconfig ✅ |
 | `module: esnext` | apps/web usa `ESNext` ✅; apps/worker usa `nodenext` (no eliminado en TS 7.0) ✅ |
+| `esModuleInterop: true` | root lo declara explícito ✅ — ponerlo a `false` ahora es hard error (igual que `allowSyntheticDefaultImports: false`) |
+| `alwaysStrict` | Asumido `true`; `false` es hard error — no lo declares |
 | `stableTypeOrdering: true` | Ya en root tsconfig ✅ |
 | `types: []` explícito | root, web, worker, shared, contracts tienen `"types"` explícito ✅ |
 | `rootDir: .` | root tsconfig tiene `rootDir: "."` ✅; sub-project usan `./src` ✅ |
-| `noUncheckedSideEffectImports` | NO en root/worker; sin imports laterales problemáticos ✅ |
+| `noUncheckedSideEffectImports` | No se declara — aplica el default ✅; los side-effect imports (`./globals.css` en `apps/web/app/layout.tsx`) resuelven a archivo real ✅ |
 | `target es5` removido | repo en ES2022 — sin impacto ✅ |
 | `moduleResolution classic/node10` removido | repo usa `bundler`/`nodenext` — sin impacto ✅ |
+
+`--checkers` (default 4), `--builders` (experimental), `--singleThreaded` y el `--watch` reconstruido sobre el file-watcher de Parcel portado a Go: ver `references/typescript-7-0-breaking-changes-stable-0.md`.

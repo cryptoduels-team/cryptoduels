@@ -82,19 +82,27 @@ rules:
     description: "Test titles must be meaningful and describe expected behavior (Biome useValidTestTitle)"
     severity: warn
 
+  - id: clean-code/biome-pin
+    type: config
+    target: "package.json"
+    expect: "2.6.6"
+    description: "@biomejs/biome pin del repo; 2.6.8 es el ultimo patch de la linea 2.6 (nursery rules opt-in, sin breaking changes). Actualizar pin + biome.json $schema juntos"
+    severity: warn
+
   - id: clean-code/dry-check
     type: config
     target: "**/*.ts"
     expect: "100"
-    description: "jscpd 5.4 DRY gate — min 100 tokens / 10 lines to flag clones. Config: .jscpd.json. Scripts: package.json test:dry, test:dry:gate"
+    description: "jscpd 5.4.3 DRY gate — min 100 tokens / 10 lines to flag clones. Config: .jscpd.json. Scripts: package.json test:dry, test:dry:gate"
     note: "Pre-push hook + scheduled CI workflow (.github/workflows/dry-gate.yml)"
     severity: error
 
   - id: clean-code/dead-code
     type: config
-    target: "**/*.ts"
-    expect: "100"
-    description: "Dead-code scan via jscpd: package.json check:dead-code — `jscpd . --dead-code --min-confidence 75 --threshold 100`"
+    target: "package.json"
+    expect: "knip"
+    description: "Dead-code scan via knip 6.44.1: package.json check:dead-code (advisory) y check:dead-code:gate (baseline .knip-baseline.json via scripts/knip-gate.mjs). jscpd ya NO hace dead-code: el anterior `jscpd --dead-code --threshold 100` no podia fallar nunca"
+    note: "CI: .github/workflows/dead-code.yml. Deuda heredada en docs/dead-code-backlog.md; la baseline solo encoge"
     severity: warn
 
   - id: clean-code/semantic-duplication

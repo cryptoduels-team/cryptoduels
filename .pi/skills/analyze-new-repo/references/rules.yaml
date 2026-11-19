@@ -52,6 +52,13 @@ rules:
     description: "Dependency manifest should list all runtime and dev dependencies"
     severity: info
 
+  - id: analyze-new-repo/search-paths
+    type: convention
+    target: ".tgrep/"
+    expect: "index.bin"
+    description: "Trigram index exists so agents search with tgrep/codegraph instead of recursive grep (hooks-guard refuses grep -r)"
+    severity: info
+
   - id: analyze-new-repo/docs-directory
     type: convention
     target: "docs/"

@@ -271,69 +271,39 @@ export const vrfRequestGuards = {
   duelStillActive(ctx: { duelStatus: string }): boolean {
     return ctx.duelStatus === 'ACTIVE'
   },
-  callbackTimedOut(ctx: { requestedAtMs: number; vrfTimeoutMs: number }): boolean {
-    return Date.now() - ctx.requestedAtMs > ctx.vrfTimeoutMs
+  callbackTimedOut(ctx: { requestedAtMs: number; vrfTimeoutMs: number }, nowMs: number): boolean {
+    // Reloj inyectado (block.timestamp), NO Date.now() dentro del guard: rompe tests por tick
+    return nowMs - ctx.requestedAtMs > ctx.vrfTimeoutMs
   },
 } as const
 ```
 
-### XState v5 con delayed transition
+### XState v5 sin delayed transition (corregido 2026-11-17)
+
+> **La implementación autoritativa es `apps/worker/src/vrf/vrf-request-machine.ts`.** El bloque
+> anterior enseñaba `after: { VRF_TIMEOUT }` y `Date.now()` dentro del guard: `after` no sobrevive
+> al restart del worker y hace no determinista el snapshot por tick. La realidad del repo es
+> **reaper basado en bloques** que envía `TIMEOUT { nowMs }`, y `context` que se construye desde
+> `input` (una factory, porque `createActor(machine, { context })` no sobreescribe el context
+> horneado). Firmas vivas de los guards:
 
 ```typescript
-// apps/worker/src/vrf/vrf-request-machine.ts
-import { setup, assign, createActor } from 'xstate'
+type GuardFn = (input: { context: VrfRequestContext; event: VrfRequestEvent }) => boolean
 
-const vrfRequestMachine = setup({
-  types: {
-    context: {} as { duelId: bigint; requestId: string | null; seed: bigint | null },
-    events: {} as
-      | { type: 'REQUEST_SENT'; requestId: string }
-      | { type: 'CALLBACK_RECEIVED'; seed: bigint }
-      | { type: 'TIMEOUT' },
-  },
-  guards: {
-    duelIsActive: ({ context }) => context.duelId > 0n, // worker pre-check
-    seedValid: ({ event }) => event.type === 'CALLBACK_RECEIVED' ? event.seed > 0n : false,
-  },
-  actions: {
-    storeRequestId: assign(({ event }) =>
-      event.type === 'REQUEST_SENT' ? { requestId: event.requestId } : {}
-    ),
-    storeSeed: assign(({ event }) =>
-      event.type === 'CALLBACK_RECEIVED' ? { seed: event.seed } : {}
-    ),
-    logTimeout: () => {
-      // logger.warn(...)
-    },
-  },
-  delays: {
-    VRF_TIMEOUT: 30_000, // 30s configurable
-  },
-}).createMachine({
-  id: 'vrfRequest',
-  initial: 'requested',
-  context: { duelId: 0n, requestId: null, seed: null },
-  states: {
-    requested: {
-      on: {
-        REQUEST_SENT: { target: 'pendingCallback', actions: 'storeRequestId' },
-      },
-    },
-    pendingCallback: {
-      after: { VRF_TIMEOUT: { target: 'timedOut', actions: 'logTimeout' } },
-      on: {
-        CALLBACK_RECEIVED: {
-          target: 'fulfilled',
-          guard: 'duelIsActive',
-          actions: 'storeSeed',
-        },
-      },
-    },
-    fulfilled: { type: 'final' },
-    timedOut:  { type: 'final' },
-  },
-})
+const requestIdValid: GuardFn = ({ event }) =>
+  event.type === 'REQUEST_SENT' && event.requestId !== ZERO_BYTES32
+
+const duelStillActive: GuardFn = ({ context }) => context.duelStatus !== 'RESOLVED'
+// ACTIVE / VRF_PENDING pasan; CANCELLED también (el callback tardío resuelve on-chain),
+// RESOLVED bloquea — es el único estado que impide reflejar el seed.
+
+const callbackTimedOut: GuardFn = ({ context, event }) =>
+  event.type === 'TIMEOUT' && event.nowMs - context.requestedAtMs > context.vrfTimeoutMs
 ```
+
+Estados: `REQUESTED → PENDING_CALLBACK → FULFILLED | TIMED_OUT`, todos con `STATUS_CHANGED`
+como entrada lateral que actualiza `context.duelStatus`. Detalle completo y tabla de
+contexto/eventos: `apps/worker/src/vrf/vrf-request-machine.ts:60-235`.
 
 ---
 
