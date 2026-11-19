@@ -1,6 +1,6 @@
 /**
- * Composition root for the chess subsystem: game manager, bot, clock ticker, orphan
- * handler and the Redis-backed anti-cheat store.
+ * Composition root for the chess subsystem: game manager, bot, clock ticker
+ * and the Redis-backed anti-cheat store.
  *
  * Extracted from bootstrap.ts, which wired every domain in one file and sat over the
  * 400-line cap. The startup order inside this factory is the same as before.
@@ -16,7 +16,6 @@ import { ChessBot } from './bot.js';
 import { ClockTicker } from './clock-ticker.js';
 import { wireEngineDetection } from './engine-detection-wiring.js';
 import { ChessGameManager } from './game-manager.js';
-import { OrphanHandler } from './orphan-handler.js';
 import { probeStockfish } from './stockfish-provisioning.js';
 import type { ChessGameEndPayload } from './types.js';
 
@@ -24,7 +23,6 @@ export interface ChessSubsystem {
   readonly chessManager: ChessGameManager;
   readonly chessBot: ChessBot;
   readonly clockTicker: ClockTicker;
-  readonly orphanHandler: OrphanHandler;
   /** Drain function for engine detection queue — call during shutdown. */
   readonly engineDetectionDrain?: () => Promise<void>;
 }
@@ -95,7 +93,6 @@ export function bootstrapChess(deps: {
 
   const clockTicker = new ClockTicker(chessManager);
   clockTicker.start();
-  const orphanHandler = new OrphanHandler(chessManager, config.chessDisconnectGraceMs);
 
   // ── Engine detection provisioning & wiring ─────────────────────────
   // Run at bootstrap, before the queue is enabled.  If the engine is
@@ -129,5 +126,5 @@ export function bootstrapChess(deps: {
     });
   }
 
-  return { chessManager, chessBot, clockTicker, orphanHandler, engineDetectionDrain };
+  return { chessManager, chessBot, clockTicker, engineDetectionDrain };
 }

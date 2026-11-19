@@ -202,7 +202,6 @@ export const envSchema = z.object({
   CHESS_MAX_CONCURRENT_GAMES: intField(100),
   CHESS_BOT_DELAY_MIN_MS: intField(300),
   CHESS_BOT_DELAY_MAX_MS: intField(800),
-  CHESS_DISCONNECT_GRACE_MS: intField(60_000),
 
   // VRF fee estimator
   VRF_ESTIMATOR_GAS_PRICE_FLOOR_GWEI: intField(21),

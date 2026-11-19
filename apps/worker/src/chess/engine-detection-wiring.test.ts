@@ -129,7 +129,6 @@ function buildConfig(overrides: Partial<Config> = {}): Config {
     chessMaxConcurrentGames: 100,
     chessBotDelayMinMs: 300,
     chessBotDelayMaxMs: 800,
-    chessDisconnectGraceMs: 60_000,
     vrfEstimatorGasPriceFloorGwei: 21,
     vrfEstimatorBufferBps: 15_000,
     vrfCallbackGasLimit: 500_000,

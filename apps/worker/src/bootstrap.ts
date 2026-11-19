@@ -179,13 +179,12 @@ export async function main(): Promise<void> {
   });
 
   // ── Chess subsystem ───────────────────────────────────────────────
-  const { chessManager, chessBot, clockTicker, orphanHandler, engineDetectionDrain } =
-    bootstrapChess({
-      config,
-      bus,
-      sessions,
-      redis,
-    });
+  const { chessManager, chessBot, clockTicker, engineDetectionDrain } = bootstrapChess({
+    config,
+    bus,
+    sessions,
+    redis,
+  });
 
   // ── Pong subsystem ────────────────────────────────────────────────
   const pong = createPongBootstrap({ bus, duelCreator, duelState, drawSeedService });
@@ -361,7 +360,6 @@ export async function main(): Promise<void> {
       chessResolver.stop();
       clockTicker.stop();
       chessBot.shutdown();
-      orphanHandler.shutdown();
       chessManager.shutdown();
 
       // Drain in-flight engine analysis jobs before closing chess manager.

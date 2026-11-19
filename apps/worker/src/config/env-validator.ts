@@ -251,7 +251,6 @@ function buildConfig() {
     /** Maximum bot move delay in milliseconds */
     chessBotDelayMaxMs: raw.CHESS_BOT_DELAY_MAX_MS,
     /** Grace period for disconnected players before forfeit (default: 60s) */
-    chessDisconnectGraceMs: raw.CHESS_DISCONNECT_GRACE_MS,
 
     // --- VRF fee estimator ---
     /** Min gasPrice gwei for VRF coordinator acceptance (default: 21, Ronin post-L2 minimum) */
