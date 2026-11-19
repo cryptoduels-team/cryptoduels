@@ -16,7 +16,11 @@ The `mapLogToReplay` function (in the same module) decodes a `DuelResolved` log 
 
 ### Chunked getLogs for Ronin
 
-Ronin RPC limits `getLogs` to **200 blocks per request**. The implementation chunks loops at 200-block boundaries and adds a small delay for large ranges (>10,000 blocks) to respect Ronin's HTTP rate limit (100 req/s).
+Ronin RPC limits `getLogs` to **200 blocks per request**. At the current `viem 2.57.16` pin you chunk that loop yourself at 200-block boundaries and add a small delay for large ranges (>10,000 blocks) to respect Ronin's HTTP rate limit (100 req/s).
+
+From viem 2.57.18 up, that hand-rolled loop is obsolete: pass `blockRange` to `getContractEvents`/`getLogs`, or use `iterateLogs`, and viem pages the range and splits the pages an RPC provider rejects ([viem@2.57.18 release](https://github.com/wevm/viem/releases/tag/viem%402.57.18)). viem's paging is sequential but not throttled, so keep the inter-page delay for very large ranges.
+
+> Not adopted in the repo: `apps/web/src/duels/` calls `getContractEvents` without `blockRange` and the pin is 2.57.16, so the API is not even available yet. Reach for it when the pin moves.
 
 ### The Graph Subgraph Schema
 

@@ -8,8 +8,9 @@ description: >-
   batch resolution via useReadContracts, caching strategy (staleTime largo),
   input field resolution with debounce, duel screen pattern (alice.ron vs 0xdef...123),
   identity anti-pattern, tanto-widget embedded widget y modal control,
-  Ronin Stash migration de Waypoint (extendido a Sep 30 2026), .ron.id ENS cross-chain bridge,
-  OP Stack post-L2 status, project wrapper hooks.
+  Ronin Stash migration de Waypoint (plazo 2026-09-30 ya vencido), .ron.id ENS cross-chain bridge,
+  OP Stack post-L2 status, project wrapper hooks, useRnsAddress devuelve ownerOf del NFT (no el
+  registro addr()), resolver address sin codigo en rns.ts.
   Triggers on RNS, .ron, name resolution, useRnsName, useRnsAddress,
   display name, address display, Ronin Name Service, batch resolution,
   PlayerName, player address, chainId, RNS_RESOLVER_ADDRESSES,
@@ -34,12 +35,13 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-11-10"
+  updated: "2026-11-17"
+  verified: "2026-11-17"
 ---
 
 # RNS Integration Skill
 
-> Verified: 2026-11-10 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). **Version status:** npm `@sky-mavis/tanto-widget` `latest` is **0.0.5** (https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags); **0.0.6 exists only as a GitHub release (Feb 6 2026, Saigon chainId `202601` fix PR #72) and is NOT published to npm** (https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6). The project pins `@sky-mavis/tanto-widget: ^0.0.5` (apps/web/package.json), so features exclusive to 0.0.6+ remain unavailable via the npm package (multi-injected provider discovery). Both `TantoEmbeddedWidget` and `useTantoModal` ARE exported from npm 0.0.5. The RNS hooks (useRnsName, useRnsAddress) DO ship in the npm-published 0.0.5 (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). wagmi `^2` (project pin; latest v2 = 2.19.5 — https://registry.npmjs.org/wagmi), viem `^2.56.7` — **2.57.17 is dist-tag `latest` (v2.57.x chain); the caret `^2.56.7` SÍ includes 2.57.x, so the project resolves 2.56.7 solely via `pnpm-lock.yaml` + CI `--frozen-lockfile`** (see §7 below). TanStack Query **5.107.1** (latest, no changes relevant to RNS). Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[]. Ronin Waypoint deprecated → Ronin Stash (Privy) — deadline extended to Sep 30 2026 (https://x.com/TheRoninRadio/status/2091194686388232668). Wagmi v3 connectors separated as peer deps (BREAKING, see #5214 — https://github.com/wevm/wagmi/pull/5214). RNS frontend guidelines: tier indicators, hover-to-expand truncation, combined display pattern.
+> **Consecuencia práctica (verificado 2026-11-17).** `@sky-mavis/tanto-widget` queda en `^0.0.5`, que es además la última versión **en npm**: lo exclusivo de 0.0.6 (multi-injected provider discovery) no está disponible vía paquete. `viem` está pinzado exacto en `2.57.16` **sin caret** — cada subida es un PR revisado, nunca efecto de un `pnpm install`. Waypoint → Stash: plazo vencido, asume migración hecha. Evidencia, URLs y estado de cada versión: [`references/versions.md`](references/versions.md).
 
 ## 1. What is RNS
 
@@ -47,44 +49,51 @@ Ronin Name Service (.ron) resuelve direcciones Ronin a nombres legibles. Hooks b
 
 ---
 
-## 2. Hooks from tanto-widget
+## 2. Hooks from tanto-widget — what they actually do
 
-`useRnsName(address)` -> `name | undefined`
-`useRnsAddress(name)` -> `address | undefined`
+Leído del tarball publicado `tanto-widget@0.0.5` (`dist/mjs/hooks/useRnsName.mjs`, `useRnsAddress.mjs`), no de la prosa de los docs:
 
-Nota: Ambos hooks bundled natively en tanto-widget. No instalar libreria extra.
+| Hook | On-chain call | Contract | Returns |
+|---|---|---|---|
+| `useRnsName({ address, chainId? })` | `name(namehash("<addr>.addr.reverse"))` | `RNS_PUBLIC_RESOLVER_ADDRESS[chainId]` | raw `useReadContract` result; `alice.ron` o `null` |
+| `useRnsAddress({ name, chainId? })` | `ownerOf(namehash(name))` | `RNS_UNIFIED_ADDRESS[chainId]` | el **dueño del NFT**, NO el registro `addr()` del resolver |
+
+Cuatro hechos que cambian cómo se usan:
+
+1. **Ambos hooks fijan `query: { staleTime: Infinity }`.** Ese `Infinity` es de la librería, no tuyo — y es la razón de que un nombre transferido o expirado siga renderizando el valor viejo hasta invalidar la query, y de que toda pantalla que mueve fondos deba releer en vivo (references §17, regla 8).
+2. **`chainId` es opcional en la librería, obligatorio en el repo.** El cuerpo es `targetChainId ?? useChainId()`; sin entrada de resolver para la chain conectada `contractAddress` queda `undefined` y el nombre es `null` silencioso. Pasa siempre `chainId: CHAIN_ID`.
+3. **El widget trae su propia tabla de resolvers** (`RNS_PUBLIC_RESOLVER_ADDRESS`, `RNS_UNIFIED_ADDRESS`, `RNS_NAME_ABI`) con las direcciones correctas, importable de la subpath `constants` (`@sky-mavis/tanto-widget/constants`, según el `exports` del paquete). Útil para dejar de hardcodear (§6); pesa contra pinchar una pre-1.0 en subpaths.
+4. **`useRnsAddress` es owner-based.** Un dominio en venta (el escrow tiene el NFT) resuelve a la escrow, no a la wallet que puso el record. Por eso el `RnsAddressInput` real usa `useReadContract` + `addr(bytes32)` de `shared/lib/rns.ts` — mantenlo así.
 
 ---
 
 ## 3. Caching Strategy
 
-RNS names change very infrequently — a domain transfer or expiry is a rare event. This justifies an aggressive cache policy.
+RNS names change very infrequently — a domain transfer or expiry is a rare event. This justifies an aggressive cache policy, but not an infinite one.
 
 ```typescript
-// In your QueryClient setup (apps/web/src/lib/queryClient.ts)
-import { QueryClient } from '@tanstack/react-query';
-
+// apps/web/src/shared/lib/query-client.ts
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // RNS-specific overrides applied via queryKey prefix in the hook layer,
-      // or accept the global default below as a reasonable baseline.
-      staleTime: 1000 * 60 * 60 * 24, // 24 hours — names rarely change
-      gcTime: 1000 * 60 * 60 * 24 * 7, // 7 days in memory
+      staleTime: 1000 * 60 * 60 * 24, // 24 h — los nombres expiran (gracia de 90 días) o se transfieren
+      gcTime: 1000 * 60 * 60 * 24 * 7, // 7 días en memoria
     },
   },
 });
 ```
 
-**Why 24h and not `Infinity`:** Names can expire (90-day grace) or be transferred. `Infinity` risks showing stale names to users who have sold or let their domain lapse. 24h is a safe balance — fresh enough to catch transfers within a day, stale enough to avoid excessive RPC calls.
+**24 h y no `Infinity`:** `Infinity` enseña nombres obsoletos a quien vendió o dejó vencer su dominio; 24 h detecta una transferencia en un día sin RPC de más.
 
-**Do not add your own localStorage cache layer** on top. TanStack Query's built-in cache + these TTLs are sufficient. Adding a second cache layer introduces desync bugs.
+**No añadas una segunda capa de cache** (localStorage ni similar): el cache de TanStack Query + estos TTL bastan, y una segunda capa introduce desync.
 
-> TanStack Query 5.102 (Aug 2026) — new `queryClient.query()` and `queryClient.infiniteQuery()` methods for type-safe data access; older `queryClient.$query` / `queryClient.$infiniteQuery` are now deprecated (PR #12096 — https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md). Impact: tanto-widget hooks internally use these methods — no action required since hooks abstract the API, but if you reference `queryClient.$query` directly in your code, migrate to `queryClient.query()`. Legacy `partialMatchKey` perf fix (PR #11084, Jul 2026) still applies: batch resolution queries with array-type query keys see reduced computation. Source: https://github.com/TanStack/query/pull/11084
+> **TanStack Query 5.102 — métodos imperativos de cache deprecados** (https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md, PR https://github.com/TanStack/query/pull/10658): `fetchQuery`, `prefetchQuery`, `ensureQueryData` y sus gemelos `*InfiniteQuery` se sustituyen por `queryClient.query(options)` / `queryClient.infiniteQuery(options)` y se eliminan en el próximo major. Para RNS: el prefetch de nombres del lobby usa `queryClient.query({ queryKey, queryFn })` — **no** `{ staleTime: 'static' }`, que es la ortografía moderna de "nunca stale" (`StaleTime = number | 'static'`, https://github.com/TanStack/query/blob/main/packages/query-core/src/types.ts) y reintroduce justo el bug que la regla de 24 h evita. `cacheTime` → `gcTime` es rename sin cambio de semántica. Las claves de tipo array siguen beneficiándose del fix de `partialMatchKey` (https://github.com/TanStack/query/pull/11084).
+
+> **Quién posee la regla de 24 h:** los hooks del widget fijan `Infinity` (§2). El `staleTimes.rns` de `apps/web/src/shared/lib/query-options.ts` gobierna las queries que escribes tú — `useBatchRnsNames` y `RnsAddressInput`.
 
 ## 4. Display Pattern — PlayerName Component
 
-Reusable component: show `.ron` name if resolved, fall back to truncated address. Never block render on resolution.
+Reusable component: show `.ron` if resolved, fall back to truncated address. Never block render on resolution.
 
 ```typescript
 // apps/web/src/shared/ui/PlayerName.tsx
@@ -95,24 +104,13 @@ import { m } from 'motion/react';
 import { truncateAddress } from '@/shared/lib/format';
 import { CHAIN_ID } from '@/contracts/addresses';
 
-interface PlayerNameProps {
-  address: string;
-  className?: string;
-}
-
-export function PlayerName({ address, className }: PlayerNameProps) {
-  const { data: rnsName, isLoading } = useRnsName({
-    address: address as `0x${string}`,
-    chainId: CHAIN_ID,
-  });
-
-  // Graceful fallback: show truncated address while loading or on failure
-  const displayName = rnsName || truncateAddress(address);
+export function PlayerName({ address, className }: { address: string; className?: string }) {
+  const { data: rnsName, isLoading } = useRnsName({ address: address as `0x${string}`, chainId: CHAIN_ID });
 
   return (
     <span className={className} title={address}>
       {isLoading && !rnsName ? (
-        // Skeleton fade animation (per GGA rule D4 — use Framer Motion, not CSS animate-pulse)
+        // Skeleton con Framer Motion, no CSS animate-pulse (GGA rule D4)
         <m.span
           className="inline-block"
           animate={{ opacity: [0.4, 0.8, 0.4] }}
@@ -121,35 +119,22 @@ export function PlayerName({ address, className }: PlayerNameProps) {
           {truncateAddress(address)}
         </m.span>
       ) : (
-        displayName
+        rnsName || truncateAddress(address)
       )}
     </span>
   );
 }
 ```
 
-Usage in lobby or duel screen:
-
-```typescript
-<PlayerName address={player.address} className="font-mono text-sm" />
-```
+Uso en lobby o pantalla de duelo: `<PlayerName address={player.address} className="font-mono text-sm" />`.
 
 ## 5. Duel Screen Pattern
 
-The most common CryptoDuels use case: show both players side by side. One might have a `.ron` name, the other might not.
+The most common CryptoDuels use case: both players side by side, one with a `.ron` name, the other without.
 
-```typescript
+```tsx
 // apps/web/src/duels/components/DuelHeader.tsx
-'use client';
-
-import { PlayerName } from '@/wallet/components/PlayerName';
-
-interface DuelHeaderProps {
-  player1: `0x${string}`;
-  player2: `0x${string}`;
-}
-
-export function DuelHeader({ player1, player2 }: DuelHeaderProps) {
+export function DuelHeader({ player1, player2 }: { player1: `0x${string}`; player2: `0x${string}` }) {
   return (
     <div className="flex items-center gap-3 font-mono text-sm">
       <PlayerName address={player1} />
@@ -158,13 +143,10 @@ export function DuelHeader({ player1, player2 }: DuelHeaderProps) {
     </div>
   );
 }
-
-// Renders: "alice.ron  vs  0xdef...123"
-// or:      "0xabc...456 vs  0xdef...123"
-// or:      "alice.ron  vs  bob.ron"
+// "alice.ron vs 0xdef...123" · "0xabc...456 vs 0xdef...123" · "alice.ron vs bob.ron"
 ```
 
-**Rule:** Never show only `.ron` names without the address fallback. A player with no registered name should see the truncated address — not a blank or an error state.
+**Regla:** nunca solo nombres `.ron` sin fallback de address. Un jugador sin nombre registrado ve el address truncado, nunca un blanco ni un estado de error.
 
 ## 6. Batch Resolution — Player Lists
 
@@ -190,13 +172,11 @@ const RNS_NAME_ABI = [
   },
 ] as const;
 
-// RNS Public Resolver address per chain
-// NOTE: This address differs from the one in the RNS deployments docs table.
-// The project uses 0xa4cb3a487894c9a4b52f9a464067dba5b61c574e for both mainnet & Saigon.
-// If using the docs table address (0xadb077...), verify which resolver the network expects.
+// RNS Public Resolver address per chain — MUST have code on-chain.
+// Imported from packages/shared/src/constants/addresses.ts (repo invariant) in real code.
 const RNS_RESOLVER_ADDRESSES: Record<number, Address> = {
-  2020: '0xa4cb3a487894c9a4b52f9a464067dba5b61c574e', // Ronin Mainnet
-  202601: '0xa4cb3a487894c9a4b52f9a464067dba5b61c574e', // Saigon Testnet
+  2020: '0xadb077d236d9e81fb24b96ae9cb8089ab9942d48', // Ronin Mainnet
+  202601: '0x803c459dcb8771e5354d1fc567ecc6885a9fd5e6', // Saigon Testnet
 };
 
 interface UseBatchRnsNamesOptions {
@@ -285,131 +265,40 @@ export function PlayerList({ players }: PlayerListProps) {
 }
 ```
 
-> **Wagmi multicall gotcha (Nov 2025, issue #4856):** There is a known bug where `useReadContracts` may only include one call in the multicall aggregate even when batching is enabled. If you observe N individual RPC calls instead of one multicall, pin wagmi to a version that has the fix, or verify by checking network requests in DevTools. The `tanto-widget` peer dep requires `wagmi: 2.x` — latest v2 is 2.19.5.
+> **Wagmi multicall #4856 (nov 2025):** `useReadContracts` puede agregar una sola llamada aunque el batching esté activo. Si ves N RPC en vez de un multicall, comprueba el fix en la versión de wagmi instalada (https://github.com/wevm/wagmi/issues/4856). tanto-widget exige `wagmi: 2.x`; latest v2 = 2.19.5.
 
-> **Public Resolver address note (Oct 2026):** The project's `RNS_RESOLVER_ADDRESSES` uses `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` for both mainnet and Saigon, which differs from the address documented in Sky Mavis RNS deployments (`0xadb077d236d9e81fb24b96ae9cb8089ab9942d48`). **DISCREPANCY NOT RESOLVED.** Use the project's address in code. To verify: call `eth_call` against the Ronin node for `name(bytes32)` on `0xa4cb3a...` vs `0xadb077...` with `namehash("addr.reverse")` for a known address — the resolver that returns a `.ron` name is the correct one. See §10 of references/ for the full contract table with both addresses.
+> **Public Resolver sin código — RESUELTO (2026-11-17).** `apps/web/src/shared/lib/rns.ts` exporta `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` para ambas chains y esa dirección **no tiene código** (`eth_getCode` → `0x` en Ronin y Saigon), mientras que el resolver documentado sí lo tiene (§10). Hasta corregir la tabla, `useBatchRnsNames` y `RnsAddressInput` nunca decodifican un nombre — fallback silencioso al address truncado con `isError: true` — y `useRnsName` sigue funcionando porque el widget usa su propia tabla. Se arregla la tabla, nunca los call sites: los valores van en `packages/shared/src/constants/addresses.ts` (invariante de repo; hoy sin entradas RNS) y `apps/web/src/contracts/addresses.ts` es el espejo tipado. En escala: un round-trip Multicall3 por lista de jugadores vs N fallos contra un endpoint público con rate limit (Multicall3 declarado en la chain `ronin` de viem: https://github.com/wevm/viem/blob/main/src/chains/definitions/ronin.ts).
 
-## 7. viem 2.57.x — Breaking Changes (Dentro del Range Actual)
+## 7. viem — pin exacto y frescura de las lecturas RNS
 
-viem **2.57.17** (latest, v2.57.x chain) introduce breaking changes que impactan cualquier código que dependa de entrypoints modulares o de tipos de receipt/logs. **El proyecto pinnea `viem@^2.56.7`** — el caret `^2.56.7` (= `>=2.56.7 <3.0.0`) **SÍ incluye 2.57.x** (`semver.satisfies("2.57.17", "^2.56.7")` → `true`). El proyecto resuelve **2.56.7** únicamente por `pnpm-lock.yaml` (CI: `--frozen-lockfile`); un `pnpm update` desbloqueado instalaria viem 2.57.17 (`latest`, v2.57.x chain). Tratar el bump como una migration controlada.
+**Pin:** `viem: "2.57.16"` exacto, sin caret, en `package.json` raíz y en `apps/web/package.json`; latest v2 = **2.58.0** (2026-11-17). Sin caret la resolución la fija el lockfile: cada subida es un bump explícito y revisado, no efecto colateral de `pnpm install`. Detalle de 2.58.0 / 2.57.18 en [`references/versions.md`](references/versions.md); lo que toca el camino RNS:
 
-> **viem 2.57.11 — Default block-number cacheTime:** `min(pollingInterval, chain.blockTime / 2)`. Esto hace que las lecturas on-chain en lote (`useReadContracts` para batch resolution) sean más frescas en Ronin (~200ms block time), pero también más frecuentes. No afecta la semántica RNS, solo la frecuencia de RPC. Source: https://github.com/wevm/viem/releases
+- **Caches acotados** (`withCache`, cache EIP-1559 de `prepareTransactionRequest`): antes crecían una entrada por cliente — fuga lenta en una pestaña de juego abierta horas.
+- **`decodeAbiParameters`** limita `bytes`/`string` a 32× el tamaño del input desde 2.57.18 (`AbiDecodingSizeLimitExceededError`): aplica al `string` que devuelve `name()` (https://github.com/wevm/viem/releases/tag/viem@2.57.18).
 
-### Breaking changes documentados
+**Frescura (corrige una creencia anterior de esta skill):** el cache de block number es `min(pollingInterval, blockTime / 2)` y, si la chain no declara `blockTime`, viem asume `12_000` ms (`const blockTime = chain?.blockTime ?? 12_000`, https://github.com/wevm/viem/blob/main/src/clients/createClient.ts). La chain `ronin` de viem **no** declara `blockTime` (https://github.com/wevm/viem/blob/main/src/chains/definitions/ronin.ts), así que con el `pollingInterval` por defecto (4 s) el block number se cachea **4 s** — no "~100 ms". Ronin produce un bloque cada ~2 s (https://docs.roninchain.com/developers/network/) y los Flashblocks pre-confirman cada ~250 ms por el tag `pending`, pre-confirmación que puede desaparecer en un reorg (https://docs.roninchain.com/developers/network/flashblocks). Por eso **nunca resuelvas nombres con `blockTag: 'pending'`**: un `.ron` se lee con estado confirmado; `pending` solo sirve para señales de UX, no para decidir a quién mandas USDC.
 
-1. **Entry points modulares eliminadas** (https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx):
-   - `viem/abi` → usar `viem` direct
-   - `viem/contract` → usar `viem` direct
-   - `viem/public` → usar `viem` direct
-   - `viem/wallet` → usar `viem` direct
+### Breaking changes ya dentro del rango (2.57.x, ya en uso)
 
-   Impacto en CryptoDuels: el código actual importa desde `viem` direct (`namehash`, `type Address`), no desde entrypoints modulares eliminadas. **Sin impacto directo**. Pero cualquier import `viem/contract` o `viem/public` externo que se añada necesitará migrar a `from 'viem'`.
+1. **Entry points modulares eliminadas** (`viem/abi`, `viem/contract`, `viem/public`, `viem/test`, `viem/wallet` → importar de `viem` direct; https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx). El código ya importa de `viem` direct (`namehash`, `isAddress`, `type Address`); un import modular nuevo rompe en CI, no en runtime.
+2. **`logIndex` / `transactionIndex` son `number`, no `bigint`** en `Log` y `TransactionReceipt`. La integración RNS no los usa, pero `logIndex + 1n` al parsear `DuelResolved`/`Withdrawn` es un error de tipos.
 
-2. **`logIndex` / `transactionIndex` ahora `number` (no `bigint`)**:
-   - En tipos `Log` y `TransactionReceipt` de viem, `logIndex` y `transactionIndex` pasaron de `bigint` a `number`.
-   - Impacto: cualquier código que haga arithmetic con estos valores (por ej. `logIndex + 1n`) se romperá al bump a 2.57.x. En CryptoDuels, la RNS integration no usa estos campos directamente.
+### Reglas de bump
 
-### Decision para el bump
-
-- **NO bump a 2.57.17** mientras `package.json` tenga `viem: ^2.56.7`.
-- Cuando se haga el bump a `^2.57.x`:
-  1. Revisar todos los imports `viem/*` → cambiar a `from 'viem'`
-  2. Revisar cualquier uso de `logIndex`/`transactionIndex` → eliminar BigInt ops
-  3. Actualizar esta skill con los cambios verificados
+- Subir de versión es un PR propio: `pnpm install` regenera el lockfile y CI `--frozen-lockfile` arbitra.
+- Antes de subir: comprobar imports `viem/*`, aritmética BigInt en `logIndex`/`transactionIndex`, y leer las notas de 2.57.18 y 2.58.0 (las que tocan este camino).
+- No adoptar `3.0.0-next.x`: sigue en prerelease y tanto-widget exige `viem: 2.x` como peer dep.
 
 ## 8. Input Resolution Pattern — RnsAddressInput
 
-For input fields where users can type a `.ron` name or a hex address. Wait until user types `.ron` TLD or 0.2-1.0s after typing stops before resolving.
+Campos donde el usuario escribe un `.ron` o un hex: resolver solo cuando aparece el TLD `.ron` o 0.2-1.0 s después de dejar de teclear. El componente completo está en [`references/rns-address-input.md`](references/rns-address-input.md); lo que no se negocia:
 
-```typescript
-// apps/web/src/wallet/ui/RnsAddressInput.tsx
-'use client';
-
-import { useRnsAddress } from '@sky-mavis/tanto-widget';
-import { useId, useState } from 'react';
-import { CHAIN_ID } from '@/contracts/addresses';
-import { cn } from '@/shared/lib/cn';
-
-interface RnsAddressInputProps {
-  onResolve: (address: `0x${string}`) => void;
-  placeholder?: string;
-  disabled?: boolean;
-  className?: string;
-}
-
-/**
- * Input that resolves .ron names to hex addresses.
- * Accepts .ron names or raw hex addresses. Shows resolution status.
- */
-export function RnsAddressInput({
-  onResolve,
-  placeholder = 'player.ron o 0x...',
-  disabled = false,
-  className,
-}: RnsAddressInputProps) {
-  const errorId = useId();
-  const [inputValue, setInputValue] = useState('');
-  const [status, setStatus] = useState<'idle' | 'resolving' | 'resolved' | 'error'>('idle');
-  const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
-
-  const isRonName = inputValue.endsWith('.ron') && inputValue.length > 4;
-  const { data: rnsAddress, isLoading } = useRnsAddress({
-    name: isRonName ? inputValue : undefined,
-    chainId: CHAIN_ID,
-  });
-
-  function handleSubmit(value: string) {
-    const trimmed = value.trim();
-    if (!trimmed) return;
-
-    if (/^0x[0-9a-fA-F]{40}$/.test(trimmed)) {
-      setStatus('resolved');
-      setResolvedAddress(trimmed);
-      onResolve(trimmed as `0x${string}`);
-      return;
-    }
-
-    if (isRonName && rnsAddress) {
-      setStatus('resolved');
-      setResolvedAddress(rnsAddress);
-      onResolve(rnsAddress);
-      return;
-    }
-
-    if (isRonName && isLoading) {
-      setStatus('resolving');
-      return;
-    }
-
-    setStatus('error');
-    setResolvedAddress(null);
-  }
-
-  return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      <input
-        type="text"
-        value={inputValue}
-        onChange={(e) => { setInputValue(e.target.value); setStatus('idle'); setResolvedAddress(null); }}
-        placeholder={placeholder}
-        disabled={disabled}
-        onKeyUp={(e) => { if (e.key === 'Enter') handleSubmit(inputValue); }}
-        onBlur={() => handleSubmit(inputValue)}
-        autoComplete="off"
-        className={cn('w-full rounded-full border bg-background px-4 py-3')}
-      />
-      {status === 'resolving' && <span aria-live="polite">Resolviendo nombre RNS...</span>}
-      {status === 'resolved' && resolvedAddress && (
-        <span aria-live="polite">
-          {isRonName ? `${inputValue} → ` : ''}{resolvedAddress.slice(0, 6)}...{resolvedAddress.slice(-4)}
-        </span>
-      )}
-      {status === 'error' && <span role="alert">Formato no válido: introduce un nombre .ron o una dirección 0x...</span>}
-    </div>
-  );
-}
-```
+- **Máquina de estados** `idle → resolving → resolved | error`, con `aria-live="polite"` mientras resuelve y `role="alert"` en error. Un hex válido (`/^0x[0-9a-fA-F]{40}$/`) pasa directo sin tocar la red.
+- **Resolución forward con el resolver `addr(bytes32)`** (`useReadContract` + `RNS_ADDR_ABI` de `shared/lib/rns.ts`), **no** con `useRnsAddress`: ese hook devuelve `ownerOf` del NFT (§2). El ejemplo de la referencia usa `useRnsAddress` por brevedad.
+- **El resultado es una sugerencia, nunca prueba de propiedad**: confirma contra el address que el usuario ve antes de mover USDC.
 
 ## Reference material
 
-El contenido de profundidad de este documento vive en [`references/8-truncation-helper.md`](references/8-truncation-helper.md): 8. Truncation Helper, 9. Where to Use in CryptoDuels, 10. Contract Addresses, 11. Post-L2 Status (May 12 2026), 12. Identity Anti-Pattern — RNS is Cosmetic Only, 13. Reverse Resolution & Avatar Records, 14. Ronin Waypoint → Ronin Stash migration (deprecation), 15. Gotchas & Anti-Patterns, 16. Multi-Injected Provider Discovery, 17. Sky Mavis Frontend Guidelines (Official), 18. Reference Map.
+- [`references/versions.md`](references/versions.md) — evidencia y URLs de cada versión citada (tanto-widget 0.0.5/0.0.6, viem 2.57.16/2.58.0, wagmi, TanStack Query, Waypoint → Stash).
+- [`references/rns-address-input.md`](references/rns-address-input.md) — componente `RnsAddressInput` completo.
+- [`references/8-truncation-helper.md`](references/8-truncation-helper.md) — §8 Truncation Helper, §9 Where to Use, §10 Contract Addresses, §11 Post-L2 Status, §12 Identity Anti-Pattern, §13 Reverse Resolution & Avatar Records, §14 Waypoint → Stash, §15 Gotchas, §16 Multi-Injected Discovery, §17 Sky Mavis Frontend Guidelines, §18 Reference Map.

@@ -1,65 +1,75 @@
-# React Activity — WebSocket-compatible tab state preservation
+# React Activity — qué preserva y qué destruye en un árbol con WebSocket
 
-> Loaded from `websocket-client-react`. React 19.2 API for preserving component state and DOM across tab/window switches. Relevant for CryptoDuels WebSocket hook: Activity keeps the WS component in the DOM (`display:none`) instead of unmounting, so `lastSeqRef`, `queueRef`, and the connection persist.
+> Loaded from `websocket-client-react`. React 19.2+ API. Referencia: [https://react.dev/reference/react/Activity](https://react.dev/reference/react/Activity). Verificado 2026-11-17.
 
-See: [https://react.dev/reference/react/Activity](https://react.dev/reference/react/Activity)
+## 0. La regla, en una línea
+
+`Activity` hidden preserva **state del componente y DOM** y **destruye los Effects**; al volver a visible los **re-crea**. Consecuencia: **la conexión WS tiene que vivir fuera (por encima) del boundary**, no dentro.
+
+Cita de la doc, verbatim: *"When an Activity boundary is hidden, React will visually hide its children using the `display: "none"` CSS property. It will also destroy their Effects, cleaning up any active subscriptions."* Y más abajo: *"conceptually, you should think of 'hidden' Activities as being unmounted."*
 
 ---
 
-## 1. The problem with conditional rendering and WS
+## 1. Por qué esto importa para `useWebSocket`
 
-Traditional conditional rendering unmounts/remounts components:
+El hook implementa su ciclo de vida en un `useEffect` (`connect()` + cleanup con `abortRef.abort()` y `ws.close()`). Si ese efecto vive dentro de un subárbol oculto:
 
-```tsx
-// Traditional: unmounts WS-dependent component → closes WebSocket → breaks SIWE session
-{activeTab === "lobby" ? <LobbyScreen /> : <DuelScreen />}
+```
+tab change → Activity hidden → cleanup del effect → WS.close(1000)
+tab return → Activity visible → effect re-crea → new WebSocket → nonce → SIWE firma otra vez
 ```
 
-DuelScreen's children include WebSocketProvider → on switch to Lobby, the WS connection closes, `lastSeq` is lost, and the next Switch back to DuelScreen opens a NEW connection from scratch.
+Resultado: reconexión completa y una firma de wallet por cada cambio de pestaña de UI. Eso es exactamente lo que el `visibilityDelayMs` + backoff existe para amortiguar, y aquí se dispararía siempre.
 
-## 2. The Activity pattern
-
-Activity uses `display:none` instead of unmounting. Effects are cleaned up but state persists:
+## 2. El patrón correcto
 
 ```tsx
+// apps/web/src/app/layout.tsx
+import { WebSocketProvider } from "@/ws/providers/WebSocketProvider";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <WebSocketProvider>   {/* useWebSocket aquí — nunca dentro de un Activity */}
+      {children}
+    </WebSocketProvider>
+  );
+}
+```
+
+```tsx
+// pantalla con tabs, ya dentro del provider
 import { Activity } from "react";
 
-{activeTab === "lobby" ? (
-  <Activity mode="hidden"><DuelScreen /></Activity>
-) : (
-  <Activity mode="hidden"><LobbyScreen /></Activity>
-)}
-
-// Or equivalently with dynamic mode:
-<Activity mode={activeTab === "duel" ? "visible" : "hidden"}>
-  <DuelScreen />
-</Activity>
-<Activity mode={activeTab === "lobby" ? "visible" : "hidden"}>
+<Activity mode={tab === "lobby" ? "visible" : "hidden"}>
   <LobbyScreen />
+</Activity>
+<Activity mode={tab === "duel" ? "visible" : "hidden"}>
+  <DuelScreen />
 </Activity>
 ```
 
-**Effect cleanup behavior**: When mode changes to `"hidden"`, React runs the effect cleanup function (`return () => {}`). When mode returns to `"visible"`, the effect runs again. But internal state (refs, `useState`) is preserved — `lastSeqRef.current` survives the switch.
+Las pantallas leen del store del provider vía `useSyncExternalStore` (`references/sync-external-store.md`). Al ocultarse, su suscripción se limpia; al volver, se resuscribe con el snapshot actual. Coste O(1) por pantalla, cero handshake.
 
-## 3. WebSocket benefits
+## 3. Qué gana CryptoDuels realmente
 
-| Benefit | Before Activity | After Activity |
-|---------|----------------|----------------|
-| `lastSeqRef` | Reset on tab switch | Preserved across switches |
-| `queueRef` | Emptied on unmount | Messages preserved |
-| `connectRef` | Lost, reconnect cycle | No reconnection needed |
-| SIWE token | New handshake | Original session maintained |
-| WS connection | Closed and reopened | Stays alive |
+| Aspecto | Antes (ternario / render condicional) | Con provider arriba + Activity | Con Activity envolviendo el hook (❌) |
+|---|---|---|---|
+| Conexión WS al cambiar de tab | Se cierra y reabre | **Sigue viva** | Se cierra y reabre |
+| SIWE | Nueva firma | Sin firma nueva | Nueva firma |
+| `lastSeq` | Reset | Preservado (vive en el provider) | Reset del effect, refs sobreviven pero sin conexión |
+| State de UI (`scroll`, filtros, form) | Perdido | **Preservado** | Preservado |
+| Animaciones en background | Siguen corriendo hasta el unmount | **Se limpian** al ocultarse | Se limpian |
 
-## 4. When NOT to use Activity
+## 4. Casos límite verificados en la doc
 
-- **Switching between different players** — use `BroadcastChannel` leader + follower (see `references/multi-tab.md`)
-- **Side effects that should fully terminate** — e.g. a game that needs a clean reset on re-enter
-- **Memory-constrained environments** — Activity keeps DOM nodes alive; the entire DuelScreen DOM stays in memory
+- **Pre-render inicial de un boundary hidden**: los children se renderizan **sin montar Effects**. No se abre una segunda conexión por un `Activity` oculto en el primer render; no hace falta guard manual.
+- **`mode` ausente** = `visible`.
+- **DOM persistente ≠ side effects persistidos**: la doc avisa de que `<video>`/`<audio>`/`<iframe>` mantienen su efecto de DOM al ocultarse (un vídeo sigue reproduciendo si no lo pausa el cleanup). Aplicado a CryptoDuels: cualquier Web Audio o `<video>` del resultado de un duelo necesita su cleanup explícito.
+- **StrictMode** delata los Effects sin cleanup. En este repo es la herramienta para detectar suscripciones huérfanas antes de meter `Activity`.
 
-## 5. Activity + ViewTransition (Canary)
+## 5. Activity + ViewTransition
 
-React 19.2 also ships `<ViewTransition>` which works alongside Activity for animated transitions. Enter/exit animations play while state is preserved:
+`<ViewTransition>` es estable desde React 19.3.0 (ya no Canary). Se combina con Activity para animar enter/exit mientras el provider mantiene la conexión:
 
 ```tsx
 <Activity mode={visible ? "visible" : "hidden"}>
@@ -69,20 +79,18 @@ React 19.2 also ships `<ViewTransition>` which works alongside Activity for anim
 </Activity>
 ```
 
-Note: ViewTransition is still in Canary. Check stability before production use.
+## 6. Cuándo NO usar Activity
 
-## 6. Implementation checklist
+- **Cambio de jugador / multi-tab real** → `BroadcastChannel` leader + follower (`references/multi-tab.md`).
+- **Subárbol que debe reiniciarse de cero** (duelo nuevo): ahí el unmount es la semántica correcta, y `Activity` te dejaría state rancio.
+- **Presupuesto de memoria en móvil**: el DOM oculto sigue en memoria. Lobby + duelo = 2 subárboles, aceptable; no metas el hub entero con listas largas dentro de boundaries ocultos.
+- **Esperando que sobreviva el WebSocket**: no lo hace. Frontera arriba o nada.
 
-- [ ] Import Activity from `"react"` (not a library — it's a React core API)
-- [ ] Use `mode="visible"` or `mode="hidden"` (never undefined — defaults to "visible")
-- [ ] Wrap both states (tab A / tab B) with Activity, never conditionally render one
-- [ ] Test: open in two tabs with a WebSocket active, switch between them — WS should remain in `connected` state
-- [ ] Profile: use React Dev Tools Profiler + Performance Tracks to verify no extra renders
+## 7. Checklist
 
-## 7. Performance considerations
-
-Activity preserves DOM nodes in memory. For CryptoDuels:
-- LobbyScreen: minimal DOM → negligible memory cost
-- DuelScreen: animated UI (Framer Motion, GSAP) → may keep significant DOM and animation state alive
-
-**Memory budget**: On mobile, keep simultaneous visible+hidden screens under ~4 total DOM subtrees. For CryptoDuels this is fine: 1 lobby + 1 duel = 2 subtrees in Activity, far below the budget.
+- [ ] `useWebSocket` / `WebSocketProvider` **fuera** de todo `Activity`
+- [ ] Pantallas dentro de `Activity` consumen el store del provider (no abren WS)
+- [ ] `mode` explícito en cada boundary
+- [ ] Test: cambiar de tab con WS `connected` → el estado **sigue** `connected` y **no** hay nueva firma SIWE
+- [ ] Test: ocultar `DuelScreen` → sus timers/listeners de animación quedan limpios
+- [ ] Test con StrictMode montado (detecta cleanups incompletos)

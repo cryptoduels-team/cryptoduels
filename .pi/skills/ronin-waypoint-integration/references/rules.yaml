@@ -1,6 +1,7 @@
 # Reglas verificables — Skill: ronin-waypoint-integration
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Última sincronización: 2026-11-17 (Waypoint retirado, Privy SDK 3.0, ERC-1271, pins exactos)
 
 rules:
   # --- Version rules ---
@@ -8,28 +9,35 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "@sky-mavis/tanto-widget@^0.0.5"
-    description: "tanto-widget ^0.0.5 — NPM latest (0.0.6 fix de chainId Saigon existe en GitHub pero no publicado a NPM)"
+    description: "tanto-widget ^0.0.5 — latest del registro NPM (0.0.6 fix de chainId Saigon existe en GitHub pero no publicado). Peer declarado: viem 2.x + wagmi 2.x (https://registry.npmjs.org/@sky-mavis/tanto-widget)"
     severity: error
 
   - id: ronin-waypoint-integration/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.56.7"
-    description: "viem ^2.56.7 (apps/web + packages/shared) — 2.57.0 introduce BREAKING entrypoint rejections (viem/abi, viem/contract, viem/public, viem/wallet); ^2.56.7 SÍ incluye 2.57.x por caret; el proyecto resuelve 2.56.7 por lockfile + --frozen-lockfile, no usar 2.57.x aún si se usan estos imports. 2.56.8+9 dentro del range. transports config para RPC post-Skynet, viem/chains ronin y saigon"
+    expect: "viem@2.57.16"
+    description: "viem 2.57.16 exacto (sin caret) en los 5 package.json del monorepo. Desde 2.57.0 los entrypoints viem/abi, viem/contract, viem/public y viem/wallet están prohibidos — usar viem root o viem/actions (https://github.com/wevm/viem/releases/tag/viem%402.57.0)"
     severity: error
 
   - id: ronin-waypoint-integration/jose-version
     type: version
     target: "apps/worker/package.json"
-    expect: "jose@^6.2.12"
-    description: "jose ^6.2.12 (pin real, resuelve 6.2.17). 6.2.13 renombró PEMImportOptions→KeyImportOptions (ES2022); 6.2.16-6.2.17 rechazan maxTokenAge/cacheDuration/clockTolerance negativos. Validacion JWT en apps/worker/src/auth/waypoint.ts; 6.2.10 endurece politicas de verificacion; 6.2.12 optimiza createRemoteJWKSet bajo carga. Regression-check WaypointValidator tras bumps"
+    expect: "jose@6.2.15"
+    description: "jose 6.2.15 exacto. 6.2.13 renombró PEMImportOptions→KeyImportOptions (ES2022); 6.2.16-6.2.17 rechazan maxTokenAge/cacheDuration/clockTolerance negativos. Hoy no hay validador JWT vivo en el worker (WaypointValidator borrado 2026-11-01)"
     severity: error
 
   - id: ronin-waypoint-integration/only-wagmi-v2
     type: version
     target: "apps/web/package.json"
     expect: "wagmi@^2"
-    description: "Proyecto en wagmi v2 (actual). Migrar a v3 cuando se planifique — v3.breaking: useAccount→useConnection (migraciónde v2 a v3 ya investigada)"
+    description: "wagmi ^2 bloqueado por el peer de tanto-widget (viem 2.x / wagmi 2.x); v3 rompe useAccount→useConnection y el patrón useWriteContract. Disparador del cambio: tanto-widget con peer wagmi 3.x (docs/adr/0032-wagmi-v3-migration-plan.md)"
+    severity: error
+
+  - id: ronin-waypoint-integration/privy-sdk-v3
+    type: version
+    target: "apps/web/package.json"
+    expect: "@privy-io/react-auth@\\^3"
+    description: "Si se añade Privy para keyless debe ser SDK 3.x: 3.0 tiene breaking changes con guía oficial (https://docs.privy.io/basics/react/advanced/migrating-to-3.0). Hoy NO está instalado — regla condicional"
     severity: warn
 
   # --- Anti-patterns ---
@@ -37,69 +45,83 @@ rules:
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "getDefaultConfig.*appMetadata"
-    description: "No omitir transports en getDefaultConfig — default Skynet sunset, siempre pasar URL tercero. Detecta llamadas sin transports:"
+    description: "No omitir transports en getDefaultConfig — default Skynet sunset, siempre pasar URL tercero"
     severity: error
 
   - id: ronin-waypoint-integration/no-waypoint-address-equals-wallet
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "waypoint.*wallet.*address.*same|wallet.*address.*waypoint"
-    description: "No asumir Waypoint address = Ronin Wallet address — son distintas"
+    description: "No asumir que la address keyless = address de Ronin Wallet — son distintas, con balances separados"
     severity: error
 
   - id: ronin-waypoint-integration/no-skynet-rpc
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "skynet|transports.*default"
-    description: "No usar transport default (Skynet sunset) — especificar transports explicito"
+    description: "No usar transport default (Skynet sunset) — RPC oficial https://api.roninchain.com/rpc (docs.roninchain.com/developers/network/) y añadirlo a la CSP"
     severity: error
 
   - id: ronin-waypoint-integration/no-tanto-connect
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "tanto-connect"
-    description: "No usar @sky-mavis/tanto-connect — API antigua, usar tanto-widget"
+    expect: "@sky-mavis/(tanto-connect|tanto-wagmi)"
+    description: "No usar tanto-connect ni tanto-wagmi — ambos DEPRECATED en NPM; usar tanto-widget"
+    severity: error
+
+  - id: ronin-waypoint-integration/no-waypoint-validator
+    type: anti-pattern
+    target: "apps/worker/src/auth/**"
+    expect: "waypoint"
+    description: "No debe existir validador Waypoint (waypoint.ts borrado 2026-11-01). Si reaparece un archivo waypoint* hay regresión de la migración a Stash/Privy (§10)"
     severity: warn
+
+  - id: ronin-waypoint-integration/no-remote-jwks-privy
+    type: anti-pattern
+    target: "apps/worker/**/*.{ts,tsx}"
+    expect: "createRemoteJWKSet"
+    description: "Privy no publica JWKS: la clave es un SPKI estático (importSPKI + jwtVerify). Un createRemoteJWKSet en el worker indica una migración imaginaria (§10)"
+    severity: warn
+
+  - id: ronin-waypoint-integration/no-eoa-only-siwe
+    type: anti-pattern
+    target: "apps/worker/src/auth/siwe.ts"
+    expect: "verifyMessage\\("
+    description: "La verificación SIWE no puede usar verifyMessage suelto (sin publicClient): pierde la rama ERC-1271 que usan las wallets patrocinadas por Privy. Usar verifySiweMessage (§17)"
+    severity: error
 
   # --- Pattern rules ---
   - id: ronin-waypoint-integration/keyless-config
     type: pattern
     target: "apps/web/src/wallet/config/wagmi.ts"
-    expect: "keylessWalletConfig"
-    description: "Configurar keylessWalletConfig con clientId en tanto-widget"
-    severity: error
+    expect: "NEXT_PUBLIC_WAYPOINT_CLIENT_ID"
+    description: "El branch keyless de tanto-widget sigue cableado a waypointOrigin; con Waypoint retirado la env var debe quedar indefinida en todos los entornos (docs/adr/0027-player-wallet-signing-only-mvp.md)"
+    severity: info
 
   - id: ronin-waypoint-integration/transports-config
     type: pattern
     target: "apps/web/src/wallet/config/wagmi.ts"
     expect: "transports"
-    description: "Especificar transports con RPC de terceros (Alchemy/Chainstack/dRPC)"
+    description: "Especificar transports con RPC de terceros (Alchemy/Chainstack/dRPC) o el oficial api.roninchain.com/rpc"
     severity: error
 
-  - id: ronin-waypoint-integration/jwks-cache
+  - id: ronin-waypoint-integration/siwe-erc1271
     type: pattern
-    target: "apps/worker/**/*.{ts,tsx}"
-    expect: "createRemoteJWKSet|cooldownDuration|cacheMaxAge"
-    description: "JWKS cacheado via jose createRemoteJWKSet (auto-cache + cooldownDuration) — no fetch por request. Implementado en apps/worker/src/auth/waypoint.ts"
-    severity: warn
+    target: "apps/worker/src/auth/siwe.ts"
+    expect: "verifySiweMessage"
+    description: "La verificación SIWE usa verifySiweMessage(publicClient, …) para cubrir EOA (ECDSA) y ERC-1271 — Privy firma ERC-1271 de forma nativa en wallets con gas sponsorship (https://docs.privy.io/recipes/evm/erc-1271-signatures)"
+    severity: error
 
   - id: ronin-waypoint-integration/redirect-uri
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "REDIRECT_URL|appUrl|redirectUri"
-    description: "Redirect URI debe coincidir EXACTAMENTE con registrado en Developer Console"
+    description: "Redirect URI debe coincidir EXACTAMENTE con el registrado en Developer Console (solo relevante si vuelve el keyless)"
     severity: warn
 
   - id: ronin-waypoint-integration/gas-sponsoring-scope
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "depositUSDC|withdraw"
-    description: "Gas Sponsoring solo cubre deposit/withdraw — no createDuel (operador)"
+    description: "Gas Sponsoring solo cubre txs firmadas por el usuario (deposit/withdraw) — nunca createDuel, que lo envía el operador"
     severity: info
-
-  - id: ronin-waypoint-integration/fiat-ronin-prefix
-    type: pattern
-    target: "apps/web/**/*.{ts,tsx}"
-    expect: "ronin:"
-    description: "Fiat on-ramp requiere prefix 'ronin:' en wallet address"
-    severity: warn

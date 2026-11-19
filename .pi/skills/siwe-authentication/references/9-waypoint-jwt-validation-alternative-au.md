@@ -4,7 +4,7 @@
 
 Ronin Waypoint issues JWTs (ID tokens) for social-login users (Google, Apple, Facebook, email). This is a **completely different auth flow** from SIWE — OAuth/OIDC instead of EIP-4361 signature verification.
 
-> **Legacy-only:** este flujo aplica solo a id_tokens de Waypoint hasta el deadline **2026-09-30** (ver CRITICAL arriba). Ronin Stash (Privy) NO expone este mismo esquema JWKS/issuer — la validacion documentada es por custom access token, no por OIDC publico. No extender codigo nuevo contra estos endpoints.
+> **Legacy-only:** este flujo aplica solo a id_tokens de Waypoint; el deadline de migracion **2026-09-30 ya vencio** y los docs de Sky Mavis redirigen a Ronin Stash (Privy) (<https://docs.skymavis.com/mavis/ronin-waypoint/overview>, anuncio <https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash>). Ronin Stash (Privy) NO expone este mismo esquema JWKS/issuer — la validacion documentada es por custom access token, no por OIDC publico. No extender codigo nuevo contra estos endpoints.
 
 ### When This Flow Triggers
 
@@ -55,7 +55,7 @@ Implementación completa con error handling: `references/implementation-examples
 
 ### Frontend → Backend Flow
 
-User clicks "Connect" → tanto-widget abre Waypoint popup → social login → recibe `id_token`. Frontend `POST /auth/verify { type: "waypoint", idToken }` → backend valida JWT vía JWKS → extrae address del `sub` → emite session (§6). Desde ahí, mismo flujo WS que SIWE (§7).
+User clicks "Connect" → tanto-widget abre Waypoint popup → social login → recibe `id_token`. Frontend `POST /auth/verify { type: "waypoint", idToken }` → backend valida JWT vía JWKS → extrae address del `sub` → emite session (`SKILL.md` §6; detalle en `references/auth-runtime-state.md` §3). Desde ahí, mismo flujo WS que SIWE (§7).
 
 ### Key Rotation & Gotchas
 
@@ -91,7 +91,7 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 14. Uniform failure: todas las puertas corren sin short-circuit y el cliente siempre recibe el mismo fallo — no exponer que chequeo fallo (ni por timing ni por logs en production)
 15. Zero-address defense: rechazar `address === 0x0000...` aunque la firma verifique (defense in depth, `siwe.ts`)
 
-> Ver §6 y §11 para anti-patterns relacionados con JWT, token storage y rotación.
+> Ver `references/auth-runtime-state.md` §3–4 para anti-patterns de JWT, token storage y rotación; §11 para los generales.
 
 ---
 
@@ -120,7 +120,7 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 | `useSignMessage({ message })` (wagmi v1 style) | wagmi v2/v3: message is passed at call time — `signMessageAsync({ message })`, not to the hook |
 | CSRF token as SIWE nonce (NextAuth pattern) | Acceptable in NextAuth setups; CryptoDuels uses dedicated `/auth/nonce` endpoint for cleaner audit trail |
 | Use deprecated `@safe-global/siwe` npm package | 404 on registry; always use `viem/siwe` |
-| Skip the migration: Waypoint → Ronin Stash (Privy) by 2026-09-30 | See CRITICAL section before §3; budget Privy integration sprint; request Global Wallets provider access early (gated) |
+| Skip the migration: Waypoint → Ronin Stash (Privy), deadline 2026-09-30 vencido | Ver `SKILL.md` §8; Ronin Stash ya es la unica via keyless |
 
 > Session-specific anti-patterns (token storage, refresh rotation, wallet change) are in Section 6.
 
@@ -134,7 +134,7 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 | Wallet connection, tanto-widget, Wagmi setup | `frontend-web3` |
 | EIP-1271 Safe/contract wallet on Ronin | `gnosis-safe-multisig` |
 | Waypoint setup, Gas Sponsoring, fiat on-ramp | [`ronin-waypoint-integration`](../ronin-waypoint-integration/SKILL.md) |
-| Ronin Stash/Privy migration (Waypoint → Stash) | CRITICAL section in this skill (after blockHash) — no separate skill yet |
+| Ronin Stash/Privy migration (Waypoint → Stash) | `SKILL.md` §8 — no separate skill yet |
 | Privy SDK / Global Wallets (future integration) | External: <https://docs.privy.io/wallets/global-wallets/overview> — provider access es gated: "Request access" en <https://dashboard.privy.io> (Global Wallet > My app) |
 | Full code examples | `references/implementation-examples.md` |
 | EIP-7702 / ERC-6492 / ERC-7715 / PASETO vs JWT | `references/advanced-standards.md` |

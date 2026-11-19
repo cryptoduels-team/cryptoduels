@@ -41,7 +41,7 @@ Verified post-L2 hardfork (May 12 2026). **No changes — same addresses as pre-
 | Name Checker | `0x486334ab27ffdc989fd6cbaf44e711ffa80a7bc2` | `0xbc07dfda8f91aae03141b98278cb2321e36ec2f3` |
 | RNS Domain Price | `0x2bdc555a87db9207e5d175f0c12b237736181675` | `0x51caf51678f469e9dd4c878a7b0cebebbd4a4ab5` |
 
-> **⚠️ Public Resolver address discrepancy:** The project's `useBatchRnsNames` hook uses `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` for both mainnet and Saigon, which does NOT match the address documented in Sky Mavis RNS deployments (`0xadb077d236d9e81fb24b96ae9cb8089ab9942d48`). The project's address is the one to use in code. This should be verified against the Ronin node — the docs table may reference a different resolver contract or a future upgrade.
+> **⚠️ Public Resolver sin código (2026-11-17).** `apps/web/src/shared/lib/rns.ts` usa `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` en ambas redes y esa dirección devuelve `0x` en `eth_getCode` (Ronin y Saigon); las correctas son las de esta tabla y coinciden con las que embarca el widget (`RNS_PUBLIC_RESOLVER_ADDRESS` del tarball 0.0.5). Mientras no se corrija, `useBatchRnsNames` y `RnsAddressInput` caen al address truncado en silencio. Consecuencias y arreglo: SKILL.md §6.
 
 For CryptoDuels MVP we only read from **RNS Unified** + **Public Resolver** (via tanto-widget hooks and the batch `useBatchRnsNames` hook). The other contracts are listed for completeness — useful if you ever need to register, auction, or query domain prices/availability programmatically.
 
@@ -68,12 +68,12 @@ const { name } = await rns.getName('0xbd4b...0ab5');    // reverse
 
 ## 11. Post-L2 Status (May 12 2026)
 
-Ronin migrated to Ethereum L2 (OP Stack) at block #55,577,490 on May 12 2026. RNS-specific status:
+Ronin migró a Ethereum L2 (OP Stack) en el bloque #55,577,490 el 12 may 2026. Estado RNS:
 
-- **Contract addresses confirmed unchanged** — verified against official docs post-fork. RNS state was preserved via state snapshot.
-- **tanto-widget hooks abstract the migration** — if Sky Mavis updates the SDK to point at new RPC endpoints, hooks continue to work transparently. Pin `@sky-mavis/tanto-widget` to a known-good version.
-- **Faster block times (100-200ms post-fork)** mean resolution latency may improve slightly. TanStack Query's 24h `staleTime` remains appropriate.
-- **Action required:** Verify via `id.roninchain.com` or by calling `name()` on the Reverse Registrar if you suspect a future contract upgrade. The docs page carries no explicit revision date.
+- **Direcciones sin cambios** — estado preservado por snapshot; la página de deployments sigue publicando la misma tabla (2026-11-17).
+- **Los hooks de tanto-widget abstraen la migración**: si Sky Mavis apunta a nuevos RPC, los hooks siguen funcionando. El riesgo es un bump de una pre-1.0 sin leer el changelog.
+- **Tiempo de bloque y frescura:** ~2 s por bloque; los Flashblocks pre-confirman ~250 ms solo bajo el tag `pending`, y esa pre-confirmación puede desaparecer en un reorg (https://docs.roninchain.com/developers/network/, https://docs.roninchain.com/developers/network/flashblocks). Resuelve nombres sobre estado confirmado. El cache de block number (4 s en la chain `ronin` de viem) y el `staleTime` de 24 h se explican en SKILL.md §7 y §3.
+- **Action required:** verificar vía `id.roninchain.com` o llamando `name()` al Public Resolver correcto si sospechas un upgrade futuro de contrato; la página de deployments no publica fecha de revisión.
 
 ## 12. Identity Anti-Pattern — RNS is Cosmetic Only
 
@@ -94,20 +94,22 @@ RNS names are NFTs — they can be transferred or sold. A player named `topplaye
 
 ### Reverse resolution
 
-`useRnsName({ address })` IS reverse resolution — it queries the `addr.reverse` namespace via the RNS Reverse Registrar, then asks the resolver for the `name()` text. Users who haven't set a primary name return `null`. Sky Mavis recommends users set a primary name on `id.roninchain.com`.
+`useRnsName({ address })` IS reverse resolution, but not through the Reverse Registrar contract: the hook calls `name(namehash("<lowercase-address>.addr.reverse"))` directly on the Public Resolver (`dist/mjs/hooks/useRnsName.mjs` in `tanto-widget@0.0.5`). Users who have not set a primary name return `null`. Sky Mavis recommends setting the primary name on `id.roninchain.com`.
+
+> **`staleTime: Infinity` is hardcoded in the hook.** A name that expires or is transferred keeps rendering the old value until that query entry is invalidated or GC'd. Acceptable in a lobby; not acceptable on a confirmation screen — re-read live there (§17, rule 8).
 
 ### Avatar / text records — gap in tanto-widget
 
-RNS follows ENSIP-12 (avatar text records on the Public Resolver). The resolver supports `text(node, key)` for arbitrary keys including `avatar`. **However, tanto-widget v0.0.5 exposes only `useRnsName` and `useRnsAddress` — no `useRnsAvatar` hook.**
+RNS sigue ENSIP-12 (avatar como text record en el Public Resolver); el resolver soporta `text(node, key)`, incluido `avatar`. **Pero tanto-widget 0.0.5 solo expone `useRnsName` y `useRnsAddress`: no hay `useRnsAvatar`.**
 
-Implications for CryptoDuels:
-- **MVP scope:** do NOT implement avatars. `PlayerName` stays text-only.
-- **If ever needed post-MVP:** use `useReadContract` (Wagmi v2) against the Public Resolver, calling `text(namehash(name), 'avatar')`. Verify ENSIP-12 NFT ownership before rendering. Prefer waiting for a tanto-kit `useRnsAvatar` hook instead of rolling your own namehash + IPFS gateway.
-- **Track upstream:** watch `tanto-kit` releases for a future `useRnsAvatar`.
+- **MVP:** nada de avatares. `PlayerName` se queda en texto.
+- **Post-MVP:** `useReadContract` contra el resolver con `text(namehash(name), 'avatar')`, verificando propiedad ENSIP-12 antes de renderizar; mejor esperar el hook de tanto-kit que montar namehash + gateway IPFS.
+
+> **Hardening de viem si algún día implementas avatares (2026-11-17).** Desde 2.57.18 `getEnsAvatar` aplica 10 s de timeout a metadata e imagen y un tope de 10 MiB al cuerpo de la metadata (https://github.com/wevm/viem/releases/tag/viem@2.57.18); desde 2.57.15 toda petición a un gateway CCIP-Read usa el timeout del transport, tope de 10 MiB por respuesta, rechaza URLs no HTTP(S) (incluido `data:`) y limita 4 callbacks anidados, 4 batches locales, 256 peticiones a gateway y 16 concurrentes, con tope de 10 MiB al total por lookup desde 2.57.18 (https://github.com/wevm/viem/releases/tag/viem@2.57.15). Nada de esto toca el camino RNS actual (`name()`/`addr()` son `eth_call` sin CCIP-Read), pero marca el techo de coste: sin esos límites un tercero devolvía un body arbitrario y colgaba la pestaña.
 
 ## 14. Ronin Waypoint → Ronin Stash migration (deprecation)
 
-**Critical: Ronin Waypoint is deprecated and replaced by Ronin Stash (powered by Privy).** Deadline: September 30 2026 (extended from Sep 16). Users must migrate their assets or lose them permanently. Source: https://x.com/TheRoninRadio/status/2091194686388232668
+**Critical: Ronin Waypoint is deprecated and replaced by Ronin Stash (powered by Privy).** Deadline: September 30 2026 (extended from Sep 16) — **already elapsed as of this verification (2026-11-17)**, i.e. treat the migration as done, not as a pending task. Source: https://x.com/TheRoninRadio/status/2091194686388232668
 
 ### Impact on CryptoDuels
 
@@ -138,24 +140,27 @@ For new integrations, prefer tanto-widget + Stash over Ronin Account SDK.
 
 | Issue | Detail |
 |-------|--------|
-| chainId is REQUIRED on hooks | tanto-widget hooks need `chainId: CHAIN_ID` parameter — omitting causes silent null. The project provides `CHAIN_ID` from `@/contracts/addresses`. |
-| Not all addresses have .ron names | Most wallets won't. Always implement truncated address fallback. |
+| chainId on hooks | Optional in the library (`targetChainId ?? useChainId()`), **required by project rule**: with no resolver entry for the connected chain the hook returns `undefined` → silent `null`. Always pass `CHAIN_ID` from `@/contracts/addresses`. |
+| `useRnsName`/`useRnsAddress` cache forever | Both hardcode `query: { staleTime: Infinity }`. A transferred/expired name keeps rendering until invalidation. Fine for lobby, not for confirmations. |
+| `useRnsAddress` = NFT owner, not the record | It calls `ownerOf(namehash(name))` on RNS Unified. A domain listed on a marketplace (escrow holds the NFT) resolves to the escrow. Use resolver `addr(bytes32)` for forward resolution. |
+| Resolver address without code | `shared/lib/rns.ts` points at `0xa4cb3a…`, which returns `0x` from `eth_getCode` on both networks. Correct: `0xadb077…` mainnet / `0x803c45…` Saigon. Batch + input resolution fail silently until fixed (§10). |
 | Resolution is async | Never block render. Show truncated address immediately, update when resolved. |
 | Saigon testnet RNS sparse | Few test accounts have .ron names — don't rely on it for testing flows. |
 | TanStack Query caches per-hook | `useRnsName` is cached. Don't re-call it in loops — render a `<PlayerName>` per list item or use the batch hook. |
 | Expired names return null | Names past the 90-day grace period return null. Never use `staleTime: Infinity`. |
 | rnsjs is stale (v0.2.3, 2024) | Ethers-based, no updates in 2 years. In React, always use tanto-widget hooks. |
 | Provider setup required | Hooks need `WagmiProvider` + `QueryClientProvider` + `TantoProvider`. |
-| Wagmi multicall bug (#4856, Nov 2025) | `useReadContracts` may serialize calls instead of batching. Check DevTools network tab if RPC load seems high. |
-| tanto-widget 0.0.6 not on npm | npm `latest` = 0.0.5; 0.0.6 is a GitHub-only release (Feb 6 2026). `TantoEmbeddedWidget` / `useTantoModal` / multi-injected discovery (labeled "0.0.6+") are unavailable via the project's `^0.0.5` pin until 0.0.6 publishes to npm. Pre-1.0 — review changelog on update. Source: https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags |
-| viem 2.57.x in-range | Latest viem is 2.57.5. The 2.57.0 breaking changes (module entry-point removals, `logIndex`/`transactionIndex` bigint→number) affect modular imports only — CryptoDuels imports from `viem` direct, no impact. viem v3 is prerelease-only, do not adopt yet. Source: https://registry.npmjs.org/viem/latest, https://github.com/wevm/viem/releases |
-| Ronin Waypoint deprecated | Replaced by Ronin Stash (Privy) — deadline Sep 30 2026 (extended). Migrate user assets or they are lost. |
+| Not all addresses have .ron names | Most wallets won't. Always implement truncated address fallback. |
+| `blockTag: 'pending'` | Flashblocks pre-confirmations (~250 ms) are provisional and can vanish in a reorg. Resolve names on confirmed state (https://docs.roninchain.com/developers/network/flashblocks). |
+| tanto-widget 0.0.6 not on npm | npm `latest` = 0.0.5; 0.0.6 es release solo de GitHub (6 feb 2026). Multi-injected discovery ("0.0.6+") no está disponible con el pin `^0.0.5`. Pre-1.0: revisar changelog al subir. Evidencia: `references/versions.md`. |
+| viem pinned exact | `2.57.16` en raíz + `apps/web` (sin caret). Imports de `viem` direct; `logIndex`/`transactionIndex` son `number`; v3 sigue en prerelease, no adoptar. Detalle: SKILL.md §7. |
+| Ronin Waypoint deprecated | Reemplazado por Ronin Stash (Privy); plazo 30 sep 2026 ya vencido (§14). |
 | Reverse node casing is exact | Batch hook: `namehash("{address_no_0x_lowercase}.addr.reverse")` — uppercase causes silent null. |
 | Blocking render on RNS | UX freezes. Show address first, swap to name when ready. |
 | Un-checksummed addresses | May fail silently. Use `getAddress()` from viem to normalize before passing to hooks. |
 | .ron name as stable identity | Names are transferable NFTs — NOT a stable identity. Store players by address; resolve at display time only. |
 | Mixing per-item + batch hooks in same list | Causes duplicate RPC calls and cache fragmentation. Pick one pattern per list. |
-| `staleTime: Infinity` | Names expire. Use 24h max. |
+| `staleTime: Infinity` (your queries) | Los nombres expiran: usa el `staleTime` de 24 h. En v5 `'static'` es el mismo error con otra ortografía. |
 | `npm install` instead of `pnpm add` | Project uses pnpm exclusively. |
 | Wagmi v3 connectors separated | wagmi v3+ makes connectors peer deps via `@wagmi/connectors` (BREAKING). tanto-widget still depends on wagmi 2.x — CryptoDuels stays on v2. If upgrading, explicitly install needed connectors. |
 
@@ -190,6 +195,8 @@ Per the official RNS frontend design guidelines (https://docs.skymavis.com/ronin
 
 ## 18. Reference Map
 
+Versiones y changelogs (tanto-widget, viem, TanStack Query): ver [`versions.md`](versions.md).
+
 | Resource | Link |
 |----------|------|
 | Tanto Widget docs | https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget |
@@ -211,9 +218,10 @@ Per the official RNS frontend design guidelines (https://docs.skymavis.com/ronin
 | Waypoint → Stash original announcement | https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash |
 | Ronin Stash migration portal | https://wallet.roninchain.com/app/migrating |
 | Ronin Account deprecation | https://docs.skymavis.com/mavis/ronin-account/overview |
-| tanto-widget 0.0.6 release (GitHub only — not on npm) | https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6 |
-| @sky-mavis/tanto-widget npm dist-tags (latest 0.0.5) | https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags |
-| viem npm dist-tags (latest 2.56.1, next 3.0.0-next.10) | https://registry.npmjs.org/-/package/viem/dist-tags |
+| viem `createClient` blockTime/cacheTime default | https://github.com/wevm/viem/blob/main/src/clients/createClient.ts |
+| viem `ronin` chain definition (no `blockTime`, multicall3) | https://github.com/wevm/viem/blob/main/src/chains/definitions/ronin.ts |
+| Ronin network info (~2 s blocks, RPC) | https://docs.roninchain.com/developers/network/ |
+| Ronin Flashblocks (~250 ms pre-confirmations) | https://docs.roninchain.com/developers/network/flashblocks |
 | viem 2.56.0 release (tempo-scoped breaking) | https://github.com/wevm/viem/releases/tag/viem%402.56.0 |
 | Multi-injected provider config | https://github.com/skymavis/tanto-kit |
 | Related skill | `.pi/skills/frontend-web3/SKILL.md` |

@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-10-13 — viem 2.56.7 (dist-tag `latest` = 2.57.17; project pin ^2.56.7; 2.56.x safe — breaking changes scoped to viem/tempo only; `pnpm-lock.yaml` + CI `--frozen-lockfile` pin the project to 2.56.7), wagmi ^2 (project; latest v3 3.7.7), TanStack Query ^5.103.1 (latest 5.104.2), @sky-mavis/tanto-widget ^0.0.5 (GitHub latest 0.0.6 since 2026-02-06 — no newer release). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-11-17 — viem `2.57.16` exact pin in apps/web/package.json (dist-tag `latest` = 2.58.0), wagmi ^2 (project; latest v3 3.7.11), TanStack Query ^5.107.1 (latest 5.108.0), @sky-mavis/tanto-widget ^0.0.5 (npm latest 0.0.5, published 2025-12-02 — no newer release; peerDeps `viem: 2.x`, `wagmi: 2.x`). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem, v3 migration covered), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → finalized → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -55,12 +55,13 @@ Verify duel outcomes on-chain before showing authoritative results. The WS notif
 
 ---
 
-## Wagmi v3 Migration (v2 → v3.7.7)
+## Wagmi v3 Migration (v2 → v3.7.11)
 
 Wagmi v3 was released 2025-11-19 with major breaking changes ([wagmi@3.0.0 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.0.0)). The `useWatchContractEvent` hook used by `useDuelResultVerification` continues to work, but the surrounding ecosystem changed:
 
 | v2 (old) | v3 (current) | Impact on this skill |
 |----------|-------------|---------------------|
+| `useAccount` / `useAccountEffect` / `useSwitchAccount` | `useConnection` / `useConnectionEffect` / `useSwitchConnection` | Renamed **hooks** ([migrate-from-v2-to-v3](https://wagmi.sh/react/guides/migrate-from-v2-to-v3)). v2 docs live on at [2.x.wagmi.sh](https://2.x.wagmi.sh/react) |
 | `getAccount()` | `getConnection()` | Renamed. Import from `@wagmi/core` |
 | `switchAccount()` | `switchConnection()` | Renamed. Import from `@wagmi/core` |
 | `watchAccount()` | `watchConnection()` | Renamed. Import from `@wagmi/core` |
@@ -70,7 +71,7 @@ Wagmi v3 was released 2025-11-19 with major breaking changes ([wagmi@3.0.0 relea
 
 **Breaking change in wagmi 3.7.4:** `Hooks.zone.useDepositStatus` has been removed entirely ([wagmi 3.7.4 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4)). Migrate to `useWaitForTempoBlock` if cross-chain deposit status monitoring was used. This does NOT affect `useDuelResultVerification` directly, but review any cross-chain deposit flow code.
 
-**wagmi 3.7.7 (2026-08-27):** patch-only release — dependency bumps to `@wagmi/core@3.6.5` and `@wagmi/connectors@8.2.0`, no new breaking changes since the last verify ([wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7)).
+**wagmi 3.7.8 → 3.7.11 (2026-11-03):** patch-only releases — dependency bumps to `@wagmi/core@3.6.9` and `@wagmi/connectors@8.2.4`, no hook API changes since the last verify ([wagmi 3.7.11 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.11)).
 
 **Relevant viem 2.55.x changes for OP Stack (Ronin):**
 
@@ -90,21 +91,20 @@ Minimum TypeScript bumped to 5.9.3.
 
 ### viem 2.56.x (2026-08-26 → 2.56.1 on 2026-08-31)
 
-- **All breaking changes in 2.56.0 are scoped to `viem/tempo`** ([#5040](https://github.com/wevm/viem/pull/5040)): `Abis.abis` renamed to `Abis.all`, `viem/tempo/zones` exports moved into `viem/tempo`, curried Zone network factories replaced by built-in `Zone` definitions + `Zone.from`, and chain-specific portal registries replaced by `Addresses.zonePortal(id)` ([viem@2.56.0 release](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). CryptoDuels does not import `viem/tempo` — the deposit-approval and result-verification paths (`getContractEvents`, `watchContractEvent`, `verifySiweMessage`) are unaffected, so the upgrade is safe under the project's `^2.56.7` range.
+- **All breaking changes in 2.56.0 are scoped to `viem/tempo`** ([#5040](https://github.com/wevm/viem/pull/5040)): `Abis.abis` renamed to `Abis.all`, `viem/tempo/zones` exports moved into `viem/tempo`, curried Zone network factories replaced by built-in `Zone` definitions + `Zone.from`, and chain-specific portal registries replaced by `Addresses.zonePortal(id)` ([viem@2.56.0 release](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). CryptoDuels does not import `viem/tempo` — the deposit-approval and result-verification paths (`getContractEvents`, `watchContractEvent`, `verifySiweMessage`) were unaffected by that upgrade.
 - **viem 2.56.1** (2026-08-31): single `viem/tempo` patch — fixed declaration emit for inferred Tempo chains ([#5052](https://github.com/wevm/viem/pull/5052), [viem@2.56.1 release](https://github.com/wevm/viem/releases/tag/viem%402.56.1)). No impact on this skill.
-- **viem 2.56.7** (project pin via lockfile): patch releases between 2.56.1 and 2.56.7 include improvements relevant to `DuelResolved` event parsing:
+- **viem 2.56.7** (historical; superseded by the current `2.57.16` pin — see "Project pin" below): patch releases between 2.56.1 and 2.56.7 include improvements relevant to `DuelResolved` event parsing:
   - **`parseEventLogs` RpcLog normalization** — improved normalization of raw RPC logs into typed `RpcLog` objects with consistent field shapes. When using `getContractEvents({ abi: vaultAbi, address: VAULT_ADDRESS, fromBlock, toBlock })` to fetch historical `DuelResolved` events, log args now parse more reliably across RPC providers that return slightly different raw log shapes ([viem 2.56.x changelog](https://github.com/wevm/viem/releases)). Directly relevant for the `/verify` page's historical lookup and the polling fallback's event normalization.
   - **Improved partial decoding of events** — previously, if an event had indexed and non-indexed parameters and some log topics were missing or malformed, the entire decode would silently fail. Now the decoder returns what it CAN parse instead of discarding the whole event ([viem 2.56.x changelog](https://github.com/wevm/viem)). Relevant for `extractAndVerifyDuelLog` — logs from some RPCs that have partial topic data will now decode at least the `duelId` and `winner` fields instead of being silently skipped.
-- **wagmi `waitForTransactionReceipt` reverted tx fix** — fixed a bug where `waitForTransactionReceipt` would stay in pending state for reverted transactions instead of resolving with the correct reverted status ([wagmi fix](https://github.com/wevm/wagmi)). Relevant for the polling fallback: when `getTransactionReceipt` is called before the `DuelResolved` event arrives, a reverted duel-creating tx now correctly resolves instead of hanging the verification flow.
 - **viem v3 is on the horizon:** the npm `next` dist-tag is `3.0.0-next` ([viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)). Do not adopt a v3 major until stable; expect the verification path (`getContractEvents`/watch internals) to be re-verified at that point.
 
-- **wagmi v3 is NOT available for CryptoDuels:** wagmi 3.x latest is 3.7.7 but tanto-widget 0.0.5 has `peerDependencies.wagmi: "2.x"` ([tanto-widget package.json](https://registry.npmjs.org/@sky-mavis/tanto-widget)). Do not document a v3 migration for wagmi — it's blocked by the widget's peer dependency.
+- **wagmi v3 is NOT available for CryptoDuels:** wagmi 3.x latest is 3.7.11 but tanto-widget 0.0.5 declares `peerDependencies: { "viem": "2.x", "wagmi": "2.x" }` ([tanto-widget registry metadata](https://registry.npmjs.org/@sky-mavis/tanto-widget)). Do not adopt v3 in this repo — the widget's peer range blocks it.
 
-**Project pin:** `viem: ^2.56.7`, `wagmi: ^2` (apps/web/package.json). dist-tag `latest` de viem = **2.57.17** (Oct 2026); the project resolves 2.56.7 via `pnpm-lock.yaml` + CI `--frozen-lockfile`, not by the caret range which includes 2.57.x. Every 2.56.0+ breaking change touches `viem/tempo` only. Wagmi v3 latest is 3.7.7; the project deliberately stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
+**Project pin:** `viem: "2.57.16"` (**exact**, no caret — apps/web/package.json), `wagmi: ^2`. dist-tag `latest` de viem = **2.58.0** (2026-11-17). A bump to 2.58.0 is a one-line pin change (no breaking changes in 2.58.0), but it must go through `pnpm install` + the full `pnpm ci:local` gate. Wagmi v3 latest is 3.7.11; the project stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
 
 ### viem 2.57.0 — Breaking Changes
 
-viem 2.57.0 was published 2026-09-29 — **inside the project's `^2.56.7` range** (`^2.56.7` = `>=2.56.7 <3.0.0`; `semver.satisfies("2.57.0", "^2.56.7")` → `true`). The project resolves **2.56.7** solely via `pnpm-lock.yaml` (CI: `pnpm install --frozen-lockfile`); a `pnpm update` would pull viem 2.57.17 (`latest`, Oct 2026). Documented here for the next bump decision, which should be treated as a controlled migration.
+viem 2.57.0 was published 2026-09-29. **The project already pins `2.57.16`**, so every breaking change below is live in `apps/web` today — read this section as "what already applies", not "what is coming".
 
 Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402.57.0) · [viem@2.57.17 release](https://github.com/wevm/viem/releases/tag/viem%402.57.17) · [migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
 
@@ -115,13 +115,13 @@ Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402
   - `getContractEvents()` — returned logs have `number` `logIndex`
   - Manual log scanning in polling fallbacks
   - Any code comparing `logIndex` with `BigInt(0)` or `bigint` literals
-  - **Action for bump**: replace all `bigint` comparisons on `logIndex`/`transactionIndex` with `number` comparisons. No logic change needed — `number` is a superset of the values seen (all `logIndex` values so far are < 2^53).
+  - **Already applied at the 2.57.16 pin**: `logIndex`/`transactionIndex` are `number` everywhere. If you write a new scan (polling fallback, history fetch), never compare them to `BigInt(0)` or `0n` — the project is past the migration, not in front of it.
 
 - **Modular entrypoints removed**: `viem/abi`, `viem/contract`, `viem/public`, `viem/wallet` no longer exist — import from the main `viem` barrel only. If the skill's reference files import from subpaths, migrate to `import { ... } from 'viem'`.
 
 - **`prepareRequest` renamed to `prepareTransactionRequest`** in `viem/actions` — low impact for this skill (not used in verification path).
 
-**Recommendation for bump**: Wait until project is ready to bump from `^2.56.7` to `^2.57.x` or `2.57.x`. The `logIndex`→`number` change is safe (no overflow risk) but requires code review of every `bigint` comparison on log index fields. Modular import changes are mechanical but affect `references/` files that may use subpath imports.
+**Bump policy**: the pin is exact (`"2.57.16"`), so nothing moves until someone edits `apps/web/package.json` and runs `pnpm install` (CI validates `--frozen-lockfile`). When bumping to `2.58.0`, diff this section against the [viem releases page](https://github.com/wevm/viem/releases) — 2.58.0 is a minor with no breaking changes (see below).
 
 **Patch from 2.57.0 → 2.57.5**: no additional breaking changes reported between 2.57.0 and 2.57.5 — they are patch releases on top of the 2.57.0 breaking base. The skill's code-level advice remains unchanged.
 
@@ -145,22 +145,38 @@ Patch releases between 2.57.0 and 2.57.17 include improvements relevant to `Duel
 
   Relevant for: any code using viem's block number cache (e.g., `useBlockNumber`) — stays in sync with Ronin's ~150ms block time.
 
+### viem 2.57.18 → 2.58.0 — verification-relevant changes
+
+- **`iterateLogs` + `getLogs({ blockRange })`** (2.57.18): viem now pages a block range itself and **splits the pages an RPC provider rejects** ([viem@2.57.18 release](https://github.com/wevm/viem/releases/tag/viem%402.57.18), [PR #5447](https://github.com/wevm/viem/pull/5447)). This supersedes the hand-rolled 200-block `for` loop in `references/replay-fairness.md` for `/verify` history and any backfill: pass `blockRange` to `getContractEvents`/`getLogs` (or use `iterateLogs`) and let viem split what the Ronin RPC refuses. **Not available at the current `2.57.16` pin** — it needs the 2.57.18 bump first; until then the manual chunk loop is what you have. Same for `signal` below.
+- **`waitForTransactionReceipt({ signal })`** (2.57.18): the wait stops and rejects with the signal's reason ([release](https://github.com/wevm/viem/releases/tag/viem%402.57.18), [PR #5443](https://github.com/wevm/viem/pull/5443)). Use an `AbortController` in the polling fallback / resolver effect cleanup so an unmounted duel screen stops polling the receipt. Survives thousands of concurrent tabs because each unmount cancels its own pending RPC wait instead of leaving it queued against the shared transport.
+- **`decodeAbiParameters` size cap** (2.57.18): decoded `bytes`/`string` are limited to 32× the input size, throwing `AbiDecodingSizeLimitExceededError` ([release](https://github.com/wevm/viem/releases/tag/viem%402.57.18), [PR #5483](https://github.com/wevm/viem/pull/5483)). `extractAndVerifyDuelLog`'s skip-not-throw contract now has a **new throw path**: catch this error and report it as `partial-decode`, never let it escape into render.
+- **batched calls reject on result-count mismatch** (2.57.18): `call`/`multicall` reject every call in a batch when the result count ≠ call count ([PR #5465](https://github.com/wevm/viem/pull/5465)). Relevant if `/verify` batch-reads duel + player data through `multicall`.
+- **viem 2.58.0** (2026-11-17, minor, no breaking changes): performance work across ABI encode/decode, **event logs**, RLP, hex/data utils, formatters, **request batching**, IPC, `multicall` and transaction preparation ([viem@2.58.0 release](https://github.com/wevm/viem/releases/tag/viem%402.58.0)). `parseEventLogs`/`decodeEventLog`/`formatLog` are the ones on this skill's hot path.
+- **2.58.0 memory/cache bounds**: `withCache` caches and the EIP-1559 network cache in `prepareTransactionRequest` were **bounded** — previously they grew by one entry per client ([viem@2.58.0 release](https://github.com/wevm/viem/releases/tag/viem%402.58.0)). A long-lived tab that opens many duel screens no longer accumulates an unbounded per-client cache entry.
+- **2.58.0 `waitForTransactionReceipt`**: no longer starts polling when `timeout` fires during the first receipt lookup ([release](https://github.com/wevm/viem/releases/tag/viem%402.58.0)). Prevents a zombie poll loop per timed-out verification.
+- **2.58.0 WebSocket client recovery**: WS/IPC clients keep reconnecting after a failed attempt and a client whose attempts ran out is dropped, so the next request opens a new socket ([release](https://github.com/wevm/viem/releases/tag/viem%402.58.0)). This is what makes a WS-transport `useWatchContractEvent` self-heal instead of going silent after one bad reconnect — the failure mode that forces the polling fallback.
+
 ### TanStack Query v5.102+ — Imperative Method Deprecation
 
 TanStack Query v5.102 deprecated the old imperative `QueryClient` methods in favor of new typed variants ([query-core CHANGELOG v5.102.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)):
 
 | Old (deprecated) | New (recommended) | Impact on this skill |
 |------------------|-------------------|---------------------|
-| `queryClient.fetchQuery()` | `queryClient.query()` | New variant is fully typed with generic params. Use when fetching `DuelResolved` history on `/verify` page |
-| `queryClient.fetchInfiniteQuery()` | `queryClient.infiniteQuery()` | New typed variant for paginated duel history |
+| `queryClient.fetchQuery()` | `queryClient.query()` | Fully typed. Use when fetching `DuelResolved` history on `/verify` page |
+| `queryClient.prefetchQuery()` | `queryClient.query(...)` + `.catch(noop)` | Deprecated too — prefetching duel history before navigation |
+| `queryClient.fetchInfiniteQuery()` | `queryClient.infiniteQuery()` | Typed variant for paginated duel history |
+| `queryClient.prefetchInfiniteQuery()` | `queryClient.infiniteQuery(...)` + `.catch(noop)` | Deprecated too |
+| `queryClient.ensureQueryData()` | `queryClient.query({ ...options, staleTime: 'static' })` | Deprecated too |
 
-The following were **not** deprecated in v5.102 (researcher claims unconfirmed): `prefetchQuery`, `prefetchInfiniteQuery`, `ensureQueryData` — they remain stable APIs. No evidence of deprecation in [query-core CHANGELOG v5.102.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md).
+Every one of them carries a `@deprecated` JSDoc that says "will be removed in the next major version" — verified in source, not inferred from changelog prose: [queryClient.ts `@deprecated` annotations](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts) (introduced by [query-core 5.102.0 — "add query and infiniteQuery methods, deprecate old imperative methods"](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)). They still work in v5; new code uses `query()`/`infiniteQuery()`.
+
+**`useQuery` has no `onSuccess`/`onError`/`onSettled` in v5** (the callbacks only exist on `useMutation`) ([v4→v5 migration guide](https://tanstack.com/query/latest/docs/framework/react/guides/migrating-to-v5)). Consequence for this skill: you **cannot** hang the `verified → finalized` transition or the mismatch alert off a query callback. Keep those transitions where they already are — in the wagmi `onLogs` handler and the `safeBlock` effect — and use `useEffect` on the query result if a query must drive UI state. Thousands of concurrent clients are unaffected: no callback means no per-observer side-effect queue to leak, which is why v5 removed it.
 
 **v5.103 query-key filter fix** — fixed partial query-key filter overmatching where `invalidateQueries([key])` would also invalidate `[key, subkey]` queries ([query-core CHANGELOG v5.103.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)). Relevant: `invalidateQueries(['duelHistory', duelId])` no longer accidentally invalidates `['duelHistory', duelId, 'events']` sub-queries.
 
-**v5.104** (latest 5.104.2): minor release — builds with Vite 8, scoped mutation queue fix, cache removal safety. No breaking changes relevant to this skill. [query-core CHANGELOG v5.104.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md).
+**v5.105 → v5.108** (latest 5.108.0): patches only — cancelled-retry/`isPaused` handling, static-query refetch after invalidation, `shallowEqualObjects` own-key comparison, streamed-query cancellation safety, explicit exports in 5.107.2. No breaking changes, nothing that changes the verification path ([query-core CHANGELOG](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)).
 
-**Project pin:** `@tanstack/react-query: ^5.103.1` — the project is one minor version behind latest (5.104.2). No breaking changes in v5.104. The deprecated methods still work but emit runtime warnings in development. New code should prefer `query()` and `infiniteQuery()`. Existing code using `fetchQuery`/`fetchInfiniteQuery` continues to work.
+**Project pin:** `@tanstack/react-query: ^5.107.1` — one minor behind latest (5.108.0), no breaking changes in between. Prefer `query()`/`infiniteQuery()` for new code; existing `fetchQuery`/`prefetchQuery` calls keep working until the next major.
 
 ---
 
@@ -261,7 +277,7 @@ The hook exposes a discriminated union state (`pending | optimistic | verified |
 - **Absorbing terminal states:** a `useRef` guard makes `verified`/`finalized`/`mismatch` monotonic — late `onLogs` replays (StrictMode double-invoke, WS reconnect, reorg) cannot silently downgrade a `mismatch` back to `verified`. State machine resets only on `duelId` change
 - Error tracking on mismatch is a **required pattern not yet wired** — the hook only sets the `mismatch` state; see §8 and rule `game-result-verification/mismatch-alert`
 - `markOptimistic()` is monotonic: effective only from `pending`
-- `FINALIZED` is implemented (grv-04): the event's `blockNumber` is compared against `useBlockNumber({ watch: true, chainId })`; pass `blockTag: 'safe'` explicitly for the post-L2 ~12s guarantee (rule `game-result-verification/safe-blocktag`)
+- `FINALIZED` is implemented (grv-04): the event's `blockNumber` is compared against `useBlockNumber({ watch: true, chainId, query: { enabled } })`. **The hook does not pass `blockTag`**, so it currently compares against `latest` — pass `blockTag: 'safe'` explicitly for the post-L2 ~12s guarantee the state is named after (rule `game-result-verification/safe-blocktag`, severity `warn`). Same hazard as raw block counts: on 100–200ms blocks a "few more blocks" window is not a security boundary.
 - sessionStorage persistence + restore with 60s TTL (grv-03), cleaned up on `verified`/`mismatch`/`finalized`
 - `chainId` passed to `useWatchContractEvent` for correct chain targeting
 
@@ -359,7 +375,9 @@ Event ABI is defined in `apps/web/src/contracts/vault-abi.ts`. Use viem `getCont
 ## 9. Common Pitfalls
 
 - Usar `<Suspense>` para verificar on-chain → usar `useWatchContractEvent` (React-friendly, auto-cleanup)
-- Comparar `logIndex` con `bigint` → viem 2.57+ retorna `number` (cambio breaking; dentro de `^2.56.7` caret range — el proyecto fija 2.56.7 solo por lockfile + `--frozen-lockfile`)
+- Comparar `logIndex` con `bigint` → viem 2.57+ retorna `number`, y el proyecto ya está pinchado en `2.57.16` (exacto): el cambio es presente, no futuro
+- Escribir a mano un bucle de `getLogs` troceado a 200 bloques → viem 2.57.18+ tiene `blockRange`/`iterateLogs`, que además parten las páginas que el RPC rechaza
+- Colgar la transición a `finalized` o el alert de mismatch de un `onSuccess` de `useQuery` → no existe en TanStack Query v5
 - No verificar `DuelResolved` on-chain antes de mostrar ganador → riesgo de fraudes
 - Ignorar el caso `TIMEOUT` → duel cancelled, no winner
 - No manejar reorgs → si el bloque se reorguea, el evento se pierde temporalmente

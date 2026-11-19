@@ -1,6 +1,6 @@
 # SIWE Advanced Standards — EIP-7702, ERC-1271, ERC-6492, ERC-7715/7710
 
-> Verificado: 2026-09-30 (no version changes since last check)
+> Verificado: 2026-11-17 — ERC-1271 **Final** (<https://eips.ethereum.org/EIPS/eip-1271>); ERC-6492 **Final, Standards Track: ERC, `Requires: EIP-1271`** (<https://eips.ethereum.org/EIPS/eip-6492>). Waypoint migrado a Ronin Stash (Privy): el camino 1271 es obligatorio, ver `SKILL.md` §8.
 
 Standards adyacentes a SIWE que afectan signature verification, smart wallet support, and delegated permissions. Carga este archivo cuando audites smart wallet support, integres Safe/Waypoint, o evalúes session keys.
 
@@ -51,6 +51,8 @@ if (isContract) {
 ---
 
 ## 2. ERC-6492 — Counterfactual Smart Wallet Signatures
+
+> **Status: Final** (Standards Track: ERC) y **`Requires: EIP-1271`** — no es una extension opcional del flujo 1271, lo presupone. <https://eips.ethereum.org/EIPS/eip-6492>
 
 Resuelve el problema de **smart wallets aún no desplegadas** (counterfactual). Una smart wallet puede firmar válidamente antes de su despliegue on-chain — ERC-6492 hace que esa firma sea verificable.
 
