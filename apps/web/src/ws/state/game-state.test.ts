@@ -62,6 +62,47 @@ describe('gameState — commitRequired lifecycle', () => {
     expect(cr?.expiresAt).toBe(wireExpiresAt);
   });
 
+  it('CM.9 — a pre-alias payload (expiresInMs only) derives the deadline', () => {
+    // The mixed-version window is real (new web + old worker): the old worker
+    // sends only the relative alias. The reducer derives the absolute
+    // deadline from it so the countdown does not render NaN.
+    const msg = {
+      type: 'match:commit_required' as const,
+      payload: {
+        role: 'creator' as const,
+        opponent: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as `0x${string}`,
+        gameType: 0,
+        tier: 1,
+        expiresInMs: 45_000,
+      },
+    };
+    const before = Math.floor(Date.now() / 1000);
+    const next = gameReducer(searchingState(), wsMsg(msg as unknown as ServerMessage));
+    const after = Math.floor(Date.now() / 1000);
+
+    expect(next.commitRequired).not.toBeNull();
+    expect(next.commitRequired?.expiresAt).toBeGreaterThanOrEqual(before + 45);
+    expect(next.commitRequired?.expiresAt).toBeLessThanOrEqual(after + 45);
+  });
+
+  it('CM.10 — a payload with no deadline fields at all stores 0 (renders 0:00, CTA disabled)', () => {
+    const msg = {
+      type: 'match:commit_required' as const,
+      payload: {
+        role: 'creator' as const,
+        opponent: '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as `0x${string}`,
+        gameType: 0,
+        tier: 1,
+      },
+    };
+    const next = gameReducer(searchingState(), wsMsg(msg as unknown as ServerMessage));
+
+    expect(next.commitRequired).not.toBeNull();
+    // 0 is the honest floor: the window is already over, so the UI shows
+    // 0:00 and disables the create-duel CTA instead of a misleading countdown.
+    expect(next.commitRequired?.expiresAt).toBe(0);
+  });
+
   it('CM.3 — match:commit_required from matched is absorbed', () => {
     const state: GameState = {
       ...INITIAL_GAME_STATE,

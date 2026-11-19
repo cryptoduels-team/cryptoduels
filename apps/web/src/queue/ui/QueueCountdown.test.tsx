@@ -19,22 +19,22 @@ describe('Countdown', () => {
   it('QC.1 — a later expiresAt prop resets the countdown to the new deadline', () => {
     vi.useFakeTimers();
     const { rerender } = render(<Countdown expiresAt={BigInt(nowSecs() + 100)} />);
-    expect(screen.getByText('1:40')).toBeTruthy();
+    expect(screen.getByText('1:40')).toBeInTheDocument();
     // Re-entering the queue (or a renewal) delivers a later deadline: the
     // display must follow it, not keep counting the old one.
     rerender(<Countdown expiresAt={BigInt(nowSecs() + 300)} />);
-    expect(screen.getByText('5:00')).toBeTruthy();
+    expect(screen.getByText('5:00')).toBeInTheDocument();
   });
 
   it('QC.2 — the countdown ticks consistently across intervals, no drift', () => {
     vi.useFakeTimers();
     render(<Countdown expiresAt={BigInt(nowSecs() + 10)} />);
-    expect(screen.getByText('0:10')).toBeTruthy();
+    expect(screen.getByText('0:10')).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(2_000);
     });
     // Exactly two seconds later: a single long-lived interval must show 0:08.
-    expect(screen.getByText('0:08')).toBeTruthy();
+    expect(screen.getByText('0:08')).toBeInTheDocument();
   });
 
   it('QC.3 — an expired deadline shows 0:00', () => {
@@ -43,7 +43,7 @@ describe('Countdown', () => {
     act(() => {
       vi.advanceTimersByTime(3_000);
     });
-    expect(screen.getByText('0:00')).toBeTruthy();
+    expect(screen.getByText('0:00')).toBeInTheDocument();
   });
 });
 
@@ -51,8 +51,14 @@ describe('CommitCountdown', () => {
   it('QC.4 — a later expiresAt prop resets the countdown to the new deadline', () => {
     vi.useFakeTimers();
     const { rerender } = render(<CommitCountdown expiresAt={nowSecs() + 100} />);
-    expect(screen.getByText('1:40')).toBeTruthy();
+    expect(screen.getByText('1:40')).toBeInTheDocument();
     rerender(<CommitCountdown expiresAt={nowSecs() + 300} />);
-    expect(screen.getByText('5:00')).toBeTruthy();
+    expect(screen.getByText('5:00')).toBeInTheDocument();
+  });
+
+  it('QC.5 — a missing deadline (undefined on the wire) renders 0:00, not NaN', () => {
+    vi.useFakeTimers();
+    render(<CommitCountdown expiresAt={undefined} />);
+    expect(screen.getByText('0:00')).toBeInTheDocument();
   });
 });

@@ -29,7 +29,7 @@ import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { createDuelSaga, resetProcessedEventKeys } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
-// T6/D4.2c: a bus whose emit always throws.
+// T6.1: a bus whose emit always throws.
 function makeThrowingBus() {
   return {
     emit: vi.fn().mockImplementation((_event: string, _payload: Record<string, unknown>) => {
@@ -525,24 +525,31 @@ describe('createDuelSaga', () => {
       expect(we?.fields.outcome).toBe('error');
       expect(String(we?.fields.errorCode)).toContain('bus unreachable');
     });
-  });
 
-  describe('D4.2c — CompensationEscalation emit logging', () => {
-    it('D4.2c — saga logs error when bus.emit throws, still completes', async () => {
-      // onChainDuelCheck passes: the create step fails later, so the catch-all
-      // logs when its own bus.emit throws.
+    it('T6.2 — healthy bus: catch-all escalates both players with the root error', async () => {
+      const busEmit = vi.fn();
       const deps = makeDeps({
-        onChainDuelCheck: vi.fn().mockResolvedValue(false),
-        bus: makeThrowingBus(),
+        onChainDuelCheck: async () => true,
+        bus: { emit: busEmit } as never,
       });
-
       const match = makeMatch();
+
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-      const errorCalls = (_sagaLoggerMod as any).logger.error.mock.calls;
-      expect(errorCalls.length).toBeGreaterThan(0);
-      const sagaFailed = errorCalls.find((c: unknown[]) => (c[0] as string) === 'saga:duel:failed');
-      expect(sagaFailed).toBeDefined();
+      // T6.1 pins the throw path; this pins the healthy emit (one per player).
+      const escalations = busEmit.mock.calls.filter(
+        (c: unknown[]) => c[0] === 'CompensationEscalation',
+      );
+      expect(escalations.map((c: unknown[]) => (c[1] as { player: string }).player)).toEqual([
+        PLAYER_1,
+        PLAYER_2,
+      ]);
+      for (const call of escalations) {
+        expect(call[1]).toMatchObject({
+          error: 'Player already in duel',
+          step: 'createDuel_failed',
+        });
+      }
     });
   });
 });

@@ -221,6 +221,12 @@ describe('fulfill (core logic)', () => {
     // readContract was called once to check status.
     expect(publicClient.readContract).toHaveBeenCalledTimes(1);
 
+    // AlreadyFulfilled is a terminal outcome: a second poll is deduped without
+    // re-reading the chain.
+    await service.__testFulfill(REQ_HASH, now);
+    expect(publicClient.readContract).toHaveBeenCalledTimes(1);
+    expect(writeContract).not.toHaveBeenCalled();
+
     service.stop();
   });
 
@@ -270,6 +276,37 @@ describe('fulfill (core logic)', () => {
 
     // writeContract not called because readContract failed.
     expect(writeContract).not.toHaveBeenCalled();
+
+    // A transient pre-check failure must not poison the request: the next
+    // poll retries instead of deduping.
+    await service.__testFulfill(REQ_HASH, now);
+    expect(publicClient.readContract).toHaveBeenCalledTimes(2);
+    expect(writeContract).not.toHaveBeenCalled();
+
+    service.stop();
+  });
+
+  it('(g) a failed submit leaves the request retryable on the next poll', async () => {
+    const writeContract = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('RPC down'))
+      .mockResolvedValueOnce('0x1234');
+    const walletClient = makeMockWalletClient({ writeContract });
+    const deps = makeDeps({ walletClient });
+    const service = createVrfOracleService(deps);
+    await service.start();
+
+    const now = Date.now();
+    vi.setSystemTime(now);
+
+    // First attempt — the submit fails.
+    await service.__testFulfill(REQ_HASH, now);
+    expect(writeContract).toHaveBeenCalledTimes(1);
+
+    // The transient failure must not mark the request seen: the next poll
+    // retries the submit instead of deduping it.
+    await service.__testFulfill(REQ_HASH, now);
+    expect(writeContract).toHaveBeenCalledTimes(2);
 
     service.stop();
   });

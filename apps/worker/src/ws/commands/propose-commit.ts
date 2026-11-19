@@ -2,19 +2,24 @@
  * The commit proposal: what the pairing sends to each player instead of signing
  * a duel for them.
  *
- * Before ADR-0026 the pairing ended with an operator transaction that created the
- * duel on-chain. Now it ends here: each player is told which side of the
- * commitment is theirs and signs it themselves. Nothing in this module moves
- * money or creates state on-chain; it only tells each player what to sign.
+ * Before ADR-0026 the pairing ended with an operator transaction that created
+ * the duel on-chain. Now it ends here: after ADR-0036 the queue has already
+ * paired both players, so a single message tells each of them to create the
+ * duel on-chain themselves:
+ *   - `match:commit_required` goes to both, immediately. Either player may
+ *     call `createDuelFromQueue`; the vault enforces first-creator-wins and
+ *     reverts the second call with NotReady, so `role` is a client-side
+ *     tiebreaker, not an on-chain constraint.
  *
- * Two messages, on purpose:
- *   - `match:commit_required` goes to both, immediately, so the creator can start
- *     and the joiner knows they are waiting for an id they do not have yet;
- *   - `match:join_ready` (see `notify-join-ready.ts`) reaches the joiner once the
- *     creator's `DuelIntentCreated` exists on-chain.
+ * Nothing in this module moves money or creates state on-chain; it only tells
+ * each player what to sign. The countdown deadline is the pending-proposal TTL
+ * — the tightest window the worker enforces (the sweeper re-queues the pair
+ * at expiry). On-chain the queue entry's TTL is the real authority, so a late
+ * commit can still succeed.
  *
- * Neither message means "you are in a duel". That is `match:found`, and it keeps
- * coming only from the processor after a confirmed `DuelCreated` (property #7).
+ * This message does not mean "you are in a duel". That is `match:found`, and
+ * it keeps coming only from the processor after a confirmed `DuelCreated`
+ * (property #7).
  */
 
 import type { ServerMessage } from '@cryptoduels/shared/types/message-server';
@@ -51,6 +56,8 @@ function notifyOne(
         // Server-clock absolute deadline (unix seconds): the client counts down
         // to it verbatim and never adds its own clock (L20/S20 — clock skew).
         expiresAt: Math.floor(Date.now() / 1000) + Math.floor(PENDING_MATCH_TTL_MS / 1000),
+        // Deprecated alias for the pre-L20 clients, sent during the alias window.
+        expiresInMs: PENDING_MATCH_TTL_MS,
       },
     };
     deps.notifyPlayer(address, message);

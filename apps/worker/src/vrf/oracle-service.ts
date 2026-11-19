@@ -59,7 +59,9 @@ export async function fulfill(
   reqHash: `0x${string}`,
   eventTimestamp: number,
 ): Promise<void> {
-  // Dedup
+  // Dedup — marked seen only on terminal outcomes; transient failures
+  // stay retryable (the re-check + coordinator AlreadyFulfilled prevent
+  // double fulfillment, so an early mark only abandons the request).
   if (state.seen.has(reqHash)) {
     logger.info('vrf_request_deduped', {
       reqHash,
@@ -67,7 +69,6 @@ export async function fulfill(
     });
     return;
   }
-  state.seen.add(reqHash);
   logger.info('vrf_request_seen', { reqHash, action: 'vrf_request_seen' });
 
   // Re-check on-chain: skip if already fulfilled.
@@ -81,6 +82,8 @@ export async function fulfill(
     // status is a RequestStatus tuple — viem infers named fields from the ABI output.
     const fulfilled = (status as { fulfilled: boolean }).fulfilled;
     if (fulfilled) {
+      // Terminal: chain already answered — mark to stop re-polling and bound `seen`.
+      state.seen.add(reqHash);
       logger.info('vrf_request_already_fulfilled', {
         reqHash,
         action: 'vrf_request_already_fulfilled',
@@ -195,6 +198,9 @@ export async function fulfill(
     });
     const elapsed = Date.now() - eventTimestamp;
     if (receipt.status === 'success') {
+      // Only a confirmed submit retires the request; reverts stay retryable
+      // (AlreadyFulfilled makes a retry safe).
+      state.seen.add(reqHash);
       logger.info('vrf_fulfill_confirmed', {
         reqHash,
         txHash: hash,
@@ -233,7 +239,7 @@ export async function fulfill(
  * one line at startup and returns a no-op stop function (same pattern as
  * `vrf-auto-fulfill.ts`).
  *
- * @returns { start: () => Promise<void>; stop: () => void; __testFulfill: (reqHash, ts) => Promise<void> }
+ * @returns start/stop plus a __testFulfill seam for tests.
  */
 export function createVrfOracleService(deps: VrfOracleDeps): {
   start: () => Promise<void>;
@@ -243,7 +249,6 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
 } {
   const state: FulfillState = { seen: new Set(), deps };
 
-  // Inert when oracle key or coordinator address is missing.
   if (
     !deps.oracleKey ||
     deps.oracleKey.length < 2 ||
@@ -264,8 +269,6 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
   let unwatch: (() => void) | null = null;
   let isPolling = false;
   let pollingTimer: ReturnType<typeof setTimeout> | null = null;
-
-  // ── Event handler ──────────────────────────────────────────────────
 
   const onLogs = async (logs: Log[]): Promise<void> => {
     for (const log of logs) {

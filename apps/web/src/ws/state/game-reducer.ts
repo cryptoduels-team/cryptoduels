@@ -183,6 +183,17 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // required from a previous session must not resurrect the state.
       if (state.matchPhase !== 'searching') return state;
       // Hygiene: clear stale errors so the commit-required CTA is visible.
+      // Mixed-version window (new web + old worker): the pre-alias worker sends
+      // only the relative `expiresInMs`. Derive the absolute deadline from it
+      // then; with both absent the window is already over — 0 renders 0:00 and
+      // the create-duel CTA stays disabled instead of a misleading countdown.
+      // (game-state keeps `expiresAt` a plain `number`, so the missing case is
+      // coerced here, at the wire boundary.)
+      const expiresAt =
+        msg.payload.expiresAt ??
+        (msg.payload.expiresInMs !== undefined
+          ? Math.floor(Date.now() / 1000) + Math.floor(msg.payload.expiresInMs / 1000)
+          : 0);
       return {
         ...state,
         opponent: msg.payload.opponent,
@@ -193,9 +204,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
           opponent: msg.payload.opponent,
           gameType: msg.payload.gameType,
           tier: msg.payload.tier,
-          // Server-clock absolute deadline, stored verbatim — no client-clock
-          // arithmetic (L20/S20: clock skew vs the server window).
-          expiresAt: msg.payload.expiresAt,
+          // Absolute deadline from the wire — no client-clock arithmetic beyond
+          // the one legacy derivation above (L20/S20: clock skew vs the server window).
+          expiresAt,
         },
         lastError: null,
       };

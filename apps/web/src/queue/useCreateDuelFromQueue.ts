@@ -17,7 +17,11 @@ import { isSkillGame } from './skill-classification';
 
 export interface CreateDuelFromQueueState {
   step: 'idle' | 'signing' | 'pending' | 'failed' | 'sent';
-  /** Populated on success — the duelId from the `DuelCreated` event. */
+  /**
+   * Populated on success — the duelId from the `DuelCreated` event. Also the
+   * created-vs-sent differentiator: the receipt decode loop keeps it to decide
+   * between SET_CREATED (duel exists) and SET_SENT (unverifiable here).
+   */
   duelId: bigint | undefined;
   error: string | null;
   txHash: Hash | undefined;
@@ -108,7 +112,7 @@ export function useCreateDuelFromQueue() {
     // payment at what was sent, shifting the shortfall. For skill games
     // we send 0n regardless.
     let value = isSkill ? 0n : undefined;
-    if (!isSkill && publicClient) {
+    if (!isSkill) {
       try {
         const fresh = (await publicClient.readContract({
           address: VAULT_ADDRESS,
@@ -140,6 +144,14 @@ export function useCreateDuelFromQueue() {
       dispatch({ type: 'SET_PENDING', txHash });
 
       const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+
+      // waitForTransactionReceipt RESOLVES for a mined-but-reverted tx: a
+      // revert means no duel exists and the fee is refunded, so a retry is
+      // safe — report it as a retryable failure, never as "sent".
+      if (receipt.status !== 'success') {
+        dispatch({ type: 'SET_FAILED', error: 'La transacción se revirtió. Inténtalo de nuevo.' });
+        return;
+      }
 
       // Parse the DuelCreated event from the receipt.
       let duelId: bigint | undefined;

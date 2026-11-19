@@ -17,7 +17,11 @@ import { useEffect, useState } from 'react';
  * deadline change) — and stops when the countdown reaches zero.
  */
 
-function useRemainingSeconds(deadline: number): number {
+/**
+ * Remaining whole seconds until the deadline. Exported so QueueSection can gate
+ * the create-duel CTA on the same value the countdown renders (0 → expired).
+ */
+export function useRemainingSeconds(deadline: number): number {
   const [, setTick] = useState(0);
   const seconds = Math.max(0, deadline - Math.floor(Date.now() / 1000));
   const counting = seconds > 0;
@@ -43,8 +47,14 @@ export function Countdown({ expiresAt }: { expiresAt: bigint }) {
   );
 }
 
-export function CommitCountdown({ expiresAt }: { expiresAt: number }) {
-  const remaining = useRemainingSeconds(expiresAt);
+/**
+ * Commit-window countdown. The deadline is optional on purpose: a payload with
+ * no deadline fields stores 0, and a NaN would render "NaN:NaN" next to the
+ * commit CTA — anything non-finite reads as already expired (0:00).
+ */
+export function CommitCountdown({ expiresAt }: { expiresAt?: number }) {
+  const deadline = typeof expiresAt === 'number' && Number.isFinite(expiresAt) ? expiresAt : 0;
+  const remaining = useRemainingSeconds(deadline);
   const minutes = Math.floor(remaining / 60);
   const secs = remaining % 60;
 

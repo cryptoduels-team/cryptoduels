@@ -104,6 +104,7 @@ function makeWrapper(answers: RpcAnswers, address: `0x${string}` | null = HARNES
         await h.settle();
       });
     },
+    sentTransactions: h.sentTransactions,
   };
 }
 
@@ -138,7 +139,7 @@ describe('useCreateDuelFromQueue', () => {
   });
 
   it('CQ.3 — chance game attaches the VRF fee value', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle, sentTransactions } = makeWrapper({
       eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
       ...buildReceiptWithDuelCreated(),
     });
@@ -149,10 +150,15 @@ describe('useCreateDuelFromQueue', () => {
     });
     expect(result.current.step).toBe('idle');
     expect(result.current.duelId).toBe(42n);
+    // The wire value must be the fee the hook just read, not a stale constant:
+    // the test's vrfFeeFallback mock returns exactly this amount.
+    const [sent] = sentTransactions();
+    expect(sent).toBeDefined();
+    expect(BigInt(sent?.value ?? 0n)).toBe(4_100_000_000_000_000n);
   });
 
   it('CQ.4 — skill game sends 0 value', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle, sentTransactions } = makeWrapper({
       eth_call: skillOnlyEthCall(),
       ...buildReceiptWithDuelCreated(),
     });
@@ -163,6 +169,9 @@ describe('useCreateDuelFromQueue', () => {
     });
     expect(result.current.step).toBe('idle');
     expect(result.current.duelId).toBe(42n);
+    const [sent] = sentTransactions();
+    expect(sent).toBeDefined();
+    expect(BigInt(sent?.value ?? 0n)).toBe(0n);
   });
 
   it('CQ.5 — NotReady error is mapped to Spanish', async () => {
@@ -289,5 +298,28 @@ describe('useCreateDuelFromQueue', () => {
     expect(result.current.error).toBe('Transacción cancelada.');
     expect(result.current.txHash).toBeUndefined();
     expect(result.current.canRetry).toBe(true);
+  });
+
+  it('CQ.12 — a mined-but-reverted receipt fails with a retry, not "sent"', async () => {
+    // waitForTransactionReceipt RESOLVES for a reverted tx: no duel exists,
+    // the fee is refunded and the retry is safe. Reporting "sent" would
+    // block the retry that would actually succeed.
+    const { Wrapper, settle } = makeWrapper({
+      eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
+      eth_getTransactionReceipt: receiptWithoutEvents(
+        '0xc36fb6069f7104447553415d73b25eb9ffde3cac',
+        '0x0',
+      ),
+    });
+    const { result } = renderHook(() => useCreateDuelFromQueue(), { wrapper: Wrapper });
+    await settle();
+    await act(async () => {
+      await result.current.create({ p1: P1, p2: P2, gameType: 0, tierId: 1 });
+    });
+    expect(result.current.step).toBe('failed');
+    expect(result.current.canRetry).toBe(true);
+    expect(result.current.error).toBe('La transacción se revirtió. Inténtalo de nuevo.');
+    expect(result.current.txHash).toBeUndefined();
+    expect(result.current.duelId).toBeUndefined();
   });
 });

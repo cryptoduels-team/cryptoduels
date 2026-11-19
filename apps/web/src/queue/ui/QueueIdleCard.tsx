@@ -50,6 +50,41 @@ export function TxSentNotice({
   );
 }
 
+/** The step machine shared by the queue writes and the create-duel flow. */
+type WriteStep = 'idle' | 'signing' | 'pending' | 'failed' | 'sent';
+
+/**
+ * The one sent/failed notice block shared by every queue-write site: a "sent"
+ * write is not a failure (it links the real hash and offers no retry), a
+ * failure shows the mapped error. Pure extraction of the identical
+ * conditional at the four call sites — the rendered output is unchanged.
+ */
+export function TxStatusNotice({
+  step,
+  error,
+  txHash,
+}: {
+  readonly step: WriteStep;
+  readonly error: string | null;
+  readonly txHash: `0x${string}` | undefined;
+}) {
+  if (step === 'sent') {
+    return <TxSentNotice message={error} txHash={txHash} />;
+  }
+  if (error) {
+    return (
+      <div
+        role="alert"
+        className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
+      >
+        <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+        <span>{error}</span>
+      </div>
+    );
+  }
+  return null;
+}
+
 /**
  * Idle card of the queue entry — the "Entrar en la cola" CTA.
  *
@@ -132,17 +167,11 @@ export function QueueIdleCard({
         </dl>
 
         {/* Error / tx-sent notice */}
-        {enterQueue.step === 'sent' ? (
-          <TxSentNotice message={enterQueue.error} txHash={enterQueue.txHash} />
-        ) : enterQueue.error ? (
-          <div
-            role="alert"
-            className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-          >
-            <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>{enterQueue.error}</span>
-          </div>
-        ) : null}
+        <TxStatusNotice
+          step={enterQueue.step}
+          error={enterQueue.error}
+          txHash={enterQueue.txHash}
+        />
 
         {/* CTA */}
         {isConnected ? (

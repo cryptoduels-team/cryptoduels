@@ -150,6 +150,26 @@ function answer(method: string, params: unknown): unknown {
 /** A transaction as it travelled: JSON-RPC quantities are hex strings on the wire. */
 export type SentTransaction = { to?: string; value?: bigint | string; data?: string };
 
+/**
+ * Encoded `queueEntryOf(address)` answer for selector `0xb985f012` — the
+ * single place that knows the four 32-byte word layout, so the suites that
+ * script the selector (useQueueEntry, QueueSection) cannot drift apart.
+ */
+export function queueEntryOfAnswer(
+  amount: bigint,
+  expiresAt: bigint,
+  tier: number,
+  gameType: number,
+): string {
+  return (
+    '0x' +
+    amount.toString(16).padStart(64, '0') +
+    expiresAt.toString(16).padStart(64, '0') +
+    Number(tier).toString(16).padStart(64, '0') +
+    Number(gameType).toString(16).padStart(64, '0')
+  );
+}
+
 let sentTransactions: SentTransaction[] = [];
 
 /**
@@ -227,6 +247,8 @@ export type Harness = {
   Wrapper: (props: { children: ReactNode }) => ReactNode;
   /** Resolves once the account is connected, which the write path needs at call time. */
   settle: () => Promise<void>;
+  /** The eth_sendTransaction payloads signed so far, in send order. */
+  sentTransactions: () => readonly SentTransaction[];
 };
 
 /**
@@ -270,5 +292,6 @@ export function harness(answers: RpcAnswers = {}): Harness {
         );
       }
     },
+    sentTransactions: () => sentTransactions,
   };
 }

@@ -14,17 +14,10 @@
  */
 
 import { logger } from '../../logger.js';
+import { PENDING_MATCH_TTL_MS } from '../../matchmaking/pending-match.js';
 import type { DuelSagaContext, SagaDeps } from './create-duel-saga.js';
 import { errorMsg } from './create-duel-saga-idempotency.js';
 import type { SagaStep } from './saga-step.js';
-
-/**
- * Timeout for the match:commit_required notification.
- * Players must call createDuelFromQueue() within this window;
- * the worker does not sign anything — this is a client-side
- * coordination deadline, not an on-chain timeout.
- */
-const COMMIT_TIMEOUT_MS = 120_000;
 
 // ── notifyPending — extracted from create-duel-saga.ts (no change) ──
 
@@ -68,9 +61,14 @@ export function createNotifyCommitStep(deps: SagaDeps): SagaStep<DuelSagaContext
     name: 'notifyPlayers:match:commit_required',
     canRollback: false,
     execute: async (ctx) => {
-      // Absolute server-clock deadline (unix seconds) — the client counts down
-      // to it verbatim, no client-clock arithmetic (L20/S20 — clock skew).
-      const expiresAt = Math.floor(Date.now() / 1000) + Math.floor(COMMIT_TIMEOUT_MS / 1000);
+      // The commit-window message carries one semantic everywhere: the
+      // pending-proposal TTL, the tightest window the worker enforces (the
+      // sweeper re-queues the pair at expiry). On-chain the queue entry's
+      // TTL (QUEUE_TTL, 600 s) remains the real authority, so a late commit
+      // can still succeed.
+      const expiresAt = Math.floor(Date.now() / 1000) + Math.floor(PENDING_MATCH_TTL_MS / 1000);
+      // Deprecated alias for the pre-L20 clients, sent during the alias window.
+      const expiresInMs = PENDING_MATCH_TTL_MS;
       // Each player gets the OTHER address as opponent, role=creator.
       // Under ADR-0036 there is no creator/joiner — role is a client tiebreaker.
       const payload1 = {
@@ -79,6 +77,7 @@ export function createNotifyCommitStep(deps: SagaDeps): SagaStep<DuelSagaContext
         gameType: ctx.gameType,
         tier: ctx.tierId,
         expiresAt,
+        expiresInMs,
       };
       try {
         deps.sessions.notifyPlayer(ctx.player1, {
@@ -101,6 +100,7 @@ export function createNotifyCommitStep(deps: SagaDeps): SagaStep<DuelSagaContext
         gameType: ctx.gameType,
         tier: ctx.tierId,
         expiresAt,
+        expiresInMs,
       };
       try {
         deps.sessions.notifyPlayer(ctx.player2, {

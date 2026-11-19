@@ -131,7 +131,14 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
       dispatch({ type: 'SET_SIGNING' });
       txHash = await send();
       dispatch({ type: 'SET_PENDING', txHash });
-      await publicClient.waitForTransactionReceipt({ hash: txHash });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+      // waitForTransactionReceipt RESOLVES for a mined-but-reverted tx: a
+      // revert is a failure (the write did not land), and resetting would
+      // swallow the mapped error hint.
+      if (receipt.status !== 'success') {
+        dispatch({ type: 'SET_FAILED', error: 'La transacción se revirtió. Inténtalo de nuevo.' });
+        return;
+      }
       dispatch({ type: 'RESET' });
     } catch (err) {
       // A throw after the hash exists means the write left the wallet: the

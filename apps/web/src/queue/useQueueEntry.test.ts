@@ -11,7 +11,13 @@ import { createElement, type ReactNode } from 'react';
 import { encodeEventTopics } from 'viem';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
-import { HARNESS_ADDRESS, HARNESS_TX_HASH, harness, type RpcAnswers } from '@/test/wagmi-harness';
+import {
+  HARNESS_ADDRESS,
+  HARNESS_TX_HASH,
+  harness,
+  queueEntryOfAnswer,
+  type RpcAnswers,
+} from '@/test/wagmi-harness';
 import { walletWrapper } from '@/test/wallet-context';
 import { useQueueEntry } from './useQueueEntry';
 
@@ -100,14 +106,7 @@ function buildQueueEntryCallAnswer(
     const selector = tx.data.slice(0, 10);
 
     if (selector === '0xb985f012') {
-      const data =
-        '0x' +
-        amount.toString(16).padStart(64, '0') +
-        expiresAt.toString(16).padStart(64, '0') +
-        Number(tier).toString(16).padStart(64, '0') +
-        Number(gameType).toString(16).padStart(64, '0');
-
-      return data;
+      return queueEntryOfAnswer(amount, expiresAt, tier, gameType);
     }
 
     if (selector === '0x70a08231') {
@@ -246,16 +245,6 @@ describe('useQueueEntry', () => {
     expect(result.current.entry).toBeNull();
   });
 
-  it('QE.7 — refetch is callable and resolves', async () => {
-    const { Wrapper, settle } = makeWrapper({});
-    const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
-    await settle();
-    await act(async () => {
-      await result.current.refetch();
-    });
-    expect(result.current.error).toBeNull();
-  });
-
   it('QE.8 — hook does not crash with event subscription active', async () => {
     const { Wrapper, settle } = makeWrapper({});
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
@@ -271,16 +260,6 @@ describe('useQueueEntry', () => {
       await Promise.resolve();
     });
     expect(result.current.entry).toBeNull();
-    expect(result.current.error).toBeNull();
-  });
-
-  it('QE.10 — manual refetch calls the underlying refetch', async () => {
-    const { Wrapper, settle } = makeWrapper({});
-    const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
-    await settle();
-    await act(async () => {
-      await result.current.refetch();
-    });
     expect(result.current.error).toBeNull();
   });
 

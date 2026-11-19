@@ -3,13 +3,12 @@
  *
  * D4.1 — compensate() with partial failure (clearDuel ok, notifyPlayers throw)
  *         → emits CompensationEscalation at the bus with accumulated errors.
- *         IMPLEMENTED at create-duel-compensate.ts:292-298 (notifyOrRequeueErrors path).
- * D4.2 — saga catch-all (create-duel-saga.ts:460-479)
- *         → emits CompensationEscalation with the root error (not silent swallow).
- *         IMPLEMENTED at create-duel-saga.ts:460-479 (after compensation).
+ *         IMPLEMENTED at create-duel-compensate.ts (notifyOrRequeueErrors path).
  * D4.3 — bus that throws on emit does NOT break compensate (try/catch around emit).
- *         IMPLEMENTED at create-duel-compensate.ts:294 and create-duel-saga.ts:465
- *         (both bus emit calls wrapped in try/catch).
+ *         IMPLEMENTED at create-duel-compensate.ts (bus emit wrapped in try/catch).
+ *
+ * The saga catch-all escalation (the pre-ADR-0036 "D4.2" block) is pinned by
+ * T6.1/T6.2 in create-duel-saga.test.ts and was removed here as a duplicate.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,9 +31,6 @@ describe('D4.1 — compensate emits CompensationEscalation on partial failure', 
     const busEmit = vi.fn();
 
     const deps = {
-      duelCreator: {
-        createDuel: vi.fn().mockRejectedValue(new Error('on-chain failure')),
-      },
       matchmaking: queue,
       sessions: {
         notifyPlayers: vi.fn().mockImplementation(() => {
@@ -56,8 +52,7 @@ describe('D4.1 — compensate emits CompensationEscalation on partial failure', 
     );
 
     // VERIFIED: compensate() emits CompensationEscalation at the bus
-    // with accumulated errors from failed steps (notify, requeue, etc.)
-    // — implemented at create-duel-compensate.ts:292-298.
+    // with accumulated errors from failed steps (notify, requeue, etc.).
     const escalationEvents = busEmit.mock.calls.filter(
       (call: unknown[]) => (call[0] as string) === 'CompensationEscalation',
     );
@@ -71,126 +66,6 @@ describe('D4.1 — compensate emits CompensationEscalation on partial failure', 
       expect(Array.isArray(payload.errors)).toBe(true);
       expect((payload.errors as Array<unknown>).length).toBeGreaterThan(0);
     }
-  });
-});
-
-// ── D4.2: saga catch-all emits CompensationEscalation ─────────────────
-
-describe('D4.2 — saga catch-all emits CompensationEscalation', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('D4.2a — saga catch-all emits CompensationEscalation with root error', async () => {
-    const sagaMod = await import('./create-duel-saga.js');
-    sagaMod.resetProcessedEventKeys();
-
-    const queue = new MatchmakingQueue();
-    const busEmit = vi.fn();
-
-    const deps = {
-      onChainDuelCheck: async () => true,
-      matchmaking: queue,
-      sessions: {
-        notifyPlayers: vi.fn(),
-        notifyPlayer: vi.fn().mockReturnValue(true),
-        get: vi.fn(),
-      },
-      bus: { emit: busEmit },
-      redis: {},
-    };
-
-    await sagaMod.createDuelSaga(
-      { player1: PLAYER_1, player2: PLAYER_2, tierId: TIER_1, gameType: COIN_FLIP },
-      COIN_FLIP,
-      TIER_1,
-      deps as never,
-    );
-
-    // VERIFIED: saga catch-all at create-duel-saga.ts:460-479 emits
-    // CompensationEscalation with the root error.
-    const escalationEvents = busEmit.mock.calls.filter(
-      (call: unknown[]) => (call[0] as string) === 'CompensationEscalation',
-    );
-
-    expect(escalationEvents.length).toBeGreaterThan(0);
-  });
-
-  it('D4.2b — CompensationEscalation includes the root error message', async () => {
-    const sagaMod = await import('./create-duel-saga.js');
-    sagaMod.resetProcessedEventKeys();
-
-    const rootError = 'Player already in duel';
-
-    const queue = new MatchmakingQueue();
-    const busEmit = vi.fn();
-
-    const deps = {
-      onChainDuelCheck: async () => true,
-      matchmaking: queue,
-      sessions: {
-        notifyPlayers: vi.fn(),
-        notifyPlayer: vi.fn().mockReturnValue(true),
-        get: vi.fn(),
-      },
-      bus: { emit: busEmit },
-      redis: {},
-    };
-
-    await sagaMod.createDuelSaga(
-      { player1: PLAYER_1, player2: PLAYER_2, tierId: TIER_1, gameType: COIN_FLIP },
-      COIN_FLIP,
-      TIER_1,
-      deps as never,
-    );
-
-    const escalationEvents = busEmit.mock.calls.filter(
-      (call: unknown[]) => (call[0] as string) === 'CompensationEscalation',
-    );
-
-    // At least one event should contain the root error.
-    const hasRootError = escalationEvents.some((call: unknown[]) => {
-      const payload = call[1] as Record<string, unknown>;
-      return payload.error === rootError || String(payload.error).includes('root cause');
-    });
-
-    expect(hasRootError).toBe(true);
-  });
-
-  it('D4.2c — saga completes when bus.emit throws (no crash)', async () => {
-    const sagaMod = await import('./create-duel-saga.js');
-    sagaMod.resetProcessedEventKeys();
-
-    const queue = new MatchmakingQueue();
-    // bus.emit always throws — saga must NOT crash
-    const busEmit = vi.fn().mockImplementation(() => {
-      throw new Error('bus unreachable');
-    });
-
-    const deps = {
-      onChainDuelCheck: async () => true,
-      matchmaking: queue,
-      sessions: {
-        notifyPlayers: vi.fn(),
-        notifyPlayer: vi.fn().mockReturnValue(true),
-        get: vi.fn(),
-      },
-      bus: { emit: busEmit },
-      redis: {},
-    };
-
-    // Saga must complete without throwing (bus error is best-effort)
-    await expect(
-      sagaMod.createDuelSaga(
-        { player1: PLAYER_1, player2: PLAYER_2, tierId: TIER_1, gameType: COIN_FLIP },
-        COIN_FLIP,
-        TIER_1,
-        deps as never,
-      ),
-    ).resolves.toBeUndefined();
   });
 });
 
@@ -215,9 +90,6 @@ describe('D4.3 — bus emit throw does NOT break compensate', () => {
     });
 
     const deps = {
-      duelCreator: {
-        createDuel: vi.fn().mockRejectedValue(new Error('boom')),
-      },
       matchmaking: queue,
       sessions: {
         notifyPlayers: vi.fn().mockImplementation(() => {

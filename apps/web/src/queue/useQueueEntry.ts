@@ -5,8 +5,7 @@ import {
   VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
   VAULT_QUEUE_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
-import { useEffect, useRef, useState } from 'react';
-import { decodeEventLog, type Log } from 'viem';
+import { useEffect, useState } from 'react';
 import { useReadContract, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -93,31 +92,19 @@ export function useQueueEntry() {
 
   // Refetch when a queue event for this player lands. Both `QueueEntered` and
   // `QueueLeft` can be emitted by another tab (or the permissionless
-  // releaseExpiredEntry), so the view read is refreshed on either one.
-  const watchedRef = useRef(true);
-
-  const refetchIfMine = (
-    fragment: typeof VAULT_QUEUE_ENTERED_EVENT_FRAGMENT | typeof VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
-  ) => {
-    return (logs: Log[]) => {
-      if (!address || !watchedRef.current) return;
-      for (const log of logs) {
-        try {
-          const parsed = decodeEventLog({
-            abi: [fragment],
-            data: log.data,
-            topics: log.topics,
-          });
-          const args = parsed.args as unknown as { player: `0x${string}` };
-          if (args.player.toLowerCase() === address.toLowerCase()) {
-            void refetch();
-            return;
-          }
-        } catch {
-          // Decoding failure — ignore.
-        }
+  // releaseExpiredEntry), so the view read is refreshed on either one. wagmi
+  // decodes the logs before the callback (viem watchContractEvent), so the
+  // player is read straight off `args`; a full decode failure arrives with no
+  // player and is skipped. Wagmi unsubscribes on unmount.
+  const refetchIfMine = (logs: { args?: { player?: `0x${string}` } }[]) => {
+    if (!address) return;
+    for (const log of logs) {
+      const player = log.args?.player;
+      if (player !== undefined && player.toLowerCase() === address.toLowerCase()) {
+        void refetch();
+        return;
       }
-    };
+    }
   };
 
   useWatchContractEvent({
@@ -125,7 +112,7 @@ export function useQueueEntry() {
     abi: [VAULT_QUEUE_ENTERED_EVENT_FRAGMENT],
     eventName: 'QueueEntered',
     chainId: CHAIN_ID,
-    onLogs: refetchIfMine(VAULT_QUEUE_ENTERED_EVENT_FRAGMENT),
+    onLogs: refetchIfMine,
   });
 
   useWatchContractEvent({
@@ -133,25 +120,12 @@ export function useQueueEntry() {
     abi: [VAULT_QUEUE_LEFT_EVENT_FRAGMENT],
     eventName: 'QueueLeft',
     chainId: CHAIN_ID,
-    onLogs: refetchIfMine(VAULT_QUEUE_LEFT_EVENT_FRAGMENT),
+    onLogs: refetchIfMine,
   });
-
-  // Also refetch on unmount (safety).
-  useEffect(() => {
-    return () => {
-      watchedRef.current = false;
-    };
-  }, []);
-
-  // Expose manual refetch for button clicks.
-  const manualRefetch = async () => {
-    await refetch();
-  };
 
   return {
     entry: entry ?? null,
     error,
     isLoading: readLoading,
-    refetch: manualRefetch,
   };
 }
