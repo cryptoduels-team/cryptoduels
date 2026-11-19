@@ -16,7 +16,8 @@ import { Socket } from 'node:net';
 import type { Redis } from 'ioredis';
 import { Redis as IORedis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { GCRA_LUA, gcraDecision, gcraPeriodMs } from './rate-limit-gateway.js';
+import { GCRA_LUA } from './gcra-lua.js';
+import { gcraDecision, gcraPeriodMs } from './rate-limit-gateway.js';
 
 // ────────────────────────────────────────────────────────────────────────
 // Redis reachability probe (same pattern as redis-concurrency.wire.test.ts)

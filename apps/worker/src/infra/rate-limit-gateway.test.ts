@@ -10,7 +10,8 @@
 import { createHash, createHmac } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { describe, expect, it, vi } from 'vitest';
-import { GCRA_LUA, gcraDecision, handleRateLimit } from './rate-limit-gateway.js';
+import { GCRA_LUA } from './gcra-lua.js';
+import { gcraDecision, handleRateLimit } from './rate-limit-gateway.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 
