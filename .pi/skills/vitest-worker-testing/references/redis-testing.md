@@ -2,112 +2,67 @@
 
 Patterns para testear código que toca Redis en el worker CryptoDuels (matchmaking queues, nonce management, rate limiting, player state).
 
-## Decisión: ioredis-mock vs testcontainers
+## Decisión: doble inyectado vs Redis real (no hay tercera opción)
 
-| Contexto | Estrategia | Por qué |
+| Tier | Estrategia | Por qué |
 |---|---|---|
-| CI (GitHub Actions free tier) | `ioredis-mock` | Rápido, sin dependencia Docker, free tier friendly |
-| Tests locales de integración | Real Redis (Docker o nativo via `testcontainers`) | Captura bugs de atomicidad Lua y race conditions |
-| Interacción con `pool: 'forks'` | Cada forked process tiene su mock/conexión propia | `keyPrefix` previene colisión cross-process |
-
-Tag convention:
-```typescript
-// Unit tests (ioredis-mock, siempre corren)
-describe('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ });
-
-// Integration tests (real Redis, skip en CI sin Docker)
-describe('matchmaking queue (real Redis)', { tag: ['integration'] }, () => { /* ... */ });
-```
+| Unit (`*.test.ts`) | doble inyectado por DI (`test-support/mock-redis-*.ts`) | sin dependencia externa, rápido; modela forma de comando y ramas de error |
+| Wire (`*.wire.test.ts`) | Redis real: Memurai local / service container en CI, DB 15, `maxWorkers: 1`, `isolate: true` | atomicidad Lua, `ZPOPMIN`, `EXPIRE`, pub/sub, concurrencia — lo que ningún doble reproduce |
+| `ioredis-mock` | **prohibido** | reimplementa semántica de Redis; el fake de 1 483 líneas del repo es exactamente el incidente que esta regla evita (`docs/testing/TESTING-GUIDELINES.md` §3) |
 
 ```bash
-npx vitest --pool=forks                          # all tests (unit only by default)
-npx vitest --pool=forks --tags integration       # local: include real Redis tests
+pnpm wire:redis start                          # Memurai local (no Docker)
+pnpm --filter worker test:integration          # todos los *.wire.test.ts
+pnpm --filter worker test:wire                 # misma familia, la que corre CI
+pnpm wire:redis stop
 ```
 
-## Option A — `ioredis-mock` para unit tests
+Sin `REDIS_URL` alcanzable, cada archivo wire se skipea solo (probe TCP top-level): el comando sigue siendo seguro en una máquina sin Redis. En CI, un wire tier que no corre falla (`scripts/assert-wire-tier-ran.mjs`).
 
-API-compatible drop-in para `ioredis`. No external dependency, in-process, fast.
+## Option A — doble inyectado para unit tests
 
-```bash
-pnpm add -D ioredis-mock
-```
+No se mockea el módulo `ioredis`. Se inyecta un doble que implementa la superficie que el código usa (`set`, `get`, `zadd`, `zpopmin`, `multi`, `eval`, ...) y que vive en `apps/worker/test-support/`, fuera de `src/` (los dobles dentro de `src/` se miden como producción y hundieron 5 puntos de coverage durante seis semanas, #1602).
 
 ```typescript
-import Redis from 'ioredis-mock';
+import { MockRedisStore } from '../../test-support/mock-redis-store.js'; // estado real, comandos simulados
 
-function createTestRedis(keyPrefix: string) {
-  return new Redis({ keyPrefix }); // isolated namespace per test
+function buildQueue() {
+  return new MatchmakingQueue(new MockRedisStore(), { keyPrefix: 'test:' });
 }
 ```
 
-**Limitaciones**:
-- No real Lua atomicity guarantees
-- No true concurrency race conditions (single-threaded JS event loop)
-- Algunos comandos difieren en edge cases (`WATCH`/`MULTI`)
-- **No emite el evento `ready`** — workaround: usa `vi.mock` con `on: vi.fn().mockImplementation((event, cb) => { if (event === 'ready') cb(); })`
+**Limitaciones** (por eso existe el tier wire):
+- No hay atomicidad Lua real ni garantías de concurrencia.
+- `WATCH`/`MULTI` y edge cases de pipeline difieren.
+- No emite eventos de conexión (`ready`, `reconnecting`).
 
-Bueno para business logic, NO para verificar fixes de race conditions. Ese tipo de bugs solo aparecen contra Redis real.
+Bueno para lógica de negocio y ramas de error, **nunca** para afirmar que un fix de race condition funciona. Ese bug solo aparece contra Redis real.
 
-### Mockeando ioredis Cluster con `vi.hoisted`
+> Si el doble empieza a crecer para "parecerse más a Redis", esa señal dice que el test va en el tier wire — no que el doble necesita otra feature.
 
-Si el worker usa `Cluster` (no estándar en MVP CryptoDuels — single instance es suficiente), mockear con `vi.hoisted`:
+## Option B — Redis real (la ruta del repo)
 
-```typescript
-const mocks = vi.hoisted(() => ({
-  redisCluster: vi.fn().mockImplementation(() => ({
-    set: vi.fn(),
-    get: vi.fn(),
-    on: vi.fn().mockImplementation(function (event, cb) {
-      if (event === 'ready') cb();
-      return this;
-    }),
-  })),
-}));
-
-vi.mock('ioredis', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('ioredis')>();
-  return { ...actual, Cluster: mocks.redisCluster }; // ...actual obligatorio en Vitest 4
-});
-```
-
-## Option B — Real Redis via `testcontainers` (integration)
-
-Captura race conditions, atomicidad Lua y edge cases de pipeline que mocks pierden.
-
-```bash
-pnpm add -D testcontainers @testcontainers/redis
-```
+Memurai local o el service container de CI, siempre DB 15 y `maxWorkers: 1` (`apps/worker/vitest.integration.config.ts`). El cliente es `ioredis` real; no hay container que arrancar desde el test.
 
 ```typescript
-import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import Redis from 'ioredis';
 
-let container: StartedRedisContainer;
-let redis: Redis;
-
-beforeAll(async () => {
-  container = await new RedisContainer().start();
-  redis = new Redis(container.getConnectionUrl());
-}, 30_000); // container startup tarda
-
-afterAll(async () => {
-  await redis.quit();
-  await container.stop();
-});
+function createTestRedis(keyPrefix: string): Redis {
+  return new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', {
+    db: 15,
+    keyPrefix,
+  });
+}
 ```
 
-### Vitest `globalSetup` + `provide`/`inject` para containers compartidos
+### `provide`/`inject` si algún día hay un server compartido
 
-Vitest corre `globalSetup` en un contexto distinto del de los tests. Para compartir un container Redis entre archivos (caro arrancarlo por archivo), usa el mecanismo `provide`/`inject`:
+Vitest corre `globalSetup` en un contexto distinto del de los tests. Para compartir la URL de Redis entre archivos, usa `provide`/`inject` con **strings**, nunca instancias:
 
 ```typescript
 // vitest.global-setup.ts
-import { RedisContainer } from '@testcontainers/redis';
-
 export default async function ({ provide }: { provide: (key: string, value: unknown) => void }) {
-  const container = await new RedisContainer().start();
-  provide('redisUrl', container.getConnectionUrl());
-  return async () => container.stop(); // teardown
+  provide('redisUrl', process.env.REDIS_URL ?? 'redis://localhost:6379');
 }
 ```
 
@@ -117,9 +72,9 @@ import { inject } from 'vitest';
 const redisUrl = inject('redisUrl' as never); // serializable (string), NO objetos complejos
 ```
 
-**Gotcha**: solo datos **serializables** pueden cruzar el boundary `provide`/`inject`. Pasa la URL, no la instancia del container.
+**Gotcha**: solo datos **serializables** cruzan el boundary `provide`/`inject`.
 
-**Vitest + parallelism**: con varios test files corriendo en paralelo (default forks), un `beforeAll` que dropea tablas o flushea Redis puede impactar otro suite todavía corriendo. Usa `keyPrefix` único por test (ver §Setup Pattern).
+**Vitest + parallelism**: con varios test files en paralelo, un `beforeAll` que flushea Redis afecta a otras suites que siguen corriendo. Por eso el wire tier usa `maxWorkers: 1` y `keyPrefix` único por test (ver §Setup Pattern). Un `testcontainers` montado a mano no es la ruta del repo: duplica lo que Memurai/CI ya dan y agrega Docker al pipeline.
 
 ## Setup Pattern: Isolated State Per Test
 
@@ -133,7 +88,7 @@ let keyPrefix: string;
 
 beforeEach(() => {
   keyPrefix = `test:${randomUUID().slice(0, 8)}:`;
-  redis = createTestRedis(keyPrefix); // o new Redis({ ...baseOpts, keyPrefix })
+  redis = createTestRedis(keyPrefix); // definido en Option B
 });
 
 afterEach(async () => {

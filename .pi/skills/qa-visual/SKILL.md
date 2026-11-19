@@ -1,7 +1,8 @@
 ---
 name: qa-visual
 description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths, with PPR/Cache Components awareness
-version: 2.5.0
+version: 2.6.0
+verified: 2026-11-17
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -29,14 +30,16 @@ cross-references:
   - next-cache-components
 ---
 
-> Verificado: 2026-11-10. agent-browser 0.42.0 (latest stable, 2026-11 — fuente https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0). Playwright 1.64.1 (latest stable, 2026-10-14 — fuente https://github.com/microsoft/playwright/releases/tag/v1.64.1). 1.65.0-alpha disponible (experimental, NO usar en produccion). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.59: screencast API (`page.screencast()`) — video recording para debug de visual test failures en CI. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP + CLI bundleados (`npx playwright mcp` / `npx playwright cli`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`, `Reporter.preprocess()` (marcar tests como skipped desde reporter). v1.63: **test locks** (named locks previenen acceso concurrente a shared resources entre workers — util para CryptoDuels matchmaking queue/operator wallet), **`locator.visible()`** (reemplaza `:visible` CSS pseudo — mas estable para visual assertions), **aria + screen snapshots in traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debug a11y en traces), **Perfetto reporter** (Trace Event Format para chrome://tracing/Perfetto UI), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en vez de YAML), **`page.on('dialogclosed')` event**, **typed API responses** (`request.get<User>('/api/users')`), **`--add-reporter` CLI** (append reporter sin reemplazar). Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` EOL (usar `fixtures.mount()`). v1.64: **WebMCP** (`page.webmcp()`/`frame.webmcp()` — MCP tooling para programmatic interaction, `playwright-cli webmcp-list/webmcp-call` CLI, opt-out con `--no-webmcp`), **`testProject.default`** (project que corre por defecto — util para desktop-chromium-only visual suite mientras mobile queda en otro project), **videos con `style` CSS para point/highlight/title** (point=badge, highlight=rect, title=text overlay — usa CSS class in-video), **VP9 codec** (video recording en VP9 en vez de VP8 — ~30% compression improvement), **`fontSize` DEPRECADO en video options** — usar `style` CSS para overlays en vez de `fontSize` en video config, **cursor persiste en ultimo action point y sobrevive navegaciones** (action points de WebMCP persisten entre navigations del mismo test). Docker baselines: `mcr.microsoft.com/playwright:v1.64.1-jammy`.
-> agent-browser 0.33.1+: default idle timeout 1h (`AGENT_BROWSER_IDLE_TIMEOUT_MS=0` para desactivar), tab recovery para Memory Saver-discarded tabs. 0.33.2+: stream quality configurable (`AGENT_BROWSER_STREAM_QUALITY`), latest-wins frame delivery, click latency fix. 0.34.0+: `--pin-tab` session-to-tab binding para sesiones compartidas, parallel sessions tab hijacking fix. 0.39.0: **Obscura engine** (experimental, `--engine obscura`), `--ca-cert`/`--use-system-ca` (custom CA certs), fix snapshot-scoped shadow-root/duplicacion (#2043), `--auto-connect` espera 30s en Chrome 144+ (#2026). 0.42.0: **Tool catalog renames** (navigate→open, evaluate→eval, type→insertText), **saved flows** (experimental record/replay), **Node 22+** / TypeScript 7 / eve ≥ 0.84.0 requerido.
-> Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
-> Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
-> WCAG 2.2 axe-core 4.13.0 (bundleada en @axe-core/playwright ^4.13.0, 2026-08-11) automatiza solo una parte de los checks; el resto exige verificacion manual. No hay porcentaje de cobertura publicado para 4.13.0. Fuentes: https://github.com/dequelabs/axe-core-npm/releases/tag/v4.13.0, https://github.com/dequelabs/axe-core/releases/tag/v4.13.0.
-> **agent-browser 0.42 breaking**: tool catalog renames via @agent-browser/eve (navigate→open, evaluate→eval, type→insertText, etc.); tool args can no longer set global flags; saved flows (record/replay smoke tests, experimental). Requires Node 22+, TypeScript 7, eve ≥ 0.84.0. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0
-> Chrome CDP `Page.captureScreenshot` con `captureBeyondViewport` — no hardcodear a `true` (gotcha 2026-01).
-> agent-browser 0.33.2: patch release, bug fixes for accessibility snapshot (button name detection with nested spans + aria-hidden SVG, #41985 in Playwright 1.62.1). Use 0.33.2 or later for best a11y tree accuracy.
+> Verificado: 2026-11-17. Playwright **1.65.1** (2026-11-13 — https://github.com/microsoft/playwright/releases/tag/v1.65.1); el repo pinea `@playwright/test: 1.65.0` exacto (`apps/web/package.json`). agent-browser **0.43.0** (2026-11-12 — https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0). axe-core **4.14.1** (2026-11-16 — https://github.com/dequelabs/axe-core/releases/tag/v4.14.1); el wrapper `@axe-core/playwright` va por **4.14.0** (2026-10-15 — https://github.com/dequelabs/axe-core-npm/releases/tag/v4.14.0) y el motor que corre es el que resuelva el lockfile, no la version del wrapper.
+>
+> Solo lo que mueve el QA visual (el changelog completo vive en `playwright-best-practices`):
+> - **axe-core 4.14.0**: `label-content-name-mismatch` pasa a estar activa por defecto (tag `wcag21a`, https://github.com/dequelabs/axe-core/blob/develop/doc/rule-descriptions.md) — el conteo de violaciones sube sin tocar la UI cuando el texto visible no es parte del nombre accesible calculado: botones de icono con `aria-label` distinto al texto, tipico en castellano. `target-size` recibe los tags EN 301 549 v4 (`EN-301-549v4`, `EN-9.2.5.8`). URL: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
+> - **axe-core 4.14.1** (2026-11-16): corrige falsos positivos y mueve resultados en ambas direcciones — elementos `position: absolute`/`fixed` se apilan correctamente (`color-contrast`, `target-size`), `meta-viewport-scale` marca `user-scalable`/`maximum-scale` invalidos, `target-size` ignora el widget hijo unico. URL: https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
+> - **Playwright 1.65.0** (2026-11-05): sin cambios en `toHaveScreenshot`, pero afecta al QA visual por tres vias — las acciones esperan `not inert` (un dialogo que marca el fondo `inert` hace que el click dentro agote el timeout), el texto que el navegador no renderiza sale de los nombres accesibles y de `ariaSnapshot()`/`toMatchAriaSnapshot()`, y `test.skip/fixme/fail/slow` solo aceptan descripcion (un `test.skip(true)` deja de compilar). 1.65.1 solo trae bugfixes. URL: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+> - **agent-browser 0.43.0** (2026-11-12): snapshot hints para controles con nombre accesible vacio o compartido (muestra icono, imagen, `data-testid`, `name`/`id` y el texto de la fila o item mas cercano), un comando sobre pestaña ya cerrada falla al instante con `Target closed` en vez de esperar el timeout, y las grabaciones con device scale emulado capturan a densidad completa. Ojo con la atribucion: los renames del tool catalog (navigate→open, evaluate→eval) son de **0.41.0**; **0.42.0** aporta saved flows y el minimo de Node 22. URLs: https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0, https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0, https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.0
+> - `page.accessibility` esta eliminado desde **1.57** — a11y automatizada va por `@axe-core/playwright` o `agent-browser a11y`. `toHaveScreenshot` es built-in desde **1.27** y `.webp` se autodetecta por extension desde esa misma version.
+> - Baselines sin Docker: la jerarquia de estabilidad de fuentes (Docker → `playwright install --with-deps` → `maxDiffPixelRatio`) esta en [`references/track-b-automated-visual-regression-play.md`](references/track-b-automated-visual-regression-play.md). El repo hoy usa la opcion 2 en CI (`.github/workflows/e2e.yml`, job `visual-baselines`).
+> - WCAG 2.2: axe-core automatiza solo una parte de los checks y Deque no publica un porcentaje de cobertura (no se cita ninguna cifra). Spec normativa cuando haga falta el criterio literal: https://www.w3.org/TR/WCAG22/
 
 # QA Visual
 
@@ -51,6 +54,35 @@ Two-track visual QA system for CryptoDuels:
 |-------|------|------|
 | A — Manual | During dev, before PR, quick checks | `agent-browser` CDP 9222 |
 | B — Automated | PR gates, catch visual drift, regression suite | `playwright toHaveScreenshot` |
+
+---
+
+## Snapshot budget (Track B) — que merece baseline y que no
+
+El coste de un baseline no es generarlo: es cada ejecucion futura que lo compara. Un snapshot sobre
+contenido no determinista no es cobertura, es un flaky con fecha. Criterio, en orden:
+
+**Merece snapshot** — la superficie es determinista y su rotura es silenciosa:
+
+1. Tokens `@theme` resueltos: un cambio de valor en el token no falla type-check ni lint, solo se ve.
+2. Layout de una sola composicion: hero de landing, tarjeta de duelo, cabecera de lobby, formulario de deposito/retiro.
+3. Estado de resultado de duelo (`win`/`loss`): es el momento en que el usuario decide si confia en el producto.
+4. Targets tactiles criticos a 390px cuando el cambio afecta `padding`/`gap` del design system.
+
+**NO merece snapshot** — pide algo que la herramienta no puede estabilizar:
+
+| No capturar | Por que | Que usar en su lugar |
+|---|---|---|
+| Contadores en vivo (jugadores online, bote acumulado, countdown) | Cambian entre runs por definicion | `mask:` de Playwright o asercion de texto |
+| Contenido de streaming PPR / boundaries con `use cache` sin `cacheTag` estable | La fase capturada varia con el timing de red | Esperar hidratacion + `mask:`, o no capturar |
+| Animacion a media ejecucion (coin flip, dado girando, pong) | Framer Motion 14/GSAP no dan frames identicos | `reducedMotion: 'reduce'` + capturar el estado resuelto |
+| Estados post-conexion de wallet (Tanto Widget modal, cuenta conectada) | Dependen del mock y de la sesion | `NEXT_PUBLIC_MOCK_MODE` + esperar el estado, o Track A manual |
+| Pagina completa (`fullPage`) | Lenta, diff enorme, triage imposible | Scopear al componente (`locator(...)`) |
+| Pantallas decorativas / marketing sin logica | Ruido de mantenimiento sin senal | Nada |
+
+Presupuesto recomendado para CryptoDuels: **una decena de baselines como maximo**, un project
+(`chromium`) comparando en cada run y el resto opt-in. Anadir un baseline exige justificar que fallo
+silencioso detecta; si la respuesta es "se ve raro", la revision humana lo cubre mejor.
 
 ---
 
@@ -69,9 +101,9 @@ Two-track visual QA system for CryptoDuels:
 ### Prerequisites
 
 - Dev server running (do NOT auto-start — verify with user)
-- `agent-browser` CLI available (>= 0.42.0; latest 0.42.0; `npm install -g agent-browser`, NEVER `npm i -g` inside workspace)
+- `agent-browser` CLI available (latest stable 0.43.0; `npm install -g agent-browser`, NEVER `npm i -g` inside workspace). Verifica la instalada con `agent-browser --version` antes de usar comandos recientes. Instalacion (incluido build desde fuente: Node.js 24+, pnpm 11+, Rust): https://agent-browser.dev/installation
 - Chrome running on CDP 9222 (user preference, see `feedback_use_agent_browser`)
-- **0.42+ requirements**: Node 22+ mínimo, TypeScript 7, `@agent-browser/eve` requiere eve ≥ 0.84.0. Ver [0.42.0 release](https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0).
+- Node 22+ en el host desde 0.42.0 — el repo ya corre Node 24, sin accion. Ver [0.42.0 release](https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0).
 - For Web3 checks: app must have mock/demo mode (wallet extensions cannot be automated)
 - Optional: `agent-browser doctor` for one-shot env diagnostic
 
@@ -86,26 +118,41 @@ Two-track visual QA system for CryptoDuels:
 
 1. `agent-browser snapshot` — compact a11y tree with refs `@e1`, `@e2` (~200-400 tokens vs ~3-5k full DOM)
 2. For icons/canvas/visual not capturable by a11y tree: `agent-browser screenshot --annotate` (caches refs for immediate interaction)
-3. For interactive divs (onclick, cursor:pointer) not detected by standard a11y tree: `agent-browser snapshot -C/--cursor`
+3. For controls the tree collapses (nombre accesible vacio o compartido entre dos refs): en 0.43.0 el snapshot ya añade un hint con icono, `data-testid`, `name`/`id` y el texto de la fila mas cercana; si aun asi no distingues el control, `agent-browser snapshot -i` (solo interactivos) o `agent-browser find <texto|label|role> <accion>`
 4. Check browser console for errors/warnings
 5. Identify all navigable links/routes
-6. Detect framework (Next.js 16.4.3 App Router, React 19.3.1)
+6. Detect framework (Next.js 16.4.5 App Router, React 19.3.1)
 7. Note: record baseline state for comparison
-8. Optional: `agent-browser flow run <name>` (0.42+) — saved flows for replayable smoke tests (experimental). Grabar con `agent-browser flow record`.
+8. Optional: `agent-browser flow` (0.42+, saved flows, experimental) — record/replay de smoke tests. El release solo documenta la capacidad, no los subcomandos: empieza por `agent-browser flow --help`. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0
 
-### Key commands (agent-browser >= 0.33.2)
+### Key commands (agent-browser >= 0.43.0)
 
 | Command | Use |
 |---------|-----|
 | `agent-browser snapshot` | Compact a11y tree with `@eN` refs |
-| `agent-browser snapshot -C` | Include cursor-interactive (divs with onclick) |
+| `agent-browser snapshot -i` | Interactive elements only (recommended; `-c` compact, `-d N` depth, `-s <sel>` scope) |
 | `agent-browser screenshot --annotate` | Screenshot + cached refs for clicks |
+| `agent-browser diff screenshot --baseline before.png` | Diff visual contra una captura previa (Track A, sin salir del loop) |
+| `agent-browser diff snapshot` | Diff del arbol a11y contra el baseline guardado |
 | `agent-browser doctor` | One-shot diagnostic (env, Chrome, daemons, providers) |
 | `agent-browser dashboard` | Embedded dashboard (port 4848 by default) |
 | `agent-browser tab new --label lobby` | Tab with memorable label (interchangeable with `t1`, `t2`) |
 | `agent-browser --content-boundaries` | Output delimiters (prompt injection defense) |
 | `agent-browser --allowed-domains *.cryptoduels.team` | Domain allowlist (CryptoDuels mainnet/testnet) |
-| `agent-browser a11y [url]` | Native WCAG 2.2 accessibility audit with axe-core (since 0.33.0) |
+| `agent-browser a11y [url]` | Native WCAG accessibility audit with axe-core (`--tags`, `--selector`, `--json`) |
+
+`diff`/`a11y` documentados en https://agent-browser.dev/diffing y https://agent-browser.dev/commands; opciones de snapshot en https://agent-browser.dev/snapshots.
+
+**Track A con diff (antes de PR, sin tocar baselines):** captura el estado conocido bueno, haz el cambio,
+repite y compara. Reemplaza el ojo por una cifra; no sustituye a Track B porque el baseline es de tu
+maquina y de esa sesion, no del CI.
+
+```bash
+agent-browser open http://localhost:3000/lobby
+agent-browser screenshot /tmp/lobby-before.png
+# ...cambio...
+agent-browser diff screenshot --baseline /tmp/lobby-before.png --selector "#lobby-list" --threshold 0.1
+```
 
 ### Phase 3: Explore (per page)
 
@@ -141,15 +188,16 @@ For each discovered page:
 - Focus management (tab order, focus rings)
 - Color contrast WCAG 2.2 AA: 4.5:1 normal text / 3:1 large text / 3:1 UI components and graphics
 - Skip links present
-- WCAG 2.2 new criteria covered by axe-core 4.13.0 (https://github.com/dequelabs/axe-core/releases/tag/v4.13.0):
+- WCAG 2.2 new criteria — which ones actually run depends on the tag filter, and this is where most suites lie to themselves:
   - **2.4.11 Focus Not Obscured (Min)**: focus ring must not be covered by sticky headers/modals — critical in lobby with sticky nav
   - **2.5.7 Dragging Movements**: all drag actions must have single-pointer alternative — relevant for tier sliders or reorder
-  - **2.5.8 Target Size (Min)**: 24x24 CSS px minimum — verify game buttons on mobile (375px)
+  - **2.5.8 Target Size (Min)**: 24x24 CSS px minimum — verify game buttons on mobile (375px). La regla `target-size` de axe-core lleva los tags `wcag22aa, wcag258, EN-301-549v4` y **ninguno** de los genericos `wcag2aa`/`wcag21aa`: si el `withTags()` de la spec no incluye `wcag22aa`, la regla no corre y el verde no significa nada (https://github.com/dequelabs/axe-core/blob/develop/doc/rule-descriptions.md). En `apps/web/e2e` las specs hoy usan `['wcag2a','wcag2aa','wcag21a','wcag21aa']`, asi que 2.5.8 no esta cubierta por esa via; al declarar cobertura WCAG 2.2 hay que añadir el tag.
+- `label-content-name-mismatch` esta activa por defecto desde axe-core 4.14.0 (tag `wcag21a`, o sea dentro del filtro actual): falla cuando el texto visible no es parte del nombre accesible — el caso tipico es un boton cuyo `aria-label` no contiene el texto visible. https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
 - Inject axe-core via agent-browser:
-  - Prefer: `agent-browser a11y [url]` (native axe-core audits since 0.33.0 — WCAG tag filtering, selector scoping, iframe-aware)
+  - Prefer: `agent-browser a11y [url]` (native axe-core audits; `--tags wcag2a,wcag22aa` para incluir 2.2, `--selector` para acotar, `--json` para parsear)
   - Fallback (inline): `agent-browser exec "axe.run().then(r => r.violations)"` (requires axe-core in window or inject via `--script`)
-  - Native `a11y` detecta automaticamente solo una parte de los WCAG issues (los que tienen rule automatica); el resto sigue requiriendo revision manual. No se cita un porcentaje: Deque no publica una cifra de cobertura para axe-core 4.13.0 (https://github.com/dequelabs/axe-core/releases/tag/v4.13.0). Sin inline script necesario.
-- `agent-browser find` now matches implicit ARIA roles (`<h2>` → heading, `<ul>` → list) — mirrors Playwright's `getByRole` (>= 0.32.4)
+  - Native `a11y` detecta automaticamente solo una parte de los WCAG issues (los que tienen rule automatica); el resto sigue requiriendo revision manual. No se cita un porcentaje: Deque no publica una cifra de cobertura. Sin inline script necesario.
+- `agent-browser find` matches implicit ARIA roles (`<h2>` → heading, `<ul>` → list) — mirrors Playwright's `getByRole`
 - Normative references: WCAG 2.0/2.1/2.2 A/AA/AAA, Section 508, EN 301 549, RGAA, ADA
 
 ### Phase 4: Web3 Checks (CryptoDuels-specific)
@@ -163,18 +211,18 @@ Visual-only — cannot interact with real wallet extensions (MetaMask, Ronin Wal
 | **Landing** (`/`) | Hero with GSAP ScrollTrigger no lag, clear CTAs, no scroll jank |
 | **Lobby** (`/lobby`) | Duel list by tier, active counter, sticky nav does not obscure focus |
 | **Duel screen** (`/duel/[id]`) | Game animation (coin flip, dice, etc), prize pool, tier visible |
-| **Wallet flow** | "Conectar wallet" → tanto-widget modal renders, no layout shift |
+| **Wallet flow** | "Conectar billetera" → tanto-widget modal renders, no layout shift |
 | **Deposit/Withdraw** | USDC forms, exact approval (not unlimited), 2-step visible |
 
 **Visual checks**
 
 | Check | What to verify |
 |-------|---------------|
-| Wallet button | "Conectar wallet" visible and styled (no title case in Spanish) |
+| Wallet button | "Conectar billetera" visible and styled (no title case in Spanish; es el label real del CTA en lobby) |
 | USDC formatting | 6 decimals, format `1.000000 USDC` or `1.00 USDC` for display |
 | Tier display | Tiers (Bronze/Silver/Gold/etc) render with correct entry fee |
 | Prize pool | `2 * entryAmount - fee` calculated and visible before duel |
-| Animations | Framer Motion 12 fires animations (not stuck), GSAP only on landing |
+| Animations | Framer Motion 14 (`motion` ^14.8.0 en `apps/web/package.json`) fires animations (not stuck), GSAP only on landing |
 | Icons | Phosphor (Light) renders — NO Lucide, NO FontAwesome |
 | Toasts | Sileo toast (spring + gooey SVG) — NO Sonner, NO react-hot-toast |
 | Viewport | `min-h-[100dvh]` used (NO `h-screen`) — iOS Safari fix |
@@ -184,11 +232,14 @@ Visual-only — cannot interact with real wallet extensions (MetaMask, Ronin Wal
 | RNS display | `.ron` names in lobby/duel screens (not truncated addresses when name exists) |
 | CSS tokens | Zero hex literals; all via Tailwind v4 `@theme` tokens |
 | PPR render | No partial-render artifacts from `use cache` — no skeleton loading visible on static pages |
+| Dialogos `inert` | Playwright 1.65+ espera `not inert` antes de actuar: si el modal marca el fondo `inert` y el click cae dentro, agota el timeout en vez de fallar como "elemento no encontrado" (https://github.com/microsoft/playwright/releases/tag/v1.65.0) |
 
 ---
 
 ## Reference material
 
-El contenido de profundidad de este documento vive en [`references/track-b-automated-visual-regression-play.md`](references/track-b-automated-visual-regression-play.md): Track B: Automated Visual Regression (Playwright toHaveScreenshot, 1.64+ features), Phase 5: Health Score, Phase 6: Fix Loop (Standard + Exhaustive only), Phase 7: Report, Limitations, Integration.
+El contenido de profundidad de este documento vive en [`references/track-b-automated-visual-regression-play.md`](references/track-b-automated-visual-regression-play.md): Track B: Automated Visual Regression (Playwright toHaveScreenshot, 1.65+ features), Phase 5: Health Score, Phase 6: Fix Loop (Standard + Exhaustive only), Phase 7: Report, Limitations, Integration.
 
-**0.42 saved flows**: grabar/replay de smoke tests via `agent-browser flow record`/`run` (experimental). Ideal para regression suites de Track A. → [0.42.0 release](https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0).
+**Estado real en el repo (2026-11-17)**: existe un solo snapshot visual, `apps/web/e2e/landing-screenshot.spec.ts` (`landing-desktop.png`, `maxDiffPixels: 300`), y aun no hay `__screenshots__/` commiteado; `apps/web/playwright.config.ts` solo fija `expect.toHaveScreenshot = { animations: 'disabled' }`. No describas Track B como si estuviera completo: lo que hay es un primer baseline pendiente, y el job `visual-baselines` de `.github/workflows/e2e.yml` (solo en `schedule`) es quien lo genera — en CI, nunca en Windows.
+
+**0.42 saved flows**: record/replay de smoke tests (experimental, grupo "Agents and integrations" del CLI). Ideal para regression suites de Track A. Los subcomandos no estan documentados en el release: consulta `agent-browser flow --help`. → [0.42.0 release](https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0).

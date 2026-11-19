@@ -1,219 +1,172 @@
-# Hardhat Network Helpers — API Reference
+# Network helpers → `testClient` de viem
 
-Paquete: `@nomicfoundation/hardhat-network-helpers` (incluido en `hardhat-toolbox`).
+> Verificado: 2026-11-17. `contracts/test/**` **no** importa
+> `@nomicfoundation/hardhat-network-helpers` ni usa `networkHelpers` de `network.create()`:
+> cero ocurrencias en la suite. Bloques y tiempo se manipulan con el `TestClient` de viem, y los
+> asserts van con `node:assert/strict` (no chai).
 
 ## Import
 
 ```typescript
-import {
-  mine, mineUpTo, time, loadFixture,
-  setBalance, setCode, setNonce, setStorageAt,
-  impersonateAccount, stopImpersonatingAccount,
-  takeSnapshot, getStorageAt, dropTransaction,
-  setBlockGasLimit, setCoinbase, setNextBlockBaseFeePerGas, setPrevRandao,
-} from "@nomicfoundation/hardhat-network-helpers";
+import { network } from 'hardhat';
+import assert from 'node:assert/strict';
+
+const { viem } = await network.create();
+const testClient = await viem.getTestClient();
 ```
+
+`networkHelpers` **existe** en la API de HH3 (`await network.create()` lo expone), pero adoptarlo no es
+un requisito: es una optimización de snapshots. Si se adopta, moverlo dentro del fixture y comprobar que
+la conexión no se cierra antes del test.
 
 ## Mining
 
-### `mine(blocks?, options?)`
-
-Mina N bloques. Default: 1 bloque.
+### `testClient.mine({ blocks })`
 
 ```typescript
-await mine();           // 1 bloque
-await mine(100);        // 100 bloques (para CANCEL_DELAY)
-await mine(10, { interval: 60 }); // 10 bloques, 60s entre cada uno
+await testClient.mine({ blocks: 1 });     // 1 bloque
+await testClient.mine({ blocks: 301 });   // ventana de reveal / CANCEL_DELAY
 ```
 
-**CryptoDuels**: `CANCEL_DELAY = 100 bloques` → `await mine(101)` antes de `cancelDuel`.
+**CryptoDuels**: cada `write` mina su propio bloque. Para que una tx caiga en el bloque `deadline - 1`
+se mina a `deadline - 2`. Contar un bloque de más rompe el test (ver `test/duel-expiration.test.ts`).
 
-### `mineUpTo(blockNumber)`
-
-Mina hasta alcanzar un block number específico.
+### `Number()` antes de pasar el delta
 
 ```typescript
-const targetBlock = (await ethers.provider.getBlockNumber()) + 100;
-await mineUpTo(targetBlock);
+// correcto
+await testClient.mine({ blocks: Number(revealAt - BigInt(receipt.blockNumber)) + 2 });
+// mal: BigInt no entra en el parámetro `blocks`
 ```
 
-## Time Manipulation
+## Time
 
-### `time.increase(seconds)`
-
-Avanza el reloj y mina un bloque.
+### `evm_increaseTime` no mina
 
 ```typescript
-await time.increase(3600);  // +1 hora
-await time.increase(86400); // +1 día
-await time.increase(time.duration.days(7)); // +7 días (con helper)
+import { toHex } from 'viem';
+
+await testClient.request({ method: 'evm_increaseTime', params: [toHex(65n)] });
+await testClient.mine({ blocks: 1 }); // sin esto, el timestamp aún no avanzó para la próxima tx
 ```
 
-### `time.increaseTo(timestamp)`
+Ejemplo real: `test/duel-join.test.ts` (join fuera de ventana).
 
-Avanza a un timestamp absoluto y mina un bloque.
+### Timestamp exacto del siguiente bloque
 
 ```typescript
-const futureTimestamp = (await time.latest()) + 3600;
-await time.increaseTo(futureTimestamp);
+await testClient.request({
+  method: 'evm_setNextBlockTimestamp',
+  params: [toHex(1_710_000_000n)],
+});
 ```
 
-### `time.setNextBlockTimestamp(timestamp)`
-
-Establece timestamp del siguiente bloque SIN minar. Útil para controlar exactamente cuándo se ejecuta una transacción.
+### Timestamp actual
 
 ```typescript
-const exactTime = 1710000000;
-await time.setNextBlockTimestamp(exactTime);
-await vault.connect(player1).deposit(amount); // ejecuta en exactTime
+const block = await publicClient.getBlock();
+const now = block.timestamp; // bigint
 ```
 
-### `time.latest()`
+## Cuentas
 
-Retorna timestamp del último bloque minado.
+### Fondear una address
 
 ```typescript
-const now = await time.latest();
+await testClient.setBalance({ address: operator.account.address, value: 10n ** 18n });
 ```
 
-### `time.latestBlock()`
-
-Retorna número del último bloque.
+### Impersonar
 
 ```typescript
-const blockNum = await time.latestBlock();
+await testClient.impersonateAccount({ address: vrfCoordinatorAddress });
+// ... escribir como esa address
+await testClient.stopImpersonatingAccount({ address: vrfCoordinatorAddress });
 ```
 
-### Duration Helpers
+**CryptoDuels**: el callback VRF en los tests TS se provoca con `MockVRFCoordinator`
+(`fulfillRandomSeed`), no impersonando el coordinador. Impersonar queda para casos donde el mock no
+puede reproducir el path.
+
+## Storage y código
 
 ```typescript
-time.duration.years(1)    // 31536000
-time.duration.weeks(1)    // 604800
-time.duration.days(1)     // 86400
-time.duration.hours(1)    // 3600
-time.duration.minutes(1)  // 60
-time.duration.millis(500) // 0 (rounds down to seconds)
+const code = await publicClient.getCode({ address: real });
+await testClient.setCode({ address: mock, bytecode: code! });
+await testClient.setStorageAt({ address, index: slot, value });
 ```
 
-## Account Manipulation
-
-### `setBalance(address, balance)`
-
-```typescript
-// Fondear operator con ETH para VRF fees
-await setBalance(operator.address, ethers.parseEther("100"));
-```
-
-### `impersonateAccount(address)` / `stopImpersonatingAccount(address)`
-
-Simular transacciones desde cualquier address sin private key.
-
-```typescript
-await impersonateAccount(vrfCoordinatorAddress);
-await setBalance(vrfCoordinatorAddress, ethers.parseEther("1")); // necesita gas
-
-const vrfSigner = await ethers.getSigner(vrfCoordinatorAddress);
-await vault.connect(vrfSigner).rawFulfillRandomSeed(reqHash, seed);
-
-await stopImpersonatingAccount(vrfCoordinatorAddress);
-```
-
-**Uso CryptoDuels**: Simular callback VRF directamente sin MockVRFCoordinator.
-
-### `setCode(address, code)`
-
-Inyectar bytecode en una address. Útil para simular contratos desplegados.
-
-```typescript
-const code = await ethers.provider.getCode(realContractAddress);
-await setCode(mockAddress, code);
-```
-
-### `setNonce(address, nonce)` / `setStorageAt(address, slot, value)`
-
-Manipulación low-level. Raro en tests CryptoDuels.
+Raro en esta suite: si un test necesita tocar storage a mano, probablemente falte un getter público.
 
 ## Snapshots
 
-### `takeSnapshot()` / `snapshot.restore()`
+`takeSnapshot` / `restore` existen (`testClient.snapshot()` en viem) pero **no se usan**: los fixtures
+re-despliegan por test y el aislamiento viene del nodo EDR en memoria.
 
-Snapshot manual del estado completo de la blockchain.
+## Patrón: `cancelDuel` tras `CANCEL_DELAY`
 
-```typescript
-const snapshot = await takeSnapshot();
+Dos hechos del contrato que el test debe respetar (`contracts/contracts/CryptoDuelsVault.sol`):
 
-// ... hacer operaciones
-await vault.connect(player1).deposit(amount);
-
-await snapshot.restore(); // revert al estado pre-deposit
-```
-
-**Nota**: `loadFixture` usa snapshots internamente — rara vez necesitas `takeSnapshot` manualmente. Útil para tests donde necesitas explorar múltiples caminos desde un mismo estado.
-
-## Block Manipulation (Avanzado)
-
-### `setPrevRandao(value)`
-
-Establece el `prevrandao` del siguiente bloque. Relevante para contratos que usan `block.prevrandao`.
+1. `CANCEL_DELAY = 300` bloques y el guard es `block.number > createdBlock + CANCEL_DELAY`, si no
+   revierte con `CancelTooEarly(duelId, blockNumber, requiredBlock)`.
+2. Los duelos **instantáneos (VRF) ya no se pueden cancelar por jugador**: revert `PlayerCancelUnavailable`.
+   Solo los skill duels (`setSkillGameType(type, true)`) admiten cancelación de participante.
 
 ```typescript
-await setPrevRandao(42n);
-```
+it('cancelDuel revierte antes del delay y devuelve el escrow después', async () => {
+  const { vault, operator, owner, player1, player2, testClient, publicClient } =
+    await withDepositsFixture();
 
-### `setNextBlockBaseFeePerGas(baseFee)`
+  await vault.write.setSkillGameType([5, true], { account: owner.account });
+  const hash = await vault.write.createDuel(
+    [player1.account.address, player2.account.address, 5, 1],
+    { account: operator.account, value: parseUnits('0', 18) },
+  );
+  const { blockNumber } = await publicClient.waitForTransactionReceipt({ hash });
 
-Controlar base fee para tests de gas.
+  await assert.rejects(vault.write.cancelDuel([1n], { account: player1.account }), (err: unknown) => {
+    assert.ok((err as Error).message.includes('CancelTooEarly'));
+    return true;
+  });
 
-```typescript
-await setNextBlockBaseFeePerGas(ethers.parseUnits("20", "gwei")); // Ronin floor
-```
-
-### `dropTransaction(txHash)`
-
-Eliminar transacción pendiente del mempool.
-
-### `setBlockGasLimit(limit)` / `setCoinbase(address)`
-
-Configuración de bloque. Raro fuera de tests muy específicos.
-
-## Patrones CryptoDuels
-
-### Test cancelDuel tras CANCEL_DELAY
-
-```typescript
-it("player can cancel after CANCEL_DELAY blocks", async () => {
-  const { vault, player1, duelId } = await loadFixture(withActiveDuelFixture);
-
-  // Todavía no han pasado suficientes bloques
-  await expect(vault.connect(player1).cancelDuel(duelId))
-    .to.be.revertedWithCustomError(vault, "CancelDelayNotReached");
-
-  // Avanzar bloques
-  await mine(101);
-
-  // Ahora sí puede cancelar
-  await expect(vault.connect(player1).cancelDuel(duelId))
-    .to.emit(vault, "DuelCancelled")
-    .withArgs(duelId);
+  await testClient.mine({ blocks: Number(blockNumber + 301n - (await publicClient.getBlockNumber())) });
+  await vault.write.cancelDuel([1n], { account: player1.account });
+  assert.equal(await vault.read.inDuel([player1.account.address]), false);
 });
 ```
 
-### Test timestamp-dependent logic
+## Patrón: deadline de expiración (real)
 
 ```typescript
-it("tier expiry works correctly", async () => {
-  const { vault, owner } = await loadFixture(deployFixture);
+it('revierte un bloque antes del deadline y expira en el bloque exacto', async () => {
+  const { vault, duelId, testClient, publicClient } = await withActiveDuelFixture();
 
-  // Configurar tier con expiración
-  const expiry = (await time.latest()) + 3600; // +1h
-  await vault.connect(owner).setTierExpiry(1, expiry);
+  const duel = await vault.read.duels([duelId]);
+  const deadline =
+    duel[DUEL_FIELD.createdBlock] + (await vault.read.duelExpirationBlocks());
+  const current = await publicClient.getBlockNumber();
 
-  // Antes de expirar: funciona
-  await expect(vault.connect(owner).useTier(1)).to.not.be.reverted;
+  // cada write mina su propio bloque: para ejecutar en deadline - 1, minar a deadline - 2
+  await testClient.mine({ blocks: Number(deadline - 2n - current) });
 
-  // Después de expirar: reverts
-  await time.increase(3601);
-  await expect(vault.connect(owner).useTier(1))
-    .to.be.revertedWithCustomError(vault, "TierExpired");
+  await assert.rejects(vault.write.expireDuel([duelId], {}), (err: unknown) => {
+    assert.ok((err as Error).message.includes('DuelExpiredTooEarly'));
+    return true;
+  });
 });
 ```
+
+Getters reales: `vault.read.duels([id])` (struct `Duel`, indexar con `DUEL_FIELD` de
+`test/helpers/constants.ts`), `duelExpirationBlocks()`, y `fallbackRevealAt([id])` para el anuncio de
+fallback. **No** existe `revealDeadline()`.
+
+## Anti-patterns que este repo ya pagó
+
+| Anti-pattern | Correcto |
+|---|---|
+| `import { mine, time } from '@nomicfoundation/hardhat-network-helpers'` | `testClient.mine` / `testClient.request` |
+| `await time.increase(n)` y escribir sin minar | `evm_increaseTime` + `mine({ blocks: 1 })` |
+| `diff = deadline - blockNumber` en BigInt pasado a `blocks` | `Number(...)` explícito |
+| `.to.be.revertedWithCustomError(...)` (chai) | `assert.rejects(tx, e => e.message.includes('ErrorName'))` |
+| `await time.latest()` | `(await publicClient.getBlock()).timestamp` |
+| `ethers.provider.getBlockNumber()` | `publicClient.getBlockNumber()` (bigint) |

@@ -24,11 +24,10 @@ Experimentos sobre MBPP, HumanEval, CodeChef muestran que **incluir tests en el 
 
 > Fuente: arxiv 2402.13521 — "Test-Driven Development for Code Generation"
 
-### Testing AI-generated code — specialty 2026
+### Testing AI-generated code
 
-- **70% de developers** reportan reescribir/refactor output de AI. Los tests TDD previos reducen la reescritura al detectar errores temprano. — [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
-- **Autonomous AI testing agents** diseñan, ejecutan y mantienen tests con reinforcement learning — reducen effort manual 40-45%. Pero requieren human-in-the-loop. — [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
-- **76% de enterprises** implementaron review humano explícito para AI outputs. Tests TDD + revisión humana = doble filtro contra hallucinations. — [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
+- **Un test que el agente no vio fallar no prueba nada** (T12). El LLM produce código plausible; el único filtro que no puede negociar es el test que se pone rojo por la razón correcta.
+- **Revisión humana del test, no del diff de producción.** El review de tests generados va contra `testing-anti-patterns.md` y `pnpm test:hygiene`, que ya bloquean el patrón real que vemos aquí: aserciones sobre llamadas en vez de efectos (T2) y mocks de módulos propios (T1).
 
 ### TDD Prompting Paradox (TDAD, 2026)
 

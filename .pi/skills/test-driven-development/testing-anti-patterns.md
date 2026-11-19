@@ -188,7 +188,7 @@ vi.mock('../../services/auth-service', () => ({
 ```
 
 **Why this is wrong:**
-- Over-mocking to "be safe" breaks real behavior in edge cases (2026 research confirms: over-mocked own dependencies is anti-pattern — tests pass with code that's actually broken). — [monday.com, what-is-tdd](https://monday.com/blog/rnd/what-is-tdd/)
+- Over-mocking oculta errores de integración: los tests pasan con deps mockeadas y fallan en producción. En este repo es REJECT por T1, no una preferencia de estilo (`TESTING-GUIDELINES.md:54`)
 - Masks integration errors — tests pass with fully mocked deps but fail in production
 - Every test needs the SAME mock setup, creating brittle coupling to implementation details
 - Makes refactoring painful — change a dependency method name? Break all dependent tests

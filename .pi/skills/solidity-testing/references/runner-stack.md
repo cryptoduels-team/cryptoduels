@@ -1,6 +1,7 @@
 # Hardhat 3 Runner Stack — node:test vs Mocha
 
-> Verificado: 2026-07-28 — Hardhat 3.11.1, plugins oficiales `@nomicfoundation/hardhat-node-test-runner` y `@nomicfoundation/hardhat-mocha`.
+> Verificado: 2026-11-17 — Hardhat **3.21.2** instalado (`^3.21.2`) / **3.22.0** última; plugins oficiales
+> `@nomicfoundation/hardhat-node-test-runner` **^3.1.2** y `@nomicfoundation/hardhat-mocha`.
 
 En HH3 el runner es un plugin más; ya **NO viene Mocha bundled**. Decisión por proyecto.
 
@@ -19,32 +20,40 @@ En HH3 el runner es un plugin más; ya **NO viene Mocha bundled**. Decisión por
 ## Init recomendado para CryptoDuels
 
 ```bash
-npx hardhat --init
+pnpm dlx hardhat --init
 # → "TypeScript Hardhat project using Node Test Runner and Viem"
 ```
 
-Esto bootstrapea con `@nomicfoundation/hardhat-toolbox-viem` + `node:test` + viem. Encaja con el stack del worker (viem 2.47.5, Vitest) y evita arrastrar la dependencia de ethers en `apps/web`.
+El template usa `@nomicfoundation/hardhat-toolbox-viem`. **Ojo**: este repo **no** usa el toolbox —
+arrastra `ethers` y `@openzeppelin/hardhat-upgrades`, nada de lo cual está instalado en `contracts/`.
+Registra los plugins sueltos (`HardhatViem`, `HardhatNodeTestRunner`, `HardhatDeploy`) y añade
+`viem` **2.57.16** directamente, el mismo pin que `apps/web` y `apps/worker`.
 
-## hardhat.config.ts mínimo HH3
+## hardhat.config.ts mínimo HH3 (forma real del repo)
 
 ```typescript
+import HardhatNodeTestRunner from "@nomicfoundation/hardhat-node-test-runner";
+import HardhatViem from "@nomicfoundation/hardhat-viem";
 import { defineConfig } from "hardhat/config";
-import hardhatToolboxViem from "@nomicfoundation/hardhat-toolbox-viem";
 
 export default defineConfig({
-  plugins: [hardhatToolboxViem],
+  plugins: [HardhatNodeTestRunner, HardhatViem],
   solidity: {
-    version: "0.8.28",
-    settings: { optimizer: { enabled: true, runs: 200 } },
+    version: "0.8.38",
+    settings: {
+      optimizer: { enabled: true, runs: 200 },
+      viaIR: true,
+      evmVersion: "prague", // ADR-0028 — Osaka no se fija
+    },
   },
   networks: {
     saigon: {
       type: "http",
-      chainId: 2021,
+      chainId: 202601,
       chainType: "generic",
       url: process.env.SAIGON_RPC_URL!,
-      accounts: [process.env.DEPLOYER_PK!],
-      // Ronin EIP-1559 — NEVER hardcodear gas
+      accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
+      gasPrice: 100_000_000_000n, // Saigon rechaza 21 gwei desde el L2 hardfork
     },
   },
 });
@@ -63,7 +72,7 @@ import { network } from "hardhat";
 
 describe("CryptoDuelsVault", () => {
   it("deposit credits balance", async () => {
-    const { viem, networkHelpers } = await network.connect();
+    const { viem } = await network.create(); // sin networkHelpers: el repo usa viem.getTestClient()
     const [owner, player1] = await viem.getWalletClients();
     // ... deploy + interact
     const balance = await vault.read.balances([player1.account.address]);
@@ -74,7 +83,8 @@ describe("CryptoDuelsVault", () => {
 
 ### node:test + `@nomicfoundation/hardhat-viem-assertions`
 
-Para event matchers y revert assertions estilo chai:
+Opcional. **No está instalado en este repo**: los asserts van con `node:assert/strict` (ver
+`SKILL.md`). Si se añade, los matchers quedan así:
 
 ```typescript
 import { viemAssertions } from "@nomicfoundation/hardhat-viem-assertions";
@@ -102,11 +112,11 @@ Si vienes de HH2 con `expect(...).to.changeTokenBalance(...)`, opciones:
 | node:test | Importar `describe`/`it` de mocha | `import { describe, it } from "node:test"` |
 | node:test | `assert(value === expected)` | `assert.equal(value, expected)` con `node:assert/strict` |
 | node:test | `--test-concurrency` alto | Default secuencial — VRF mocks comparten estado |
-| Mocha | `.timeout(0)` en tests con `loadFixture` | Innecesario — fixture cachea snapshot |
+| Mocha | `.timeout(0)` en tests con fixture | Innecesario — el fixture cachea el snapshot |
 | Cualquiera | Mezclar runners en mismo monorepo | Elegir uno por package |
 
 ## Referencias
 
 - [Hardhat 3 — Testing overview](https://hardhat.org/docs/guides/testing)
-- [hardhat-toolbox-viem](https://hardhat.org/docs/plugins/hardhat-toolbox-viem)
+- [hardhat-toolbox-viem](https://hardhat.org/docs/plugins/hardhat-toolbox-viem) (referencia; el repo no lo usa)
 - [Node.js test runner docs](https://nodejs.org/api/test.html)

@@ -6,9 +6,16 @@ rules:
   - id: e2e-testing-patterns/version
     type: version
     target: package.json
-    expect: "@playwright/test@^1.65.0"
-    description: "CryptoDuels usa @playwright/test ^1.65.0 (verificado 2026-11-10). Ultima estable v1.65.0."
+    expect: "@playwright/test@1.65.0"
+    description: "CryptoDuels pinea @playwright/test 1.65.0 exacto, sin caret (verificado 2026-11-17). Ultima estable de la libreria: 1.65.1 (2026-11-13, solo 2 bugfixes) — el pin no es drift."
     severity: error
+
+  - id: e2e-testing-patterns/version/axe-core
+    type: version
+    target: package.json
+    expect: "@axe-core/playwright@^4.14.0"
+    description: "Repo usa @axe-core/playwright ^4.14.0 (instalado 4.14.0). 4.14.0 habilita label-content-name-mismatch por defecto y 4.14.1 (2026-11-16) mueve conteos de color-contrast/target-size en ambas direcciones."
+    severity: warn
 
   - id: e2e-testing-patterns/anti-pattern/wait-for-timeout
     type: anti-pattern
@@ -34,9 +41,37 @@ rules:
   - id: e2e-testing-patterns/config/playwright-config
     type: config
     target: "**/playwright.config.*"
-    expect: "testDir.*e2e"
-    description: "E2E tests usan extension .spec.ts y se almacenan en tests/e2e/ (testDir)."
+    expect: "testDir: './e2e'"
+    description: "E2E vive en apps/web/e2e (testDir './e2e'), extension .spec.ts. Las configs de integracion usan testDir './e2e-integration'."
     severity: warn
+
+  - id: e2e-testing-patterns/config/fail-on-flaky
+    type: config
+    target: "**/playwright.config.*"
+    expect: "failOnFlakyTests"
+    description: "Un flaky cuenta como fallo en CI: failOnFlakyTests con CI activo, no retries silenciosos."
+    severity: warn
+
+  - id: e2e-testing-patterns/config/workers-ci
+    type: config
+    target: "**/playwright.config.*"
+    expect: "workers: process.env.CI ? 1"
+    description: "CI con 1 worker: el runner de 2 vCPU hospeda browsers + Next + build y los specs de game loop fallan por contencion (medido 2026-09-15, pares de fallo rotativos)."
+    severity: warn
+
+  - id: e2e-testing-patterns/config/screenshot-animations-disabled
+    type: config
+    target: "**/playwright.config.*"
+    expect: "animations: 'disabled'"
+    description: "toHaveScreenshot corre con animations: 'disabled' — GSAP/Framer Motion producen frames no diffeables y las baselines quedan inestables."
+    severity: warn
+
+  - id: e2e-testing-patterns/anti-pattern/pom-field-initializer
+    type: anti-pattern
+    target: "**/pages/*.ts"
+    expect: "readonly\\s+\\w+\\s*=\\s*this\\.page"
+    description: "Playwright 1.65 respeta useDefineForClassFields (target ES2022 en este repo): un locator inicializado en el campo corre antes del constructor y lanza TypeError. Asignar en el constructor."
+    severity: error
 
   - id: e2e-testing-patterns/config/retries-ci
     type: config
@@ -50,7 +85,7 @@ rules:
     target: "**/playwright.config.*"
     expect: "trace: 'on-first-retry'"
     description: "trace on-first-retry: tests que pasan no generan artefactos (barato), los que fallan y reintentan capturan trace completo."
-    note: "DECISION — repo uses trace: retain-on-failure in apps/web/playwright.config.ts (documented) — do not require on-first-retry"
+    note: "DECISION — repo uses trace: process.env.CI ? 'retain-on-failure' : 'off' in apps/web/playwright.config.ts (documented) — do not require on-first-retry"
     severity: info
 
   - id: e2e-testing-patterns/pattern/page-object-model

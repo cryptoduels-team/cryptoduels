@@ -1,126 +1,158 @@
 # Reglas verificables — Skill: solidity-testing
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Verificado: 2026-11-17 (Foundry 1.8.3 instalado + CI pin / 1.9.0 última; Hardhat 3.21.2 instalado /
+# 3.22.0 última; Echidna 2.4.0 última, sin config en el repo; Medusa 1.5.1).
 
 rules:
   - id: solidity-testing/hardhat-version
     type: version
     target: "contracts/package.json"
-    expect: "hardhat@^3"
-    description: "CryptoDuels uses Hardhat 3.x as primary test framework"
+    expect: "hardhat@^3.21"
+    description: "Hardhat 3.21.2 instalado (^3.21.2); 3.22.0 es la última estable (2026-11-12). NO volver a 3.17.x: la skill ya no lo documenta."
     severity: error
 
-  - id: solidity-testing/loadfixture-pattern
+  - id: solidity-testing/solc-version
+    type: config
+    target: "contracts/foundry.toml"
+    expect: 'solc_version\s*=\s*"0\.8\.38"'
+    description: "ADR-0028: solc 0.8.38 obligatorio (SOL-2026-7 afecta 0.8.19-0.8.37). Debe coincidir con contracts/hardhat.config.ts version: '0.8.38'."
+    severity: error
+
+  - id: solidity-testing/evm-version-prague
+    type: config
+    target: "contracts/foundry.toml"
+    expect: 'evm_version\s*=\s*"prague"'
+    description: "ADR-0028: EVM target es prague, NO osaka. Osaka no añade campo de bloque que la cadena pueda demostrar y solc lo rechaza; hardhat.config.ts usa evmVersion: 'prague'. Cualquier 'osaka' en la skill o en la config es drift."
+    severity: error
+
+  - id: solidity-testing/hardhat-evm-version
+    type: config
+    target: "contracts/hardhat.config.ts"
+    expect: "evmVersion:\\s*'prague'"
+    description: "Paridad con foundry.toml (ADR-0028). Si diverge, el bytecode que se testea no es el que se despliega."
+    severity: error
+
+  - id: solidity-testing/via-ir-parity
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "via_ir\\s*=\\s*true"
+    description: "El pipeline de Foundry debe usar via_ir como hardhat.config.ts; sin él el struct Duel no compila y los tests validan bytecode distinto al de producción."
+    severity: error
+
+  - id: solidity-testing/foundry-fuzz-seed
+    type: config
+    target: "contracts/foundry.toml"
+    expect: 'seed\s*=\s*"0x'
+    description: "Foundry 1.7+ usa seed aleatorio por defecto: sin pin explícito en [fuzz], el corpus cambia por ejecución y CI deja de ser reproducible."
+    severity: error
+
+  - id: solidity-testing/foundry-isolate
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "isolate\\s*=\\s*true"
+    description: "isolate es default desde Foundry 1.8 y está fijado explícitamente: gas snapshots y direcciones CREATE reproducibles."
+    severity: warn
+
+  - id: solidity-testing/fixtures-network-create
+    type: pattern
+    target: "contracts/test/helpers/fixtures.ts"
+    expect: "network\\.(create|connect)"
+    description: "Los fixtures abren su propia conexión HH3 (network.create()), sin loadFixture ni beforeEach con deploy."
+    severity: error
+
+  - id: solidity-testing/no-loadfixture
     type: anti-pattern
     target: "contracts/test/**/*.ts"
-    expect: "beforeEach.*deploy"
-    description: "NEVER deploy in beforeEach — always use loadFixture or fixture functions"
+    expect: "loadFixture"
+    description: "Este repo NO usa loadFixture (no está instalado hardhat-toolbox/network-helpers) ni despliega en beforeEach: cada test llama a su fixture."
     severity: error
+
+  - id: solidity-testing/test-client-blocks
+    type: pattern
+    target: "contracts/test/**/*.ts"
+    expect: "testClient\\.mine|evm_increaseTime|getTestClient"
+    description: "Bloques y tiempo se manipulan con el testClient de viem (no con hardhat-network-helpers, que no se importa)."
+    severity: warn
 
   - id: solidity-testing/node-assert
     type: pattern
     target: "contracts/test/**/*.ts"
     expect: "node:assert"
-    description: "Tests must use node:assert/strict, not chai"
+    description: "Tests con node:assert/strict, no chai."
     severity: error
 
   - id: solidity-testing/custom-error-assertion
     type: pattern
     target: "contracts/test/**/*.ts"
     expect: "rejects"
-    description: "Custom error assertions must use assert.rejects with error name check"
+    description: "Los reverts se asertan con assert.rejects comprobando el nombre del custom error."
     severity: error
 
   - id: solidity-testing/no-magic-indices
     type: anti-pattern
     target: "contracts/test/**/*.ts"
-    expect: "duel\\[6\\]|duel\\[7\\]"
-    description: "Magic indices into structs are forbidden — use named constants from helpers/constants.ts"
+    expect: "duel\\[[0-9]+\\]"
+    description: "Índices mágicos al struct Duel prohibidos: usar DUEL_FIELD de helpers/constants.ts (duel-field.sentinel.test.ts vigila el orden)."
     severity: warn
 
-  - id: solidity-testing/fixture-composition
-    type: pattern
-    target: "contracts/test/**/fixtures.ts"
-    expect: "async function"
-    description: "Fixtures must be named async functions, not arrow functions passed to loadFixture"
-    severity: warn
+  - id: solidity-testing/mutation-gambit
+    type: config
+    target: "contracts/package.json"
+    expect: "mutation:vault"
+    description: "Mutation testing de Vault/GameResolver con Gambit (scripts/mutation/cli.ts + gambit-config-*.json), no Stryker. Gate GGA: >=75% de mutantes muertos."
+    severity: error
 
   - id: solidity-testing/mock-vrf
     type: pattern
-    target: "contracts/foundry/mocks/**"
+    target: "contracts/contracts/test/**"
     expect: "MockVRFCoordinator"
-    description: "Tests must use MockVRFCoordinator for deterministic VRF fulfillment"
-    note: "Target updated from contracts/test/**/mock*.sol to contracts/foundry/mocks/** (MockVRFCoordinator.sol lives in foundry/mocks/)"
+    description: "El callback VRF se provoca con MockVRFCoordinator (fulfillRandomSeed) desplegado desde contracts/contracts/test/."
     severity: error
 
   - id: solidity-testing/reentrancy-attacker
     type: pattern
     target: "contracts/contracts/test/ReentrancyAttacker.sol"
-    expect: "attackWithdraw"
-    description: "Reentrancy tests must use ReentrancyAttacker contract verifying ReentrancyGuardReentrantCall"
+    expect: "attack"
+    description: "Los tests de reentrancy usan ReentrancyAttacker(vault, usdc) y esperan ReentrancyGuardReentrantCall."
     severity: error
 
-  - id: solidity-testing/gas-budgets
+  - id: solidity-testing/storage-layout-gate
     type: config
-    target: "contracts/**/hardhat.config.*"
-    expect: "gas-stats|snapshot"
-    description: "CI must include gas-stats or snapshot-check for budget regression detection"
-    severity: warn
+    target: ".github/workflows/contracts-tests.yml"
+    expect: "storage:check"
+    description: "El gate de layout de storage (pnpm run storage:check) debe seguir en CI: es la única red que detecta un upgrade que mueve slots."
+    severity: error
 
-  - id: solidity-testing/coverage-target
+  - id: solidity-testing/foundry-ci-pin
     type: config
-    target: "contracts/**/hardhat.config.*"
-    expect: "coverage"
-    description: "Vault tests must achieve >95% coverage, resolver >90%"
+    target: ".github/workflows/contracts-tests.yml"
+    expect: "version:\\s*v1\\.8\\.3"
+    description: "CI pinnea Foundry 1.8.3 (instalado). 1.9.0 es la última estable: cambiar el pin es una migración con breaking documentado."
     severity: warn
 
   - id: solidity-testing/invariant-helper
     type: pattern
     target: "contracts/test/**/assertions.ts"
     expect: "assertAccountingInvariant"
-    description: "Accounting invariant check function must be named assertAccountingInvariant in helpers/assertions.ts (not checkInvariant pattern)"
+    description: "La comprobación de la invariante de contabilidad se llama assertAccountingInvariant en helpers/assertions.ts."
     severity: error
 
   - id: solidity-testing/fast-check-version
     type: version
-    target: "contracts/package.json"
     expect: "fast-check@^4"
-    description: "Property-based tests use fast-check ^4.8.0"
-    severity: warn
-
-  - id: solidity-testing/hardhat-network-helpers
-    type: pattern
-    target: "contracts/test/**/*.ts"
-    expect: "networkHelpers"
-    description: "HH3 tests must use networkHelpers from network.connect()/network.create(), not direct imports"
-    note: "Repo uses Hardhat 3 network.connect()/network.create() API — not HH2 helpers"
-    severity: error
-
-  - id: solidity-testing/foundry-fuzz-seed
-    type: config
-    target: "contracts/foundry.toml"
-    expect: "seed\\s*=\\s*\"0x"
-    description: "Foundry v1.7.x requires explicit seed in [fuzz] section for deterministic CI runs (breaking: fuzz seed random by default)"
-    severity: error
-
-  - id: solidity-testing/foundry-evm-version
-    type: config
-    target: "contracts/foundry.toml"
-    expect: "evm_version\\s*=\\s*\"osaka\""
-    description: "Foundry v1.7.x default is Osaka hardfork — must match evm_version to osaka. Foundry v1.9.0: Solidity 0.8.38 (upgrade from 0.8.28), SolDB debugger, gasTotalUsed isolate, getRecordedLogs no returns reverted logs"
+    description: "Property-based tests con fast-check ^4.10.1 (instalado)."
     severity: warn
 
   - id: solidity-testing/oz-contracts-version
     type: version
-    target: "contracts/package.json"
-    expect: "@openzeppelin/contracts@5\\.7"
-    description: "Using OpenZeppelin Contracts 5.7.x — breaking changes: proxy init mandated, EIP712 shortString enforcement, at() deprecated → pos() on Checkpoints/EnumerableMap/Set (OZ 5.7.0 #6494)"
+    expect: "@openzeppelin/contracts@^5.7"
+    description: "OZ 5.7.0 (última, 2026-07-29): initialize() obligatorio al construir el proxy, EIP712 name/version en ShortString (<=31 bytes), at() -> pos() (#6494)."
     severity: warn
 
-  - id: solidity-testing/fixture-no-loadfixture-wrap
-    type: pattern
-    target: "contracts/test/**/fixtures.ts"
-    expect: "network\\.connect"
-    description: "HH3 fixtures use network.connect() directly, NOT the old loadFixture wrapper pattern"
+  - id: solidity-testing/no-oz-hardhat-upgrades
+    type: anti-pattern
+    target: "contracts/package.json"
+    expect: "@openzeppelin/hardhat-upgrades|\"ethers\""
+    description: "El repo no usa @openzeppelin/hardhat-upgrades ni ethers: los upgrades se prueban con viem upgradeToAndCall + CryptoDuelsVaultV2Mock, y el layout con scripts/storage-layout."
     severity: error
-

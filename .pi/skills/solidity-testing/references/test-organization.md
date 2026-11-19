@@ -1,27 +1,29 @@
 # Test Organization, Naming & CI
 
+> Verificado: 2026-11-17 contra el árbol real y `.github/workflows/contracts-tests.yml`.
+
 ## File Structure
 
 ```
 contracts/
-├── contracts/
-│   ├── CryptoDuelsVault.sol
+├── contracts/                    — fuentes
+│   ├── CryptoDuelsVault.sol      — entrypoint (hereda Admin/Intents/Skill)
+│   ├── CryptoDuelsVaultAdmin.sol — storage, roles, setTier, constantes
 │   ├── GameResolver.sol
-│   └── test/                     -- Mock contracts (solo para tests)
-│       ├── MockERC20.sol
-│       ├── MockVRFCoordinator.sol
-│       └── ReentrancyAttacker.sol
-├── test/
-│   ├── CryptoDuelsVault.test.ts          -- Core: deposit, withdraw, createDuel, VRF resolution, cancel
-│   ├── CryptoDuelsVault.fees.test.ts     -- Fee math: calculation, distribution 20/20/60, edge cases
-│   ├── CryptoDuelsVault.security.test.ts -- Access control, reentrancy, pause scope, invariants
-│   ├── CryptoDuelsVault.upgrade.test.ts  -- UUPS V1→V2, storage preservation, authorization
-│   ├── GameResolver.test.ts              -- Game logic: CoinFlip, Dice, HigherLower con known seeds
-│   └── helpers/
-│       ├── fixtures.ts                   -- deployFixture, withDepositsFixture, withActiveDuelFixture
-│       ├── constants.ts                  -- TIER_1_AMOUNT, FEE_BPS, CANCEL_DELAY, known seeds
-│       └── assertions.ts                 -- checkInvariant(), expectFeeDistribution()
+│   └── test/                     — mocks Solidity: MockERC20, MockVRFCoordinator,
+│                                    ReentrancyAttacker, CryptoDuelsVaultV2Mock, …
+├── test/                         — Hardhat 3 + node:test + viem
+│   ├── CryptoDuelsVault.test.ts  — core: deposit, withdraw, createDuel, resolve, cancel
+│   ├── GameResolver.test.ts      — lógica de juego con seeds conocidos
+│   ├── vrf-fulfillment.test.ts   — callback, fee exacto, reverts
+│   ├── fee-dust-rounding.test.ts — redondeo (pot * feeBps) / 10_000
+│   ├── duel-*.test.ts            — join, intents, expiration
+│   ├── security/ · invariants/ · integration/ · post-deploy/ · scripts/
+│   └── helpers/                  — fixtures.ts, constants.ts, assertions.ts, duels.ts,
+│                                    assignment.ts, types-shim.ts
+├── foundry/                      — forge test (invariant/, fuzz/, vrf/, proxy/, cheats/, mocks/)
 ├── hardhat.config.ts
+├── foundry.toml
 └── package.json
 ```
 
@@ -32,197 +34,112 @@ contracts/
 | Patrón | Ejemplo | Contenido |
 |--------|---------|-----------|
 | `Contract.test.ts` | `CryptoDuelsVault.test.ts` | Core functionality |
-| `Contract.domain.test.ts` | `CryptoDuelsVault.fees.test.ts` | Domain-specific tests |
-| `Contract.t.sol` | `GameResolver.t.sol` | Solidity tests (HH3) |
-| `helpers/*.ts` | `helpers/fixtures.ts` | Shared test utilities |
+| `dominio.test.ts` | `fee-dust-rounding.test.ts` | Un dominio por archivo |
+| `security/*.test.ts` | `reentrancy.test.ts` | Un vector por archivo |
+| `invariants/*.property.test.ts` | `vault.property.test.ts` | fast-check |
+| `*.t.sol` | `foundry/invariant/AccountingInvariant.t.sol` | Foundry |
 
 ### describe/it Blocks
 
-```typescript
-describe("CryptoDuelsVault", function () {
-  describe("deposit", function () {
-    it("should credit player balance", ...);
-    it("should emit Deposited event", ...);
-    it("should revert when paused", ...);
-    it("should revert with zero amount", ...);
-  });
-
-  describe("withdraw", function () {
-    it("should transfer USDC to player", ...);
-    it("should work when contract is paused", ...);  // withdraw NUNCA se pausa
-    it("should revert when insufficient balance", ...);
-    it("should revert when player has active duel", ...);
-  });
-});
-```
-
-**Reglas de naming**:
-- `describe`: nombre del contrato o función
-- `it`: empieza con `should` + comportamiento esperado
-- Para reverts: `should revert when <condición>`
-- Para events: `should emit <EventName>`
+Ids en inglés, aserciones con `node:assert/strict`. El nombre del test dice el comportamiento, no la
+implementación (`deposit credits balance`, no `deposit calls _updateBalance`). Cuando el archivo tenga un
+checklist numerado, el id va en el nombre (`V.20 — fee = (2 * amount * feeBps) / 10000`).
 
 ## Constants File
 
 ```typescript
-// test/helpers/constants.ts
-import { ethers } from "hardhat";
+// test/helpers/constants.ts — forma real
+import { keccak256, parseUnits, toBytes } from 'viem';
 
-// Amounts (USDC = 6 decimals)
-export const USDC_DECIMALS = 6;
-export const MINT_AMOUNT = ethers.parseUnits("1000", USDC_DECIMALS);
-export const TIER_1_AMOUNT = ethers.parseUnits("5", USDC_DECIMALS);
-export const TIER_2_AMOUNT = ethers.parseUnits("25", USDC_DECIMALS);
-export const TIER_3_AMOUNT = ethers.parseUnits("100", USDC_DECIMALS);
+export const DEFAULT_ADMIN_ROLE = '0x0000…0000' as const; // 32 bytes en cero
+export const OPERATOR_ROLE = keccak256(toBytes('OPERATOR_ROLE'));
 
-// Fees
-export const TIER_1_FEE_BPS = 400n;  // 4%
-export const TIER_2_FEE_BPS = 300n;  // 3%
-export const TIER_3_FEE_BPS = 200n;  // 2%
-export const FEE_RON_BPS = 2000n;    // 20% of fee
-export const FEE_TREASURY_BPS = 2000n; // 20% of fee
-// feeOps = remainder (60%)
+export const TIER_1 = { id: 1 as const, amount: parseUnits('5', 6), feeBps: 400, active: true };
+export const TIER_2 = { id: 2 as const, amount: parseUnits('25', 6), feeBps: 300, active: true };
+export const TIER_3 = { id: 3 as const, amount: parseUnits('100', 6), feeBps: 200, active: true };
 
-// Delays
-export const CANCEL_DELAY = 100; // blocks
+export const DuelStatus = { NONE: 0, ACTIVE: 1, RESOLVED: 2, CANCELLED: 3, EXPIRED: 4 } as const;
+export const GameType = { CoinFlip: 0, Dice: 1, HigherLower: 2, RockPaperScissors: 5 } as const;
 
-// VRF
-export const VRF_FEE = ethers.parseEther("0.02");
-
-// Game types
-export const GAME_COIN_FLIP = 0;
-export const GAME_DICE = 1;
-export const GAME_HIGHER_LOWER = 2;
-
-// Known seeds for deterministic tests
-export const SEEDS = {
-  COIN_FLIP_P1_WINS: 42n,    // 42 % 2 == 0 → player 1
-  COIN_FLIP_P2_WINS: 7n,     // 7 % 2 == 1 → player 2
-  DICE_P1_WINS: 5n,          // p1Roll=6, p2Roll=1
-  HIGHER_LOWER_P1_WINS: 99n, // p1Value=100, p2Value=1
-  ZERO: 0n,
-  ONE: 1n,
-  MAX: ethers.MaxUint256,
+// Índices del struct Duel — nunca números mágicos en un test
+export const DUEL_FIELD = {
+  player1: 0, player2: 1, amount: 2, gameType: 3, tier: 4, status: 5, createdBlock: 6, /* … */
 };
 ```
 
-## Coverage Configuration
+Reglas: importes como **bigint en unidades mínimas** (`parseUnits('5', 6)`), nunca floats; `feeBps` como
+entero en base 10 000 con techo **1000** (`MAX_FEE_BPS`); el struct `Duel` se indexa por nombre vía
+`DUEL_FIELD` (`duel[6]` está prohibido por `rules.yaml`). `DUEL_FIELD` es espejo del struct on-chain: si
+se añade un campo, `test/helpers/duel-field.sentinel.test.ts` falla y hay que actualizar ambos.
 
-### Hardhat 2 (solidity-coverage plugin)
+## Coverage
 
-```typescript
-// hardhat.config.ts
-import "solidity-coverage";
+El comando real es `pnpm --filter contracts test:coverage`
+(`forge coverage --report lcov --ir-minimum`). **No** existe `hardhat test --coverage` en este repo: la
+config de Hardhat no instrumenta y la suite TS corre sin coverage.
 
-const config: HardhatUserConfig = {
-  // solidity-coverage auto-configura
-};
-```
+`--ir-minimum` es obligatorio: sin él la instrumentación no compila el vault. El build de coverage usa
+optimización mínima, así que los números se leen como tendencia y no como medida byte a byte de lo que se
+despliega.
 
-```bash
-npx hardhat coverage
-```
+### Coverage Targets (objetivo, no gate)
 
-### Hardhat 3 (built-in)
+| Contrato | Target | Estado |
+|----------|--------|--------|
+| `CryptoDuelsVault` | líneas ≥ 95 % | objetivo comentado en `foundry.toml`; **sin gate en CI** |
+| `GameResolver` | ramas ≥ 90 % | idem |
+| Mocks | no medir | fuera de `src` |
 
-```bash
-npx hardhat test --coverage
-```
-
-### Coverage Targets
-
-| Contrato | Target | Notas |
-|----------|--------|-------|
-| `CryptoDuelsVault` | > 95% | Contrato principal, maneja fondos |
-| `GameResolver` | > 90% | Lógica pura, todas las ramas |
-| Mocks | No medir | Excluir de coverage |
-
-### Excluir mocks de coverage
-
-```javascript
-// .solcover.js (HH2)
-module.exports = {
-  skipFiles: ["test/MockERC20.sol", "test/MockVRFCoordinator.sol", "test/ReentrancyAttacker.sol"],
-};
-```
+Automatizar el umbral es deuda declarada: forge 1.8.3 no tiene `--fail-under` y ningún workflow lee el
+LCOV.
 
 ## CI Configuration
 
-### GitHub Actions — Tests
+Un solo workflow de contratos: `.github/workflows/contracts-tests.yml`. Pasos, en orden:
 
-```yaml
-# .github/workflows/contracts-test.yml
-name: Contracts Tests
+| Step | Comando real |
+|---|---|
+| Install | `pnpm install --frozen-lockfile` (corepack; versión pinneada en `packageManager`) |
+| Gate del canal de exit codes | `node -e "process.exit(7)"` y `pnpm exec node -e "process.exit(7)"` deben propagar 7 |
+| Install Foundry | `foundry-rs/foundry-toolchain` con `version: v1.8.3` |
+| Contract tests | `pnpm exec turbo run test --filter=./contracts` (turbo construye `packages/shared` antes) |
+| ABI parity | `pnpm run check:abi-parity` |
+| Storage layout | `pnpm run storage:check` (en `contracts/`) |
+| Invariant tests | `forge test` (en `contracts/`) |
+| Type-check | `pnpm exec turbo run type-check --filter=./contracts` |
 
-on:
-  push:
-    paths: ['contracts/**']
-    branches: [main, 'feature/**', 'fix/**']
-  pull_request:
-    paths: ['contracts/**']
+Triggers: `schedule` (cada 4 días) y `workflow_dispatch`. Este workflow **no** corre en `pull_request`;
+los gates por PR son otros workflows de la raíz.
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+Lecciones ya pagadas (no repetirlas):
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: contracts/package-lock.json
-
-      - name: Install
-        working-directory: contracts
-        run: npm ci
-
-      - name: Compile
-        working-directory: contracts
-        run: npx hardhat compile
-
-      - name: Test
-        working-directory: contracts
-        run: npx hardhat test
-
-      - name: Coverage
-        working-directory: contracts
-        run: npx hardhat coverage
-        # O: npx hardhat test --coverage (HH3)
-
-      - name: Gas Report
-        working-directory: contracts
-        env:
-          REPORT_GAS: 'true'
-        run: npx hardhat test
-```
+- **Invocar turbo, no el script del workspace**: sin el build previo de `packages/shared` los tests
+  fallan con `ERR_MODULE_NOT_FOUND` en un checkout limpio.
+- **Exit code shim de pnpm en Windows**: puede devolver 0 cuando el comando falla; de ahí el step de
+  control con código 7 (runbook `docs/runbooks/ci-exit-code-channel.md`).
+- **No hay coverage ni gas report en CI**: los scripts existen (`test:coverage`, `test:gas`) pero ningún
+  workflow los invoca.
 
 ### Separación CI: Tests vs Security
 
-| Workflow | Trigger | Contenido |
-|----------|---------|-----------|
-| `contracts-test.yml` | Push/PR en `contracts/` | compile, test, coverage, gas |
-| `contracts-security.yml` | PR en `contracts/` | Slither, Mythril, Echidna |
+| Workflow | Contenido |
+|---|---|
+| `contracts-tests.yml` | install, hardhat test, ABI parity, storage:check, forge test, type-check |
+| `slither.yml` / `aderyn.yml` / `security-audit.yml` | análisis estático |
+| `bdd-mutation.yml` | mutación de la suite BDD, no de contratos |
 
-> **Security CI**: definido en `defi-security` skill — no duplicar aquí.
+> La mutación de Vault/GameResolver es **Gambit** local (`pnpm --filter contracts mutation:vault`), no un
+> workflow. **Security CI**: `defi-security` — no duplicar aquí.
 
 ## Test Execution Order
 
-Los tests de Mocha/Hardhat se ejecutan en orden de archivo, pero **NUNCA** depender del orden entre `it()` blocks. Cada test debe ser independiente via `loadFixture`.
+El runner ejecuta los archivos en orden, pero **nunca** depender del orden entre `it()`: cada test se
+construye su propio fixture (cada `it` llama a `deployFixture` / `withDepositsFixture`).
 
 ```bash
-# Ejecutar todo
-npx hardhat test
-
-# Ejecutar archivo específico
-npx hardhat test test/CryptoDuelsVault.fees.test.ts
-
-# Ejecutar con grep
-npx hardhat test --grep "fee distribution"
-
-# Solidity tests (HH3)
-npx hardhat test solidity
-
-# Solo TypeScript tests (HH3)
-npx hardhat test mocha  # o: npx hardhat test node
+pnpm --filter contracts test                      # hardhat test (node:test + viem)
+pnpm --filter contracts exec hardhat test test/GameResolver.test.ts
+pnpm --filter contracts exec hardhat test --grep "fee"
+cd contracts && forge test                        # suite Foundry completa
+cd contracts && forge test --match-contract AccountingInvariant -vvv
 ```

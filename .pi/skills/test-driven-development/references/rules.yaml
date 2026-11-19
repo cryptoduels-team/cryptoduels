@@ -1,89 +1,75 @@
 # Reglas verificables — Skill: test-driven-development
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Verificado: 2026-11-17
 
 rules:
-  - id: test-driven-development/version/fast-check
-    type: version
-    target: "apps/worker/package.json|contracts/package.json"
-    expect: "fast-check@^4.10.1"
-    description: "Property-based testing usa fast-check 4.10.1+. 4.10.2 latest stable. Incluye entityGraph v2 (graph-based property composition), chainUntil arbitrary."
-    severity: warn
-
-  - id: test-driven-development/version/stryker
-    type: version
-    target: "apps/worker/package.json|contracts/package.json"
-    expect: "@stryker-mutator/core@^10.0.0"
-    description: "Mutation testing usa Stryker 10.0.0+ (latest stable, 2026-08-13). Requiere Node.js 22+ (Node 20 removido), Babel v8. Includes empty-expression-mutator, mutant filtering, vitest runner fixes."
-    severity: warn
-
   - id: test-driven-development/version/vitest
     type: version
     target: "apps/worker/package.json|apps/web/package.json"
     expect: "vitest@^5.1.0"
-    description: "Worker y web usan Vitest 5.1.0+ (latest stable). Includes --last-failed, --since-last-run, vi.waitFor with message option, fake timers for node:timers/promise. Conserva todos los fixes de 5.0.x."
+    description: "Worker y web usan Vitest 5.1.0+ (repo `^5.1.0`). Incluye --lastFailed, --sinceLastRun (requiere experimental.recordDependencies), vi.waitFor con message, testCase.attempts(), fake timers para node:timers/promise."
+    severity: warn
+
+  - id: test-driven-development/version/stryker
+    type: version
+    target: "apps/worker/package.json|apps/web/package.json"
+    expect: "@stryker-mutator/core@^10.1.1"
+    description: "Mutation testing con Stryker 10.1.x: soporte de Vitest v5 (#6214), duration por mutante (#6252), sidecar de timing (#5866). El contenido está en 10.1.0; 10.1.1 es bump."
     severity: warn
 
   - id: test-driven-development/version/biome
     type: version
-    target: "apps/worker/package.json|apps/web/package.json|contracts/package.json"
-    expect: "@biomejs/biome@^2.6.6"
-    description: "Biome 2.6.6 latest. 59 rules promoted from nursery to stable including test rules: useExpect, noIdenticalTestTitle, noConditionalExpect, noSkippedTests, noFocusedTests, useConsistentTestIt, etc. [release 2.6.x](https://github.com/biomejs/biome/releases)"
+    target: "package.json"
+    expect: "@biomejs/biome@2.6.6"
+    description: "Biome 2.6.6 es el pin del repo (última 2.6.8). Las reglas de test viven en el dominio `test`, que biome.json NO activa: el gate de .only/.skip es scripts/check-test-hygiene.mjs, no Biome."
     severity: warn
+
+  - id: test-driven-development/version/fast-check
+    type: version
+    target: "apps/worker/package.json|apps/web/package.json|contracts/package.json"
+    expect: "fast-check@^4.10.1|fast-check@^4.10.2"
+    description: "Property-based testing con fast-check 4.10.2 (worker/web) y 4.10.1 (contracts). 4.10.0 deprecó métodos de ciclo de vida, `timeout`, `reporter`/`asyncReporter` a favor de la Plugin API."
+    severity: warn
+
+  - id: test-driven-development/gate/mutation-threshold
+    type: config
+    target: "rules/testing.md"
+    expect: "≥75%"
+    description: "Umbral GGA de mutación: ≥75% en lógica financiera (Vault, GameResolver), CI y no pre-commit. Si la skill o sus references dicen 80%, están contradiciendo rules/testing.md."
+    severity: error
 
   - id: test-driven-development/anti-pattern/code-before-test
     type: anti-pattern
-    target: "**/*.test.ts"
+    target: "**/*.test.ts|**/*.test.tsx"
     expect: "production.*code.*before.*test"
-    description: "IRON LAW: NO production code sin un failing test primero. Si el test pasa al escribirlo, se esta testeando behavior existente."
+    description: "IRON LAW: ningún código de producción sin un test fallando primero (rules/testing.md REJECT: bug fix sin failing test FIRST)."
     severity: error
 
-  - id: test-driven-development/anti-pattern/vague-test-names
+  - id: test-driven-development/anti-pattern/no-focused-tests
     type: anti-pattern
-    target: "**/*.test.ts"
-    expect: "test\\(['\\\"]retry works|test\\(['\\\"]test1"
-    description: "Nombres de test vagos sin describir comportamiento. Usar 'should return error when invalid input'."
+    target: "**/*.test.ts|**/*.test.tsx|**/*.spec.ts"
+    expect: "\\.only\\("
+    description: "it.only / describe.only / test.only en tests commiteados es BLOCKER (rules/testing.md). Machine-checkable, sin excepciones."
+    severity: error
+
+  - id: test-driven-development/anti-pattern/no-unconditional-skip
+    type: anti-pattern
+    target: "**/*.test.ts|**/*.test.tsx|**/*.spec.ts"
+    expect: "\\.skip\\("
+    description: "it.skip/test.skip/describe.skip sin forma permitida es BLOCKER. Formas permitidas: skip(condicion, motivo), const describeIfX = X ? describe : describe.skip, y skip(true, ...) precedido de '// BLOCKED-BY: <issue-url> — alt coverage: <path>'."
     severity: warn
+
+  - id: test-driven-development/anti-pattern/own-module-vi-mock
+    type: anti-pattern
+    target: "**/*.test.ts|**/*.test.tsx"
+    expect: "vi\\.mock\\((['\"])(\\.|@/|\\.\\./)"
+    description: "T1 (TESTING-GUIDELINES.md:54): prohibido mockear un módulo de apps/*/src o packages/*/src (vi.mock de logger, ioredis, viem, matchmaking-data...). El doble va en el transporte o en un *.wire.test.ts con Redis real."
+    severity: error
 
   - id: test-driven-development/anti-pattern/as-any-mocks
     type: anti-pattern
-    target: "**/*.test.ts"
+    target: "**/*.test.ts|**/*.test.tsx"
     expect: "as any"
-    description: "NUNCA usar 'as any' en mocks. Usar 'as unknown as T' o 'Partial<T>'."
+    description: "Nunca `as any` en mocks: usar `as unknown as T` o `Partial<T>`."
     severity: error
-
-  - id: test-driven-development/pattern/reverify-red
-    type: pattern
-    target: "**/*.test.ts"
-    expect: "verify.*red|watch.*fail"
-    description: "TDD requiere verificar que el test FALLA antes de implementar (RED phase). Nunca saltar."
-    note: "Process habit, not an artifact: re-verifying RED phase failure is a workflow discipline that leaves no verifiable trace in committed test files. The rule exists as a reminder to follow TDD discipline, not as a grep checkable pattern."
-    severity: warn
-
-  - id: test-driven-development/anti-pattern/llm-hallucinated-apis
-    type: anti-pattern
-    target: "**/*.test.ts"
-    expect: "chess\\.js|viem.*function.*no.*exist"
-    description: "LLMs hallucinan APIs. Tests son la unica especificacion que el LLM no puede negociar."
-    severity: warn
-
-  - id: test-driven-development/pattern/typed-mocks
-    type: pattern
-    target: "**/*.test.ts"
-    expect: "as unknown as|Partial<"
-    description: "Mocks deben ser tipados: 'as unknown as T' o 'Partial<T>'. NUNCA 'as any'."
-    severity: warn
-
-  - id: test-driven-development/lint/no-skipped-tests
-    type: anti-pattern
-    target: "**/*.test.ts"
-    expect: "skip\\)"
-    description: "Biome 2.6.x stable: noSkippedTests prohibido sin justificacion. Refuerza verification-before-completion § No .skip sin issue."
-    severity: error
-
-  - id: test-driven-development/lint/no-identical-test-title
-    type: anti-pattern
-    target: "**/*.test.ts"
-    expect: "test\\("
-    description: "Biome 2.6.x stable: noIdenticalTestTitle detecta titulos duplicados en suites vitest."
-    severity: warn

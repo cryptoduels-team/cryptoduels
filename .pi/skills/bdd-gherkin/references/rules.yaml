@@ -7,14 +7,14 @@ rules:
     type: version
     target: package.json
     expect: "@cucumber/cucumber@^13.3.0"
-    description: "CryptoDuels usa @cucumber/cucumber ^13.3.0 (verificado 2026-10-13)."
+    description: "CryptoDuels usa @cucumber/cucumber ^13.3.0 (verificado 2026-11-17)."
     severity: error
 
   - id: bdd-gherkin/version/tsx
     type: version
     target: package.json
-    expect: "tsx@^4.23.9"
-    description: "tsx loader ^4.23.9 requerido por requireModule del runner."
+    expect: "tsx@^4.23.15"
+    description: "tsx loader ^4.23.15 (raíz) requerido por requireModule del runner."
     severity: error
 
   - id: bdd-gherkin/config/strict
@@ -40,10 +40,30 @@ rules:
 
   - id: bdd-gherkin/config/parallel
     type: config
-    target: "specs/cucumber.json"
-    expect: "parallel: 4"
-    description: "Ejecución paralela 4 workers; pas-rate check 90% en runner."
-    note: "Not implemented — cucumber.json has no parallel field. Runner does not currently support parallel execution."
+    target: "scripts/run-bdd.mjs"
+    expect: "--parallel"
+    description: "`--parallel` se parsea pero NO se reenvía a Cucumber (CWD roto de worker_threads en Windows con tsx); el paralelismo son los shards --shard i/4. specs/cucumber.json no tiene campo parallel."
+    severity: warn
+
+  - id: bdd-gherkin/config/ci-schedule
+    type: config
+    target: ".github/workflows/bdd.yml"
+    expect: "0 3 \\*/4 \\* \\*"
+    description: "bdd.yml corre por schedule (cron 0 3 */4 * *) y workflow_dispatch, no en push ni PR. Cambiar el disparador sin actualizar la skill es drift."
+    severity: warn
+
+  - id: bdd-gherkin/config/ci-origin-gate
+    type: config
+    target: ".github/workflows/bdd.yml"
+    expect: "--fail-on-orphan"
+    description: "CI ejecuta bdd-origin-report.mjs --fail-on-orphan: un Then cuyo valor no lo escribió producción es cero tolerado."
+    severity: error
+
+  - id: bdd-gherkin/config/reports-ignored
+    type: config
+    target: ".gitignore"
+    expect: "^reports/$"
+    description: "reports/ está ignorado: los reportes de Cucumber no se commitean."
     severity: warn
 
   - id: bdd-gherkin/anti-pattern/import-bridge-two-levels
@@ -71,7 +91,7 @@ rules:
     type: anti-pattern
     target: "specs/**/*.ts"
     expect: "enum "
-    description: "Node 22 strip-only rechaza TS enum — usar as const + union type."
+    description: "El type stripping de Node ≥22 rechaza TS enum — usar as const + union type."
     severity: error
 
   - id: bdd-gherkin/pattern/world-type
@@ -86,4 +106,11 @@ rules:
     target: "specs/support/hooks.ts"
     expect: "setWorldConstructor(BDDWorld)"
     description: "El World debe registrarse con setWorldConstructor para que this.state funcione."
+    severity: error
+
+  - id: bdd-gherkin/pattern/capa1-gate
+    type: pattern
+    target: "scripts/bdd-capa1-tags.mjs"
+    expect: "requireCapa1"
+    description: "El gate de @capa1 se apoya en requireCapa1: los steps que exigen estado de producción lo llaman y el reporte dice qué definición corrió. Si el marcador desaparece, el gate no tiene nada que cruzar."
     severity: error

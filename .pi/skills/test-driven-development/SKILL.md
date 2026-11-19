@@ -1,6 +1,7 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.6.6 test linting (59 nursery rules stable), Vitest 5.1 features, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
+description: Use when implementing any feature or bugfix, before writing implementation code. Repo-bound TDD (RED→GREEN→break-by-hand) with Vitest 5.1 (apps/web, apps/worker), Hardhat+Foundry (contracts), Cucumber (specs/), the `pnpm ci:local` gate, mutation gate ≥75% on financial logic (GGA), fast-check 4.10 property tests, AI-assisted TDD.
+verified: 2026-11-17
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -13,18 +14,21 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-11-10 (Biome 2.6.6 latest, Vitest 5.1.0 latest, fast-check 4.10.2 latest, Stryker 10.0.0 stable)
+> Verificado: 2026-11-17 — Vitest 5.1.0 (2026-11-02), Stryker 10.1.1 (2026-10-23; repo `^10.1.1`), fast-check 4.10.2 (2026-09-19), Biome 2.6.8 última / repo pin 2.6.6.
+> Método: `docs/testing/TESTING-GUIDELINES.md` (clase N, T1-T12) + `rules/testing.md` (GGA). Si esta skill y esos documentos discrepan, esos documentos ganan.
 
 # Test-Driven Development (TDD)
 
 ## Norma vinculante (anti-slop)
 
-La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la operativa es `.pi/skills/writing-tests/SKILL.md`; esta skill no las contradice. El ciclo TDD del repo tiene tres exigencias adicionales:
+La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la operativa es `.pi/skills/writing-tests/SKILL.md`; esta skill no las contradice. El ciclo TDD del repo añade estas exigencias:
 
-- **RED**: al escribir el test que falla, hay que poder nombrar la edición de producción que lo hará fallar (archivo y línea). Si no se puede nombrar, el test es un change detector y no debe escribirse.
-- **GREEN**: se implementa lo mínimo, sin mocks de storage ni de módulos propios para "hacerlo pasar".
+- **Tier antes de escribir**: el nivel del test lo decide el código, no la costumbre (§4 de `TESTING-GUIDELINES.md`; "dos tiers candidatos ⇒ el más alto"). Ver §"Tiers del repo".
+- **RED**: al escribir el test que falla, hay que poder nombrar la edición de producción que lo hará fallar (archivo y edición, T8). Si no se puede nombrar, el test es un change detector y no debe escribirse.
+- **GREEN**: se implementa lo mínimo, sin mocks de storage, de chain ni de módulos propios para "hacerlo pasar" (T1, `biome.json` no lo salva).
 - **Después de GREEN**: se rompe el código a mano (T9) y se comprueba que el test se pone rojo; revertir. Un test que nunca se vio rojo no prueba nada.
-- Antes de cerrar: `pnpm test:hygiene` sin violaciones nuevas y el checklist de la skill `writing-tests` completo.
+- **Antes de cerrar**: `pnpm test:hygiene` sin violaciones nuevas, y el gate completo `pnpm ci:local` (lint, type-check, hygiene, web/worker/property tests, `hardhat test`, `forge test`). Ver `scripts/ci-local.mjs:328-432`.
+- **Umbral de mutación del repo: ≥75%** en lógica financiera crítica (Vault, GameResolver) — `rules/testing.md`, `REQUIRE`. No existe un umbral de 80% en este repo.
 
 ## Overview
 
@@ -43,23 +47,23 @@ Write the test first. Watch it fail. Write minimal code to pass.
 
 **Tests son la única especificación que el LLM no puede negociar.**
 
-### TDD en 2026 — Defensa contra código AI-generated
+### Por qué el ciclo se demuestra, no se declara
 
-- **TDD como barrera anti-hallucination**: cuando AI genera 30-40% del codebase, escribir tests ANTES de código es lo que define "correcto". Los tests post-código solo validan lo que el code hace (bugs incluidos), no lo que debería. — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development)
-- **Property-based testing revela 35% más defects conductuales** que code coverage solo. Tests example-based no detectan bugs en edge cases que PBT genera automáticamente. — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
-- **Mutation testing post-coverage**: high code coverage sin mutation testing genera false confidence. Stryker detecta logic branches no testeadas — boosting fault detection 50%. — [gabogil.com, 2026-05-09](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/)
-- **Dip de productividad real**: equipos que adoptan TDD ven un dip de 2-4 semanas; los que lo anticipan tienen tasa de retención 3x mayor. — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development)
-- **Human-in-the-loop obligatorio**: 76% de enterprises implementaron review humano explícito para AI outputs. Tests + revisión = doble filtro. — [testmatick.com, 2026-02-10](https://testmatick.com/top-10-software-testing-trends-in-2026-the-future-of-quality-assurance/)
+- **El test es la especificación que el LLM no puede negociar.** Sin test que falle primero, el agente implementa lo que cree que pediste y el reviewer solo puede opinar sobre el estilo. Norma: [`docs/testing/TESTING-GUIDELINES.md`](../../../docs/testing/TESTING-GUIDELINES.md) §2.
+- **Un test que no puede fallar no es un test** (T12, `TESTING-GUIDELINES.md:154`). La prueba es romper el código y verlo rojo — no razonar sobre el test. Ver §"Tests que no pueden fallar".
+- **Coverage no prueba nada.** El gate de mutación existe precisamente porque un test verde puede no matar ni un mutante (`rules/testing.md`).
+- **La pirámide no manda aquí.** El repo no reparte "unit many / integration some": elige el nivel **más alto** que observe el comportamiento con **menos mocks** (§2 y §4). A 10k concurrentes los fallos son orden, duplicación y backpressure: nada de eso lo ve un unit test.
 
-### Anti-patrons documentados 2026
+Base externa del método: Kent C. Dodds, [Write tests](https://kentcdodds.com/blog/write-tests); Guillermo Rauch, *"Write tests. Not too many. Mostly integration."*
 
-| Anti-pattern | Impacto |
-|---|---|
-| Escribir tests DESPUÉS de código | Valida bugs existentes, no especificaciones | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
-| Coverage KPI tracking | Incentiva tests triviales, no meaningful tests | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
-| Over-mocking dependencias propias | Tests pasan con código roto (mocks muy permissivos) | — [monday.com, what-is-tdd](https://monday.com/blog/rnd/what-is-tdd/) |
-| Coverage 100% sin mutation | False confidence — tests "pasan" con mutantes vivos | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
-| **Test tautológico** | La aserción recalcula el valor esperado igual que el código (`expect(add(a,b)).toBe(a+b)`), así que pasa por construcción y **nunca puede contradecir al código**. Es un test que no puede fallar. Ver abajo. | |
+### Anti-patrones que esta skill bloquea
+
+| Anti-pattern | Impacto | Regla del repo |
+|---|---|---|
+| Escribir tests DESPUÉS de código | Valida bugs existentes, no especificaciones | `rules/testing.md` REJECT · T8 |
+| Over-mocking módulos propios | El test pasa con el producto roto | T1 (`TESTING-GUIDELINES.md:54`) |
+| `toHaveBeenCalled*` como única aserción | Change detector: rompe en cualquier refactor legal | T2 · gate `call-only-assertions` |
+| **Test tautológico** | La aserción recalcula el esperado igual que el código, así que pasa por construcción y **nunca puede contradecir al código** | T12 |
 
 Detalle completo en `references/ai-assisted-tdd.md` — leer ANTES de delegar feature a sub-agente o iterar con el LLM.
 
@@ -95,6 +99,8 @@ Write code before the test? Delete it. Start over.
 Implement fresh from tests. Period.
 
 ## Red-Green-Refactor
+
+Reparto de responsabilidades: **esta skill es el ciclo** (qué exige cada fase y cómo se verifica); la técnica de escritura (tiers, clases de equivalencia, filtrado) es `writing-tests`; los patrones de mocking y la infraestructura son `testing-patterns`. Si chocan, gana `docs/testing/TESTING-GUIDELINES.md`.
 
 ```
 RED  -> Verify RED  -> GREEN -> Verify GREEN -> REFACTOR -> next test
@@ -146,11 +152,21 @@ Vague name, tests mock not code
 
 ### Verify RED — Watch It Fail
 
-**MANDATORY. Never skip.**
+**MANDATORY. Never skip.** El comando es por paquete — no hay `pnpm vitest` en la raíz del monorepo (`AGENTS.md` §Verificación):
 
 ```bash
-pnpm vitest run path/to/test.test.ts
+# apps/worker — un archivo (el filtro de nombre vive en el runner, no en pnpm)
+pnpm --filter worker exec vitest run src/matchmaking/queue.test.ts
+# apps/web
+pnpm --filter web exec vitest run src/lib/money.test.ts
+# contracts — `hardhat test` corre node:test y mocha en el mismo árbol; forge para `.t.sol`
+pnpm --filter contracts exec hardhat test test/CryptoDuelsVault.test.ts
+pnpm --filter contracts exec forge test --match-path 'test/Matchmaker.t.sol' -vvv
+# BDD (Cucumber 13, specs/) — el runner filtra por tag o módulo
+pnpm test:bdd -- --tags @duel
 ```
+
+Iteración corta en una suite ya verde: `vitest run --lastFailed` (o `--sinceLastRun`, ver §Vitest 5.1) antes que correr los ~200 tests del worker.
 
 Confirm:
 - Test fails (not errors)
@@ -322,94 +338,48 @@ function submitForm(data: FormData) {
 | Best for | Pure domain logic | I/O-heavy integration |
 
 CryptoDuels application:
-- `MatchmakingQueue`, `NonceQueue`, resolvers → Chicago (in-memory, deterministic)
-- WS handlers, saga, event processor → London (mock I/O)
-- Smart contracts → Chicago (real EVM via Hardhat EDR)
-- React reducer → Chicago (pure function)
+- `MatchmakingQueue`, `NonceQueue`, resolvers, `packages/shared` money → Chicago (objetos reales, determinista)
+- WS handlers, saga, event processor → **London solo para diseñar desde el borde**: el doble va en el transporte (EIP-1193 fake, `undici` MockAgent, Redis real), nunca en un módulo propio (T1)
+- Smart contracts → Chicago sobre EVM real (Hardhat/Foundry)
+- React reducer → Chicago (función pura)
+
+**Límite duro de London aquí**: `vi.mock('ioredis')`, `vi.mock('viem')`, `vi.mock('../logger.js')` o cualquier id que resuelva dentro de `apps/*/src` / `packages/*/src` es REJECT (`TESTING-GUIDELINES.md:54-62`). Si necesitas aislar estado, abre un seam en producción (cliente/clock/logger inyectados), no un fake en el test.
 
 **Chicago preferida en el worker** — evidencia del Q2: PR-A/B/C (#388/389/390) migró los tests WS a un real WS harness (`ws-test-harness.ts`) usando `SessionManager` y `MatchmakingQueue` reales, con mock solo en I/O externo (`duelCreator`, `publicClient`). Cross-ref: `vitest-worker-testing` §4.1 Harness compartido.
 
 Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strategies, Walking Skeleton: ver `references/tdd-per-layer.md`.
 
-## Testing Pyramid 2026 + AI-Assisted TDD
+## Tiers del repo + AI-Assisted TDD
 
-### Pyramid 2026 — 6 capas (actualización 2026)
+### Tiers — el ciclo empieza eligiendo nivel (T6)
 
-```
-         /\            E2E (Few)        Contract + Mutation (Nightly)
-        /  \                        Layer 6 (verificación de calidad)
-       /----\
-      /      \     Integration (Some)  Layer 5 (contratos entre servicio
-     /--------\      API, DB, WS, chain  y contratos on-chain)
-    /          \
-   /------------\   Unit (Many)          Layer 4 (unit tests)
-                    /---------------\   Layer 3 (PBT — propiedades)
-   /---------------\  \           /  /   Layer 2 (mutation score gateway)
-  / Static \   \    /   \       /  /    Layer 1 (linter + tipos TS)
- /  (Lint  \   \/  /     \     /  /
- / Types)  \   \  /       \   /  /
-/-----------\___\/___________\_/__/
-```
+No hay pirámide. `TESTING-GUIDELINES.md` §4 da una matriz: lees qué cambias (lógica pura / estado / protocolo / worker+chain / dinero / UI / money path / load / Solidity) y la fila decide el tier y su infra. La matriz completa y cómo escribir cada tier vive en `.pi/skills/writing-tests`; aquí solo importan las dos consecuencias para el ciclo:
 
-| Layer | Cuándo | Herramienta |
+- **Dos tiers candidatos ⇒ el más alto.** Un test en el nivel alto cubre routing, validación, transición y persistencia a la vez; cinco unit tests cubren cinco funciones y rompen en cinco refactors.
+- **La chain nunca se mockea.** Contracts sobre EVM real; el worker ve la chain por el transporte (fork de anvil antes que un mock de viem).
+
+| Gate | Cuándo | Herramienta |
 |-------|--------|-------------|
-| **1 — Static** | Commit | Biome 2.6.6 (lint + 59 nursery→stable), TypeScript ~7.0.2 (type-check) |
-| **2 — Mutation** | Nightly CI | Stryker 10.0.0 → gate **>80%** en código financiero |
-| **3 — PBT** | Nightly CI | fast-check 4.10.2 → invariantes financieros |
-| **4 — Unit+Integration** | PR CI | Vitest 5.1+ → comportamiento unitario |
-| **5 — Contract** | Pre-deploy | Zod schema tests → fronteras consumer/provider |
-| **6 — E2E** | Post-merge / release | Playwright 1.65+ → flujos críticos reales |
+| Static | commit | `pnpm lint` (Biome 2.6.6) + `pnpm type-check` |
+| Hygiene | commit / CI | `pnpm test:hygiene` (`scripts/check-test-hygiene.mjs`) |
+| Unit + wire | PR CI | `pnpm --filter worker test:run`, `--filter web test:run` |
+| PBT | PR CI | `pnpm --filter worker test:property` (fast-check 4.10.2) |
+| Mutation | CI, no pre-commit | Stryker 10.1.x → **≥75%** en lógica financiera |
+| Contracts | PR CI | `hardhat test` + `forge test` + Gambit |
+| E2E | Post-merge | Playwright 1.65 en el money path |
 
-Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
+Todo junto, y eso es "terminado": `pnpm ci:local` (`scripts/ci-local.mjs:328-432`).
 
-### Test Linting con Biome 2.6.6 (59 rules nursery→stable)
+### Test linting — lo que realmente corre aquí
 
-Los tests son código. Deben pasar lint **antes** de pasar tests. Biome 2.6.6 (latest, [release 2.6.x](https://github.com/biomejs/biome/releases)) es el linter del stack CryptoDuels (~7.0.2 TypeScript, pnpm lock).
+Los tests pasan `pnpm lint` (`biome check --error-on-warnings .`) como cualquier otra fuente. Pero el gate de `.only` / `.skip` / `todo` **no** es Biome:
 
-```bash
-# Lint de tests incluidos (no solo src/)
-pnpm biome check apps/worker/src/**/*.test.ts apps/web/src/**/*.test.tsx apps/web/src/**/*.test.ts
-```
+- Las reglas de test de Biome viven en el **dominio `test`**, y `biome.json:63-68` activa solo `next`, `react`, `playwright` y `project: none` → aquí no se ejecutan.
+- `noSkippedTests` es `recommended: false` en la fuente de Biome; `noFocusedTests` sí es recommended pero declara `domains: &[RuleDomain::Test]` ([`no_skipped_tests.rs`](https://github.com/biomejs/biome/blob/main/crates/biome_js_analyze/src/lint/suspicious/no_skipped_tests.rs), [`no_focused_tests.rs`](https://github.com/biomejs/biome/blob/main/crates/biome_js_analyze/src/lint/suspicious/no_focused_tests.rs)).
+- `useCalledWith`, `useExpectToHaveBeenCalled`, `useSpyOn` y `useValidTestTitle` siguen en **nursery**, no estables ([árbol de reglas](https://github.com/biomejs/biome/tree/main/crates/biome_js_analyze/src/lint/nursery)).
+- El gate real es `scripts/check-test-hygiene.mjs` (`.only`, `call-only-assertions`, ratchet) + `scripts/check-skip-todo-markers.mjs`, y corre en `ci:local` y en `.github/workflows/test-hygiene.yml`.
 
-**Nuevas reglas de test stable en Biome 2.6.x (promovidas de nursery):**
-
-| Regla | Impacto en CryptoDuels | Fuente |
-|---|---|---|
-| `useExpect` | Aserciones: promueve `expect(...).toHaveBeenCalled()` sobre `toBe(true)` [release 2.6.2](https://github.com/biomejs/biome/releases) | [`useExpect`](https://biomejs.dev/reference/rules/#useexpect) |
-| `noIdenticalTestTitle` | Detecta títulos duplicados en suites vitest. CryptoDuels suites grandes (~200 tests) → fácil duplicado [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noIdenticalTestTitle`](https://biomejs.dev/reference/rules/#noidenticaltesttitle) |
-| `noConditionalExpect` | Prohibe condicionales dentro de `expect()` → detecta tests con lógica en aserciones [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noConditionalExpect`](https://biomejs.dev/reference/rules/#noconditionalexpect) |
-| `noUnusedExpectingValues` | Detecta valores de `expect` que no se usan (e.g. `expect(val)` sin matcher) [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noUnusedExpectingValues`](https://biomejs.dev/reference/rules/#nousedexpectingvalues) |
-| `useValidTestTitle` | Titles deben ser string literal, no expresiones [release 2.6.2](https://github.com/biomejs/biome/releases) | [`useValidTestTitle`](https://biomejs.dev/reference/rules/#usevalidtesttitle) |
-| `noTestPrefix` | No prefijo "test" innecesario: `test("test login")` → `test("login")` [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noTestPrefix`](https://biomejs.dev/reference/rules/#notestprefix) |
-| `useConsistentTestIt` | Consistencia entre `test()` y `it()` — el repo debe elegir una [release 2.6.2](https://github.com/biomejs/biome/releases) | [`useConsistentTestIt`](https://biomejs.dev/reference/rules/#useconsistenttestit) |
-| `noSkippedTests` | Prohibido `.skip` sin justificación. Refuerza `verification-before-completion` § No `.skip` sin issue [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noSkippedTests`](https://biomejs.dev/reference/rules/#noskippedtests) |
-| `noFocusedTests` | Prohibido `.only` sin flag explícito [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noFocusedTests`](https://biomejs.dev/reference/rules/#nofocusedtests) |
-| `noDuplicateTitle` | Títulos duplicados en suites — diferente a `noIdenticalTestTitle` (aborda duplicidad cross-file) [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noDuplicateTitle`](https://biomejs.dev/reference/rules/#noduplicatetitle) |
-
-**Older rules (conservadas de versiones anteriores):**
-
-| Regla | Impacto | Fuente |
-|---|---|---|
-| `noUnknownProperty` | CSS (Tailwind v4) — detecta clases no validadas en test files que renderizan componentes | [PR#10094](https://github.com/biomejs/biome/pull/10094) |
-| `noTailwindArbitraryValue` (nursery) | Previene valores arbitrarios que pueden romper con Tailwind updates [PR#10094](https://github.com/biomejs/biome/pull/10094) | [PR#10094](https://github.com/biomejs/biome/pull/10094) |
-| `useTailwindShorthandClasses` (nursery) | Clases Tailwind más cortas — `w-4 h-4` → `size-4` [PR#10312](https://github.com/biomejs/biome/pull/10312) | [PR#10312](https://github.com/biomejs/biome/pull/10312) |
-| `noUnsafeTypeAssertion` (nursery) | Desaconjeta `as` en tests (permite `as const`) [PR#11221](https://github.com/biomejs/biome/pull/11221) | [PR#11221](https://github.com/biomejs/biome/pull/11221) |
-| `noMisplacedAssertion` | Reconoce `test.prop([...])("name", fn)` como test function — no falso positive con @fast-check/vitest [PR#11492](https://github.com/biomejs/biome/pull/11492) | [PR#11492](https://github.com/biomejs/biome/pull/11492) |
-| `noFloatingPromises` | Detecta Promise chains no manejadas en import cycles [PR#11555](https://github.com/biomejs/biome/pull/11555) | [PR#11555](https://github.com/biomejs/biome/pull/11555) |
-| `noPlaywrightNthMethods` (nursery) | `.first()`, `.last()`, `.nth()` no recomendados en Playwright — usar locators nativos [release 2.6.3](https://github.com/biomejs/biome/releases) | [release 2.6.3](https://github.com/biomejs/biome/releases) |
-
-**Performance**: Biome continúa con las mejoras de test linting rules (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441) + type inference optimization evitando resolucion de miembros no usados [PR#11345](https://github.com/biomejs/biome/pull/11345). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI.
-
-**Pre-commit gate**: Biome lint DEBE pasar antes de `pnpm vitest run`. Si el linter falla con `--changed --staged`, el test no se ejecuta. Dos razones:
-1. Code review del test (los tests también son producción)
-2. Si el build/lint falla, los tests generados por LLM pueden tener imports rotos
-
-```bash
-# .github/workflows/test-lint.yml — gate antes de test execution
-pnpm biome check --staged --no-errors-on-unmatched 2>&1
-# Si exit == 0 → run tests
-pnpm vitest run path/to/test.test.ts
-```
+Si además quieres las reglas de test de Biome, es una decisión de config (activar `domains.test` en `biome.json`), no de método. Biome 2.6.8 es la última (2026-11-15); el repo fija 2.6.6.
 
 ### AI-Assisted TDD — Workflow formalizado de 6 pasos (2026)
 
@@ -420,19 +390,20 @@ El LLM puede acelerar TDD, pero NO puede saltarse el flujo. **6 pasos formales:*
 3. **Green mínimo**: LLM escribe la implementación más simple posible.
 4. **Verify GREEN**: Tests pasan + otros tests no se rompieron.
 5. **Refactor**: Mejorar código sin cambiar comportamiento.
-6. **AI gate**: Si mutation score < **80%** en código financiero → marca como "review-required".
+6. **Gate**: si el mutation score del diff queda por debajo de **75%** en lógica financiera (Vault, GameResolver), el cambio no cierra — `rules/testing.md` REQUIRE.
 
 > **No al "vibe coding" sin TDD**: LLM puede generar tests más rápido, pero siempre tests primero.
 
-Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
+Fuentes: `docs/testing/TESTING-GUIDELINES.md` (método), `rules/testing.md` (umbral GGA).
 
 ## TDD by Stack Layer
 
 | Layer | Runner | Lint | Mocks | Pattern |
 |---|---|---|---|---|
-| Worker | Vitest 5.1+ `pool:forks` | Biome 2.6.6 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
-| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.6.6 | Solidity mock contracts | `loadFixture()` 3-tier |
-| Frontend | Vitest 5.1+ + jsdom 30.1.0 | Biome 2.6.6 | Almost none (pure functions) | Message builder helpers |
+| Worker | `pnpm --filter worker exec vitest run` (`pool:forks`) | Biome 2.6.6 | doble de transporte o Redis real (`*.wire.test.ts`); nunca `vi.mock` de `src` propio | harness compartido en `apps/worker/test-support/` |
+| Web | `pnpm --filter web exec vitest run` (jsdom + RTL) | Biome 2.6.6 | provider tree real; MSW solo HTTP | `renderWithProviders` |
+| Contracts | `pnpm --filter contracts test` (Hardhat: node:test + mocha) + `pnpm --filter contracts exec forge test` | Biome 2.6.6 | cero mocks de EVM; mocks de Solidity solo como contrato adversario | `loadFixture()` (REQUIRE en GGA) |
+| BDD | `pnpm test:bdd` (Cucumber 13, `specs/`) | Biome 2.6.6 | stack real o Saigon | `BDDWorld` + step definitions |
 
 Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
 
@@ -440,10 +411,11 @@ Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
 
 Vitest 5.1.0 agrega features relevantes para el workflow TDD:
 
-- **`--last-failed`**: solo ejecutar tests que fallaron la última vez. Ideal para CI PR gates donde solo interesa qué se rompió [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
-- **`--since-last-run`**: solo ejecutar tests relacionados con archivos cambiados desde el último commit. Complementa `--last-failed` para flujo TDD iterativo [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
-- **`vi.waitFor` con `message` option**: mensajes contextuales en retries automáticos, útil para tests de aserciones async [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
-- **Fake timers para `node:timers` y `node:timers/promise`**: compatibilidad completa con timers nativos de Node 24. Antes solo `timers`/`timers/promise` como strings, ahora soporta ambos módulos [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+- **`--lastFailed`**: solo los tests que fallaron la última vez. Es el comando del loop cuando tocas un archivo en una suite grande [CLI](https://github.com/vitest-dev/vitest/blob/main/packages/vitest/src/node/cli/cli-config.ts)
+- **`--sinceLastRun`**: tests cuyas dependencias grabadas cambiaron desde la última corrida **más** los que fallaron. Ojo: activa `--changed`, `experimental.recordDependencies` y el provider `mtime` — no es gratis, y sin cache de dependencias no filtra nada [CLI](https://github.com/vitest-dev/vitest/blob/main/packages/vitest/src/node/cli/cli-config.ts)
+- **`testCase.attempts()`** (5.1.0): devuelve un `TestAttempt` por intento, así un test con `retry` puede comprobar qué corrida produjo cada error [docs](https://github.com/vitest-dev/vitest/blob/main/docs/api/advanced/test-case.md)
+- **`vi.waitFor` con `message`**: el mensaje prefija el error y nombra el paso en la traza — úsalo en toda espera async de VRF o evento on-chain [docs](https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md)
+- **Fake timers para `node:timers` y `node:timers/promise`**: los módulos nativos de Node 24, no solo los nombres `timers`/`timers/promise` [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
 
 Los fixes de 5.0.x se conservan (result.status isolation, test.fails no-retry, fsModuleCache, async-leaks, asymmetric matchers, spy stack overflow, hanging-process reporter).
 
@@ -481,11 +453,19 @@ GREEN+: Property test — confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-**Stack actual**: `@stryker-mutator/core` **10.0.0** (2026-08-13, latest stable), `@fast-check/vitest` **0.5.0** (Vitest 5 compatible). `fast-check` **4.10.2** (latest, repo: `^4.10.1` — patch update, no breaking). Stryker 10 BREAKING: Node 22+ [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002), Babel v8 [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104). Vitest runner: noisy warnings gone [PR#6098](https://github.com/stryker-mutator/stryker-js/pull/6098), mutant filtering experimental [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010), `empty-expression-mutator` new [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012), TypeScript@7 experimental [PR#6099](https://github.com/stryker-mutator/stryker-js/pull/6099).
+**Stack actual**: `fast-check` **4.10.2** (2026-09-19; repo: `^4.10.2` en worker/web, `^4.10.1` en contracts), `@fast-check/vitest` **0.5.0** (Vitest 5 compatible).
 
-## Stryker 10.0.0 changelog
+**4.10.0 (2026-09-11) — plugin API y deprecaciones antes de v5** ([CHANGELOG](https://github.com/dubzzz/fast-check/blob/main/packages/fast-check/CHANGELOG.md#4100)): se deprecan los métodos de ciclo de vida, `timeout` como parámetro, `reporter`/`asyncReporter` y los parámetros que ahora cubren plugins. No es breaking todavía; escribir PBT nuevo con plugins (`beforeEach`, `afterEach`, `timeout`) evita migrar dos veces.
 
-### Breaking changes
+## Stryker 10.1.x — lo que cambió
+
+### 10.1.0 / 10.1.1 (2026-10-23) — el runner que usa el repo
+- **Vitest v5 soportado** ([#6214](https://github.com/stryker-mutator/stryker-js/pull/6214)): requisito para el pin `vitest ^5.1.0`.
+- **`duration` por mutante en el report** ([#6252](https://github.com/stryker-mutator/stryker-js/pull/6252)) y diagnóstico opt-in de timing por fase con sidecar reporter ([#5866](https://github.com/stryker-mutator/stryker-js/pull/5866)).
+- **Vitest pool options** ([#6268](https://github.com/stryker-mutator/stryker-js/pull/6268)), test locations ([#6188](https://github.com/stryker-mutator/stryker-js/pull/6188)), un fallo de recolección ya no se reporta como mutante superviviente ([#6269](https://github.com/stryker-mutator/stryker-js/pull/6269)), el filtro por nombre ya no selecciona tests cuyo nombre solo empieza igual ([#6246](https://github.com/stryker-mutator/stryker-js/pull/6246)).
+- 10.1.1 es solo bump de versión ([CHANGELOG](https://github.com/stryker-mutator/stryker-js/blob/master/CHANGELOG.md)).
+
+### 10.0.0 — breaking changes
 - **Node.js 20 removido**: requiere Node.js 22+ [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002)
 - **Babel v8**: major bump de instrumentación [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104)
 
@@ -501,9 +481,9 @@ REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 - **Concurrency percentage-based** (v9.6.0 conservado): workers como % de CPU, no count fijo. PR [#5818](https://github.com/stryker-mutator/stryker-js/pull/5818)
 - **Stryker VS Code Plugin** (2025-11 conservado): mutation testing desde editor. [stryker-mutator.io/blog/vscode-plugin/](https://stryker-mutator.io/blog/vscode-plugin/)
 
-### AI-generated code gate
+### Umbral del repo (GGA)
 
-> **2026 rule**: mutation testing threshold para AI-generated code: **>80%** mutation score obligatorio. AI produces code that passes tests but lacks intent alignment — mutation breaks that alignment by changing logic while tests still pass. Source: [imperialis.tech/](https://imperialis.tech/)
+> **≥75%** de mutation score en lógica financiera crítica (Vault, GameResolver), como gate de CI y no pre-commit — `rules/testing.md`. Si un mutante de lógica sobrevive, el test no estaba probando esa rama: se arregla el test, no el umbral.
 
 ### Critical targets en CryptoDuels
 | File | Por qué |
@@ -518,17 +498,14 @@ REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 Setup, config, CI nightly pattern, Gambit para Solidity: ver `references/mutation-testing.md`.
 
 
-> Biome 2.6.6 (2026-11-10) — 59 rules moved from nursery→stable incluyendo test rules completas. [release 2.6.x](https://github.com/biomejs/biome/releases)
+> Última sincronización (2026-11-17):
 >
-> Vitest 5.1.0 (2026-11-10) — nueva version menor con features relevantes para CryptoDuels. [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
->> --last-failed / --since-last-run: solo ejecutar tests que fallaron la ultima vez o cambiaron desde el ultimo commit — ideal para PR gates rapidos.
->> vi.waitFor con message option: mensajes contextuales en retries automaticos.
->> Fake timers para node:timers y node:timers/promise: compatibilidad completa con timers nativos de Node 24.
->> Los fixes de 5.0.x se conservan (result.status isolation, test.fails no-retry, fsModuleCache, async-leaks, asymmetric matchers, spy stack overflow, hanging-process reporter).
->
-> fast-check 4.10.2 — sin breaking. [npm: fast-check@4.10.2](https://registry.npmjs.org/fast-check/4.10.2)
->
-> Playwright 1.65 (2026-11-10) — 7 breaking changes. Ver references/playwright-breaking-1.65.md para el catalogo completo (inert, RFC 6265 cookies, aria snapshots, etc.). [release v1.65.0](https://github.com/microsoft/playwright/releases)
+> - **Vitest 5.1.0** (2026-11-02) — `--lastFailed`, `--sinceLastRun`, `vi.waitFor({ message })`, `testCase.attempts()`, fake timers para `node:timers`. [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+> - **Stryker 10.1.1** (2026-10-23) — runner de Vitest v5, duración por mutante, sidecar de timing. [CHANGELOG](https://github.com/stryker-mutator/stryker-js/blob/master/CHANGELOG.md)
+> - **fast-check 4.10.2** (2026-09-19) — 4.10.0 introduce plugin API y depreca `timeout`, `reporter`/`asyncReporter` y métodos de ciclo de vida. [CHANGELOG](https://github.com/dubzzz/fast-check/blob/main/packages/fast-check/CHANGELOG.md#4100)
+> - **Biome 2.6.8** (2026-11-15) — la última; el repo fija 2.6.6. Las reglas de test viven en el dominio `test` (no activo aquí) y varias siguen en nursery.
+> - **Playwright 1.65** — 7 breaking changes; catálogo en `references/playwright-breaking-1.65.md`. [release v1.65.0](https://github.com/microsoft/playwright/releases)
+
 
 ## Verification Checklist
 
@@ -540,8 +517,11 @@ Before marking work complete:
 - [ ] Wrote minimal code to pass each test
 - [ ] All tests pass
 - [ ] Output pristine (no errors, warnings)
-- [ ] Tests use real code (mocks only if unavoidable)
+- [ ] Tests usan código real; cualquier doble está en el transporte, no en un módulo propio (T1)
 - [ ] Edge cases and errors covered
+- [ ] Roto el código a mano (T9) y vi el test en rojo antes de revertir
+- [ ] `pnpm test:hygiene` sin violaciones nuevas
+- [ ] `pnpm ci:local` verde (o el subconjunto justificado en el reporte)
 - [ ] Si código fue generado por LLM: tests revisados contra `testing-anti-patterns.md`
 
 Can't check all boxes? You skipped TDD. Start over.
