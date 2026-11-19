@@ -59,9 +59,7 @@ export async function fulfill(
   reqHash: `0x${string}`,
   eventTimestamp: number,
 ): Promise<void> {
-  // Dedup — marked seen only on terminal outcomes; transient failures
-  // stay retryable (the re-check + coordinator AlreadyFulfilled prevent
-  // double fulfillment, so an early mark only abandons the request).
+  // Dedup: seen only on terminal outcomes; transient failures stay retryable.
   if (state.seen.has(reqHash)) {
     logger.info('vrf_request_deduped', {
       reqHash,
@@ -191,7 +189,6 @@ export async function fulfill(
       action: 'vrf_fulfill_submitted',
     });
 
-    // Wait for confirmation and measure SLA.
     const receipt = await state.deps.publicClient.waitForTransactionReceipt({
       hash,
       timeout: 120_000,
