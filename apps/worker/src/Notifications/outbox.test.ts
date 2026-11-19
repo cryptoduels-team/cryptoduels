@@ -256,9 +256,12 @@ describe('enqueueNotification', () => {
       // The original XADD error propagates — the del failure does not mask it.
       await expect(enqueueNotification(redis, event)).rejects.toThrow('OOM command not allowed');
 
-      // The silent catch is gone: the failed release is warn-logged.
+      // The silent catch is gone: the failed release is warn-logged, and the
+      // error field distinguishes a connection drop from any other release
+      // failure (matches the xadd_failed pattern).
       expect(warnSpy).toHaveBeenCalledWith('outbox:claim_release_failed', {
         dedupKey: `${txHash}:1`,
+        error: expect.stringContaining('connection lost'),
       });
       // …and the xadd_failed log carries the error, so OOM is distinguishable
       // from a connection drop.

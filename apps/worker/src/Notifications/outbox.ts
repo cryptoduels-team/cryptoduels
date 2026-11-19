@@ -21,13 +21,6 @@ const PROCESSED_TTL_SECONDS = 86_400; // 24h
  */
 const OUTBOX_MAXLEN = 1000;
 
-export interface OutboxEntry {
-  readonly dedupKey: string;
-  readonly eventType: string;
-  readonly duelId: string;
-  [key: string]: string;
-}
-
 type DuelEvent = DuelResolvedEvent | DuelCreatedEvent | DuelCancelledEvent;
 
 /**
@@ -109,11 +102,11 @@ export async function enqueueNotification(
     // notification silently — so a failed XADD must release the claim.
     try {
       await redis.del(claimKey);
-    } catch {
+    } catch (releaseError) {
       // Release is best-effort and the XADD failure is the one that surfaces —
       // but a failed release opens a 24 h suppression window, so it must not
-      // be silent.
-      logger.warn('outbox:claim_release_failed', { dedupKey });
+      // be silent (the error field says why the release failed).
+      logger.warn('outbox:claim_release_failed', { dedupKey, error: String(releaseError) });
     }
     logger.error('outbox:xadd_failed', { dedupKey, stream: OUTBOX_STREAM, error: String(error) });
     throw error;

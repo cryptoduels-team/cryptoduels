@@ -159,8 +159,8 @@ describe('useBatchRnsNames', () => {
       isLoading: false,
       isError: false,
     });
-    // Mechanism (documented, not the assertion under test): the miss is
-    // handled by disabling the read instead of flowing `undefined` into wagmi.
+    // Secondary: the boundary contract is that the read is disabled, not
+    // that undefined flows into wagmi.
     const options = mockUseReadContracts.mock.calls[0]?.[0] as {
       query?: { enabled?: boolean };
     };

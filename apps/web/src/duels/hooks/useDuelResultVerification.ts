@@ -3,7 +3,6 @@
 import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { isAddressEqual } from 'viem';
 import { usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
@@ -14,11 +13,10 @@ import {
   readDuelScanWindow,
 } from '@/duels/lib/duel-scan-window';
 import { OPTIMISTIC, PENDING, type VerificationState } from '@/duels/lib/duel-verification-state';
-import { trackEvent } from '@/shared/lib/analytics';
 import { logEvent } from '@/shared/lib/log-event';
 import { queryKeys } from '@/shared/lib/query-keys';
-import { notify } from '@/shared/lib/toast';
 import { useWallet } from '@/wallet/context/WalletContext';
+import { useDuelVerificationEffects } from './useDuelVerificationEffects';
 import {
   clearPersistedVerificationState,
   usePersistVerificationState,
@@ -78,11 +76,6 @@ export function useDuelResultVerification(
   // regressing terminal state when StrictMode double-invokes the callback.
   const terminalRef = useRef(false);
 
-  // Analytics dedupe ref: prevents firing `duel_resolved` more than once per
-  // duelId, even when StrictMode double-invokes the callback or the polling
-  // path races with the watch-event path.
-  const firedResolvedRef = useRef(false);
-
   // Polling refs — guard setState after unmount, track active polling, attempts, and client
   const pollingRef = useRef(false);
   const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -104,7 +97,6 @@ export function useDuelResultVerification(
   // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
   useEffect(() => {
     terminalRef.current = false;
-    firedResolvedRef.current = false;
     scanWindowRef.current = null;
     // A new duel id is a new subject, not a render-derived value: resetting here is
     // the only place the previous duel's state can be cleared. Re-arm rounds and
@@ -188,25 +180,11 @@ export function useDuelResultVerification(
     });
   }, [safeHeadError, duelId]);
 
-  // Analytics: fire `duel_resolved` exactly once when the chain-verified
-  // result lands (watch path or polling path). Fired on `verified`, NOT on
-  // `finalized`: `verified` already means an on-chain DuelResolved log was
-  // decoded and cross-checked, and a player who leaves before the safe block
-  // passes would otherwise never be counted. `outcome` compares the chain
-  // winner with the connected account locally; no address is ever tracked.
-  useEffect(() => {
-    if (state.kind !== 'verified' || firedResolvedRef.current) return;
-    firedResolvedRef.current = true;
-    const outcome = accountAddress
-      ? isAddressEqual(state.verifiedResult.winner, accountAddress)
-        ? 'win'
-        : 'loss'
-      : undefined;
-    trackEvent('duel_resolved', {
-      gameType: state.verifiedResult.gameType,
-      ...(outcome !== undefined && { outcome }),
-    });
-  }, [state, accountAddress]);
+  // Post-verification side effects (duel_resolved analytics + grv-06 mismatch
+  // alert) live in their own module; see its header for the split reasoning.
+  // Consumed here, after the per-duelId reset above, so the dedupe ref resets
+  // before the analytics effect can fire on the old state of a changed duel.
+  useDuelVerificationEffects({ duelId, state, accountAddress });
 
   // Transition verified → finalized when safeBlock passes event blockNumber
   useEffect(() => {
@@ -248,7 +226,7 @@ export function useDuelResultVerification(
     pollingRef.current = true;
     pollingAttemptsRef.current = 0;
     // `duelId` is narrowed past the guard above, but that narrowing does not
-    // persist into the `giveUp` function declaration — capture it.
+    // persist into the `endRound` function declaration — capture it.
     const activeDuelId = duelId;
 
     // Start after ~3s to give useWatchContractEvent time to fire
@@ -256,7 +234,11 @@ export function useDuelResultVerification(
       // M5: the attempt cap is exhausted. Log the exhaustion with the re-arm
       // round number (repeats are countable in monitoring, not noise) and
       // re-arm the SAME timer every 30 s until the duel settles.
-      function giveUp() {
+      function endRound() {
+        // Single-point guard for every call site: if polling was stopped
+        // (unmount / duel change) between the attempt and the re-arm, no
+        // timer may be scheduled on a dead subject.
+        if (!pollingRef.current) return;
         pollingRef.current = false;
         if (terminalRef.current) return;
         rearmCountRef.current += 1;
@@ -316,7 +298,7 @@ export function useDuelResultVerification(
             if (pollingRef.current && pollingAttemptsRef.current < 10) {
               pollingTimerRef.current = setTimeout(poll, 4_000);
             } else {
-              giveUp();
+              endRound();
             }
             return;
           }
@@ -350,6 +332,9 @@ export function useDuelResultVerification(
 
             if (outcome) {
               pollingRef.current = false;
+              // Mark terminal BEFORE setState, symmetric with the watch path —
+              // the absorbing-state contract holds on both paths.
+              terminalRef.current = true;
 
               if (outcome.state === 'mismatch') {
                 setState({
@@ -371,7 +356,7 @@ export function useDuelResultVerification(
           if (pollingRef.current && pollingAttemptsRef.current < 10) {
             pollingTimerRef.current = setTimeout(poll, 4_000);
           } else {
-            giveUp();
+            endRound();
           }
         })();
       };
@@ -390,29 +375,6 @@ export function useDuelResultVerification(
       }
     };
   }, [duelId, state, wsWinner]);
-
-  // ── grv-06: mismatch alert (once per session per duelId) ─────────────────
-  useEffect(() => {
-    if (state.kind !== 'mismatch' || !duelId) return;
-
-    const key = `mismatch-alerted:${duelId}`;
-    if (sessionStorage.getItem(key)) return; // already fired this session
-
-    sessionStorage.setItem(key, 'true');
-
-    const winner = state.kind === 'mismatch' ? state.verifiedResult.winner : undefined;
-
-    // Privacy: analytics is a third-party processor and a wallet address is
-    // personal data, so this event carries only the duel id. The two addresses
-    // used to be sent here; they add nothing the event does not already say, and
-    // the identities belong in our own logs, not in a third party's.
-    trackEvent('duel_mismatch', { duelId: duelId.toString() });
-
-    notify('Resultado no coincide', {
-      description: `El resultado en la blockchain (ganador: ${winner?.slice(0, 10)}…) no coincide con la predicción del servidor. Se muestra el resultado confirmado en la blockchain.`,
-      type: 'error',
-    });
-  }, [state, duelId]);
 
   // ── grv-03: sessionStorage persistence ──────────────────────────────────
   // The persistence concern lives in its own module; see its header for the

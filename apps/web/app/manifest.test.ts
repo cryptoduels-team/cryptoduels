@@ -3,7 +3,9 @@
  * manifest (the static `public/manifest.json` was deleted as a duplicate).
  *
  * This test pins the install-critical shape so a later edit cannot quietly
- * drop the display mode, the brand colors or the icon declaration.
+ * drop the display mode, the brand colors or the start_url. The empty `icons`
+ * array is a pre-existing gap pinned as-is — adding icons is a deferred
+ * decision, and the icon declaration is intentionally not part of this pin.
  */
 import { describe, expect, it } from 'vitest';
 import { BRAND_DARK } from './_constants/branding';

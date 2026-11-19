@@ -39,13 +39,6 @@ describe('queryKeys — duels', () => {
   });
 });
 
-describe('queryKeys — chain', () => {
-  it('QK.7 — chain.safeBlock keeps the raw blockNumber tuple shape with chainId', () => {
-    expect(queryKeys.chain.safeBlock(2020)).toEqual(['blockNumber', 'safe', 2020]);
-    expect(queryKeys.chain.safeBlock(202601)).toEqual(['blockNumber', 'safe', 202601]);
-  });
-});
-
 describe('queryKeys — transactions + config', () => {
   it('QK.5 — transactions.all + list', () => {
     expect(queryKeys.transactions.all).toEqual(['transactions']);
@@ -56,5 +49,12 @@ describe('queryKeys — transactions + config', () => {
     expect(queryKeys.config.all).toEqual(['config']);
     expect(queryKeys.config.feeTiers()).toEqual(['config', 'feeTiers']);
     expect(queryKeys.config.supportedGames()).toEqual(['config', 'supportedGames']);
+  });
+});
+
+describe('queryKeys — chain', () => {
+  it('QK.7 — chain.safeBlock keeps the raw blockNumber tuple shape with chainId', () => {
+    expect(queryKeys.chain.safeBlock(2020)).toEqual(['blockNumber', 'safe', 2020]);
+    expect(queryKeys.chain.safeBlock(202601)).toEqual(['blockNumber', 'safe', 202601]);
   });
 });

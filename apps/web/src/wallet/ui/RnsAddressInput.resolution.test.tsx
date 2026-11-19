@@ -1,17 +1,21 @@
 /**
- * RnsAddressInput tests.
+ * RnsAddressInput — resolution contract.
  *
  * Coverage:
  * - Only a complete `.ron` name fires a resolution (partial names stay idle).
  * - Stale resolution never overwrites newer result.
+ * - Unmount leaves no resolution in flight.
  * - Absent resolution data (undefined) settles not-found, never resolved.
  * - RPC failure settles the error state, not not-found.
  * - not-found renders error, does not call onChange.
  * - Valid 0x address bypasses resolution entirely.
  * - Malformed input never calls the resolver.
- * - Keyboard / aria attributes present.
- * - idle state with empty input.
- * - Resolved state shows truncated address.
+ * - Unknown chainId disables the resolution read.
+ * - Case-insensitive pasted names still resolve (lowercased).
+ * - Mounting with a complete name fires the read (no false not-found).
+ *
+ * Rendering, accessibility and controlled-prop behavior are covered
+ * separately in RnsAddressInput.ui.test.tsx.
  *
  * NOTE: useReadContract is always invoked (React hook rules). A "bypassed"
  * resolution is detected by checking that the call has no `args` or that
@@ -23,7 +27,7 @@
  * effects, so a plain expect works.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useReadContract } from 'wagmi';
 
@@ -104,16 +108,16 @@ function isResolutionCall() {
 }
 
 /**
- * Type into the input and advance past the 300 ms debounce.
- * Uses fireEvent.input which properly triggers React's synthetic event system.
+ * Set the input value in one event. Uses fireEvent.input which properly
+ * triggers React's synthetic event system; the component keeps no timers,
+ * so there is nothing to advance.
  */
-async function typeAndDebounce(input: HTMLElement, text: string) {
+async function typeValue(input: HTMLElement, text: string) {
   await act(async () => {
     // Fire directly to the final value — intermediate keystrokes don't
     // need to be tested one-by-one; the component only needs to see
     // the final `.ron` value to enter 'resolving' state.
     fireEvent.input(input, { target: { value: text } });
-    vi.advanceTimersByTime(350);
   });
 }
 
@@ -134,22 +138,17 @@ function findResolutionCallArgs() {
 // Describe
 // ---------------------------------------------------------------------------
 
-describe('RnsAddressInput', () => {
+describe('RnsAddressInput — resolution contract', () => {
   beforeEach(() => {
-    vi.useFakeTimers();
     vi.clearAllMocks();
     configureResolution(null, false, false);
-  });
-
-  afterAll(() => {
-    vi.useRealTimers();
   });
 
   // -----------------------------------------------------------------------
   // A: A complete `.ron` name fires one resolution; partial names stay idle
   // -----------------------------------------------------------------------
 
-  it('coalesces rapid keystrokes into a single resolution call', async () => {
+  it('a complete .ron value fires one resolution call', async () => {
     const onChange = vi.fn();
     // Resolve to a valid address.
     configureResolution('0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef');
@@ -158,8 +157,8 @@ describe('RnsAddressInput', () => {
 
     const input = screen.getByRole('textbox');
 
-    // Type: 'alice.ron' — debounce fires once at the end.
-    await typeAndDebounce(input, 'alice.ron');
+    // Type: 'alice.ron' — the complete value is seen in a single event.
+    await typeValue(input, 'alice.ron');
 
     // The resolution call should have args (namehash).
     expect(isResolutionCall()).toBe(true);
@@ -182,11 +181,13 @@ describe('RnsAddressInput', () => {
 
     const input = screen.getByRole('textbox');
 
-    // First batch: 'ali' — no .ron match → no resolution.
+    // First batch: 'ali' — no .ron match → no resolution, no status flash.
     await act(async () => {
       fireEvent.input(input, { target: { value: 'ali' } });
     });
     expect(isResolutionCall()).toBe(false);
+    // The visible half of the no-flash contract: partial input shows no status.
+    expect(screen.getByRole('status')).toHaveTextContent('');
 
     // 'alice.' — still a partial name while typing → no resolution, no flash.
     vi.mocked(useReadContract).mockClear();
@@ -194,6 +195,7 @@ describe('RnsAddressInput', () => {
       fireEvent.input(input, { target: { value: 'alice.' } });
     });
     expect(isResolutionCall()).toBe(false);
+    expect(screen.getByRole('status')).toHaveTextContent('');
 
     // Finish typing: 'alice.ron' — complete name → resolution fires.
     await act(async () => {
@@ -212,14 +214,14 @@ describe('RnsAddressInput', () => {
 
     const input = screen.getByRole('textbox');
 
-    // Type 'alice.ron' → debounce → resolve → not-found (mock returns null).
-    await typeAndDebounce(input, 'alice.ron');
+    // Type 'alice.ron' → resolve → not-found (mock returns null).
+    await typeValue(input, 'alice.ron');
     // onChange NOT called (not-found).
     expect(onChange).not.toHaveBeenCalled();
 
-    // Type 'bob.ron' — resets debounce, increments nonce.
+    // Type 'bob.ron' — a fresh complete value, increments the nonce.
     vi.mocked(useReadContract).mockClear();
-    await typeAndDebounce(input, 'bob.ron');
+    await typeValue(input, 'bob.ron');
 
     // Check that a resolution was requested (not stale).
     expect(isResolutionCall()).toBe(true);
@@ -250,7 +252,7 @@ describe('RnsAddressInput', () => {
   });
 
   // -----------------------------------------------------------------------
-  // D: not-found renders error and does not call onChange
+  // D: not-found / absent data / RPC failure settle into the right state
   // -----------------------------------------------------------------------
 
   it('not-found renders error text and does NOT call onChange', async () => {
@@ -261,7 +263,7 @@ describe('RnsAddressInput', () => {
 
     const input = screen.getByRole('textbox');
 
-    await typeAndDebounce(input, 'ghost.ron');
+    await typeValue(input, 'ghost.ron');
 
     // onChange NOT called.
     expect(onChange).not.toHaveBeenCalled();
@@ -282,7 +284,7 @@ describe('RnsAddressInput', () => {
 
     const input = screen.getByRole('textbox');
 
-    await typeAndDebounce(input, 'ghost.ron');
+    await typeValue(input, 'ghost.ron');
 
     expect(screen.getByRole('status')).toHaveTextContent('Nombre .ron no encontrado');
     expect(onChange).not.toHaveBeenCalled();
@@ -298,7 +300,7 @@ describe('RnsAddressInput', () => {
 
     const input = screen.getByRole('textbox');
 
-    await typeAndDebounce(input, 'alice.ron');
+    await typeValue(input, 'alice.ron');
 
     expect(screen.getByRole('status')).toHaveTextContent('Error de resolución');
     expect(onChange).not.toHaveBeenCalled();
@@ -333,7 +335,7 @@ describe('RnsAddressInput', () => {
   });
 
   // -----------------------------------------------------------------------
-  // F: Malformed input never calls the resolver
+  // F: Malformed input never calls the resolver; .ron suffix does
   // -----------------------------------------------------------------------
 
   it('malformed input (not 0x, not .ron, has spaces) never calls the resolver', async () => {
@@ -366,150 +368,14 @@ describe('RnsAddressInput', () => {
 
     const input = screen.getByRole('textbox');
 
-    await typeAndDebounce(input, 'test.ron');
+    await typeValue(input, 'test.ron');
 
     // useReadContract called with args (resolution requested).
     expect(isResolutionCall()).toBe(true);
   });
 
   // -----------------------------------------------------------------------
-  // G: Keyboard / aria attributes
-  // -----------------------------------------------------------------------
-
-  it('renders <label>, aria-invalid, aria-describedby, aria-live="polite"', async () => {
-    configureResolution(null, false, false);
-
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Mi Dirección" />);
-
-    const label = screen.getByText('Mi Dirección');
-    expect(label).toHaveAttribute('for', 'rns-address-input');
-
-    const input = screen.getByRole('textbox');
-    expect(input).toHaveAttribute('aria-label', 'Mi Dirección');
-    // No aria-describedby when idle (no status text).
-
-    const statusEl = screen.getByRole('status');
-    expect(statusEl).toHaveAttribute('aria-live', 'polite');
-  });
-
-  it('sets aria-invalid=true and aria-describedby in error state', async () => {
-    // Mount with a value that triggers error state.
-    render(<RnsAddressInput value="bad value!!" onChange={vi.fn()} label="Test" />);
-
-    const input = screen.getByRole('textbox');
-
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAttribute('aria-describedby', 'rns-address-status');
-  });
-
-  it('sets aria-invalid=false and aria-describedby during resolving', async () => {
-    // The component transitions from 'resolving' → 'resolved' or 'not-found'
-    // inside the effect. We can't observe the 'resolving' state after act()
-    // because the effect runs within act() and changes state synchronously.
-    // Instead, verify the component reaches a non-error state with aria-describedby.
-    configureResolution(null, false, false); // null → not-found
-
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" />);
-
-    const input = screen.getByRole('textbox');
-
-    await typeAndDebounce(input, 'alice.ron');
-
-    // Final state is 'not-found' (error → aria-invalid=true).
-    // Just verify we have the status text and it's wired correctly.
-    expect(screen.getByRole('status')).toHaveTextContent('Nombre .ron no encontrado');
-  });
-
-  // -----------------------------------------------------------------------
-  // H: idle state
-  // -----------------------------------------------------------------------
-
-  it('shows idle state with empty input', async () => {
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" />);
-
-    expect(screen.getByRole('textbox')).toHaveValue('');
-    const statusEl = screen.getByRole('status');
-    expect(statusEl).toHaveTextContent('');
-  });
-
-  // -----------------------------------------------------------------------
-  // I: resolved address display
-  // -----------------------------------------------------------------------
-
-  it('shows truncated resolved address', async () => {
-    configureResolution('0xabcdef1234567890abcdef1234567890abcdef12');
-
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" />);
-
-    const input = screen.getByRole('textbox');
-
-    await typeAndDebounce(input, 'player.ron');
-
-    // Resolved: shows truncated address (first 6 + … + last 4 chars).
-    // '0xabcdef1234567890abcdef1234567890abcdef12' → '0xabcd…ef12'
-    expect(screen.getByRole('status')).toHaveTextContent(/0xabcd.*ef12/);
-  });
-
-  // -----------------------------------------------------------------------
-  // J: controlled value prop sync
-  // -----------------------------------------------------------------------
-
-  it('syncs controlled value prop on re-render', async () => {
-    const { rerender } = render(
-      <RnsAddressInput
-        value="0x1111111111111111111111111111111111111111"
-        onChange={vi.fn()}
-        label="Test"
-      />,
-    );
-
-    expect(screen.getByRole('textbox')).toHaveValue('0x1111111111111111111111111111111111111111');
-
-    rerender(
-      <RnsAddressInput
-        value="0x2222222222222222222222222222222222222222"
-        onChange={vi.fn()}
-        label="Test"
-      />,
-    );
-
-    expect(screen.getByRole('textbox')).toHaveValue('0x2222222222222222222222222222222222222222');
-  });
-
-  // -----------------------------------------------------------------------
-  // K: custom error message
-  // -----------------------------------------------------------------------
-
-  it('uses custom errorMessage when provided', async () => {
-    render(
-      <RnsAddressInput
-        value="malformed!!"
-        onChange={vi.fn()}
-        label="Test"
-        errorMessage="Custom error message"
-      />,
-    );
-
-    expect(screen.getByRole('status')).toHaveTextContent('Custom error message');
-  });
-
-  // -----------------------------------------------------------------------
-  // L: disabled input
-  // -----------------------------------------------------------------------
-
-  it('renders the disabled attribute on the input (browsers block typing)', async () => {
-    configureResolution('0x1234567890abcdef1234567890abcdef12345678');
-
-    render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" disabled />);
-
-    const input = screen.getByRole('textbox');
-    // The browser blocks focus/typing on a disabled input; fireEvent would
-    // bypass that, so the contract asserted here is the attribute itself.
-    expect(input).toBeDisabled();
-  });
-
-  // -----------------------------------------------------------------------
-  // M2: unknown chainId has no resolver — the read must be disabled
+  // M: chainId, case and mount edge cases
   // -----------------------------------------------------------------------
 
   it('unknown chainId (no resolver address) disables the resolution read', async () => {
@@ -518,7 +384,7 @@ describe('RnsAddressInput', () => {
     render(<RnsAddressInput value="" onChange={vi.fn()} label="Test" chainId={1} />);
 
     const input = screen.getByRole('textbox');
-    await typeAndDebounce(input, 'alice.ron');
+    await typeValue(input, 'alice.ron');
 
     // chainId 1 has no resolver entry — a miss must not flow `undefined`
     // into the wagmi read; the query stays disabled.
@@ -526,5 +392,35 @@ describe('RnsAddressInput', () => {
     // regardless of `enabled`, so the component would resolve it — the
     // contract under test is that the read itself is disabled.)
     expect(isResolutionCall()).toBe(false);
+  });
+
+  it('a pasted name with different case ("Alice.RON") still fires resolution (lowercased)', async () => {
+    // Case must not gate the name: a pasted uppercase name is a valid
+    // complete .ron name, and the resolution arg is lowercased before
+    // it reaches namehash.
+    const onChange = vi.fn();
+    configureResolution('0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef');
+
+    render(<RnsAddressInput value="" onChange={onChange} label="Test" />);
+
+    const input = screen.getByRole('textbox');
+
+    await typeValue(input, 'Alice.RON');
+
+    expect(isResolutionCall()).toBe(true);
+    expect(findResolutionCallArgs()?.args?.[0]).toBe('hash:alice.ron');
+  });
+
+  it('mount with a complete .ron value fires the resolution read (no false not-found)', async () => {
+    // Mounting with a complete name enters 'resolving'; the read must be
+    // enabled on the first render (seeded nonce) — a disabled read never
+    // fires and would settle a false not-found.
+    const onChange = vi.fn();
+    configureResolution('0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef');
+
+    render(<RnsAddressInput value="alice.ron" onChange={onChange} label="Test" />);
+
+    expect(isResolutionCall()).toBe(true);
+    expect(screen.getByRole('status')).not.toHaveTextContent('Nombre .ron no encontrado');
   });
 });
