@@ -208,6 +208,12 @@ end
 redis.call('HSET', key, 't', tostring(last_t))
 redis.call('HSET', key, 'c', tostring(counter))
 
+-- Expire the counter with the GCRA window (REDIS-KEYSPACE.md §3.5: TTL =
+-- window). Refreshed atomically on every call; after a full idle window the
+-- counter has decayed to 0, so an expired key behaves exactly like fresh
+-- initial state.
+redis.call('PEXPIRE', key, theta)
+
 return {allowed, remaining, tostring(retryAfterMs)}
 `;
 

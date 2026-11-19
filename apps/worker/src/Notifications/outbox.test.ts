@@ -42,6 +42,9 @@ describe('enqueueNotification', () => {
 
       expect(redis.xadd).toHaveBeenCalledWith(
         'ws:outbox',
+        'MAXLEN',
+        '~',
+        '1000',
         '*',
         expect.objectContaining({
           dedupKey,
@@ -52,6 +55,37 @@ describe('enqueueNotification', () => {
           loser: event.loser,
           seed: event.seed,
         }),
+      );
+    });
+  });
+
+  describe('stream trim (MAXLEN)', () => {
+    it('XADD carries approximate MAXLEN so the un-consumed stream cannot grow without bound', async () => {
+      // ws:outbox has no consumer today; without a trim the XADD grows until
+      // maxmemory fills (noeviction → the first failed write is a matchmaking
+      // ZADD or a dedup claim, not the outbox).
+      const redis = createMockRedis();
+      const txHash = `0x${'e'.repeat(64)}`;
+      const event = {
+        eventType: 'DuelCancelled',
+        duelId: '15',
+        player: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+        transactionHash: txHash as `0x${string}`,
+        logIndex: 0,
+        timestamp: Date.now(),
+        aggregateId: '15',
+      } as ChainEvent;
+
+      const result = await enqueueNotification(redis, event);
+
+      expect(result.enqueued).toBe(true);
+      expect(redis.xadd).toHaveBeenCalledWith(
+        'ws:outbox',
+        'MAXLEN',
+        '~',
+        '1000',
+        '*',
+        expect.any(Object),
       );
     });
   });
@@ -108,6 +142,9 @@ describe('enqueueNotification', () => {
       expect(result.enqueued).toBe(true);
       expect(redis.xadd).toHaveBeenCalledWith(
         'ws:outbox',
+        'MAXLEN',
+        '~',
+        '1000',
         '*',
         expect.objectContaining({
           dedupKey: `${txHash}:3`,
@@ -143,6 +180,9 @@ describe('enqueueNotification', () => {
       expect(result.enqueued).toBe(true);
       expect(redis.xadd).toHaveBeenCalledWith(
         'ws:outbox',
+        'MAXLEN',
+        '~',
+        '1000',
         '*',
         expect.objectContaining({
           dedupKey: `${txHash}:2`,

@@ -28,10 +28,12 @@ function createMockQueue(
 
 function createMockSessions(entries: [string, { readyState: number }][]) {
   const notifyPlayer = vi.fn();
+  const notifyPlayers = vi.fn();
   return {
     onlineCount: entries.length,
     entries: vi.fn(() => entries[Symbol.iterator]()),
     notifyPlayer,
+    notifyPlayers,
   } as unknown as import('../infra/interfaces.js').ISessionManager;
 }
 
@@ -82,7 +84,7 @@ describe('StatsBroadcaster', () => {
     broadcaster.stop();
   });
 
-  it('broadcastAll sends stats to OPEN sessions, skips non-OPEN', async () => {
+  it('broadcastAll sends stats once via the serialize-once broadcast path, skipping non-OPEN', async () => {
     const openWs = { readyState: WebSocket.OPEN };
     const closedWs = { readyState: WebSocket.CLOSED };
     const sessions = createMockSessions([
@@ -98,7 +100,10 @@ describe('StatsBroadcaster', () => {
     // Trigger the interval
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect(sessions.notifyPlayer).toHaveBeenCalledWith('0xOpen', {
+    // Serialize-once broadcast: a single notifyPlayers call with only the OPEN
+    // address (payload is JSON.stringify-ed once, not once per session).
+    expect(sessions.notifyPlayers).toHaveBeenCalledTimes(1);
+    expect(sessions.notifyPlayers).toHaveBeenCalledWith(['0xOpen'], {
       type: 'matchmaking:stats',
       payload: {
         totalWaiting: 5,
@@ -106,8 +111,8 @@ describe('StatsBroadcaster', () => {
         online: 2,
       },
     });
-    // closedWs should NOT receive notification
-    expect(sessions.notifyPlayer).not.toHaveBeenCalledWith('0xClosed', expect.anything());
+    // The per-player path is no longer used by the broadcaster
+    expect(sessions.notifyPlayer).not.toHaveBeenCalled();
 
     broadcaster.stop();
   });
@@ -174,6 +179,7 @@ describe('StatsBroadcaster', () => {
 
     // getTotalWaiting returns 0, so no broadcast
     expect(sessions.notifyPlayer).not.toHaveBeenCalled();
+    expect(sessions.notifyPlayers).not.toHaveBeenCalled();
     // getTotalInDuel should NOT even be called (early return)
     expect(queue.getTotalInDuel).not.toHaveBeenCalled();
 

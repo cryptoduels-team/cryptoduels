@@ -9,6 +9,17 @@ const OUTBOX_STREAM = 'ws:outbox';
 const PROCESSED_PREFIX = 'ws:processed:';
 const PROCESSED_TTL_SECONDS = 86_400; // 24h
 
+/**
+ * Approximate cap on ws:outbox entries. The stream has no consumer yet, so
+ * without a trim it grows until maxmemory fills — with noeviction the first
+ * failed write becomes a matchmaking ZADD or a dedup claim, not the outbox.
+ * 1000 entries (~10 string fields each) is negligible memory and far more than
+ * a single broadcast-failure window can accumulate. Follow-up: drain via a
+ * consumer group and declare the family in REDIS-KEYSPACE.md §3 (it is
+ * currently an undeclared family).
+ */
+const OUTBOX_MAXLEN = 1000;
+
 export interface OutboxEntry {
   readonly dedupKey: string;
   readonly eventType: string;
@@ -21,11 +32,15 @@ type DuelEvent = DuelResolvedEvent | DuelCreatedEvent | DuelCancelledEvent;
 /**
  * ioredis' runtime `xadd` also accepts a trailing field map as its last
  * argument, but the published types only model the positional
- * `RedisValue[]` form. This describes the call shape used below so it can be
+ * `RedisValue[]` form. This describes the call shape used below — XADD with
+ * an approximate `MAXLEN` trim followed by the field map — so it can be
  * typed without `any`.
  */
-type XaddWithFieldMap = (
+type XaddWithTrimAndFieldMap = (
   stream: string,
+  maxLen: 'MAXLEN',
+  approximate: '~',
+  threshold: string,
   id: string,
   fields: Record<string, string>,
 ) => Promise<unknown>;
@@ -85,9 +100,9 @@ export async function enqueueNotification(
   }
 
   const fields = buildFields(event);
-  // Bound so `this` stays on the client, then narrowed to the field-map overload.
-  const xadd = redis.xadd.bind(redis) as unknown as XaddWithFieldMap;
-  await xadd(OUTBOX_STREAM, '*', fields);
+  // Bound so `this` stays on the client, then narrowed to the trim + field-map overload.
+  const xadd = redis.xadd.bind(redis) as unknown as XaddWithTrimAndFieldMap;
+  await xadd(OUTBOX_STREAM, 'MAXLEN', '~', String(OUTBOX_MAXLEN), '*', fields);
 
   return { enqueued: true, dedupKey };
 }
