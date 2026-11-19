@@ -81,12 +81,12 @@ S28 (#1710 R1, director decision): topic_key convention for review phases
 |---|---|---|---|
 | A1 worker VRF hardening (T1+T3+T12) | S1,S3,S10 | worker inline/writer | bd1b2b6eb |
 | A2 worker matchmaking+saga (T11+T6+T7+M14+L21) | S9,S5,S6,S17,S21 | worker writer | 8a3930180 |
-| A3 web queue write honesty (T5+M13) | S4,S16 | web writer | |
-| A4 web queue display (M8+M9+M10+M11+M12) | S11-S15 | web writer | |
-| A5 contracts cleanup (M15+M16+L22+L23+T8+T9) | S18,S19,S22,S23,S7,S8 | contracts writer | |
-| A6 VRFCoordinator refundAddress (T2) | S2 | contracts + director deploy decision | |
-| A7 tooling rules (M19+M24) | S24,S25 | inline | |
-| A8 memory hygiene (R3+R6) | S26,S27 | inline (no commit) | |
+| A3 web queue write honesty (T5+M13) | S4,S16 | web writer | dbd960016 |
+| A4 web queue display (M8+M9+M10+M11+M12) | S11-S15 | web writer | 70d0c2197 |
+| A5 contracts cleanup (M15+M16+L22+L23+T8+T9) | S18,S19,S22,S23,S7,S8 | contracts writer + inline worker ABI | 50081ef22 |
+| A6 VRFCoordinator refundAddress (T2) | S2 | contracts inline (deploy deferred to director) | 116820e13 |
+| A7 tooling rules (M19+M24) | S24,S25 | inline | 67b0160d4 |
+| A8 memory hygiene (R3+R6) | S26,S27 | inline sweep + automation fix | 82dab6e0d |
 | A9 director decisions | S28 + L20 wire change scope | ask | |
 
 Excluded (already fixed / stale, evidence in triage): T4 (match:found carries
@@ -109,3 +109,19 @@ L4 (2026-11-19): token-gate lesson — JS `.length` counts UTF-16 units, not byt
 the gate counts BYTES/4 (statSync). Count bytes when pre-checking files. The
 A2 commit needed a dedup of the T6/D4.2c bus setup (makeThrowingBus) to bring
 create-duel-saga.test.ts from 5,055 to 4,972 tokens.
+L5 (2026-11-19): slice boundaries — A3 dbd960016 (919/4), A4 70d0c2197 (1,506/5),
+A5 50081ef22 (1,809/6), A6 116820e13 (1,838/7), A7 67b0160d4 (1,846/8),
+A8 82dab6e0d (1,859/9 total). One PR for the whole Run 55 cycle (same strategy
+as #1731).
+L6 (2026-11-19): the A5 worker misreported the native-and-escrow type error as
+pre-existing — it was caused by the event removal (event existed at origin/main).
+Fixed inline with A6. Lesson: a worker's "verified pre-existing" claim needs the
+orchestrator's own baseline check when a gate goes red.
+L7 (2026-11-19): A6 deployment note — the VRFCoordinator fix ships with the NEXT
+coordinator deploy (no emergency redeploy; live path passes msg.sender, exploit
+path empty). Deploy sequencing is a director decision recorded here.
+L8 (2026-11-19): A8 memory sweep — 55 historical PR records marked reviewed;
+kept for real review: #800, #893 (content drift per W47 report) and #1014/#1030/
+#1031 (living decisions). Semantic scan unblocked (ENGRAM_AGENT_CLI=claude +
+piped confirmation); probe run showed 3 semantic-judging API errors (non-blocking
+fallback documented in the automation).
