@@ -182,6 +182,50 @@ describe('RnsAddressInput — UI contract', () => {
     expect(statusEl).toHaveTextContent('');
   });
 
+  it('a typed raw zero address settles error, never resolved (burn address)', async () => {
+    // The zero address is the burn address: deriveInputState must not classify
+    // it as resolved on the raw-address branch — the JD-1 guard covers the .ron
+    // resolution funnel; the typed/pasted path must reject it too.
+    const r = rnsHarness();
+    const onChange = vi.fn();
+
+    render(<RnsAddressInput value="" onChange={onChange} label="Test" />, { wrapper: r.Wrapper });
+    await settle(r);
+
+    const input = screen.getByRole('textbox');
+    await typeValue(input, '0x0000000000000000000000000000000000000000');
+
+    await waitFor(
+      () =>
+        expect(screen.getByRole('status')).toHaveTextContent(
+          'dirección cero no es un destinatario válido',
+        ),
+      TMO,
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('mounting with the zero address as value settles error, never resolved', async () => {
+    const r = rnsHarness();
+    const onChange = vi.fn();
+
+    render(
+      <RnsAddressInput
+        value="0x0000000000000000000000000000000000000000"
+        onChange={onChange}
+        label="Test"
+      />,
+      { wrapper: r.Wrapper },
+    );
+    await settle(r);
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'dirección cero no es un destinatario válido',
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   // -----------------------------------------------------------------------
   // I: resolved address display
   // -----------------------------------------------------------------------

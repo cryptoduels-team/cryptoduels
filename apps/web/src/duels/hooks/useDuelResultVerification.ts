@@ -268,44 +268,45 @@ export function useDuelResultVerification(
         }
 
         void (async () => {
-          const head = await client.getBlockNumber();
-
-          // Scan the duel's own lifetime, and re-scan it next poll: a resolution that
-          // arrives later must still be inside the range we look at. When the chain
-          // cannot tell us that window, keep a wide open-ended lookback — a narrower
-          // guess could hide the player's result, and that is worse than spending the
-          // extra blocks.
-          if (scanWindowRef.current === null) {
-            scanWindowRef.current = (await readDuelScanWindow(client, duelId)) ?? {
-              start: head > POLLING_LOOKBACK_BLOCKS ? head - POLLING_LOOKBACK_BLOCKS : 0n,
-              end: null,
-            };
-          }
-          const range = planScanRange({
-            head,
-            window: scanWindowRef.current,
-            // The open-ended window is the degraded path: scan all of it rather than
-            // the bounded slice, because nothing here says where inside it the event
-            // sits. Cost goes back to what it was before the bound; correctness of
-            // coverage is worth more than the requests in that case.
-            ...(scanWindowRef.current.end === null
-              ? { maxBlocks: POLLING_LOOKBACK_BLOCKS + 1n }
-              : {}),
-          });
-
-          if (range === null) {
-            // Nothing to read yet — the duel's creation block is ahead of the head we
-            // were given. Retry on the next tick rather than declaring the scan done.
-            if (pollingRef.current && pollingAttemptsRef.current < 10) {
-              pollingTimerRef.current = setTimeout(poll, 4_000);
-            } else {
-              endRound();
-            }
-            return;
-          }
-
           let outcomes: unknown[];
+          // One try covers every RPC read in the poll body (head, window, chunks):
+          // any rejection funnels into the cap check below — no silent death.
           try {
+            const head = await client.getBlockNumber();
+
+            // Scan the duel's own lifetime, and re-scan it next poll: a resolution that
+            // arrives later must still be inside the range we look at. When the chain
+            // cannot tell us that window, keep a wide open-ended lookback — a narrower
+            // guess could hide the player's result, and that is worse than spending the
+            // extra blocks.
+            if (scanWindowRef.current === null) {
+              scanWindowRef.current = (await readDuelScanWindow(client, duelId)) ?? {
+                start: head > POLLING_LOOKBACK_BLOCKS ? head - POLLING_LOOKBACK_BLOCKS : 0n,
+                end: null,
+              };
+            }
+            const range = planScanRange({
+              head,
+              window: scanWindowRef.current,
+              // The open-ended window is the degraded path: scan all of it rather than
+              // the bounded slice, because nothing here says where inside it the event
+              // sits. Cost goes back to what it was before the bound; correctness of
+              // coverage is worth more than the requests in that case.
+              ...(scanWindowRef.current.end === null
+                ? { maxBlocks: POLLING_LOOKBACK_BLOCKS + 1n }
+                : {}),
+            });
+
+            if (range === null) {
+              // Nothing to read yet: the duel's creation block is ahead of the head.
+              if (pollingRef.current && pollingAttemptsRef.current < 10) {
+                pollingTimerRef.current = setTimeout(poll, 4_000);
+              } else {
+                endRound();
+              }
+              return;
+            }
+
             outcomes = await fetchContractEventsChunks(
               client,
               {
@@ -319,7 +320,8 @@ export function useDuelResultVerification(
             );
           } catch {
             if (!pollingRef.current) return;
-            // Chunk read failed — keep trying; the cap funnels through endRound.
+            // An RPC read failed (head number, scan window or chunks) — keep
+            // trying; the cap funnels through endRound.
             if (pollingAttemptsRef.current < 10) {
               pollingTimerRef.current = setTimeout(poll, 4_000);
             } else endRound();

@@ -71,6 +71,16 @@ function deriveInputState(
   const trimmed = raw.trim();
   if (!trimmed) return { state: 'idle', resolvedAddress: null, customError: null };
   if (viemIsAddress(trimmed)) {
+    // The zero address is the burn address: a valid checksum but never a
+    // valid recipient — explicitly rejected, not fallen through the chain
+    // (the typing predicates would swallow it into idle).
+    if (isAddressEqual(trimmed, zeroAddress)) {
+      return {
+        state: 'error',
+        resolvedAddress: null,
+        customError: 'La dirección cero no es un destinatario válido.',
+      };
+    }
     return { state: 'resolved', resolvedAddress: trimmed, customError: null };
   }
   if (looksLikeRnsName(trimmed)) {
@@ -163,7 +173,7 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
   const initVal = value.trim();
   const _initState: RnsAddressInputState = (() => {
     if (!initVal) return 'idle';
-    if (viemIsAddress(initVal)) return 'resolved';
+    if (viemIsAddress(initVal) && !isAddressEqual(initVal, zeroAddress)) return 'resolved';
     if (looksLikeRnsName(initVal)) return 'resolving';
     return 'error';
   })();

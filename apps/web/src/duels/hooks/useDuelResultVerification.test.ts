@@ -1014,6 +1014,44 @@ describe('useDuelResultVerification — polling fallback (grv-06)', () => {
     expect(mockClient.getContractEvents).toHaveBeenCalledTimes(11);
   });
 
+  it('an RPC-failing head read (getBlockNumber) exhausts through endRound, not a silent death', async () => {
+    // The head read used to sit OUTSIDE the try — a rejection escaped as an
+    // unhandled promise, pollingRef stayed true, no log, no re-arm: the same
+    // silent death, one line earlier. Every RPC read in the poll body must
+    // funnel through the same catch (cap -> endRound: log + backoff re-arm).
+    const sent = captureLogPosts();
+    (mockClient.getBlockNumber as Mock).mockRejectedValue(new Error('rpc down'));
+
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+      wrapper: walletWrapper(),
+    });
+
+    act(() => {
+      result.current.markOptimistic();
+    });
+
+    // 10 failing polls — one failing head read per poll. The cap must funnel
+    // through endRound: logged and re-armed, not dead with pollingRef stuck.
+    for (let i = 0; i < 10; i++) {
+      const delay = i === 0 ? 3000 : 4000;
+      await act(async () => {
+        vi.advanceTimersByTime(delay);
+      });
+    }
+
+    const exhaustions = sent.filter((s) => s.event === 'duel_polling_exhausted');
+    expect(exhaustions).toHaveLength(1);
+    expect(exhaustions[0]?.fields).toMatchObject({ rearm: 1 });
+    expect(result.current.state.kind).toBe('optimistic');
+
+    // The re-armed round polls again at the 30 s backoff (one failing head
+    // read per poll).
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(mockClient.getBlockNumber).toHaveBeenCalledTimes(11);
+  });
+
   it('stops re-arming after round 10: the last log carries final: true and no timer follows', async () => {
     // The re-arm used to be perpetual: ~20 eth_getLogs chunk calls + one
     // exhaustion POST every ~70 s per open tab, with no ceiling. After 10
