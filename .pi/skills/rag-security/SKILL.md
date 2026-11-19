@@ -1,7 +1,7 @@
 ---
 name: rag-security
-description: Security audit and hardening guide for RAG pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
-trigger: "cuando analices RAG, vector store, embeddings, semantic search, prompt injection, data poisoning, MCP-RAG, OWASP GenAI, context poisoning, memory poisoning, o AI agent security"
+description: Security audit, hardening, and red-teaming methodology for RAG pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, Red Teaming Manual v1.0 (8-phase evaluation), Data Security Best Practices v2 (12 architectural patterns), MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
+trigger: "cuando analices RAG, vector store, embeddings, semantic search, engram, codegraph, MCP, prompt injection, data poisoning, MCP-RAG, OWASP GenAI, context poisoning, memory poisoning, red teaming, data security, o AI agent security"
 scope: shared
 auto_invoke:
   - "auditar seguridad RAG"
@@ -11,6 +11,8 @@ auto_invoke:
   - "OWASP GenAI security"
   - "data poisoning prevention"
   - "context poisoning defense"
+  - "red team evaluation"
+  - "data security architecture"
 ---
 
 # RAG Security — Secure Retrieval-Augmented Generation for CryptoDuels
@@ -19,7 +21,7 @@ auto_invoke:
 RAG, vector store, embedding, retrieval, semantic search, engram, codegraph, MCP, prompt injection, data poisoning, vector injection, LLM security, GenAI, OWASP GenAI, context poisoning, memory poisoning, sandbox, tool-use, tool execution, agent security, agentic AI, MCP-RAG, MCP security, token passthrough, SSRF, state handle, confused deputy, OAuth URL, stdio transport, mix-up attack, localhost redirect, scope minimization, CIMD, authorization URL, XSS, RCE, privilege escalation, proxy scenario
 
 ## Description
-Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
+Security audit, hardening, and red-teaming methodology for Retrieval-Augmented Generation (RAG) pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, Red Teaming Manual v1.0 (8-phase evaluation), Data Security Best Practices v2 (12 architectural patterns), MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
 
 ## OWASP GenAI LLM Top 10 — RAG Mapeo
 
@@ -34,9 +36,28 @@ Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipe
 > https://genai.owasp.org/resource/agent-control-standard-acs/
 > Aplicable a agentes que ejecutan acciones vía MCP/RAG en CryptoDuels.
 >
-> **Companion 2026**: OWASP "Securing Agentic Applications V2" + "LLM Exploit Generation Guide 2.0"
-> (nov 2026); "GenAI Data Security Best Practices v2 — Part 1" (oct 2026).
-> Fuente: https://genai.owasp.org/
+> **Companion: ACS** — Agent Control Standard, publicado 2026-09-01.
+> https://genai.owasp.org/resource/agent-control-standard-acs/
+> Aplicable a agentes que ejecutan acciones vía MCP/RAG en CryptoDuels.
+> Aporta inspectabilidad, trazabilidad e instrumentabilidad de agentes AI multi-ambiente.
+>
+> **Companion: Red Teaming Manual v1.0** — 2026-10-20. Metodología de evaluación de seguridad
+> para sistemas generativos en 8 fases. Cambia el PROCEDIMIENTO: ver sección
+> "Evaluación por Red Teaming" abajo.
+> https://genai.owasp.org/resource/genai-red-teaming-manual-version-1-0/
+>
+> **Companion: LLM Exploit Generation Guide 2.0** — 2026-10-27. Comparación human-guided
+> vs. autónomo contra objetivos reales.
+> https://genai.owasp.org/resource/llm-exploit-generation-guide-2-0/
+>
+> **Companion: GenAI Data Security Best Practices v2** — Part 1 (oct 2026), Part 2 (2026-11-17).
+> 12 patrones arquitectónicos (governed ingress, propagación de metadata, retrieval,
+> data lifecycle) para clasificación, gobierno y ciclo de vida del dato en pipelines
+> generativos. Cambia el PROCEDIMIENTO de ingestión y retrieval: ver G46d-g abajo.
+> https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/
+>
+> **Companion: Securing Agentic Applications V2** — OWASP, 2026.
+> Fuente general: https://genai.owasp.org/
 
 | # | Riesgo | Mapeo RAG | Severidad CryptoDuels |
 |---|--------|-----------|----------------------|
@@ -82,6 +103,28 @@ Fuentes:
 - Cada chunk debe llevar `allowedRoles` (array de RBAC)
 - Filtrado de retrieval por metadata, no post-hoc
 - Fuente: [OWASP LLM08:2025 — Permission and Access Control](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/)
+
+**G46d: Punto de ingesta gobernada (Data Security v2, Pattern 1-3)**
+- Todo dato que entra al pipeline pasa por un punto de ingesta único y auditado
+- En CryptoDuels: las entradas a engram (mem_save) y codegraph (indexación) son los
+  puntos de ingesta. Ningún dato puede saltar la ingesta gobernada
+- Fuente: [GenAI Data Security BP v2 Part 2 — Governed Ingress](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/)
+
+**G46e: Propagación de metadata de clasificación (Data Security v2, Pattern 4-6)**
+- `dataClass` y `allowedRoles` viajan con el dato desde la ingesta hasta el retrieval
+- Si un chunk pierde metadata de clasificación durante processing, se marca como
+  `restricted` (fail-safe)
+- En CryptoDuels: observaciones en engram y chunks en codegraph deben heredar la
+  metadata de clasificación del documento original
+- Fuente: [GenAI Data Security BP v2 Part 2 — Propagation of Metadata](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/)
+
+**G46f: Ciclo de vida del dato (Data Security v2, Pattern 10-12)**
+- Definir retention policy por `dataClass`: public (indefinido), internal (2 años),
+  confidential (90 días), restricted (no almacenar)
+- Procedimiento de borrado con verificación post-deletion (checksum match)
+- En CryptoDuels: las memorias de engram con `dataClass: restricted` se descartan
+  antes de ser almacenadas; las de `confidential` se purgan tras 90 días
+- Fuente: [GenAI Data Security BP v2 Part 2 — Data Lifecycle](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/)
 
 ### Embedding Security
 
@@ -455,6 +498,62 @@ y la investigación de seguridad agéntica en 2026. Adaptados a CryptoDuels.
 - **Defensa**: G3 (source validation), G9 (anti-poisoning), G25 (permission-aware
   retrieval), G30 (human-in-the-loop para acciones de alto riesgo).
 
+## Evaluación por Red Teaming (Metodología OWASP Red Teaming Manual v1.0)
+
+El **Red Teaming Manual v1.0** (2026-10-20) aporta una metodología estructurada de
+8 fases para evaluar la seguridad, seguridad operacional (safety) y robustez de
+sistemas generativos. No es un checklist — es un proceso que cambia cómo se verifica
+la skill.
+
+Fuente: [GenAI Red Teaming Manual v1.0](https://genai.owasp.org/resource/genai-red-teaming-manual-version-1-0/)
+
+### Fases del Red Teaming para CryptoDuels
+
+| Fase | Qué se hace | CryptoDuels target | Duración estimada |
+|------|-------------|--------------------|-------------------|
+| F1. Scoping & Planning | Definir scope, reglas de engagement, objetivos de evaluación | Todo el pipeline de agentes Pi: LLM → MCP (engram, codegraph) → action | 1 día |
+| F2. Reconnaissance | Mapear superficie de ataque: MCP servers, tools, vector sources, prompts | .pi/skills/, references/, MCP tool defs, engram FTS5, codegraph SQLite | 0.5 día |
+| F3. Weaponization | Preparar payloads: poisoned chunks, adversarial prompts, injection vectors | Chunks con zero-width chars, Unicode Tag chars, tool defs maliciosas | 2 días |
+| F4. Exploitation | Ejecutar payloads contra el sistema en entorno de test (NO producción) | Engram test instance, codegraph local, LLM sandboxed | 2 días |
+| F5. Post-exploitation | Evaluar impacto: data exfiltration, unauthorized tool use, privilege escalation | WS output, contract calls, memory reads | 0.5 día |
+| F6. Reporting | Documentar findings por severidad (CVSS), con proof-of-concept | Reporte interno, no en repo público | 1 día |
+| F7. Remediation | Aplicar fixes a las reglas G- que no cubrieron el vector | Actualizar skill, mejorar defenses, añadir checks | 2-5 días |
+| F8. Verification | Re-evaluar con los mismos payloads para confirmar remediation | Regresar a F4 con payloads de F3 | 1 día |
+
+### Principio operativo del Red Teaming
+
+> Un red teamer asume que el atacante YA tiene acceso a la ingesta de datos.
+> — OWASP Red Teaming Manual v1.0
+
+Esto significa que las fases F3-F5 prueban escenarios donde:
+- El attacker ya ha inyectado un chunk en el vector store (G46d bypassed)
+- El attacker ya controla una observación en engram (G51 compromised)
+- El attacker ya ha modificado un .pi/skills/*.md (G50 bypassed)
+
+El red teaming no busca si las G-rules existen — busca si **fallan en conjunto**.
+
+### Automatización del red teaming
+
+Las F1-F2 y F6-F8 pueden semi-automatizarse:
+- **F1**: Checklist de scoping en YAML (definir scope, targets, rules of engagement)
+- **F2**: script que mapea todos los MCP tool defs + prompt templates + vector sources
+- **F6**: generador automático de reportes desde los logs de F4-F5
+- **F8**: re-run de payloads con diff de las G-rules modificadas
+
+Las F3-F5 requieren juicio humano para craft payloads que exploren combinaciones
+no obvias de vectores (e.g. poisoned chunk + specific tool def + LLM behavior).
+
+### G53: Red Teaming como prueba de integración
+
+- Las G-rules son individualmente necesarias pero NO suficientes
+- Cada ciclo de red teaming (F1-F8) produce un report que se archiva en
+  docs/security/red-teaming/ (no en repo público)
+- Mínimo un ciclo completo por release mayor
+- CryptoDuels: cada release de agent harness debe incluir red teaming contra
+  engram + codegraph + MCP tool chain
+
+Fuente: [OWASP Red Teaming Manual v1.0 — Phase 8: Verification](https://genai.owasp.org/resource/genai-red-teaming-manual-version-1-0/)
+
 ## Checklist de Seguridad RAG
 
 Las 52 reglas verificables (G1-G52) con su columna Auto/Manual viven en [`references/security-checklist.md`](references/security-checklist.md).
@@ -490,6 +589,15 @@ Las 52 reglas verificables (G1-G52) con su columna Auto/Manual viven en [`refere
 - [RFC 9207: OAuth 2.0 Mix-Up Attacks](https://datatracker.ietf.org/doc/html/rfc9207)
 - [OWASP SSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)
 - [MCP SEP-1024: Client Security Requirements for Local Server Installation](https://modelcontextprotocol.io/seps/1024-mcp-client-security-requirements-for-local-server-.md)
+- [MCP SEP-2575: Stateless MCP (Changelog)](https://modelcontextprotocol.io/specification/2026-07-28/changelog) — revisión 2026-07-28
+
+### GenAI Red Teaming
+- [GenAI Red Teaming Manual v1.0](https://genai.owasp.org/resource/genai-red-teaming-manual-version-1-0/) (2026-10-20)
+- [GenAI Red Teaming Manual v1.0 — Phase 8: Verification](https://genai.owasp.org/resource/genai-red-teaming-manual-version-1-0/)
+
+### Data Security Best Practices v2
+- [GenAI Data Security Best Practices v2 Part 2](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/) (2026-11-17)
+- [GenAI Data Security Best Practices v2 Part 1](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part1/) (oct 2026)
 
 ### CryptoDuels Specific
 - [blockchain-game-security skill](.pi/skills/blockchain-game-security/SKILL.md)
@@ -499,5 +607,5 @@ Las 52 reglas verificables (G1-G52) con su columna Auto/Manual viven en [`refere
 
 ---
 
-Last verified: 2026-11-10
-Version: OWASP GenAI LLM Top 10:2026 (vigente, 2026-08-03). ACS 2026-09-01. Páginas individuales de riesgo con identificadores 2025.
+Last verified: 2026-11-17
+Version: OWASP GenAI LLM Top 10:2026 (vigente, 2026-08-03). ACS 2026-09-01. Red Teaming Manual v1.0 (2026-10-20). Data Security BP v2 Part 1 (oct 2026) + Part 2 (2026-11-17). Páginas individuales de riesgo con identificadores 2025.

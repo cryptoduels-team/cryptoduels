@@ -72,6 +72,13 @@ rules:
     description: "N/A: ttlMs y cacheScope en resultados (Working Draft). CryptoDuels usa clientes MCP, no implementa servidores."
     severity: info
 
+  - id: mcp-security/MCP-S9a
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "cacheScope.*(server|global)"
+    description: "N/A: cacheScope debe usar 'public'/'private' (SEP-2549). Nunca usar 'server'/'global'."
+    severity: warn
+
   # Transporte y Deprecaciones
   - id: mcp-security/MCP-T1
     type: n/a

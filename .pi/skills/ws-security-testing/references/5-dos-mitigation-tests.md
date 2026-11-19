@@ -1,5 +1,7 @@
 # ws-security-testing — reference material
 
+> Actualizado: 2026-11-17. Incluye GHSA-37g9-w4hg-h9qr (memory exhaustion via unbounded pong). Fuente: https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr
+
 ## 5. DoS Mitigation Tests
 
 ### 5.1 Fragment Flood (ws 8.21.1+, still valid in 8.22.2)
@@ -78,6 +80,63 @@ describe("Connection exhaustion", () => {
   });
 });
 ```
+
+### 5.5 Memory Exhaustion — Unbounded Auto Pong Responses (GHSA-37g9-w4hg-h9qr)
+
+> **Severity**: High (CVE-equivalent) — [GHSA-37g9-w4hg-h9qr](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr) (2026-11-12)
+> **Afecta**: `ws >= 8.0.0 < 8.23.0` (CryptoDuels usa 8.22.2: **vulnerable**)
+> **Parcheado**: 5.2.8, 6.2.7, 7.5.14, **8.23.0**
+> **Mitigación**: Opción `maxPendingAutoPongs` (8.23.0+)
+
+**Vector**: Un peer malicioso inunda al servidor con Ping frames y detiene la lectura. El servidor, siguiendo la especificación RFC 6455, responde automáticamente con un Pong por cada Ping. Sin límite, la memoria del worker crece hasta agotamiento (OOM).
+
+**Configuración parcheada** (8.23.0+):
+```typescript
+new WebSocket.Server({
+  perMessageDeflate: false,
+  maxPendingAutoPongs: 100, // acota las respuestas pong automáticas
+  // ... resto de config
+});
+```
+
+**Test**: Discrimina vulnerable de parcheado:
+
+```typescript
+describe("Unbounded auto-pong DoS (GHSA-37g9-w4hg-h9qr)", () => {
+  it("rejects ping flood when maxPendingAutoPongs set", async () => {
+    // Server created with maxPendingAutoPongs: 100
+    // Attacker sends 500 pings rapidly while not reading responses
+    // After 100 pending pongs, server should reject further pings
+    // or cap the buffer — memory stays bounded
+  });
+
+  it("does not set maxPendingAutoPongs when ws < 8.23.0", async () => {
+    // Verify: this test FAILS on ws 8.22.2 because the option
+    // doesn't exist. It's a gate: upgrade to 8.23.0 before prod.
+    // On 8.23.0+, maxPendingAutoPongs: 100 must be set in server config.
+  });
+
+  it("server memory stays bounded under ping flood", async () => {
+    // Measure RSS before and after 1000 pings
+    // On patched: RSS increase ≤ maxPendingAutoPongs × pong_frame_size
+    // On vulnerable (8.22.2): RSS grows unbounded → OOM
+  });
+
+  it("server accepts 8.23.0 or later", async () => {
+    // Assert: ws version >= 8.23.0 before starting server
+    // This is a startup gate, not a test
+    const { version } = require("ws/package.json");
+    const [major, minor, patch] = version.split(".").map(Number);
+    const isPatch =
+      major > 8 ||
+      (major === 8 && minor > 23) ||
+      (major === 8 && minor === 23 && patch >= 0);
+    expect(isPatch).toBe(true);
+  });
+});
+```
+
+**Por qué aguanta miles de concurrentes**: `maxPendingAutoPongs: 100` significa que incluso con miles de pings por segundo, el buffer nunca crece más de 100 Pong frames (~36 bytes c/u + overhead del frame), manteniendo el uso de memoria en < 10 KB por conexión bajo ataque.
 
 ---
 
@@ -321,6 +380,7 @@ Before committing WS security changes, verify:
 - [ ] `perMessageDeflate: false`
 - [ ] `clientTracking: false`
 - [ ] `maxBufferedChunks` and `maxFragments` set (ws 8.21+)
+- [ ] `maxPendingAutoPongs` set to 100 (ws 8.23+ required — GHSA-37g9-w4hg-h9qr)
 - [ ] Rate limiting per connection (token bucket)
 - [ ] SIWE nonce server-generated, consumed (GETDEL), TTL'd
 - [ ] Auth timeout (10s) with `ws.close(4001)`

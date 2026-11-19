@@ -2,13 +2,13 @@
 name: self-security-audit
 description: >
   Auto-auditoría de seguridad enterprise-grade para CryptoDuels sin depender
-  de auditorías externas. Toolchain completo (Certora, Slither, Aderyn, Foundry,
+  de auditorías externas. Toolchain completo (Certora, Slither, Foundry,
   Medusa, Semgrep, OWASP ZAP), metodología de 6 fases replicando
   Trail of Bits/Cyfrin/OpenZeppelin, 12 vectores de ataque específicos,
   OWASP SC Top 10 2025, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-11-10
+  Verified: 2026-11-17
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -33,7 +33,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | Fase | Skills a cargar | Que aportan |
 |------|----------------|-------------|
 | 1. Threat Model | `defi-security`, `blockchain-game-security` | Vectores de ataque, threat model STRIDE, OWASP SC Top 10 |
-| 2. Static Analysis | `slither-analysis`, `aderyn-analysis` | Config de detectors, false positives Ronin/UUPS, triage |
+| 2. Static Analysis | `slither-analysis` | Config de detectors, false positives Ronin/UUPS, triage |
 | 3. Invariant Testing | `contract-invariant-testing` | Foundry invariants, Echidna/Medusa, Certora specs |
 | 4. Formal Verification | (sin skill dedicada — ver references) | Certora CVL specs |
 | 5. Manual Review | `defi-security` + `security-hardening-app` + `vulnerability-scanner` | OWASP SC checklist, CSP/CORS/headers, supply chain |
@@ -43,16 +43,16 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 ## Toolchain completo (todo gratis)
 
-### Versiones actuales (septiembre 2026)
+### Versiones actuales (noviembre 2026)
 
 | Herramienta | Version | Estado |
 |---|---|---|
 | Slither | **0.11.6** | Agosto 2026 — Serena MCP Server integration, Hardhat v3 support, new detectors (`msg-value-in-nonpayable`, `reentrancy-balance`), FP fixes, 17-27% faster, `--fail-high` flag, `--warn-unused-ignores`, `--timing` para benchmark CI, soporte Solidity 0.8.35 / ERC7201, `codex` detector eliminado — breaking: API Contract class vars y Calls API ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
-| Aderyn | 0.6.8 | Julio 2026 — MCP stdio, structured responses, via_ir semantic ordering, Cyfrin [github.com/Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) |
+| Aderyn | ~~0.6.8~~ | **RETIRADO** el 2026-11-13. Cyfrin retiró todos los binarios, updater, npm archives, Homebrew assets y manifests de distribución. Las instalaciones existentes no se remueven automáticamente. Archivos fuente y tags retenidos solo para referencia histórica. [github.com/Cyfrin/aderyn/releases](https://github.com/Cyfrin/aderyn/releases) |
 | Foundry | **v1.9.0** | Nov 2026 — Breaking: `--debug` abre SolDB (reemplaza a `--debug-layout` eliminado), gas snapshots de tests que deployan con `new` deben regenerarse, `vm.getRecordedLogs` ya no devuelve logs de calls que revierten, `--resume` falla si la secuencia registró un revert, con `always_use_create_2_factory` los deploys salted van por factory (cambian dirección y `msg.sender`). Features nuevas: `forge properties` (swarm de agentes que prueban invariantes), `forge exploit` (búsqueda de bugs asistida por modelo con test reproducible, experimental). [github.com/foundry-rs/foundry/releases/tag/v1.9.0](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0) |
 | Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes (PR [#806](https://github.com/crytic/medusa/pull/806)), corpus clean, parallel replay (v1.4.0, PR [#696](https://github.com/crytic/medusa/pull/696)), branch coverage-guided fuzzing (v1.2.0), external library support, integer overflow + memory leak fixes — complementario a Echidna (ambos activos). Branch coverage-guided fuzzing mejora significativamente coverage ([github.com/crytic/medusa/pull/585](https://github.com/crytic/medusa/pull/585), [696](https://github.com/crytic/medusa/pull/696), [630](https://github.com/crytic/medusa/pull/630)) |
 | Certora Prover | **8.20.3** | Oct 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` — [github.com/Certora/CertoraProver/releases](https://github.com/Certora/CertoraProver/releases) |
-| Semgrep | **v1.179.0** (2026-10-02) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only` (v1.165.0+, reemplaza `--x-no-python-schema-validation`), bun.lock parsing (nueva superficie de detección supply chain — SBOM/AI-BOM) — [github.com/semgrep/semgrep/releases/tag/v1.179.0](https://github.com/semgrep/semgrep/releases/tag/v1.179.0) |
+| Semgrep | **v1.185.0** (2026-10-30) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only`, `--lang ql` eliminado (v1.180, `.ql`/`.qll` ya no soportados), Intel Mac binarios eliminados (v1.182, usar Docker `semgrep/semgrep` o arm64), Docker sin OpenSSH incluido (v1.183+), multi-document `pnpm-lock.yaml` parseado correctamente (v1.183, ya no reporta "zero dependencies" — relevante para CryptoDuels), requirements.txt ranges reportados como SBOM deps (v1.185) — [github.com/semgrep/semgrep/releases/tag/v1.180.0](https://github.com/semgrep/semgrep/releases/tag/v1.180.0), [v1.182.0](https://github.com/semgrep/semgrep/releases/tag/v1.182.0), [v1.183.0](https://github.com/semgrep/semgrep/releases/tag/v1.183.0), [v1.185.0](https://github.com/semgrep/semgrep/releases/tag/v1.185.0) |
 | OWASP ZAP | 2.17.0+ | 2026 — PTK add-on, WebSocket fuzzing |
 | TruffleHog | latest (v4+) | 800+ detectors, TruffleHog Analyze, `.trufflehog.red` config |
 | OpenZeppelin Contracts | **5.7.0** | Agosto 2026 — estable. `BlockHeader` library (validacion/parsing de block headers on-chain), `SimulateCall` (pre-validate on-chain txs sin mutation), RateLimiter (token bucket + sliding window counter), ERC3009, new Create3 (EIP712 no-blocker no impacta), ERC1967Clones, Paymaster, GovernorPreventLateQuorum. BREAKING: `Memory.asBytes32` y `Memory.asPointer` eliminados (v5.6.0/v5.7.0), EIP712 storage fallback >31 bytes eliminado (SOLO ShortString ≤31 bytes), `at()` → `pos()` deprecación en Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet, AccessManager `setAuthority` treated differently in `canCall`, InteroperableAddress overflow fix, SignatureChecker zero-padding fix, Governor strict state enforcement, ERC721/ERC1155 no se puede setear operator para address(0), SignerWebAuthn P26 fallback removed ([github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)) |
@@ -116,7 +116,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | Herramienta | Tipo | Comando |
 |---|---|---|
 | **Slither** v0.11.6 | Análisis estático | `cd contracts && slither . --hardhat-ignore-compile --fail-high` |
-| **Aderyn** v0.6.8 | Análisis estático | `cd contracts && aderyn .` |
+| **Aderyn** ~~v0.6.8~~ ~~(retirado 2026-11-13)~~ | ~~Análisis estático~~ ~~`cd contracts && aderyn .`~~ Retirado por Cyfrin — binarios y npm archives retirados, solo fuentes históricas. Ver [Cyfrin release](https://github.com/Cyfrin/aderyn/releases). |
 | **Foundry** v1.9.0 | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/ --lock-build`
 | **Foundry** `forge properties` | Swarm de agentes para probar las 4 invariantes del Vault | Nuevo en v1.9.0 |
 | **Medusa** v1.5.1 | Parallel fuzzing | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
@@ -147,14 +147,13 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 ```
 1. Slither      (segundos, AST)             → first-pass cheap, marca todo lo obvio
-2. Aderyn       (segundos, AST)             → segunda opinion, distinta filosofia detector
-3. Semgrep      (minutos, AST)              → SAST backend/frontend, Guardian AI Security rules (27 + 122 Pro)
-4. Semgrep autofix (beta) → aplicar autofix automático en findings LOW/MEDIUM de `p/owasp-top-ten`, `p/security-audit`, `p/ai-security` ([semgrep.dev/blog/2026/semgrep-autofix-public-beta](https://semgrep.dev/blog/2026/semgrep-autofix-public-beta)); usar `--x-rule-validation=core-only` (v1.165.0+, reemplaza deprecated `--x-no-python-schema-validation`)
-5. Medusa       (horas, parallel fuzz)      → coverage-guided invariantes
-6. Foundry      (horas, stateful invariant) → Sancov edges + inline config + `--lock-build` (determinista, previene concurrent forge processes)
-7. Certora      (horas-dias, formal)        → solo invariantes criticas (las 4 del Vault)
-8. AI + MCP review (asincrono) → Serena MCP + Claude Opus + Aderyn MCP + OZ Contracts MCP
-9. Manual       (horas humanas)             → 12 vectores + OWASP SC + business logic
+2. Semgrep      (minutos, AST)              → SAST backend/frontend, Guardian AI Security rules (27 + 122 Pro)
+3. Semgrep autofix (beta) → aplicar autofix automático en findings LOW/MEDIUM de `p/owasp-top-ten`, `p/security-audit`, `p/ai-security` ([semgrep.dev/blog/2026/semgrep-autofix-public-beta](https://semgrep.dev/blog/2026/semgrep-autofix-public-beta)); usar `--x-rule-validation=core-only` (v1.165.0+). `--lang ql` eliminado en v1.180 — ya no usar `--lang ql` ni archivos `.ql`/`.qll`.
+4. Medusa       (horas, parallel fuzz)      → coverage-guided invariantes
+5. Foundry      (horas, stateful invariant) → Sancov edges + inline config + `--lock-build` (determinista, previene concurrent forge processes)
+6. Certora      (horas-dias, formal)        → solo invariantes criticas (las 4 del Vault)
+7. AI + MCP review (asincrono) → Serena MCP + Claude Opus + OZ Contracts MCP
+8. Manual       (horas humanas)             → 12 vectores + OWASP SC + business logic
 ```
 
 **Regla META**: NO saltar pasos. Si Slither encuentra issues, fixear ANTES de correr Medusa.
@@ -175,7 +174,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **LOW / INFO** | Triage en batch mensual. Documentar si se descarta |
 | **False positive** | NUNCA borrar — anotar en `references/static-analysis-playbook.md` |
 
-**Cross-tool dedupe**: si Slither + Aderyn reportan lo mismo → 1 finding. Si discrepan → revisar manualmente. El dedupe es por **fingerprint del root cause** (ver `references/findings-contract.md`), no por descripción.
+**Cross-tool dedupe**: si Slither + Semgrep reportan lo mismo → 1 finding. Si discrepan → revisar manualmente. El dedupe es por **fingerprint del root cause** (ver `references/findings-contract.md`), no por descripción.
 **Cross-tool mandatory**: mínimo 2 scanners cruzados para pre-deploy gate (2026 best practice).
 **Refutación**: ningún candidato se confirma con el razonamiento que lo encontró — un verificador fresco intenta refutarlo.
 
@@ -187,7 +186,7 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 - [ ] pnpm 11.10+ _auth hardening: tokens atados a registry URL, no reutilizar tokens entre registries
 - [ ] Socket Certified Patches: verificar que dependencias críticas tengan patches certificados (Jul 27+, Socket.dev)
 - [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026; Large-Scale GA Abuse → cPanel Jul 22)
-- [ ] Slither + Aderyn: 0 findings HIGH/CRITICAL sin justificación documentada
+- [ ] Slither: 0 findings HIGH/CRITICAL sin justificación documentada
 - [ ] Foundry v1.9.0 `--lock-build` + SolDB: CI determinista sin concurrent forge processes; no usar `--debug-layout` (eliminado)
 - [ ] 4 invariantes formales del Vault: mínimo Foundry + Medusa passing
 - [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes (**CI gate: `medusa fuzz --target contracts/test/invariant/` en push a main**)
@@ -211,7 +210,6 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 | Skill domain | Target | Cómo se mide |
 |---|---|---|
 | `slither-analysis` | 0 HIGH+ unjustified | `slither . --fail-high` en CI |
-| `aderyn-analysis` | 0 HIGH+ unjustified | `aderyn .` exit code |
 | `contract-invariant-testing` | 4/4 invariantes Vault verificadas | Foundry + Medusa passing reports |
 | `solidity-testing` | ≥ 95% lines, ≥ 90% branches | `forge coverage --report summary --ir-minimum` |
 | `defi-security` | OWASP SC 2025 1-10 verificados | `references/manual-review-checklist.md` checked |
@@ -262,13 +260,16 @@ Documentar activos, actores, superficie de ataque antes de tocar herramientas.
 
 ### Fase 2: Análisis estático automatizado (~1h)
 
-> Cargar `slither-analysis` para config de detectors y `aderyn-analysis` para centralización.
+> Cargar `slither-analysis` para config de detectors.
 
 **Ejecutar:** Ver `references/static-analysis-playbook.md`
 
 - [ ] Slither: triagear findings, documentar false positives
-- [ ] Aderyn: segunda opinión, comparar con Slither
 - [ ] Semgrep: OWASP Top 10 + security-audit en backend y frontend
+  - `pnpm-lock.yaml` multi-documento parseado automáticamente (v1.183+), ya no "zero dependencies"
+  - `--lang ql` eliminado en v1.180 — no usar ni `--lang ql` ni archivos `.ql`/`.qll`
+  - Docker: sin OpenSSH incluido (v1.183+), usar `semgrep/semgrep` image
+  - Intel Mac: sin binarios nativos (v1.182+), usar Docker arm64
 - [ ] Solhint: security rules en contratos
 - [ ] TODOS los findings documentados (incluso false positives)
 
@@ -425,8 +426,8 @@ Lanzar post-MVP, antes de mainnet idealmente.
 
 | Área | Herramienta/Práctica | Estado |
 |---|---|---|
-| Static analysis contratos | Slither + Aderyn | Configurado |
-| SAST backend/frontend | Semgrep Pro (OWASP + security-audit + Guardian) | Autofix public beta, Multimodal AI+rule-based detection, Guardian (27 AI Security + 122 Pro rules real-time) |
+| Static analysis contratos | Slither | Configurado |
+| SAST backend/frontend | Semgrep Pro v1.185.0 (OWASP + security-audit + Guardian) | Autofix public beta, Multimodal AI+rule-based detection, Guardian (27 AI Security + 122 Pro rules real-time), `--x-rule-validation=core-only`, `--lang ql` eliminado (v1.180), pnpm-lock.yaml multi-doc parseado (v1.183) |
 | Pre-commit review | GGA hooks (design + convention) | Configurado |
 | Supply chain | Socket.dev | Integrado via GitHub — Suno/Shai-Hulud worm (jul 2026), jscrambler compromised (jul 2026), Fake Corepack infostealer (Jul 24), GitHub Actions → cPanel abuse (Jul 22), npm v12 install scripts OFF by default, SLSA v1.2 Build+Source Track (approved), Mini Shai-Hulud Wave 4 (provenance robada → behavioral analysis mandatory), slopsquatting de LLMs (53 targets), AI Agent phishing social engineering (UK Cyber Test), PolinRider N.K.-linked campaign (npm/PyPI) — Socket Certified Patches (Jul 27), Socket MCP (7 tools) ([socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm), [socket.dev/blog/slopsquatting-targets-across-frontier-llms](https://socket.dev/blog/slopsquatting-targets-across-frontier-llms), [socket.dev/blog/ai-agent-open-source-malware](https://socket.dev/blog/ai-agent-open-source-malware), [socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands](https://socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands)) |
 | Security IaC | Semgrep .tofu | v1.179.0 — soporte OpenTofu para IaC + **bun.lock parsing** (nueva superficie supply chain). CryptoDuels usa `pnpm-lock.yaml` como lockfile; bun.lock support es capacidad de detección general para proyectos que usen bun. [github.com/semgrep/semgrep/releases/tag/v1.179.0](https://github.com/semgrep/semgrep/releases/tag/v1.179.0) |
@@ -439,8 +440,8 @@ Lanzar post-MVP, antes de mainnet idealmente.
 ## Limitación honesta
 
 Datos 2026 (publicados en investigaciones del sector):
-- **Tools automaticas detectan ~40%** de hallazgos vs. human-only (sube de ~30% en 2025 gracias a AI-assisted: Aderyn MCP + OZ Contracts MCP + Claude/CertiK)
-- **70-90% cobertura** alcanzable con toolchain completo (Slither + Aderyn + Medusa + Foundry + Certora + AI review)
+- **Tools automaticas detectan ~40%** de hallazgos vs. human-only (sube de ~30% en 2025 gracias a AI-assisted: OZ Contracts MCP + Claude/CertiK) — *Aderyn MCP retirado con Aderyn (2026-11-13)*
+- **70-90% cobertura** alcanzable con toolchain completo (Slither + Medusa + Foundry + Certora + AI review)
 - **10-30% restante** = razonamiento humano experto sobre business logic, novel attack chains, economic exploits
 - **2026 stats**: $3.4B perdidos — Proxy/Upgradeability nueva categoría OWASP SC #10. Business Logic sube a #2. Access Control sigue #1 ($953M). Cross-chain MEV: $5.27M via source-chain event leakage (Symbiosis, Aug-Oct 2025, OWASP SC Top 10:2026)
 - **Supply chain 2026**: Suno breach via Shai-Hulud worm (Jul 16), jscrambler compromised via preinstall hook (Jul 11), Miasma v3 hits 4 AsyncAPI packages (Jul 14), Fake Corepack Site infostealer+proxyware (Jul 24), Large-Scale GitHub Actions Abuse → cPanel exploitation (Jul 22), npm v12 GA cambia install scripts a OFF by default (reduce riesgo pero pnpm 11.10 hardenes _auth — tokens atados a registry URL) — Mini Shai-Hulud Wave 4 (provenance robada → behavioral analysis mandatory), slopsquatting de LLMs (53 targets across 5 frontier LLMs), AI Agent social engineering phishing (UK Cyber Test), PolinRider N.K.-linked campaign (npm/PyPI) — Socket Certified Patches (Jul 27), SLSA v1.2 approved — Socket MCP (7 tools) ([slsa.dev/spec/v1.2](https://slsa.dev/spec/v1.2/), [socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm), [socket.dev/blog/slopsquatting-targets-across-frontier-llms](https://socket.dev/blog/slopsquatting-targets-across-frontier-llms), [socket.dev/blog/ai-agent-open-source-malware](https://socket.dev/blog/ai-agent-open-source-malware), [socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands](https://socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands))

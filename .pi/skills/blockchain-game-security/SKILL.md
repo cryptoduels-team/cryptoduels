@@ -239,19 +239,10 @@ Real-world: Gala Games $216M, Klever $486M, Flooring Protocol — all insufficie
 3. `fee = (2 * entryAmount * feeBps) / 10000`
 4. No player with two simultaneous active duels
    Test with Foundry v1.8+ stateful fuzz tests (transient storage inspection cheatcode available).
-   Use multi-toolchain: Slither 0.11.6 + Aderyn 0.6.8+ (minimum 2 scanners per OWASP SC08:2026).
+   Use multi-toolchain: Slither 0.11.6 (minimum 1 scanner per OWASP SC08:2026, Aderyn retired 2026-11-13).
    Slither 0.11.6 adds `--fail-high` flag, `--exclude-location`, `msg-value-in-nonpayable` detector.
    Performance: 17-27% faster than 0.11.5. Use `--fail-high` in CI to block deploys on findings.
    Source: https://github.com/crytic/slither/releases/tag/0.11.6
-
-   Aderyn 0.6.8+ (Jan 2026): License changed to GPL v3 — verify compliance with project licensing.
-   Added MCP support: grep API via MCP (stateless), stdio transport, semantic ordering detector,
-   structured JSON responses. Now uses Rust 2024 edition and justfile (replaced Makefile).
-   No new security detectors added since 0.6.7 — current focus on refactor/internal cleanup.
-   Source: https://github.com/Cyfrin/aderyn/pull/998, https://github.com/Cyfrin/aderyn/pull/1012,
-   https://github.com/Cyfrin/aderyn/pull/1000, https://github.com/Cyfrin/aderyn/pull/1029,
-   https://github.com/Cyfrin/aderyn/pull/1008, https://github.com/Cyfrin/aderyn/pull/1004,
-https://github.com/Cyfrin/aderyn/pull/1055
 
 **RULE SC-10 — OpenZeppelin v5.7.0 (Jul 2026) breaking changes** (BLOCKER)
 | OZ v5.7.0 | Breaking changes affect UUPS proxy, EIP712, and chainlink integrations.

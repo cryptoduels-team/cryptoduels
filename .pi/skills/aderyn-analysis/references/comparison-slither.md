@@ -1,5 +1,8 @@
 # Aderyn vs Slither Comparison
 
+> **NOTE:** Aderyn has been **RETIRED** (2026-11-13). This document is preserved
+> as historical reference. See `SKILL.md` for the current recommended workflow.
+
 ## Tool Profiles
 
 | Aspect | Aderyn | Slither |
@@ -7,9 +10,9 @@
 | Language | Rust | Python |
 | AST Engine | Custom Rust AST (Nyth) | Slither IR (SSA) |
 | License | GPL-3.0 | AGPL-3.0 |
-| Stars | ~790 (Aug 2026) | ~10,000+ |
+| Stars | ~790 (Aug 2026) — **RETIRED** | ~10,000+ |
 | Detectors | 100+ (fewer mature) | 80+ (mature) |
-| Install | npm / brew / cyfrinup | pip |
+| Install | **ALL METHODS BROKEN** — retirement notice + exit 1 | pip (still works) |
 | Output | .md, .json, .sarif | .md, .json, .sarif |
 
 ## Complementary Coverage
@@ -33,21 +36,45 @@
 
 ## When to Use Each
 
+> Aderyn is retired. Use Slither alone or with Foundry/Echidna.
+
 ```
-Pre-commit check:          aderyn --highs-only (fast)
-Full security review:      Slither + Aderyn together
-Before audit:              Both + Echidna fuzzing
+Pre-commit check:          slither --filter high (fast)
+Full security review:      Slither + Foundry fuzzing
+Before audit:              Slither + Echidna/Medusa + manual review
 Quick dependency check:    Slither (pip install, no build needed)
-AI-assisted triage:        Aderyn MCP server
-CI/CD integration:         Both (SARIF → GitHub Code Scanning)
+AI-assisted triage:        Slither MCP (Serena integration)
+CI/CD integration:         Slither in CI (see slither-analysis skill)
 ```
 
-## Honest Assessment (2026)
+## Honest Assessment (2026-11-17)
+
+Aderyn was retired on 2026-11-13 by Cyfrin. The tool is frozen — no new
+validators, no security patches. CryptoDuels' current static analysis workflow
+is **Slither 0.11.6 alone** (primary) + **Foundry/Echidna/Medusa** (invariants)
++ **manual review** (centralization/domain patterns).
 
 A 2025 Kleros benchmark gave both tools a 'D' grade on a 5-vulnerability
-test suite: Slither found 2/5, Aderyn found 1/5. Industry consensus: neither
-tool alone is sufficient. Running 2+ engines is minimum for contracts with
-real value. Slither + Aderyn is the CryptoDuels baseline.
+test suite: Slither found 2/5, Aderyn found 1/5. Industry consensus:
+neither tool alone is sufficient. Running 2+ engines was the old standard;
+the new standard is **Slither + property/invariant testing + manual review**.
+
+## Coverage Gap Analysis
+
+| Capability | Aderyn (was) | Current Coverage | Gap? |
+|---|---|---|---|
+| Centralization-risk detector | ✅ Dedicated | ⚠️ Manual review only | Partial |
+| Semantic state-var ordering | ✅ viaIR-aware | ⚠️ Slither storage layout only | Partial |
+| Auditor mode output | ✅ Structured helpers | ⚠️ Manual audit checklists | Partial |
+| Reentrancy analysis | ❌ | ✅ Slither taint analysis | None |
+| Storage layout check | ❌ | ✅ Slither proxy tools | None |
+| ERC compliance | ✅ | ✅ Slither detector | None |
+| Event detection | ✅ | ✅ Slither `no-events` | None |
+| Custom detectors | ✅ Rust Nyth | ✅ Slither Python API | None |
+
+The centralization-risk detector was Aderyn's unique value. Without it,
+the team must manually verify operator scope, pausable exemptions, and
+upgrade authority — patterns documented in the `threat-model` skill.
 
 ## Configuration Comparison
 

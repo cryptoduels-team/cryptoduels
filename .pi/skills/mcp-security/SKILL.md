@@ -27,7 +27,8 @@ metadata:
     - "**/serena*"
     - "**/codegraph*"
   priority: 80
-  updated: "2026-11-10"
+  verified: "2026-11-17"
+  updated: "2026-11-17"
   mcp_spec: "2026-07-28"
 
 ---
@@ -51,7 +52,7 @@ al server solicitar recursos adicionales de manera controlada y stateless.
 - No implementar endpoints de server-initiated
 - Usar MRTR pattern para requests con dependencias multi-paso
 - Cada round-trip debe ser autónomo y autocontenido
-Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
+Source: https://modelcontextprotocol.io/specification/2026-07-28
 
 ### Elicitation como única client feature activa
 
@@ -61,7 +62,7 @@ Elicitation es ahora la única client feature activa. Todas las demás
 features client-side han sido removidas o movidas a extensiones.
 Verificar que el client solo declare Elicitation como capability
 adicional a las básicas.
-Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
+Source: https://modelcontextprotocol.io/specification/2026-07-28
 
 ### ttlMs y cacheScope en respuestas
 
@@ -70,10 +71,12 @@ Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-202
 Campos `ttlMs` (Time To Live in milliseconds) y `cacheScope` son nuevos
 en los resultados de resources/list, resources/read, tools/list, prompts/list.
 - `ttlMs`: indica cuánto tiempo el cliente puede cachear el resultado
-- `cacheScope`: define si el resultado es `server` (solo ese servidor)
-  o `global` (compartible entre clientes)
+- `cacheScope`: define si el resultado es `public` (reutilizable entre
+  clientes) o `private` (solo ese servidor). Los valores `server`/`global`
+  fueron reemplazados por `public`/`private` en SEP-2549 (CacheableResult).
+  Nunca usar `server` o `global` — no son valores válidos.
 - Clientes DEBEN respetar `ttlMs` al cachear respuestas
-Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
+Source: https://modelcontextprotocol.io/specification/2026-07-28
 
 **RULE MCP-S1 — Sin handshake `initialize` (BLOCKER)**
 | SEP-2575 | Final |
@@ -96,8 +99,14 @@ Cada request debe incluir en `_meta`:
 - `io.modelcontextprotocol/clientInfo` (Implementation, obligatorio)
 - `io.modelcontextprotocol/clientCapabilities` (obligatorio)
 - `io.modelcontextprotocol/logLevel` (opcional)
-Una request con campos requeridos faltantes es malformed → `INVALID_PARAMS`.
-Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2575-stateless-mcp.md
+  - SEP-414 (OpenTelemetry): propagar trazas via `_meta` keys:
+    `traceparent`, `tracestate`, `baggage` (standard OTel headers)
+Una request con campos requeridos faltantes es malformed → `-32602` Invalid
+Params. La especificación reservó `-32020` a `-32099` para errores
+implementation-defined y `-32000` a `-32019` para errores reservados por la spec
+(SEP-2243 / SEP-2106). El error `resource-not-found` cambió de `-32002` a
+`-32602` (Invalid Params) en revisiones posteriores.
+Source: https://modelcontextprotocol.io/specification/2026-07-28
 
 **RULE MCP-S4 — Header `MCP-Protocol-Version` en HTTP (BLOCKER)**
 | SEP-2575 | Final |
@@ -129,8 +138,9 @@ Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/s
 HTTP+SSE transport está deprecated. Migrar a Streamable HTTP (POST-based).
 Cada mensaje es un HTTP POST a un endpoint MCP; las respuestas llegan como
 JSON object o SSE stream scoped a la request.
-Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md,
-https://modelcontextprotocol.io/specification/draft/basic/transports
+Nota: `tools/list` retorna herramientas en orden determinista (SEP-2106),
+permitiendo cache LLM determinista. El orden no debe depender de insert-order.
+Source: https://modelcontextprotocol.io/specification/2026-07-28/deprecated
 
 **RULE MCP-T2 — HTTP+SSE grace period (WARNING)**
 | SEP-2596 | Final |
@@ -287,7 +297,10 @@ metadata estática pre-registrada de clients.
 - NO implementar DCR registration endpoints
 - Usar CIMD para pre-registrar client metadata
 - CIMD: client metadata se distribuye via HTTPS endpoint fijo
-Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
+- DCR (RFC 7591) queda formalmente deprecado; earliest removal: primera
+  revision release on o después de 2027-07-28
+  (Sep-2577: Deprecations, official deprecation page).
+Source: https://modelcontextprotocol.io/specification/2026-07-28/deprecated
 
 ---
 
@@ -399,6 +412,20 @@ Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/secur
 
 ---
 
+### Local Server Security (SEP-1024)
+
+Los MCP servers de CryptoDuels corren localmente (stdio). El threat model
+oficial de security local incluye:
+
+- **Provenance**: verificar que el server viene de una fuente confiable
+- **Tool poisoning (rug pull)**: un server puede exponer tools maliciosas
+- **Contención por contenedor**: ejecutar en entorno restringido
+- **Aislamiento de credenciales**: tokens y keys no deben filtrarse
+- **Egress filtering**: prevenir data exfiltration via HTTP
+- **Gestión de flota**: actualizar y rotar servers periódicamente
+
+Guía oficial: https://modelcontextprotocol.io/docs/draft/tutorials/security/local-server-security
+
 ## 8. CryptoDuels Integration
 
 CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
@@ -457,6 +484,13 @@ CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
 | 18 | No DCR registration — usar CIMD pre-registrado | railway (OAuth 2.1) |
 
 ---
+
+## 8.5. Nota de vulnerabilidades
+
+**GHSA-7fx6-5m9f-89wg** — "Shell command injection in manual SEP lifecycle workflow"
+(Alta, publicado 2026-08-23). Afecta al flujo manual de gestión de SEPs en el
+repositorio de la especificación, **no** al runtime de los MCP servers de
+CryptoDuels. Sin impacto en los servers locales (engram, codegraph, railway).
 
 ## 9. MCP Security Statistics & CVEs (2026)
 
@@ -566,7 +600,7 @@ Migrar a SDK v2 para recibir security updates y nuevas features.
 - Verificar que todas las implementaciones MCP usen SDK v2+
 - No confiar en SDK v1.x en producción — sin security patches
 - Actualizar dependencias de MCP SDK en package.json/pnpm-lock
-Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
+Source: https://modelcontextprotocol.io/specification/2026-07-28
 
 **RULE MCP-O5 — OWASP GenAI: Securing Agentic Applications V2 (WARNING)**
 | OWASP GenAI | Nov 2026 |

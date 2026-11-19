@@ -33,10 +33,10 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-11-10"
+  updated: "2026-11-17"
   versions:
-    nextjs: "16.4.5"
-    ws: "8.22.2"
+    nextjs: "16.4.6"
+    ws: "8.23.0"
     zod: "4.6.7"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
@@ -107,10 +107,16 @@ CryptoDuels uses `ws 8.x` for WebSocket server/client. Security updates are crit
 - **Fixed userinfo percent-decoding** in URL — was incorrectly decoding userinfo from the URL string.
 - **No longer mutates `url.URL` objects** from http/https modules — prevents side-effects when reusing URL objects.
 - No new CVEs. The known CVEs from earlier (GHSA-96hv-2xvq-fx4p, GHSA-58qx-3vcg-4xpx from May 2026) remain covered.
-- CryptoDuels: bump to `>=8.22.2` recommended for correctness; the `>=8.21.3` security minimum still applies.
+
+**ws 8.23.0 (2026-11-12)** — SECURITY FIX ([source](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr), [release](https://github.com/websockets/ws/releases/tag/8.23.0)):
+- **GHSA-37g9-w4hg-h9qr — Memory exhaustion DoS via unbounded automatic pong responses** ([source](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr)). An unauthenticated peer can flood the server with WebSocket Close frames, causing the server to respond with automatic Pong frames without limit. In vulnerable versions, this consumes memory linearly with the number of connections — a low-bandwidth DoS that can bring the server down by exhausting RAM.
+- Vulnerable: `>= 8.0.0 < 8.23.0` (includes all of CryptoDuels' 8.21.x and 8.22.x range).
+- Fixed: `8.23.0` (and older LTS branches: 5.2.8, 6.2.7, 7.5.14).
+- **Mitigation**: `maxPendingAutoPongs` — limits the pending auto-pong queue to 30 by default (configurable). This caps the memory blow-up even if the attack path exists.
+- **CryptoDuels action (immediate)**: bump `ws` from `8.22.2` to `>=8.23.0`. The `OriginValidator` + `maxPayload: 4 * 1024` already limits attack surface, but the auto-pong DoS is connection-level (not payload-based) and bypasses `maxPayload` entirely. The 8.23.0 default of 30 pending auto-pongs provides defense-in-depth.
 
 **CryptoDuels action items:**
-- Ensure `ws` dependency pinned to `>=8.21.3` (minimum for permessage-deflate + DoS fixes)
+- Ensure `ws` dependency pinned to `>=8.23.0` (memory exhaustion DoS via fragments + auto-pong + permessage-deflate fixes)
 - The `OriginValidator` class + `maxPayload: 4 * 1024` already provides defense-in-depth, but the `maxBufferedChunks`/`maxFragments` defaults are now tighter — verify no regression in legitimate high-chunk messages
 - If upgrading from pre-8.21.0, the new options are not configurable — they use reduced defaults automatically
 
