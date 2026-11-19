@@ -1,6 +1,5 @@
 'use client';
 
-import { useRef } from 'react';
 import { useQueueWrite } from './use-queue-write';
 
 /**
@@ -8,19 +7,14 @@ import { useQueueWrite } from './use-queue-write';
  *
  * Locks the tier stake into escrow and starts a 10-minute TTL. The transition
  * machine (signing → pending → reset, with mapped reverts) is the shared
- * useQueueWrite; this hook only binds the player's choice to the call.
+ * useQueueWrite; this hook only binds the player's choice to the call. The
+ * args travel to execute as parameters, typed from the shared fragments —
+ * a ref round-trip could have sent [] if execute ran before the choice.
  */
 export function useEnterQueue() {
-  const argsRef = useRef<[number, number] | undefined>(undefined);
-  const { state, execute, reset, isBusy, canRetry } = useQueueWrite(
-    'enterQueue',
-    () => argsRef.current ?? [],
-  );
+  const { state, execute, reset, isBusy, canRetry } = useQueueWrite('enterQueue');
 
-  const enter = (gameType: number, tierId: number) => {
-    argsRef.current = [gameType, tierId];
-    return execute();
-  };
+  const enter = (gameType: number, tierId: number) => execute(gameType, tierId);
 
   return {
     step: state.step,

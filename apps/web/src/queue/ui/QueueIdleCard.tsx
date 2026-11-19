@@ -4,9 +4,51 @@ import { GAME_META } from '@cryptoduels/shared/constants/games';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { CheckCircleIcon, InfoIcon } from '@phosphor-icons/react';
 import { formatUnits } from 'viem';
+import { CHAIN_ID } from '@/contracts/addresses';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { cn } from '@/shared/lib/cn';
+import { explorerTxUrl } from '@/shared/lib/explorer';
 import type { useEnterQueue } from '../useEnterQueue';
+
+/**
+ * The honest outcome of a queue write that left the wallet but whose
+ * confirmation could not be verified: the message plus an explorer link to
+ * the real hash, and no retry offer (a retry reverts if it confirmed).
+ */
+export function TxSentNotice({
+  message,
+  txHash,
+}: {
+  readonly message: string | null;
+  readonly txHash: `0x${string}` | undefined;
+}) {
+  const txUrl = txHash !== undefined ? explorerTxUrl(CHAIN_ID, txHash) : undefined;
+
+  return (
+    <div
+      role="status"
+      className="mt-3 flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 p-3 text-[13px] text-accent"
+    >
+      <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>
+        {message}
+        {txUrl !== undefined && (
+          <>
+            {' '}
+            <a
+              href={txUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2"
+            >
+              Ver transacción
+            </a>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
 
 /**
  * Idle card of the queue entry — the "Entrar en la cola" CTA.
@@ -91,8 +133,10 @@ export function QueueIdleCard({
           </div>
         </dl>
 
-        {/* Error */}
-        {enterQueue.error && (
+        {/* Error / tx-sent notice */}
+        {enterQueue.step === 'sent' ? (
+          <TxSentNotice message={enterQueue.error} txHash={enterQueue.txHash} />
+        ) : enterQueue.error ? (
           <div
             role="alert"
             className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
@@ -100,7 +144,7 @@ export function QueueIdleCard({
             <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>{enterQueue.error}</span>
           </div>
-        )}
+        ) : null}
 
         {/* CTA */}
         {isConnected ? (

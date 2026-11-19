@@ -12,7 +12,7 @@ import { useWallet } from '@/wallet/context/WalletContext';
 import type { CommitRequired } from '@/ws/state/game-state';
 import { useCreateDuelFromQueue } from '../useCreateDuelFromQueue';
 import { CommitCountdown, Countdown, truncateAddress } from './QueueCountdown';
-import { QueueIdleCard } from './QueueIdleCard';
+import { QueueIdleCard, TxSentNotice } from './QueueIdleCard';
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
@@ -115,15 +115,20 @@ export function QueueSection({
             </p>
           </div>
 
-          {/* Error */}
-          {createDuel.error && (
-            <div
-              role="alert"
-              className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-            >
-              <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>{createDuel.error}</span>
-            </div>
+          {/* Error / tx-sent notice — a "sent" write is not a failure: it
+              offers no retry and links the real hash on the explorer. */}
+          {createDuel.step === 'sent' ? (
+            <TxSentNotice message={createDuel.error} txHash={createDuel.txHash} />
+          ) : (
+            createDuel.error && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
+              >
+                <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{createDuel.error}</span>
+              </div>
+            )
           )}
 
           {/* CTA — Create duel */}
@@ -231,24 +236,32 @@ export function QueueSection({
             </div>
           </dl>
 
-          {/* Error */}
-          {leaveQueue.error && (
-            <div
-              role="alert"
-              className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-            >
-              <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>{leaveQueue.error}</span>
-            </div>
+          {/* Error / tx-sent notices */}
+          {leaveQueue.step === 'sent' ? (
+            <TxSentNotice message={leaveQueue.error} txHash={leaveQueue.txHash} />
+          ) : (
+            leaveQueue.error && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
+              >
+                <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{leaveQueue.error}</span>
+              </div>
+            )
           )}
-          {renewEntry.error && (
-            <div
-              role="alert"
-              className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-            >
-              <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>{renewEntry.error}</span>
-            </div>
+          {renewEntry.step === 'sent' ? (
+            <TxSentNotice message={renewEntry.error} txHash={renewEntry.txHash} />
+          ) : (
+            renewEntry.error && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
+              >
+                <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{renewEntry.error}</span>
+              </div>
+            )
           )}
 
           {/* Buttons */}

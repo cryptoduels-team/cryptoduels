@@ -2,10 +2,27 @@
 
 import { VAULT_QUEUE_WRITE_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import { useReducer, useRef } from 'react';
+import type { ContractFunctionArgs, Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
-import { parseQueueError } from './errors';
+import { parseQueueError, QUEUE_TX_SENT_MESSAGE } from './errors';
+
+export type QueueWriteFnName = 'enterQueue' | 'leaveQueue' | 'renewEntry';
+
+/**
+ * The args of one queue write, typed straight from the shared fragments.
+ * `execute` takes them as parameters, so a wrong arg count is a compile error
+ * and an empty-args send before the caller's setup is structurally impossible.
+ *
+ * `Extract` makes the type distributive over `FnName`: viem 2.57's
+ * `ContractFunctionArgs` is non-distributive, and a union of unresolved names
+ * falls back to `unknown`, which a rest parameter rejects.
+ */
+type QueueWriteArgs<FnName extends QueueWriteFnName> = Extract<
+  ContractFunctionArgs<typeof VAULT_QUEUE_WRITE_FRAGMENTS, 'nonpayable' | 'payable', FnName>,
+  readonly unknown[]
+>;
 
 /**
  * The one write flow every queue action shares: sign, wait for the receipt,
@@ -16,7 +33,7 @@ import { parseQueueError } from './errors';
  * place a change to the flow (timeout, receipt handling) has to land.
  */
 export interface QueueWriteState {
-  step: 'idle' | 'signing' | 'pending' | 'failed';
+  step: 'idle' | 'signing' | 'pending' | 'failed' | 'sent';
   error: string | null;
   txHash: `0x${string}` | undefined;
 }
@@ -29,8 +46,9 @@ const INITIAL_STATE: QueueWriteState = {
 
 type Action =
   | { type: 'SET_SIGNING' }
-  | { type: 'SET_PENDING'; txHash: `0x${string}` }
+  | { type: 'SET_PENDING'; txHash: Hash }
   | { type: 'SET_FAILED'; error: string }
+  | { type: 'SET_SENT'; txHash: Hash }
   | { type: 'RESET' };
 
 function reducer(state: QueueWriteState, action: Action): QueueWriteState {
@@ -41,6 +59,11 @@ function reducer(state: QueueWriteState, action: Action): QueueWriteState {
       return { ...state, step: 'pending', error: null, txHash: action.txHash };
     case 'SET_FAILED':
       return { ...state, step: 'failed', error: action.error, txHash: undefined };
+    case 'SET_SENT':
+      // The write left the wallet but its confirmation could not be verified:
+      // keep the hash so the player can verify it on-chain, and do not offer
+      // a retry — if the write confirmed, a second call reverts.
+      return { ...state, step: 'sent', error: QUEUE_TX_SENT_MESSAGE, txHash: action.txHash };
     case 'RESET':
       return INITIAL_STATE;
     default:
@@ -50,20 +73,17 @@ function reducer(state: QueueWriteState, action: Action): QueueWriteState {
 
 /** Build one step machine for one queue write.
  *
- * `buildArgs` receives nothing: the caller closes over their arguments. `value`
- * carries RON for the writes that forward it to the coordinator.
+ * The caller passes its args to `execute` at call time (typed per function
+ * name from the shared fragments): no deferred buildArgs, no ref round-trip.
  */
-export function useQueueWrite(
-  fnName: 'enterQueue' | 'leaveQueue' | 'renewEntry',
-  buildArgs?: () => readonly unknown[] | readonly [],
-) {
+export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
   const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
   const inFlightRef = useRef(false);
 
-  const execute = async () => {
+  const execute = async (...args: QueueWriteArgs<FnName>) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
 
@@ -73,22 +93,55 @@ export function useQueueWrite(
       return;
     }
 
+    // wagmi 2.19 infers the per-function args from a LITERAL function name;
+    // an unresolved generic name resolves to the union of all three (plus
+    // createDuelFromQueue), so each branch names its function and its exact
+    // tuple. One precise assertion at this one boundary, never `as never`.
+    const send = (): Promise<Hash> => {
+      switch (fnName) {
+        case 'enterQueue':
+          return writeContractAsync({
+            address: VAULT_ADDRESS,
+            abi: VAULT_QUEUE_WRITE_FRAGMENTS,
+            functionName: 'enterQueue',
+            args: args as [number, number],
+            chainId: CHAIN_ID,
+          });
+        case 'leaveQueue':
+          return writeContractAsync({
+            address: VAULT_ADDRESS,
+            abi: VAULT_QUEUE_WRITE_FRAGMENTS,
+            functionName: 'leaveQueue',
+            args: [],
+            chainId: CHAIN_ID,
+          });
+        case 'renewEntry':
+          return writeContractAsync({
+            address: VAULT_ADDRESS,
+            abi: VAULT_QUEUE_WRITE_FRAGMENTS,
+            functionName: 'renewEntry',
+            args: [],
+            chainId: CHAIN_ID,
+          });
+      }
+    };
+
+    let txHash: Hash | undefined;
     try {
       dispatch({ type: 'SET_SIGNING' });
-      const txHash = await writeContractAsync({
-        address: VAULT_ADDRESS,
-        abi: VAULT_QUEUE_WRITE_FRAGMENTS,
-        functionName: fnName,
-        // wagmi narrows args against the fragment overloads; the shared helper
-        // serves three write shapes, so the cast stays at this one boundary.
-        args: buildArgs ? (buildArgs() as never) : [],
-        chainId: CHAIN_ID,
-      });
+      txHash = await send();
       dispatch({ type: 'SET_PENDING', txHash });
       await publicClient.waitForTransactionReceipt({ hash: txHash });
       dispatch({ type: 'RESET' });
     } catch (err) {
-      dispatch({ type: 'SET_FAILED', error: parseQueueError(err) });
+      // A throw after the hash exists means the write left the wallet: the
+      // confirmation failed to verify, not the write itself (it may still
+      // confirm on-chain), so a retry is not offered.
+      dispatch(
+        txHash === undefined
+          ? { type: 'SET_FAILED', error: parseQueueError(err) }
+          : { type: 'SET_SENT', txHash },
+      );
     } finally {
       inFlightRef.current = false;
     }

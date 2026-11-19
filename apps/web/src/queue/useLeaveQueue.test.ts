@@ -7,11 +7,13 @@ import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HARNESS_ADDRESS,
+  HARNESS_TX_HASH,
   harness,
   type RpcAnswers,
   receiptWithQueueEntered,
 } from '@/test/wagmi-harness';
 import { walletWrapper } from '@/test/wallet-context';
+import { QUEUE_TX_SENT_MESSAGE } from './errors';
 import { useLeaveQueue, useRenewEntry } from './useLeaveQueue';
 
 function buildSuccessReceipt(): RpcAnswers {
@@ -32,6 +34,36 @@ function buildRevertAnswer(message: string): RpcAnswers {
       throw new Error(
         `execution reverted: custom error '${message}()' at 0xc36fb6069f7104447553415d73b25eb9ffde3cac`,
       );
+    },
+  };
+}
+
+/**
+ * A mined transaction answer so viem's receipt wait skips its replacement
+ * lookup (whose retry backoff would exceed the test timeout) and reaches the
+ * scripted receipt failure on the first poll.
+ */
+function minedTxAnswer(): RpcAnswers {
+  return {
+    eth_getTransactionByHash: {
+      blockHash: `0x${'11'.repeat(32)}`,
+      blockNumber: 100n,
+      from: HARNESS_ADDRESS,
+      gas: 21_000n,
+      gasPrice: 20_000_000_000n,
+      hash: HARNESS_TX_HASH,
+      input: '0x',
+      maxFeePerGas: 20_000_000_000n,
+      maxPriorityFeePerGas: 20_000_000_000n,
+      nonce: 0,
+      r: `0x${'01'.repeat(32)}`,
+      s: `0x${'01'.repeat(32)}`,
+      to: '0xc36fb6069f7104447553415d73b25eb9ffde3cac',
+      transactionIndex: 0,
+      type: 'eip1559',
+      v: 0n,
+      value: 0n,
+      yParity: 0,
     },
   };
 }
@@ -145,6 +177,26 @@ describe('useLeaveQueue', () => {
     });
     expect(result.current.step).toBe('failed');
     expect(result.current.error).toBe('Billetera no conectada o RPC no disponible.');
+  });
+
+  it('LQ.8 — receipt-wait failure after send keeps the txHash and reports "sent" without a retry', async () => {
+    // The leave tx was sent; if it confirms on-chain a retry would revert,
+    // so the state must keep the hash and not offer "Inténtalo de nuevo".
+    const { Wrapper, settle } = makeWrapper({
+      ...minedTxAnswer(),
+      eth_getTransactionReceipt: () => {
+        throw new Error('RPC error: internal error');
+      },
+    });
+    const { result } = renderHook(() => useLeaveQueue(), { wrapper: Wrapper });
+    await settle();
+    await act(async () => {
+      await result.current.execute();
+    });
+    expect(result.current.step).toBe('sent');
+    expect(result.current.txHash).toBe(HARNESS_TX_HASH);
+    expect(result.current.error).toBe(QUEUE_TX_SENT_MESSAGE);
+    expect(result.current.error ?? '').not.toContain('Inténtalo');
   });
 });
 

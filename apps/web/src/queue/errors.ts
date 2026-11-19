@@ -8,6 +8,20 @@
  * Visible strings are Spanish. Comments and identifiers stay English.
  */
 
+// ── "Tx sent, verify on-chain" messages ────────────────────────────────────
+
+/**
+ * Messages for a write that LEFT the wallet but whose confirmation could not
+ * be verified (RPC failure while waiting for the receipt, or an unexpected
+ * receipt shape). The tx hash is kept and no retry is offered: if the write
+ * confirmed on-chain, retrying reverts.
+ */
+export const QUEUE_TX_SENT_MESSAGE =
+  'La transacción se ha enviado. Comprueba su estado en el explorador; la app se actualizará cuando la red la confirme.';
+
+export const CREATE_DUEL_TX_SENT_MESSAGE =
+  'La transacción se ha enviado. Comprueba su estado en el explorador; si se confirma, el duelo ya existe en la cadena y la app lo mostrará cuando llegue el emparejamiento.';
+
 // ── Error message map ──────────────────────────────────────────────────────
 
 const QUEUE_ERROR_MESSAGES: Readonly<Record<string, string>> = {

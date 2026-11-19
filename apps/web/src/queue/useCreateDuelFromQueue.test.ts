@@ -5,13 +5,16 @@
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { receiptWithoutEvents } from '@/test/harness-receipts';
 import {
   HARNESS_ADDRESS,
+  HARNESS_TX_HASH,
   harness,
   type RpcAnswers,
   receiptWithDuelCreated,
 } from '@/test/wagmi-harness';
 import { walletWrapper } from '@/test/wallet-context';
+import { CREATE_DUEL_TX_SENT_MESSAGE } from './errors';
 import { useCreateDuelFromQueue } from './useCreateDuelFromQueue';
 
 const P1 = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as `0x${string}`;
@@ -54,6 +57,36 @@ function skillOnlyEthCall(): (params: unknown) => string {
     if (!tx?.data) return '0x';
     if (tx.data.length > 16) return '0x';
     return '0x';
+  };
+}
+
+/**
+ * A mined transaction answer so viem's receipt wait skips its replacement
+ * lookup (whose retry backoff would exceed the test timeout) and reaches the
+ * scripted receipt failure on the first poll.
+ */
+function minedTxAnswer(): RpcAnswers {
+  return {
+    eth_getTransactionByHash: {
+      blockHash: `0x${'11'.repeat(32)}`,
+      blockNumber: 100n,
+      from: HARNESS_ADDRESS,
+      gas: 21_000n,
+      gasPrice: 20_000_000_000n,
+      hash: HARNESS_TX_HASH,
+      input: '0x',
+      maxFeePerGas: 20_000_000_000n,
+      maxPriorityFeePerGas: 20_000_000_000n,
+      nonce: 0,
+      r: `0x${'01'.repeat(32)}`,
+      s: `0x${'01'.repeat(32)}`,
+      to: '0xc36fb6069f7104447553415d73b25eb9ffde3cac',
+      transactionIndex: 0,
+      type: 'eip1559',
+      v: 0n,
+      value: 0n,
+      yParity: 0,
+    },
   };
 }
 
@@ -197,5 +230,64 @@ describe('useCreateDuelFromQueue', () => {
     });
     expect(result.current.step).toBe('idle');
     expect(result.current.duelId).toBe(42n);
+  });
+
+  // ── "Tx sent, verify on-chain" honesty (S4) ────────────────────────────
+
+  it('CQ.9 — receipt-wait failure after send keeps the txHash and reports "sent"', async () => {
+    // The tx was sent (the fee is paid); the RPC died while waiting for the
+    // receipt. Retrying would revert, so the state must not offer one.
+    const { Wrapper, settle } = makeWrapper({
+      eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
+      ...minedTxAnswer(),
+      eth_getTransactionReceipt: () => {
+        throw new Error('RPC error: internal error');
+      },
+    });
+    const { result } = renderHook(() => useCreateDuelFromQueue(), { wrapper: Wrapper });
+    await settle();
+    await act(async () => {
+      await result.current.create({ p1: P1, p2: P2, gameType: 0, tierId: 1 });
+    });
+    expect(result.current.step).toBe('sent');
+    expect(result.current.txHash).toBe(HARNESS_TX_HASH);
+    expect(result.current.error).toBe(CREATE_DUEL_TX_SENT_MESSAGE);
+    expect(result.current.error ?? '').not.toContain('Inténtalo');
+  });
+
+  it('CQ.10 — confirmed tx without a readable DuelCreated reports "sent" and keeps the txHash', async () => {
+    // The tx confirmed but no DuelCreated could be decoded: the duel likely
+    // exists on-chain and the WS match:found will navigate the player.
+    const { Wrapper, settle } = makeWrapper({
+      eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
+      eth_getTransactionReceipt: receiptWithoutEvents('0xc36fb6069f7104447553415d73b25eb9ffde3cac'),
+    });
+    const { result } = renderHook(() => useCreateDuelFromQueue(), { wrapper: Wrapper });
+    await settle();
+    await act(async () => {
+      await result.current.create({ p1: P1, p2: P2, gameType: 0, tierId: 1 });
+    });
+    expect(result.current.step).toBe('sent');
+    expect(result.current.txHash).toBe(HARNESS_TX_HASH);
+    expect(result.current.error).toBe(CREATE_DUEL_TX_SENT_MESSAGE);
+    expect(result.current.error ?? '').not.toContain('Inténtalo');
+  });
+
+  it('CQ.11 — a rejected signature (nothing sent) stays "failed" with a retry message and no txHash', async () => {
+    const { Wrapper, settle } = makeWrapper({
+      eth_call: buildEthCallAnswer(4_100_000_000_000_000n),
+      eth_sendTransaction: () => {
+        throw new Error('User rejected the request.');
+      },
+    });
+    const { result } = renderHook(() => useCreateDuelFromQueue(), { wrapper: Wrapper });
+    await settle();
+    await act(async () => {
+      await result.current.create({ p1: P1, p2: P2, gameType: 0, tierId: 1 });
+    });
+    expect(result.current.step).toBe('failed');
+    expect(result.current.error).toBe('Transacción cancelada.');
+    expect(result.current.txHash).toBeUndefined();
+    expect(result.current.canRetry).toBe(true);
   });
 });
