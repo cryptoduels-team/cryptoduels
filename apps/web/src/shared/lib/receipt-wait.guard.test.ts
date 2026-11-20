@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { WaitForTransactionReceiptTimeoutError } from 'viem';
+import { TimeoutError, WaitForTransactionReceiptTimeoutError } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { isReceiptWaitTimeout } from './receipt-wait';
 
@@ -56,6 +56,15 @@ describe('receipt-wait guard — every waitForTransactionReceipt is bounded', ()
       hash: `0x${'ab'.repeat(32)}`,
     });
     expect(err.name).toBe('WaitForTransactionReceiptTimeoutError');
+    expect(isReceiptWaitTimeout(err)).toBe(true);
+  });
+
+  it('matches viem’s transport TimeoutError (RPC stall during the wait)', () => {
+    // The receipt poll propagates the transport’s own TimeoutError (default
+    // 10 s) when the RPC stalls mid-wait — the tx may have mined, so it is
+    // the same “unverified” outcome as the timer timeout (JD round 2).
+    const err = new TimeoutError({ body: {}, url: 'https://rpc' });
+    expect(err.name).toBe('TimeoutError');
     expect(isReceiptWaitTimeout(err)).toBe(true);
   });
 });

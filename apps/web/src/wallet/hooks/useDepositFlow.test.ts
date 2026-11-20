@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { parseUnits, WaitForTransactionReceiptTimeoutError } from 'viem';
+import { parseUnits, TimeoutError, WaitForTransactionReceiptTimeoutError } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
@@ -10,6 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // test must recognize this class, not a fabricated error name.
 const receiptTimeoutError = () =>
   new WaitForTransactionReceiptTimeoutError({ hash: `0x${'ab'.repeat(32)}` });
+
+/** Transport RPC stall (viem TimeoutError) — same unverified outcome (JD r2). */
+const transportTimeoutError = () => new TimeoutError({ body: {}, url: 'https://rpc' });
 
 const mockWriteApprove = vi.fn();
 const mockWriteDeposit = vi.fn();
@@ -189,25 +192,28 @@ describe('useDepositFlow', () => {
     expect(result.current.isBusy).toBe(false);
   });
 
-  it('deposit receipt timeout: stays in deposit-confirming, hash kept', async () => {
-    const { publicClient } = setupDefaultMocks();
-    mockWriteApprove.mockResolvedValue(APPROVE_TX);
-    mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
-    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce({ status: 'success', logs: [] })
-      .mockRejectedValueOnce(receiptTimeoutError()); // deposit receipt
+  it.each(['timer', 'transport stall'])(
+    'deposit receipt %s timeout: stays in deposit-confirming, hash kept',
+    async (kind: string) => {
+      const { publicClient } = setupDefaultMocks();
+      mockWriteApprove.mockResolvedValue(APPROVE_TX);
+      mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+      (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce({ status: 'success', logs: [] })
+        .mockRejectedValueOnce(kind === 'timer' ? receiptTimeoutError() : transportTimeoutError()); // deposit receipt
 
-    const { result } = renderFlow();
+      const { result } = renderFlow();
 
-    await act(async () => {
-      await result.current.deposit('5');
-    });
+      await act(async () => {
+        await result.current.deposit('5');
+      });
 
-    expect(result.current.step).toBe('deposit-confirming');
-    expect(result.current.depositTxHash).toBe(DEPOSIT_TX);
-    expect(result.current.error).toBeNull();
-    expect(result.current.isBusy).toBe(true);
-  });
+      expect(result.current.step).toBe('deposit-confirming');
+      expect(result.current.depositTxHash).toBe(DEPOSIT_TX);
+      expect(result.current.error).toBeNull();
+      expect(result.current.isBusy).toBe(true);
+    },
+  );
 
   it('approve receipt timeout: stays in approve-confirming, hash kept', async () => {
     const { publicClient } = setupDefaultMocks();
