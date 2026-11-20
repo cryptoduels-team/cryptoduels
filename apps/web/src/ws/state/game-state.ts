@@ -81,9 +81,10 @@ export interface GameState {
    * Matchmaking paired the player — either side must sign createDuelFromQueue.
    *
    * The WS sends `match:commit_required` with the opponent address, game type,
-   * tier and the TTL window. The client stores it so the lobby queue section
-   * can render a "Create duel" CTA. Cleared by `match:found` (the duel is now
-   * registered on-chain) and by `RESET_MATCH` / `RESET`.
+   * tier and the absolute deadline (server clock). The client stores it so the
+   * lobby queue section can render a "Create duel" CTA. Cleared by
+   * `match:found` (the duel is now registered on-chain) and by
+   * `RESET_MATCH` / `RESET`.
    */
   readonly commitRequired: CommitRequired | null;
 }

@@ -172,6 +172,14 @@ contract CoordinatorTest is Test {
         c.requestRandomSeed{value: 1 ether}(200_000, 1, address(m), address(this));
     }
 
+    // 9b. A zero refund address would burn the unspent-fee refund forever.
+    //     Both production callers pass msg.sender, but the coordinator is
+    //     reusable and must not trust its callers to know this.
+    function testZeroRefundAddressReverts() public {
+        vm.expectRevert(VRFCoordinator.ZeroRefundAddress.selector);
+        m.request{value: 1 ether}(1 ether, 200_000, 1, address(0));
+    }
+
     // 10. Unknown request: fulfilling a hash nobody requested reverts.
     function testNoSuchRequest() public {
         bytes32 fake = bytes32(uint256(0xC0FFEE));

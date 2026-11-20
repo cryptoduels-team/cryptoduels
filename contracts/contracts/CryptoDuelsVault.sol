@@ -11,7 +11,7 @@ import {CryptoDuelsVaultQueue} from "./CryptoDuelsVaultQueue.sol";
  * @author CryptoDuels
  * @notice Custodial vault for P2P duels on Ronin — deposits, escrows, fee claims.
  * @dev UUPS via hardhat-deploy. Inherits CryptoDuelsVaultQueue (over CryptoDuelsVaultIntents) which provides
- *      intent lifecycle (createDuelIntent, joinDuel) and VRF resolution.
+ *      the queue entries and VRF resolution.
  *      Admin/config surface lives in CryptoDuelsVaultAdmin (transitive parent —
  *      owns the full sequential storage layout, see its STORAGE LAYOUT CONTRACT).
  *
@@ -309,7 +309,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
     /// @notice Create a duel between two players. Requests VRF for chance games. @security escrow from internal balances, inDuel guard, atomic check.
     function createDuel(address p1, address p2, uint8 gameType, uint8 tierId) external payable onlyRole(OPERATOR_ROLE) whenNotPaused nonReentrant {
         if (operatorDuelCreationDisabled) revert OperatorDuelCreationDisabledError();
-        // Same rule the intent path enforces. Without it the operator could create
+        // Same rule every creation path enforces. Without it the operator could create
         // a duel for a game type no resolver knows, request randomness for it, and
         // leave a duel that is ACTIVE forever because resolution reverts. Trusting
         // the operator is not a substitute for validating its input.
@@ -334,7 +334,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
         // an oracle is a term of the match, not a setting.
         uint8 skill = _skillSnapshot(gameType);
         if (skill == SKILL_TRUE) {
-            // Same rule joinDuel enforces: the vault never holds RON, so value
+            // Same rule the queue path enforces: the vault never holds RON, so value
             // sent for a skill duel has nowhere to go and would strand here.
             if (msg.value != 0) revert RonNotAcceptedForSkillGames();
             reqHash = bytes32(0); // skill duels request lazily, only if their rules reach a draw path

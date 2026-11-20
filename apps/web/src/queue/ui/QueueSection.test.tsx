@@ -12,19 +12,47 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HARNESS_ADDRESS, harness } from '@/test/wagmi-harness';
 import { walletWrapper } from '@/test/wallet-context';
 import { wsWrapper } from '@/test/ws-context';
+import type { CommitRequired } from '@/ws/state/game-state';
 import { QueueSection } from './QueueSection';
 
-function buildQueueEntryCallAnswer(entryData: [bigint, bigint, number, number] | null) {
-  return (_params: unknown) => {
-    if (!entryData) return '0x';
-    const [amount, expiresAt, tier, gameType] = entryData;
-    return (
-      '0x' +
-      amount.toString(16).padStart(64, '0') +
-      expiresAt.toString(16).padStart(64, '0') +
-      Number(tier).toString(16).padStart(64, '0') +
-      Number(gameType).toString(16).padStart(64, '0')
-    );
+const QUEUE_ENTRY_SELECTOR = '0xb985f012'; // queueEntryOf(address)
+const TIERS_SELECTOR = '0xd1d79974'; // tiers(uint8)
+
+function selectorOf(params: unknown): string | null {
+  if (typeof params !== 'object' || params === null) return null;
+  const calls = params as { [key: string]: unknown }[];
+  const tx = calls[0] as { data?: string } | undefined;
+  return tx?.data ? tx.data.slice(0, 10) : null;
+}
+
+function buildQueueEntryCallAnswer(
+  entryData: [bigint, bigint, number, number] | null,
+  tierData: [bigint, number, boolean] = [1_000_000n, 500, true],
+) {
+  return (params: unknown) => {
+    const selector = selectorOf(params);
+    if (selector === TIERS_SELECTOR) {
+      // (amount, feeBps, active) — the on-chain tier table the idle card reads.
+      const [amount, feeBps, active] = tierData;
+      return (
+        '0x' +
+        amount.toString(16).padStart(64, '0') +
+        feeBps.toString(16).padStart(64, '0') +
+        (active ? 1 : 0).toString(16).padStart(64, '0')
+      );
+    }
+    if (selector === QUEUE_ENTRY_SELECTOR) {
+      if (!entryData) return '0x';
+      const [amount, expiresAt, tier, gameType] = entryData;
+      return (
+        '0x' +
+        amount.toString(16).padStart(64, '0') +
+        expiresAt.toString(16).padStart(64, '0') +
+        Number(tier).toString(16).padStart(64, '0') +
+        Number(gameType).toString(16).padStart(64, '0')
+      );
+    }
+    return `0x${'00'.repeat(32)}`;
   };
 }
 
@@ -137,9 +165,10 @@ describe('QueueSection', () => {
     );
     await settle();
     // The player is about to lock this amount; an em dash here reads as
-    // "unknown" at the one moment the number matters.
+    // "unknown" at the one moment the number matters. The value comes from the
+    // on-chain tier table (formatUnits: "1", not the mock's "1.00").
     await waitFor(() => {
-      expect(screen.getByText('1.00 USDC')).toBeTruthy();
+      expect(screen.getByText('1 USDC')).toBeTruthy();
     });
     expect(screen.queryByText('— USDC')).toBeNull();
   });
@@ -305,5 +334,80 @@ describe('QueueSection', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Entrar en la cola/ })).toBeTruthy();
     });
+  });
+
+  it('QS.12 — commit branch shows the matched game/tier, not the lobby selection', async () => {
+    const opAddr = '0x2222222222222222222222222222222222222222' as `0x${string}`;
+    const expiresAt = Math.floor(Date.now() / 1000) + 60;
+    const commit: CommitRequired = { opponent: opAddr, gameType: 1, tier: 2, expiresAt };
+    const { Wrapper, settle } = makeAllWrappers(
+      { eth_call: buildQueueEntryCallAnswer(null) },
+      HARNESS_ADDRESS,
+      { commitRequired: commit },
+    );
+    // Lobby still says CoinFlip / tier 1; the match is Dice / tier 2 — the card
+    // must paint what createDuelFromQueue will actually send.
+    render(
+      <QueueSection
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        commitRequired={commit}
+      />,
+      { wrapper: Wrapper },
+    );
+    await settle();
+    await waitFor(() => {
+      expect(screen.getByText(/Emparejamiento encontrado/)).toBeTruthy();
+    });
+    expect(screen.getByText('Lanza dados')).toBeTruthy();
+    expect(screen.queryByText('Cara o cruz')).toBeNull();
+    expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  it('QS.13 — idle state shows the on-chain tier amount, not the mock tier table', async () => {
+    // On-chain tier 1 locks 2.50 USDC here; MOCK_TIERS says 1.00. The card must
+    // show the on-chain value — a mock number in a funds-blocking confirmation.
+    const { Wrapper, settle } = makeAllWrappers({
+      eth_call: buildQueueEntryCallAnswer(null, [2_500_000n, 400, true]),
+    });
+    render(
+      <QueueSection
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        commitRequired={null}
+      />,
+      { wrapper: Wrapper },
+    );
+    await settle();
+    await waitFor(() => {
+      expect(screen.getByText('2.5 USDC')).toBeTruthy();
+    });
+    expect(screen.queryByText('1.00 USDC')).toBeNull();
+  });
+
+  it('QS.14 — idle state shows a placeholder, not a mock amount, when the tier read fails', async () => {
+    const ethCall = (params: unknown) => {
+      if (selectorOf(params) === TIERS_SELECTOR) {
+        throw new Error('tier read scripted failure');
+      }
+      return '0x';
+    };
+    const { Wrapper, settle } = makeAllWrappers({ eth_call: ethCall });
+    render(
+      <QueueSection
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        commitRequired={null}
+      />,
+      { wrapper: Wrapper },
+    );
+    await settle();
+    await waitFor(() => {
+      expect(screen.getByText('— USDC')).toBeTruthy();
+    });
+    expect(screen.queryByText('1.00 USDC')).toBeNull();
   });
 });

@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { parseQueueError } from './errors';
+import { CREATE_DUEL_TX_SENT_MESSAGE, parseQueueError, QUEUE_TX_SENT_MESSAGE } from './errors';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -127,5 +127,16 @@ describe('parseQueueError', () => {
     }
     // Should not hang and should fall through to generic
     expect(parseQueueError(current)).toBe('La transacción falló. Inténtalo de nuevo.');
+  });
+
+  // ── "Tx sent" messages ─────────────────────────────────────────────────
+
+  it('QE.16 — the "sent" messages point to the explorer and never offer a retry', () => {
+    // A retry reverts when the write confirmed on-chain (the fee was paid),
+    // so these messages must never read "Inténtalo de nuevo".
+    for (const message of [QUEUE_TX_SENT_MESSAGE, CREATE_DUEL_TX_SENT_MESSAGE]) {
+      expect(message).toContain('explorador');
+      expect(message).not.toContain('Inténtalo');
+    }
   });
 });

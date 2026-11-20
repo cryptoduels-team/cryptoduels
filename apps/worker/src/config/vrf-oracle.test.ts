@@ -44,6 +44,21 @@ describe('resolveVrfOracleEnabled', () => {
   });
 });
 
+describe('resolveVrfOracleEnabled — oracle key format', () => {
+  it('rejects a malformed oracle key', () => {
+    // A key is a secp256k1 private key: 0x + 64 hex chars (32 bytes).
+    expect(resolveVrfOracleEnabled('0x1234', COORDINATOR)).toBe(false); // too short
+    expect(resolveVrfOracleEnabled(`0x${'ab'.repeat(16)}`, COORDINATOR)).toBe(false); // 16 bytes
+    expect(resolveVrfOracleEnabled(`0x${'ab'.repeat(31)}a`, COORDINATOR)).toBe(false); // 63 hex
+    expect(resolveVrfOracleEnabled(`0x${'ab'.repeat(32)}a`, COORDINATOR)).toBe(false); // 65 hex
+    expect(resolveVrfOracleEnabled(`0x${'zz'.repeat(32)}`, COORDINATOR)).toBe(false); // non-hex
+  });
+
+  it('accepts a 0x + 64-hex key', () => {
+    expect(resolveVrfOracleEnabled(`0x${'a1'.repeat(32)}`, COORDINATOR)).toBe(true);
+  });
+});
+
 describe('startVrfOracleIfConfigured', () => {
   const originalKey = process.env.VRF_ORACLE_KEY;
   const originalCoordinator = process.env.VRF_COORDINATOR_ADDRESS;
@@ -74,6 +89,13 @@ describe('startVrfOracleIfConfigured', () => {
     process.env.VRF_COORDINATOR_ADDRESS = COORDINATOR;
     expect(await startVrfOracleIfConfigured(clients(), oracleFactory)).toBe(stop);
     expect(oracleFactory).toHaveBeenCalledOnce();
+  });
+
+  it('stays off and never starts when the key is malformed', async () => {
+    process.env.VRF_ORACLE_KEY = '0x1234';
+    process.env.VRF_COORDINATOR_ADDRESS = COORDINATOR;
+    expect(await startVrfOracleIfConfigured(clients(), oracleFactory)).toBeUndefined();
+    expect(oracleFactory).not.toHaveBeenCalled();
   });
 
   it('falls back to the HTTP client when the deployment has no WebSocket', async () => {

@@ -2,10 +2,11 @@
 
 import {
   VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
+  VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
   VAULT_QUEUE_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
 import { useEffect, useRef, useState } from 'react';
-import { decodeEventLog } from 'viem';
+import { decodeEventLog, type Log } from 'viem';
 import { useReadContract, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -90,34 +91,49 @@ export function useQueueEntry() {
     }
   }, [address, entryRaw, readError]);
 
-  // Refetch on QueueEntered for this player.
+  // Refetch when a queue event for this player lands. Both `QueueEntered` and
+  // `QueueLeft` can be emitted by another tab (or the permissionless
+  // releaseExpiredEntry), so the view read is refreshed on either one.
   const watchedRef = useRef(true);
+
+  const refetchIfMine = (
+    fragment: typeof VAULT_QUEUE_ENTERED_EVENT_FRAGMENT | typeof VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
+  ) => {
+    return (logs: Log[]) => {
+      if (!address || !watchedRef.current) return;
+      for (const log of logs) {
+        try {
+          const parsed = decodeEventLog({
+            abi: [fragment],
+            data: log.data,
+            topics: log.topics,
+          });
+          const args = parsed.args as unknown as { player: `0x${string}` };
+          if (args.player.toLowerCase() === address.toLowerCase()) {
+            void refetch();
+            return;
+          }
+        } catch {
+          // Decoding failure — ignore.
+        }
+      }
+    };
+  };
 
   useWatchContractEvent({
     address: VAULT_ADDRESS,
     abi: [VAULT_QUEUE_ENTERED_EVENT_FRAGMENT],
     eventName: 'QueueEntered',
     chainId: CHAIN_ID,
-    onLogs: (logs) => {
-      if (!address || !watchedRef.current) return;
-      for (const log of logs) {
-        try {
-          const parsed = decodeEventLog({
-            abi: [VAULT_QUEUE_ENTERED_EVENT_FRAGMENT],
-            data: log.data,
-            topics: log.topics,
-          });
-          if (parsed.eventName === 'QueueEntered') {
-            const args = parsed.args as unknown as { player: `0x${string}` };
-            if (args.player.toLowerCase() === address.toLowerCase()) {
-              void refetch();
-            }
-          }
-        } catch {
-          // Decoding failure — ignore.
-        }
-      }
-    },
+    onLogs: refetchIfMine(VAULT_QUEUE_ENTERED_EVENT_FRAGMENT),
+  });
+
+  useWatchContractEvent({
+    address: VAULT_ADDRESS,
+    abi: [VAULT_QUEUE_LEFT_EVENT_FRAGMENT],
+    eventName: 'QueueLeft',
+    chainId: CHAIN_ID,
+    onLogs: refetchIfMine(VAULT_QUEUE_LEFT_EVENT_FRAGMENT),
   });
 
   // Also refetch on unmount (safety).

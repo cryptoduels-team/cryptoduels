@@ -4,9 +4,51 @@ import { GAME_META } from '@cryptoduels/shared/constants/games';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { CheckCircleIcon, InfoIcon } from '@phosphor-icons/react';
 import { formatUnits } from 'viem';
-import { MOCK_TIERS } from '@/lobby/data/lobby-types';
+import { CHAIN_ID } from '@/contracts/addresses';
+import { isSkillGame } from '@/queue/skill-classification';
 import { cn } from '@/shared/lib/cn';
+import { explorerTxUrl } from '@/shared/lib/explorer';
 import type { useEnterQueue } from '../useEnterQueue';
+
+/**
+ * The honest outcome of a queue write that left the wallet but whose
+ * confirmation could not be verified: the message plus an explorer link to
+ * the real hash, and no retry offer (a retry reverts if it confirmed).
+ */
+export function TxSentNotice({
+  message,
+  txHash,
+}: {
+  readonly message: string | null;
+  readonly txHash: `0x${string}` | undefined;
+}) {
+  const txUrl = txHash !== undefined ? explorerTxUrl(CHAIN_ID, txHash) : undefined;
+
+  return (
+    <div
+      role="status"
+      className="mt-3 flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 p-3 text-[13px] text-accent"
+    >
+      <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+      <span>
+        {message}
+        {txUrl !== undefined && (
+          <>
+            {' '}
+            <a
+              href={txUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2"
+            >
+              Ver transacción
+            </a>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
 
 /**
  * Idle card of the queue entry — the "Entrar en la cola" CTA.
@@ -21,6 +63,12 @@ export interface QueueIdleCardProps {
   readonly vrfFee: bigint | undefined;
   readonly isConnected: boolean;
   readonly entryLoading: boolean;
+  /**
+   * The tier's on-chain stake (USDC units, 6 decimals), read by the parent.
+   * `undefined` while the read has not resolved: the card shows a placeholder
+   * rather than a mock number at the moment the player is about to lock funds.
+   */
+  readonly tierAmount: bigint | undefined;
   readonly enterQueue: ReturnType<typeof useEnterQueue>;
   readonly onBack?: () => void;
 }
@@ -31,14 +79,12 @@ export function QueueIdleCard({
   vrfFee,
   isConnected,
   entryLoading,
+  tierAmount,
   enterQueue,
   onBack,
 }: QueueIdleCardProps) {
   const gameLabel = GAME_META[gameType as GameType]?.name ?? 'Juego';
-  // The entry amount is a per-tier value the player is about to lock, so it has
-  // to come from the tier table. This used to be a hardcoded em dash, which read
-  // as "the amount is unknown" at the one moment the player needs it most.
-  const tierAmount = MOCK_TIERS.find((t) => t.id === tierId)?.amount;
+  const skillGame = isSkillGame(gameType);
 
   return (
     <section
@@ -74,25 +120,21 @@ export function QueueIdleCard({
           <div>
             <dt className="text-text-dimmed">Entrada</dt>
             <dd className="font-mono text-[15px] font-medium text-foreground">
-              {tierAmount ? `${tierAmount} USDC` : '— USDC'}
+              {tierAmount != null ? `${formatUnits(tierAmount, 6)} USDC` : '— USDC'}
             </dd>
           </div>
           <div>
-            <dt className="text-text-dimmed">
-              Comisión VRF{gameType === 3 || gameType === 4 ? ' (no hace falta)' : ''}
-            </dt>
+            <dt className="text-text-dimmed">Comisión VRF{skillGame ? ' (no hace falta)' : ''}</dt>
             <dd className="font-mono text-[15px] font-medium text-foreground">
-              {gameType === 3 || gameType === 4
-                ? '0 RON'
-                : vrfFee == null
-                  ? '—'
-                  : `${formatUnits(vrfFee, 18)} RON`}
+              {skillGame ? '0 RON' : vrfFee == null ? '—' : `${formatUnits(vrfFee, 18)} RON`}
             </dd>
           </div>
         </dl>
 
-        {/* Error */}
-        {enterQueue.error && (
+        {/* Error / tx-sent notice */}
+        {enterQueue.step === 'sent' ? (
+          <TxSentNotice message={enterQueue.error} txHash={enterQueue.txHash} />
+        ) : enterQueue.error ? (
           <div
             role="alert"
             className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
@@ -100,7 +142,7 @@ export function QueueIdleCard({
             <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>{enterQueue.error}</span>
           </div>
-        )}
+        ) : null}
 
         {/* CTA */}
         {isConnected ? (

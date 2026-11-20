@@ -57,11 +57,23 @@ describe('proposeCommit — the pairing proposes, never signs', () => {
     expect(sent.find((s) => s.address === B)?.message.payload.opponent).toBe(A);
   });
 
-  it('carries the commit window so the client can count down instead of guessing', () => {
+  it('carries the absolute commit deadline so no client clock is mixed in', () => {
     const { deps, sent } = recorder();
+    const before = Math.floor(Date.now() / 1000);
     proposeCommit(match(), deps as never);
+    const after = Math.floor(Date.now() / 1000);
+    const windowSec = PENDING_MATCH_TTL_MS / 1000;
 
-    expect(sent[0]?.message.payload.expiresInMs).toBe(PENDING_MATCH_TTL_MS);
+    for (const s of sent) {
+      // The old relative field must be gone from the wire.
+      expect(s.message.payload.expiresInMs).toBeUndefined();
+      // Server-clock absolute deadline (unix seconds): now + commit window.
+      const expiresAt = s.message.payload.expiresAt;
+      expect(typeof expiresAt).toBe('number');
+      expect(Number.isInteger(expiresAt as number)).toBe(true);
+      expect(expiresAt).toBeGreaterThanOrEqual(before);
+      expect(expiresAt).toBeLessThanOrEqual(after + windowSec);
+    }
   });
 
   it('is not a duel: the type is never match:found', () => {

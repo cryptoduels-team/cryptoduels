@@ -1,0 +1,90 @@
+/**
+ * QueueIdleCard — the idle "Entrar en la cola" card.
+ *
+ * Pure display: the on-chain tier amount is read by the parent (QueueSection)
+ * and passed as a prop, and the enter hook is injected, so this suite needs no
+ * providers and no mocks.
+ */
+
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import type { useEnterQueue } from '../useEnterQueue';
+import { QueueIdleCard } from './QueueIdleCard';
+
+const idleEnterQueue: ReturnType<typeof useEnterQueue> = {
+  step: 'idle',
+  error: null,
+  txHash: undefined,
+  enter: async () => {},
+  reset: () => {},
+  isBusy: false,
+  canRetry: true,
+};
+
+describe('QueueIdleCard', () => {
+  it('QI.1 — shows the on-chain tier amount, not a mock value', () => {
+    render(
+      <QueueIdleCard
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        isConnected
+        entryLoading={false}
+        tierAmount={2_500_000n}
+        enterQueue={idleEnterQueue}
+      />,
+    );
+    expect(screen.getByText('2.5 USDC')).toBeTruthy();
+    // 1.00 USDC is the MOCK_TIERS value for tier 1: a mock number in a
+    // funds-blocking card is the defect under test.
+    expect(screen.queryByText('1.00 USDC')).toBeNull();
+  });
+
+  it('QI.2 — shows a placeholder until the tier amount is known', () => {
+    render(
+      <QueueIdleCard
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        isConnected
+        entryLoading={false}
+        tierAmount={undefined}
+        enterQueue={idleEnterQueue}
+      />,
+    );
+    expect(screen.getByText('— USDC')).toBeTruthy();
+    expect(screen.queryByText('1.00 USDC')).toBeNull();
+  });
+
+  it('QI.3 — skill games skip the VRF fee (gameType 3)', () => {
+    render(
+      <QueueIdleCard
+        gameType={3}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        isConnected
+        entryLoading={false}
+        tierAmount={1_000_000n}
+        enterQueue={idleEnterQueue}
+      />,
+    );
+    expect(screen.getByText(/no hace falta/)).toBeTruthy();
+    expect(screen.getByText('0 RON')).toBeTruthy();
+  });
+
+  it('QI.4 — chance games show the VRF fee (gameType 0)', () => {
+    render(
+      <QueueIdleCard
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000_000n}
+        isConnected
+        entryLoading={false}
+        tierAmount={1_000_000n}
+        enterQueue={idleEnterQueue}
+      />,
+    );
+    expect(screen.getByText('4.1 RON')).toBeTruthy();
+    expect(screen.queryByText(/no hace falta/)).toBeNull();
+  });
+});

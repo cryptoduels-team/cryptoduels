@@ -2,11 +2,14 @@
  * useEnterQueue — happy path, error mapping, and concurrent-guard.
  */
 
+import { VAULT_QUEUE_WRITE_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
+import { decodeFunctionData } from 'viem';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HARNESS_ADDRESS,
+  HARNESS_TX_HASH,
   harness,
   type RpcAnswers,
   receiptWithQueueEntered,
@@ -160,5 +163,32 @@ describe('useEnterQueue', () => {
     // Only one enter was executed (the second was dropped by inFlightRef).
     expect(result.current.step).toBe('idle');
     expect(result.current.error).toBeNull();
+  });
+
+  it('UE.8 — the wire calldata carries the real gameType and tierId args', async () => {
+    // The args must reach the wallet at send time, not via a mutable ref that
+    // could still hold [] when execute runs. Assert what the wallet received.
+    const sent: { data?: string }[] = [];
+    const { Wrapper, settle } = makeWrapper({
+      eth_sendTransaction: (params: unknown) => {
+        sent.push((params as [{ data?: string }])[0]);
+        return HARNESS_TX_HASH;
+      },
+      ...buildSuccessReceipt(),
+    });
+    const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
+    await settle();
+    await act(async () => {
+      await result.current.enter(2, 3);
+    });
+    expect(sent).toHaveLength(1);
+    const [first] = sent;
+    expect(first.data).toBeDefined();
+    const decoded = decodeFunctionData({
+      abi: VAULT_QUEUE_WRITE_FRAGMENTS,
+      data: first.data as `0x${string}`,
+    });
+    expect(decoded.functionName).toBe('enterQueue');
+    expect(decoded.args).toEqual([2, 3]);
   });
 });

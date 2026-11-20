@@ -44,11 +44,6 @@ event DuelCreated(uint256 indexed duelId, address indexed player1, address index
 event DuelExpirationBlocksUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
 event OperatorDuelCreationDisabled(address indexed admin);
 
-// ─── Duel Intent Events ─────────────────────────────────────────────
-event DuelIntentCreated(uint256 indexed intentId, address indexed player, uint8 gameType, uint8 tier, uint256 amount, uint64 expiresAt);
-event DuelIntentCancelled(uint256 indexed intentId);
-event DuelIntentExpired(uint256 indexed intentId);
-
 // ─── Admin Errors ───────────────────────────────────────────────────
 error ZeroAddress();
 error InvalidTier(uint8 tier);
@@ -71,13 +66,6 @@ error DuelExpirationOutOfRange(uint256 provided, uint256 minAllowed, uint256 max
 /// @notice The refund bounty asked for exceeds the hard ceiling.
 error ExpirationBountyOutOfRange(uint256 bounty, uint256 max);
 error OperatorDuelCreationDisabledError();
-
-// ─── Duel Intent Errors ─────────────────────────────────────────────
-error IntentNotOpen();
-error IntentNotExpired();
-error IntentExpired();
-error TooManyOpenIntents(uint8 current, uint8 max);
-error NotIntentOwner();
 error InvalidGameType(uint8 gameType);
 error AmountTooLarge(uint256 amount);
 

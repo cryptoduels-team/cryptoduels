@@ -39,6 +39,7 @@ import { DUEL_FIELD, DUEL_FIELD_NAMES, vaultAbi } from '../apps/worker/src/opera
 import {
   VAULT_DUELS_FRAGMENT,
   VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
+  VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
   VAULT_QUEUE_READ_FRAGMENTS,
   VAULT_QUEUE_WRITE_FRAGMENTS,
 } from '../packages/shared/src/constants/vault-abi.js';
@@ -58,6 +59,7 @@ export const SHARED_ABI_FRAGMENTS: readonly AbiItemLike[] = [
   ...VAULT_QUEUE_READ_FRAGMENTS,
   ...VAULT_QUEUE_WRITE_FRAGMENTS,
   VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
+  VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
 ];
 export const SHARED_ABI_PATH = 'packages/shared/src/constants/vault-abi.ts';
 /**

@@ -48,7 +48,9 @@ function notifyOne(
         opponent,
         gameType: matched.gameType,
         tier: matched.tierId,
-        expiresInMs: PENDING_MATCH_TTL_MS,
+        // Server-clock absolute deadline (unix seconds): the client counts down
+        // to it verbatim and never adds its own clock (L20/S20 — clock skew).
+        expiresAt: Math.floor(Date.now() / 1000) + Math.floor(PENDING_MATCH_TTL_MS / 1000),
       },
     };
     deps.notifyPlayer(address, message);

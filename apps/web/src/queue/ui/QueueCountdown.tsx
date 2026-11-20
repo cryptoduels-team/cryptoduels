@@ -8,21 +8,31 @@ import { useEffect, useState } from 'react';
  * Extracted from QueueSection.tsx to stay under the 400-line file cap (GGA
  * F3-G7). Pure display: they take the expiry and render the remaining time,
  * ticking once per second. No wallet, no context — props only.
+ *
+ * The remaining seconds are derived from the deadline on every render: the
+ * deadline prop is the single source of truth (re-entering the queue delivers
+ * a new one and the display follows it immediately), and recomputing from
+ * `Date.now()` means a late interval tick cannot accumulate drift. The
+ * interval only forces a re-render once per second — one per mount (or
+ * deadline change) — and stops when the countdown reaches zero.
  */
 
-export function Countdown({ expiresAt }: { expiresAt: bigint }) {
-  const [seconds, setSeconds] = useState(
-    Math.max(0, Number(expiresAt - BigInt(Math.floor(Date.now() / 1000)))),
-  );
+function useRemainingSeconds(deadline: number): number {
+  const [, setTick] = useState(0);
+  const seconds = Math.max(0, deadline - Math.floor(Date.now() / 1000));
+  const counting = seconds > 0;
 
   useEffect(() => {
-    if (seconds <= 0) return;
-    const id = setInterval(() => {
-      setSeconds((prev) => Math.max(0, prev - 1));
-    }, 1_000);
+    if (!counting) return;
+    const id = setInterval(() => setTick((t) => t + 1), 1_000);
     return () => clearInterval(id);
-  }, [seconds]);
+  }, [counting]);
 
+  return seconds;
+}
+
+export function Countdown({ expiresAt }: { expiresAt: bigint }) {
+  const seconds = useRemainingSeconds(Number(expiresAt));
   const minutes = Math.floor(seconds / 60);
   const secs = seconds % 60;
 
@@ -34,18 +44,7 @@ export function Countdown({ expiresAt }: { expiresAt: bigint }) {
 }
 
 export function CommitCountdown({ expiresAt }: { expiresAt: number }) {
-  const [remaining, setRemaining] = useState(
-    Math.max(0, expiresAt - Math.floor(Date.now() / 1000)),
-  );
-
-  useEffect(() => {
-    if (remaining <= 0) return;
-    const id = setInterval(() => {
-      setRemaining((prev) => Math.max(0, prev - 1));
-    }, 1_000);
-    return () => clearInterval(id);
-  }, [remaining]);
-
+  const remaining = useRemainingSeconds(expiresAt);
   const minutes = Math.floor(remaining / 60);
   const secs = remaining % 60;
 

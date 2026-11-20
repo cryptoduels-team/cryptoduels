@@ -5,6 +5,16 @@
  * vault has no re-enable function. It is safe only after the player-signed path
  * is proven on-chain, which is why it runs after the E2E and not before.
  *
+ * Two gates stand between you and the irreversible call:
+ *   [1] the queue surface answers on the proxy (`isReadyFor`), and
+ *   [2] the queue flow was actually USED on this deployment: a real `QueueEntered`
+ *       in the last ~5.5 h (10 000 blocks @ 2 s). Gate [1] alone proves only that
+ *       the function exists — gate [2] proves a real wallet escrowed into the
+ *       queue here. `DuelCreated` cannot serve as that proof: the operator path
+ *       emits the same event, so a log cannot say which creator ran.
+ *   If the e2e ran outside the window, `--i-verified-e2e` carries the operator's
+ *   explicit confirmation; without either gate the script refuses to `--apply`.
+ *
  * What it closes: `createDuel` debits `balances[p1]` and `balances[p2]`
  * directly. With the queue in place the stake is already escrowed at entry, so
  * an operator-created duel would charge both players a second time. The worker
@@ -15,30 +25,49 @@
  *
  * Usage:
  *   cd contracts
- *   npx tsx scripts/disable-operator-duel-creation.ts           # dry run
- *   npx tsx scripts/disable-operator-duel-creation.ts --apply   # execute
+ *   npx tsx scripts/disable-operator-duel-creation.ts                    # dry run
+ *   npx tsx scripts/disable-operator-duel-creation.ts --apply             # execute
+ *   npx tsx scripts/disable-operator-duel-creation.ts --apply --i-verified-e2e
+ *       # execute when you verified the queue flow manually but the e2e ran
+ *       # outside the evidence window
  *
  * Requires DEPLOYER_PRIVATE_KEY in env (holder of DEFAULT_ADMIN_ROLE).
  */
 
 import 'dotenv/config';
 import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
-import { type Address, createPublicClient, createWalletClient, http, parseGwei } from 'viem';
+import {
+  type Address,
+  createPublicClient,
+  createWalletClient,
+  http,
+  type PublicClient,
+  parseGwei,
+} from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { saigon } from './lib/saigon.js';
 
 const PROXY_ADDRESS: Address = (process.env.VAULT_PROXY_ADDRESS ??
   ADDRESSES.saigon.vault) as Address;
 const MIN_PRIORITY_FEE = parseGwei('20');
+/** ~5.5 h of 2 s blocks — the e2e runs just before this script. */
+const QUEUE_EVIDENCE_WINDOW_BLOCKS = 10_000n;
+/** Saigon getLogs caps at 200 blocks per request — walk the window in chunks. */
+const GET_LOGS_CHUNK = 200n;
+
+const QUEUE_ENTERED_EVENT = {
+  type: 'event' as const,
+  name: 'QueueEntered',
+  inputs: [
+    { name: 'player', type: 'address', indexed: true },
+    { name: 'gameType', type: 'uint8', indexed: true },
+    { name: 'tierId', type: 'uint8', indexed: true },
+    { name: 'amount', type: 'uint96', indexed: false },
+    { name: 'expiresAt', type: 'uint64', indexed: false },
+  ],
+};
 
 const ABI = [
-  {
-    type: 'function',
-    name: 'operatorDuelCreationDisabled',
-    stateMutability: 'view',
-    inputs: [],
-    outputs: [{ type: 'bool' }],
-  },
   {
     type: 'function',
     name: 'isOperatorDuelCreationDisabled',
@@ -67,8 +96,32 @@ const ABI = [
   },
 ] as const;
 
+/** Block number of the newest QueueEntered on the proxy within `windowBlocks`, or null. */
+async function findRecentQueueEntered(
+  publicClient: PublicClient,
+  address: Address,
+  windowBlocks: bigint,
+): Promise<bigint | null> {
+  const latest = await publicClient.getBlockNumber();
+  const floor = latest > windowBlocks ? latest - windowBlocks : 0n;
+  for (let to = latest; to >= floor; ) {
+    const from = to - GET_LOGS_CHUNK + 1n < floor ? floor : to - GET_LOGS_CHUNK + 1n;
+    const logs = await publicClient.getLogs({
+      address,
+      event: QUEUE_ENTERED_EVENT,
+      fromBlock: from,
+      toBlock: to,
+    });
+    if (logs.length > 0) return logs[0].blockNumber;
+    if (from <= floor) break;
+    to = from - 1n;
+  }
+  return null;
+}
+
 async function main() {
   const apply = process.argv.includes('--apply');
+  const verifiedE2e = process.argv.includes('--i-verified-e2e');
   const pk = process.env.DEPLOYER_PRIVATE_KEY;
   const rpcUrl = process.env.SAIGON_RPC_URL || 'https://saigon-testnet.roninchain.com/rpc';
   const publicClient = createPublicClient({ chain: saigon, transport: http(rpcUrl) });
@@ -94,6 +147,29 @@ async function main() {
     );
   }
   console.log('[1] queue surface is live (isReadyFor answers)');
+
+  // Gate 2: the queue flow was actually USED on this deployment. The proof is a
+  // real QueueEntered on THIS proxy, not a placeholder address answering a call.
+  const queueBlock = await findRecentQueueEntered(
+    publicClient,
+    PROXY_ADDRESS,
+    QUEUE_EVIDENCE_WINDOW_BLOCKS,
+  );
+  if (queueBlock !== null) {
+    console.log(`[2] queue flow is live here (QueueEntered at block ${queueBlock})`);
+  } else if (verifiedE2e) {
+    console.log(
+      '[2] no QueueEntered in the evidence window — proceeding on the explicit --i-verified-e2e flag',
+    );
+  } else {
+    throw new Error(
+      `REFUSING: no QueueEntered on ${PROXY_ADDRESS} in the last ${QUEUE_EVIDENCE_WINDOW_BLOCKS} blocks. ` +
+        'isReadyFor proves only that the queue functions exist on the proxy, not that a real ' +
+        'wallet ever entered the queue here. Disabling the operator path now would be irreversible ' +
+        'with no proven way to create a duel. Run the e2e first (scripts/e2e/duel-saigon.ts), or ' +
+        'pass --i-verified-e2e if you verified the queue flow manually outside the window.',
+    );
+  }
 
   const already = (await publicClient.readContract({
     address: PROXY_ADDRESS,

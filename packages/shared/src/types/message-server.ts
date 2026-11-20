@@ -103,8 +103,13 @@ export type ServerMessage =
         readonly opponent: `0x${string}`;
         readonly gameType: GameType;
         readonly tier: number;
-        /** How long the pair has to sign, so the client can show a real countdown. */
-        readonly expiresInMs: number;
+        /**
+         * Absolute server-clock deadline (unix seconds) when the commit window
+         * expires. The client must store it verbatim and count down to it —
+         * adding to its own clock (the old `expiresInMs`) skewed the countdown
+         * with client clock skew (L20/S20).
+         */
+        readonly expiresAt: number;
       };
     }
   | {

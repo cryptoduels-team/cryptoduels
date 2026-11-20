@@ -29,6 +29,15 @@ import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { createDuelSaga, resetProcessedEventKeys } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
+// T6/D4.2c: a bus whose emit always throws.
+function makeThrowingBus() {
+  return {
+    emit: vi.fn().mockImplementation((_event: string, _payload: Record<string, unknown>) => {
+      throw new Error('bus unreachable');
+    }),
+  };
+}
+
 // ── Wide-event mock (shared across saga tests) ──────────────────────────
 
 let _sagaWideEvent: { action: string; fields: Record<string, unknown>; level: string } | undefined;
@@ -427,11 +436,11 @@ describe('createDuelSaga', () => {
       const we = (_sagaLoggerMod as any).__sagaWideEvent;
       expect(we?.action).toBe('saga:duel:create');
       expect(we?.fields.playerId).toBe(PLAYER_1);
-      // Under ADR-0036: no txHash → no duelId in wide event
       expect(we?.fields).not.toHaveProperty('duelId');
       expect(we?.fields.gameType).toBe(COIN_FLIP);
       expect(we?.fields.tierId).toBe(TIER_1);
       expect(we?.fields.outcome).toBe('ok');
+      expect(we?.fields.step).toBe('completed');
       expect(we?.level).toBe('info');
     });
 
@@ -448,6 +457,7 @@ describe('createDuelSaga', () => {
       expect(we?.fields.outcome).toBe('error');
       expect(we?.fields.errorCode).toBe('Player already in duel');
       expect(we?.level).toBe('error');
+      expect(we?.fields.step).toBe('checkOnChainInDuel');
     });
 
     it('SW.3 — dedup emits wide event with outcome "rejected"', async () => {
@@ -477,12 +487,12 @@ describe('createDuelSaga', () => {
 
       const we = (_sagaLoggerMod as any).__sagaWideEvent;
       const fieldKeys = new Set(Object.keys(we?.fields ?? {}));
-      // Only documented fields are allowed (duelId removed under ADR-0036)
       const allowed = new Set([
         'playerId',
         'gameType',
         'tierId',
         'outcome',
+        'step',
         'errorCode',
         'latencyMs',
       ]);
@@ -492,28 +502,45 @@ describe('createDuelSaga', () => {
     });
   });
 
+  describe('T6 — CompensationEscalation emit failure is not swallowed', () => {
+    it('T6.1 — bus emit throw during escalation → emit_failed log fires and the error WideEvent carries the emit failure', async () => {
+      const deps = makeDeps({
+        onChainDuelCheck: async () => true, // force the compensation path
+        bus: makeThrowingBus(),
+      });
+      const match = makeMatch();
+
+      // Both callers run the saga fire-and-forget: the failure must surface on
+      // the error channel, never escape as a rejection.
+      await expect(createDuelSaga(match, COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
+
+      const errorCalls = (_sagaLoggerMod as any).logger.error.mock.calls;
+      const emitFailed = errorCalls.find(
+        (c: unknown[]) => (c[0] as string) === 'saga:compensation_escalation:emit_failed',
+      );
+      expect(emitFailed).toBeDefined();
+
+      // The canonical alert line names the lost escalation.
+      const we = (_sagaLoggerMod as any).__sagaWideEvent;
+      expect(we?.fields.outcome).toBe('error');
+      expect(String(we?.fields.errorCode)).toContain('bus unreachable');
+    });
+  });
+
   describe('D4.2c — CompensationEscalation emit logging', () => {
     it('D4.2c — saga logs error when bus.emit throws, still completes', async () => {
-      // Use a saga that definitely enters the catch-all path with a known error.
-      // clearDuelWithRetry already emits CompensationEscalation (from clearDuel),
-      // and the saga catch-all must also log when its own bus.emit throws.
+      // onChainDuelCheck passes: the create step fails later, so the catch-all
+      // logs when its own bus.emit throws.
       const deps = makeDeps({
         onChainDuelCheck: vi.fn().mockResolvedValue(false),
-        bus: {
-          emit: vi.fn().mockImplementation(() => {
-            throw new Error('bus unreachable');
-          }),
-        } as never,
+        bus: makeThrowingBus(),
       });
 
       const match = makeMatch();
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-      // Verify saga completed without throwing (bus errors are best-effort)
-      // The logger.error mock was called for the saga failure
       const errorCalls = (_sagaLoggerMod as any).logger.error.mock.calls;
       expect(errorCalls.length).toBeGreaterThan(0);
-      // Must include the saga:duel:failed log (from catch-all)
       const sagaFailed = errorCalls.find((c: unknown[]) => (c[0] as string) === 'saga:duel:failed');
       expect(sagaFailed).toBeDefined();
     });

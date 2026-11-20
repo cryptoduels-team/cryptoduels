@@ -6,10 +6,13 @@ import {CryptoDuelsVaultSkill} from "./CryptoDuelsVaultSkill.sol";
 /**
  * @title CryptoDuelsVaultIntents
  * @author CryptoDuels
- * @notice Duel intent lifecycle: create, cancel, expire, and join.
- * @dev Inherits CryptoDuelsVaultSkill to access VRF callbacks, game-type
- *      config, and helper constants (VRF_CALLBACK_GAS_LIMIT). Admin storage
- *      lives in the transitive parent CryptoDuelsVaultAdmin.
+ * @notice Game-type validation for every duel-creation path.
+ * @dev ADR-0036 retired the duel-intent functions; what remains is
+ *      `_validateGameType`, shared by the queue and the operator creation paths.
+ *      Inherits CryptoDuelsVaultSkill to access the VRF consumer surface
+ *      (VRF_CALLBACK_GAS_LIMIT, `_requestRandomness`) and the game-type
+ *      configuration. Admin storage lives in the transitive parent
+ *      CryptoDuelsVaultAdmin.
  *
  *      Invariants: (1) sum(balances)+totalEscrow+sum(accFees)==USDC.balanceOf(this)
  *      (2) inDuel prevents simultaneous duels (3) only VRF coordinator resolves
@@ -23,14 +26,7 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor(address _vrfCoordinator) CryptoDuelsVaultSkill(_vrfCoordinator) {}
 
-
-    // ─── Intent Event ────────────────────────────────────────────────
-    /// @notice Emitted when a duel intent is consumed by a join — the joiner
-    ///         pays the VRF fee and the duel is created without the operator.
-    event DuelIntentConsumed(uint256 indexed intentId, uint256 indexed duelId, address indexed joiner);
-
-    // ─── Intent Functions ─────────────────────────────────────────────
-    /// @notice Validate that a game type can be played through the intent path.
+    /// @notice Validate that a game type can be played through any duel-creation path.
     /// @dev Chance games are whitelisted here because the resolver must know
     ///      them. Skill games are read from the admin configuration instead of
     ///      being hardcoded: the vault cannot enumerate which skill games exist

@@ -28,6 +28,7 @@ contract VRFCoordinator is Ownable, VRF {
     error UnauthorizedConsumer(address caller, address expected);
     error ZeroFee();
     error ZeroGasLimit();
+    error ZeroRefundAddress();
 
     event OracleKeySet(uint256[2] pk);
     event RandomSeedRequested(
@@ -76,6 +77,10 @@ contract VRFCoordinator is Ownable, VRF {
         if (msg.sender != consumer) revert UnauthorizedConsumer(msg.sender, consumer);
         if (msg.value == 0) revert ZeroFee();
         if (callbackGasLimit == 0) revert ZeroGasLimit();
+        // A zero refund address burns the unspent-fee refund forever; both
+        // current callers pass msg.sender, but the coordinator is a reusable
+        // contract and must not trust its callers to know this.
+        if (refundAddress == address(0)) revert ZeroRefundAddress();
 
         uint256 nonce = _consumerNonces[consumer]++;
         reqHash = keccak256(

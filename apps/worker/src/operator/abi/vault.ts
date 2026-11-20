@@ -3,7 +3,6 @@
  * Extracted from CryptoDuelsVault artifact to avoid importing the full ABI.
  */
 import { VAULT_DUELS_FRAGMENT } from '@cryptoduels/shared/constants/vault-abi';
-import { VAULT_INTENT_EVENT_FRAGMENTS } from './vault-intents.js';
 /**
  * `DuelResolved` as a standalone value.
  *
@@ -191,7 +190,6 @@ export const vaultAbi = [
     name: 'DuelCreated',
     type: 'event',
   },
-  ...VAULT_INTENT_EVENT_FRAGMENTS,
   DUEL_RESOLVED_EVENT,
   {
     anonymous: false,

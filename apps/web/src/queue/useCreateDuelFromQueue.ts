@@ -10,13 +10,13 @@ import { decodeEventLog, type Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
-import { parseQueueError } from './errors';
+import { CREATE_DUEL_TX_SENT_MESSAGE, parseQueueError } from './errors';
 import { isSkillGame } from './skill-classification';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
 export interface CreateDuelFromQueueState {
-  step: 'idle' | 'signing' | 'pending' | 'failed';
+  step: 'idle' | 'signing' | 'pending' | 'failed' | 'sent';
   /** Populated on success — the duelId from the `DuelCreated` event. */
   duelId: bigint | undefined;
   error: string | null;
@@ -35,6 +35,7 @@ type Action =
   | { type: 'SET_PENDING'; txHash: Hash }
   | { type: 'SET_CREATED'; duelId: bigint }
   | { type: 'SET_FAILED'; error: string }
+  | { type: 'SET_SENT'; txHash: Hash }
   | { type: 'RESET' };
 
 function reducer(state: CreateDuelFromQueueState, action: Action): CreateDuelFromQueueState {
@@ -47,6 +48,16 @@ function reducer(state: CreateDuelFromQueueState, action: Action): CreateDuelFro
       return { ...state, step: 'idle', duelId: action.duelId, error: null };
     case 'SET_FAILED':
       return { ...state, step: 'failed', error: action.error, txHash: undefined };
+    case 'SET_SENT':
+      // The tx was sent but its outcome could not be verified here: keep the
+      // hash so the player can verify it on-chain, and do not offer a retry —
+      // the duel likely exists and a second call reverts (NotReady).
+      return {
+        ...state,
+        step: 'sent',
+        error: CREATE_DUEL_TX_SENT_MESSAGE,
+        txHash: action.txHash,
+      };
     case 'RESET':
       return INITIAL_STATE;
     default:
@@ -115,9 +126,10 @@ export function useCreateDuelFromQueue() {
       }
     }
 
+    let txHash: Hash | undefined;
     try {
       dispatch({ type: 'SET_SIGNING' });
-      const txHash = await writeContractAsync({
+      txHash = await writeContractAsync({
         address: VAULT_ADDRESS,
         abi: VAULT_QUEUE_WRITE_FRAGMENTS,
         functionName: 'createDuelFromQueue',
@@ -149,16 +161,22 @@ export function useCreateDuelFromQueue() {
       }
 
       if (duelId === undefined) {
-        dispatch({
-          type: 'SET_FAILED',
-          error: 'No se pudo leer el duelo de la transacción. Inténtalo de nuevo.',
-        });
+        // The tx confirmed but no DuelCreated could be read: the duel likely
+        // exists on-chain and the WS match:found will navigate the player.
+        dispatch({ type: 'SET_SENT', txHash });
         return;
       }
 
       dispatch({ type: 'SET_CREATED', duelId });
     } catch (err) {
-      dispatch({ type: 'SET_FAILED', error: parseQueueError(err) });
+      // A throw after the hash exists means the tx was sent (the VRF fee is
+      // paid): the receipt wait failed, not the write — do not offer a retry,
+      // it would revert (NotReady). Pre-send failures have no hash yet.
+      dispatch(
+        txHash === undefined
+          ? { type: 'SET_FAILED', error: parseQueueError(err) }
+          : { type: 'SET_SENT', txHash },
+      );
     } finally {
       inFlightRef.current = false;
     }

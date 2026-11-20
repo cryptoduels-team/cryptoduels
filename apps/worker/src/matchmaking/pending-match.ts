@@ -16,6 +16,7 @@
  * `DuelCreated` may claim that. A proposal is a proposal.
  */
 import type { Redis } from 'ioredis';
+import { withAbortTimeout } from '../concurrency/abort-signal-timeout.js';
 import { PREFIX } from './redis-queue-keys.js';
 
 /**
@@ -26,6 +27,13 @@ import { PREFIX } from './redis-queue-keys.js';
  * the joiner's own transaction to land.
  */
 export const PENDING_MATCH_TTL_MS = 45_000;
+
+/**
+ * Bound for the proposal read. A wedged Redis read must not stall the
+ * matchmaking path: `withAbortTimeout` rejects the read so callers fail
+ * closed. Same 3 s cap as the vault RPC reads (ws/commands/join-queue.ts).
+ */
+export const PENDING_MATCH_READ_TIMEOUT_MS = 3_000;
 
 export const PENDING_KEY_PREFIX = `${PREFIX}:pending:`;
 
@@ -49,7 +57,10 @@ export async function readPendingMatch(
   redis: Redis,
   address: `0x${string}`,
 ): Promise<PendingMatch | null> {
-  const hash = await redis.hgetall(pendingMatchKey(address));
+  const hash = await withAbortTimeout(
+    redis.hgetall(pendingMatchKey(address)),
+    PENDING_MATCH_READ_TIMEOUT_MS,
+  );
   if (hash.partner === undefined) return null;
   return {
     address,

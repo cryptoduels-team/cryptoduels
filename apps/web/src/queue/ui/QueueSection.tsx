@@ -1,9 +1,13 @@
 'use client';
 
 import { GAME_META } from '@cryptoduels/shared/constants/games';
+import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { CheckCircleIcon, ClockIcon, InfoIcon, XCircleIcon } from '@phosphor-icons/react';
 import { formatUnits } from 'viem';
+import { useReadContract } from 'wagmi';
+import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { isSkillGame } from '@/queue/skill-classification';
 import { useEnterQueue } from '@/queue/useEnterQueue';
 import { useLeaveQueue, useRenewEntry } from '@/queue/useLeaveQueue';
 import { useQueueEntry } from '@/queue/useQueueEntry';
@@ -12,7 +16,7 @@ import { useWallet } from '@/wallet/context/WalletContext';
 import type { CommitRequired } from '@/ws/state/game-state';
 import { useCreateDuelFromQueue } from '../useCreateDuelFromQueue';
 import { CommitCountdown, Countdown, truncateAddress } from './QueueCountdown';
-import { QueueIdleCard } from './QueueIdleCard';
+import { QueueIdleCard, TxSentNotice } from './QueueIdleCard';
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
@@ -58,6 +62,23 @@ export function QueueSection({
   // Determine the display game label.
   const gameLabel = GAME_META[gameType as GameType]?.name ?? 'Juego';
 
+  // The entry amount is the tier's on-chain stake — read from the tier table,
+  // not the mock lobby data: the idle card is the confirmation for locking it.
+  const { data: tierData } = useReadContract({
+    address: VAULT_ADDRESS,
+    abi: VAULT_READ_FRAGMENTS,
+    functionName: 'tiers',
+    args: [tierId],
+    chainId: CHAIN_ID,
+    query: {
+      enabled: Boolean(VAULT_ADDRESS),
+      staleTime: 60_000,
+      refetchOnWindowFocus: 'always',
+      retry: 2,
+    },
+  });
+  const tierAmount = tierData ? tierData[0] : undefined;
+
   // ── State: committing a duel (from match:commit_required) ──────────────
 
   const isCreating = createDuel.step === 'signing' || createDuel.step === 'pending';
@@ -69,6 +90,10 @@ export function QueueSection({
     // only the first succeeds; the second reverts with NotReady.
 
     const canCreate = address != null;
+    // Paint the match, not the lobby selection: create() sends
+    // commitRequired.gameType/.tier, which differ if the player re-selected
+    // while paired.
+    const commitGameLabel = GAME_META[commitRequired.gameType as GameType]?.name ?? 'Juego';
 
     return (
       <section
@@ -99,11 +124,11 @@ export function QueueSection({
             </div>
             <div>
               <dt className="text-text-dimmed">Juego</dt>
-              <dd className="font-medium text-foreground">{gameLabel}</dd>
+              <dd className="font-medium text-foreground">{commitGameLabel}</dd>
             </div>
             <div>
               <dt className="text-text-dimmed">Tier</dt>
-              <dd className="font-medium text-foreground">{tierId}</dd>
+              <dd className="font-medium text-foreground">{commitRequired.tier}</dd>
             </div>
           </dl>
 
@@ -115,15 +140,20 @@ export function QueueSection({
             </p>
           </div>
 
-          {/* Error */}
-          {createDuel.error && (
-            <div
-              role="alert"
-              className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-            >
-              <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>{createDuel.error}</span>
-            </div>
+          {/* Error / tx-sent notice — a "sent" write is not a failure: it
+              offers no retry and links the real hash on the explorer. */}
+          {createDuel.step === 'sent' ? (
+            <TxSentNotice message={createDuel.error} txHash={createDuel.txHash} />
+          ) : (
+            createDuel.error && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
+              >
+                <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{createDuel.error}</span>
+              </div>
+            )
           )}
 
           {/* CTA — Create duel */}
@@ -178,7 +208,7 @@ export function QueueSection({
   // ── State: waiting in queue (entry confirmed) ──────────────────────────
 
   if (entry?.active && !isCreating) {
-    const skillGame = gameType === 3 || gameType === 4;
+    const skillGame = isSkillGame(gameType);
     const remaining = entry.secondsRemaining;
     const showRenew = remaining < 120 && remaining > 0; // < 2 min
     const isRenewing = renewEntry.step === 'signing' || renewEntry.step === 'pending';
@@ -231,24 +261,32 @@ export function QueueSection({
             </div>
           </dl>
 
-          {/* Error */}
-          {leaveQueue.error && (
-            <div
-              role="alert"
-              className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-            >
-              <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>{leaveQueue.error}</span>
-            </div>
+          {/* Error / tx-sent notices */}
+          {leaveQueue.step === 'sent' ? (
+            <TxSentNotice message={leaveQueue.error} txHash={leaveQueue.txHash} />
+          ) : (
+            leaveQueue.error && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
+              >
+                <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{leaveQueue.error}</span>
+              </div>
+            )
           )}
-          {renewEntry.error && (
-            <div
-              role="alert"
-              className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-            >
-              <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-              <span>{renewEntry.error}</span>
-            </div>
+          {renewEntry.step === 'sent' ? (
+            <TxSentNotice message={renewEntry.error} txHash={renewEntry.txHash} />
+          ) : (
+            renewEntry.error && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
+              >
+                <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{renewEntry.error}</span>
+              </div>
+            )
           )}
 
           {/* Buttons */}
@@ -304,6 +342,7 @@ export function QueueSection({
       vrfFee={vrfFee}
       isConnected={isConnected}
       entryLoading={entryLoading}
+      tierAmount={tierAmount}
       enterQueue={enterQueue}
       onBack={onBack}
     />
