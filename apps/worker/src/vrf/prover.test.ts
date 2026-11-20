@@ -4,6 +4,9 @@
  * Run: pnpm --filter worker test:run -- prover
  */
 
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { keccak_256 as nobleKeccak256 } from '@noble/hashes/sha3';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
 import { concat } from 'viem';
@@ -18,6 +21,13 @@ const P = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2fn;
 function pad32(value: bigint): Uint8Array {
   const hex = value.toString(16).padStart(64, '0');
   return hexToBytes(hex);
+}
+
+/** Read a source file co-located with this test file. */
+function readSource(filename: string): string {
+  const modulePath = fileURLToPath(import.meta.url);
+  const srcDir = dirname(modulePath);
+  return readFileSync(join(srcDir, filename), 'utf-8');
 }
 
 /**
@@ -118,6 +128,22 @@ describe('proof nonce search bound', () => {
     // (pointMul is not injectable and the retry condition is real crypto), so
     // the bound is pinned here and the loop shape is pinned by the source.
     expect(MAX_PROOF_NONCE_ATTEMPTS).toBe(256n);
+  });
+
+  it('SOURCE-PIN: the bound is wired into the nonce loop and exhaustion throws', () => {
+    // The constant pin above passes even if the production loop is reverted to
+    // unbounded (`for (let nonce = 1n; ; nonce++)`). This source pin (house
+    // pattern, anti-cheat-multigame-redis.test.ts) fails on that revert: the
+    // bound must be the loop condition, not just a declaration.
+    const src = readSource('prover.ts');
+    expect(
+      /for\s*\(let nonce = 1n; nonce <= MAX_PROOF_NONCE_ATTEMPTS;/.test(src),
+      'the nonce search loop must be bounded by MAX_PROOF_NONCE_ATTEMPTS',
+    ).toBe(true);
+    expect(
+      /throw new Error\('vrf: proof nonce search exhausted/.test(src),
+      'a bounded search must end in an exhaustion throw, not a silent hang',
+    ).toBe(true);
   });
 });
 

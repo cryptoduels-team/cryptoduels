@@ -26,7 +26,6 @@ import {
   applySkillDraw,
   applySkillResolved,
 } from './duel-termination.js';
-import { handleIntentEvent } from './intent-tracking.js';
 import { startPongDuel } from './pong-handlers.js';
 import { ProcessedEvents } from './processed-events.js';
 import { verifyReceiptBatch } from './receipt-verifier.js';
@@ -171,12 +170,6 @@ export class EventProcessor {
         break;
       case 'Deposited':
         handleDepositedEvent(args as unknown as DepositedArgs, log, { bus: this.bus });
-        break;
-      case 'DuelIntentCreated':
-      case 'DuelIntentConsumed':
-      case 'DuelIntentCancelled':
-      case 'DuelIntentExpired':
-        await handleIntentEvent(this.redis, this.sessions, decoded.eventName, args, log);
         break;
       case 'Withdrawn':
         handleWithdrawnEvent(args as unknown as WithdrawnArgs, log, { bus: this.bus });

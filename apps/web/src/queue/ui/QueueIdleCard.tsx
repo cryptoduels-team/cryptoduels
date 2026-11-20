@@ -8,8 +8,15 @@ import { CHAIN_ID } from '@/contracts/addresses';
 import { isSkillGame } from '@/queue/skill-classification';
 import { cn } from '@/shared/lib/cn';
 import { explorerTxUrl } from '@/shared/lib/explorer';
+import { TxExplorerLink } from '@/shared/ui/TxExplorerLink';
 import type { useEnterQueue } from '../useEnterQueue';
 
+/**
+ * The "Ver transacción" anchor every txHash-carrying notice shares: a link to
+ * the wrong network is worse than no link, so the URL comes from the
+ * chain-aware explorer helper and there is nothing to render when there is
+ * nothing honest to link.
+ */
 /**
  * The honest outcome of a queue write that left the wallet but whose
  * confirmation could not be verified: the message plus an explorer link to
@@ -35,19 +42,56 @@ export function TxSentNotice({
         {txUrl !== undefined && (
           <>
             {' '}
-            <a
-              href={txUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2"
-            >
-              Ver transacción
-            </a>
+            <TxExplorerLink txUrl={txUrl} />
           </>
         )}
       </span>
     </div>
   );
+}
+
+/** The step machine shared by the queue writes and the create-duel flow. */
+type WriteStep = 'idle' | 'signing' | 'pending' | 'failed' | 'sent';
+
+/**
+ * The one sent/failed notice block shared by every queue-write site: a "sent"
+ * write is not a failure (it links the real hash and offers no retry), a
+ * failure shows the mapped error. Pure extraction of the identical
+ * conditional at the four call sites — the rendered output is unchanged.
+ */
+export function TxStatusNotice({
+  step,
+  error,
+  txHash,
+}: {
+  readonly step: WriteStep;
+  readonly error: string | null;
+  readonly txHash: `0x${string}` | undefined;
+}) {
+  if (step === 'sent') {
+    return <TxSentNotice message={error} txHash={txHash} />;
+  }
+  if (error) {
+    const txUrl = txHash !== undefined ? explorerTxUrl(CHAIN_ID, txHash) : undefined;
+    return (
+      <div
+        role="alert"
+        className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
+      >
+        <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+        <span>
+          {error}
+          {txUrl !== undefined && (
+            <>
+              {' '}
+              <TxExplorerLink txUrl={txUrl} />
+            </>
+          )}
+        </span>
+      </div>
+    );
+  }
+  return null;
 }
 
 /**
@@ -132,17 +176,11 @@ export function QueueIdleCard({
         </dl>
 
         {/* Error / tx-sent notice */}
-        {enterQueue.step === 'sent' ? (
-          <TxSentNotice message={enterQueue.error} txHash={enterQueue.txHash} />
-        ) : enterQueue.error ? (
-          <div
-            role="alert"
-            className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-          >
-            <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-            <span>{enterQueue.error}</span>
-          </div>
-        ) : null}
+        <TxStatusNotice
+          step={enterQueue.step}
+          error={enterQueue.error}
+          txHash={enterQueue.txHash}
+        />
 
         {/* CTA */}
         {isConnected ? (

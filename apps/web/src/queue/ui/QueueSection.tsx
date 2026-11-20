@@ -3,7 +3,8 @@
 import { GAME_META } from '@cryptoduels/shared/constants/games';
 import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import { CheckCircleIcon, ClockIcon, InfoIcon, XCircleIcon } from '@phosphor-icons/react';
+import { CheckCircleIcon, ClockIcon, XCircleIcon } from '@phosphor-icons/react';
+import { useEffect, useRef } from 'react';
 import { formatUnits } from 'viem';
 import { useReadContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
@@ -15,8 +16,8 @@ import { cn } from '@/shared/lib/cn';
 import { useWallet } from '@/wallet/context/WalletContext';
 import type { CommitRequired } from '@/ws/state/game-state';
 import { useCreateDuelFromQueue } from '../useCreateDuelFromQueue';
-import { CommitCountdown, Countdown, truncateAddress } from './QueueCountdown';
-import { QueueIdleCard, TxSentNotice } from './QueueIdleCard';
+import { CommitCountdown, Countdown, truncateAddress, useRemainingSeconds } from './QueueCountdown';
+import { QueueIdleCard, TxStatusNotice } from './QueueIdleCard';
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
@@ -58,6 +59,28 @@ export function QueueSection({
   const renewEntry = useRenewEntry();
   const createDuel = useCreateDuelFromQueue();
   const { entry, isLoading: entryLoading } = useQueueEntry();
+  // Commit-window countdown for the create-duel CTA: at 0 the pending proposal
+  // is expired and a click would only buy a revert.
+  const commitRemaining = useRemainingSeconds(commitRequired?.expiresAt ?? 0);
+
+  // A 'sent' latch survives the whole session (zero consumer called reset):
+  // after a receipt timeout the player stays locked out of the CTA while the
+  // sweeper keeps re-pairing them. A NEW pairing (different opponent, or a
+  // fresh local deadline when the opponent repeats within a second) is the
+  // moment to clear it — the old hash belongs to the previous pairing's
+  // window. Mid-creation (signing/pending) and 'failed' are left alone: the
+  // player is acting on, or can retry, the current pairing.
+  const pairingKeyRef = useRef<string | null>(
+    commitRequired ? `${commitRequired.opponent}:${commitRequired.expiresAt}` : null,
+  );
+  useEffect(() => {
+    const key = commitRequired ? `${commitRequired.opponent}:${commitRequired.expiresAt}` : null;
+    if (key === pairingKeyRef.current) return;
+    pairingKeyRef.current = key;
+    if (createDuel.step === 'sent' && key !== null) {
+      createDuel.reset();
+    }
+  }, [commitRequired, createDuel]);
 
   // Determine the display game label.
   const gameLabel = GAME_META[gameType as GameType]?.name ?? 'Juego';
@@ -136,25 +159,18 @@ export function QueueSection({
           <div className="mt-2 flex items-center gap-2">
             <ClockIcon size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
             <p className="text-[13px] text-text-secondary">
-              Tiempo restante: <CommitCountdown expiresAt={commitRequired.expiresAt} />
+              Tiempo restante:
+              <CommitCountdown remainingSeconds={commitRemaining} />
             </p>
           </div>
 
           {/* Error / tx-sent notice — a "sent" write is not a failure: it
               offers no retry and links the real hash on the explorer. */}
-          {createDuel.step === 'sent' ? (
-            <TxSentNotice message={createDuel.error} txHash={createDuel.txHash} />
-          ) : (
-            createDuel.error && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-              >
-                <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-                <span>{createDuel.error}</span>
-              </div>
-            )
-          )}
+          <TxStatusNotice
+            step={createDuel.step}
+            error={createDuel.error}
+            txHash={createDuel.txHash}
+          />
 
           {/* CTA — Create duel */}
           {canCreate && (
@@ -169,7 +185,10 @@ export function QueueSection({
                   tierId: commitRequired.tier,
                 });
               }}
-              disabled={isCreating}
+              // Disabled while a write is in flight, once the commit window
+              // has expired, or after an outcome-unknown "sent": in those
+              // states a retry either reverts (NotReady) or would double-sign.
+              disabled={isCreating || commitRemaining <= 0 || !createDuel.canRetry}
               className={cn(
                 'mt-4 flex w-full h-[48px] items-center justify-center gap-2 rounded-full',
                 'bg-accent font-display text-[15px] font-semibold text-accent-foreground',
@@ -262,32 +281,16 @@ export function QueueSection({
           </dl>
 
           {/* Error / tx-sent notices */}
-          {leaveQueue.step === 'sent' ? (
-            <TxSentNotice message={leaveQueue.error} txHash={leaveQueue.txHash} />
-          ) : (
-            leaveQueue.error && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-              >
-                <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-                <span>{leaveQueue.error}</span>
-              </div>
-            )
-          )}
-          {renewEntry.step === 'sent' ? (
-            <TxSentNotice message={renewEntry.error} txHash={renewEntry.txHash} />
-          ) : (
-            renewEntry.error && (
-              <div
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
-              >
-                <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
-                <span>{renewEntry.error}</span>
-              </div>
-            )
-          )}
+          <TxStatusNotice
+            step={leaveQueue.step}
+            error={leaveQueue.error}
+            txHash={leaveQueue.txHash}
+          />
+          <TxStatusNotice
+            step={renewEntry.step}
+            error={renewEntry.error}
+            txHash={renewEntry.txHash}
+          />
 
           {/* Buttons */}
           <div className="mt-3 flex flex-col gap-2">

@@ -17,7 +17,11 @@ import { useEffect, useState } from 'react';
  * deadline change) — and stops when the countdown reaches zero.
  */
 
-function useRemainingSeconds(deadline: number): number {
+/**
+ * Remaining whole seconds until the deadline. Exported so QueueSection can gate
+ * the create-duel CTA on the same value the countdown renders (0 → expired).
+ */
+export function useRemainingSeconds(deadline: number): number {
   const [, setTick] = useState(0);
   const seconds = Math.max(0, deadline - Math.floor(Date.now() / 1000));
   const counting = seconds > 0;
@@ -43,8 +47,17 @@ export function Countdown({ expiresAt }: { expiresAt: bigint }) {
   );
 }
 
-export function CommitCountdown({ expiresAt }: { expiresAt: number }) {
-  const remaining = useRemainingSeconds(expiresAt);
+/**
+ * Commit-window countdown. The parent computes the remaining seconds once
+ * (it gates the create-duel CTA on the same value): two components ticking the
+ * same deadline would run two 1s intervals for one number. Anything non-finite
+ * reads as already expired (0:00).
+ */
+export function CommitCountdown({ remainingSeconds }: { remainingSeconds?: number }) {
+  const remaining =
+    typeof remainingSeconds === 'number' && Number.isFinite(remainingSeconds)
+      ? remainingSeconds
+      : 0;
   const minutes = Math.floor(remaining / 60);
   const secs = remaining % 60;
 

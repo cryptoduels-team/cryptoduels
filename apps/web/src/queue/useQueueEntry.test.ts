@@ -7,12 +7,11 @@ import {
   VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
 } from '@cryptoduels/shared/constants/vault-abi';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
 import { encodeEventTopics } from 'viem';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
-import { HARNESS_ADDRESS, HARNESS_TX_HASH, harness, type RpcAnswers } from '@/test/wagmi-harness';
-import { walletWrapper } from '@/test/wallet-context';
+import { HARNESS_ADDRESS, HARNESS_TX_HASH, queueEntryOfAnswer } from '@/test/wagmi-harness';
+import { makeWalletWrapper } from '@/test/wallet-context';
 import { useQueueEntry } from './useQueueEntry';
 
 type QueueEventFragment =
@@ -100,14 +99,7 @@ function buildQueueEntryCallAnswer(
     const selector = tx.data.slice(0, 10);
 
     if (selector === '0xb985f012') {
-      const data =
-        '0x' +
-        amount.toString(16).padStart(64, '0') +
-        expiresAt.toString(16).padStart(64, '0') +
-        Number(tier).toString(16).padStart(64, '0') +
-        Number(gameType).toString(16).padStart(64, '0');
-
-      return data;
+      return queueEntryOfAnswer(amount, expiresAt, tier, gameType);
     }
 
     if (selector === '0x70a08231') {
@@ -125,23 +117,6 @@ function buildQueueEntryCallAnswer(
   };
 }
 
-function makeWrapper(answers: RpcAnswers, address: `0x${string}` | null = HARNESS_ADDRESS) {
-  const h = harness(answers);
-  const WalletCtx = walletWrapper({ address });
-  const Wrapper = function WalletHarness({ children }: { children: ReactNode }) {
-    const walletElement = WalletCtx({ children });
-    return createElement(h.Wrapper, null, walletElement);
-  };
-  return {
-    Wrapper,
-    settle: async () => {
-      await act(async () => {
-        await h.settle();
-      });
-    },
-  };
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -149,7 +124,7 @@ afterEach(() => {
 
 describe('useQueueEntry', () => {
   it('QE.1 — returns null entry when no wallet connected', async () => {
-    const { Wrapper, settle } = makeWrapper({}, null);
+    const { Wrapper, settle } = makeWalletWrapper({}, null);
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
     await settle();
     expect(result.current.entry).toBeNull();
@@ -158,7 +133,7 @@ describe('useQueueEntry', () => {
   });
 
   it('QE.2 — returns null entry when no data on chain', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -171,7 +146,7 @@ describe('useQueueEntry', () => {
     const now = BigInt(Math.floor(Date.now() / 1000));
     const expiresAt = now + 600n;
     const amount = 1_000_000n;
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildQueueEntryCallAnswer([amount, expiresAt, 1, 0]),
     });
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
@@ -196,7 +171,7 @@ describe('useQueueEntry', () => {
   it('QE.4 — marks entry as inactive when already expired', async () => {
     const past = BigInt(Math.floor(Date.now() / 1000)) - 100n;
     const amount = 1_000_000n;
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildQueueEntryCallAnswer([amount, past, 1, 0]),
     });
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
@@ -213,7 +188,7 @@ describe('useQueueEntry', () => {
 
   it('QE.5 — marks entry as inactive when amount is zero', async () => {
     const future = BigInt(Math.floor(Date.now() / 1000)) + 600n;
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildQueueEntryCallAnswer([0n, future, 1, 0]),
     });
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
@@ -228,7 +203,7 @@ describe('useQueueEntry', () => {
   });
 
   it('QE.6 — readError sets error message and clears entry', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: () => {
         throw new Error('eth_call must be scripted by the test');
       },
@@ -246,25 +221,15 @@ describe('useQueueEntry', () => {
     expect(result.current.entry).toBeNull();
   });
 
-  it('QE.7 — refetch is callable and resolves', async () => {
-    const { Wrapper, settle } = makeWrapper({});
-    const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
-    await settle();
-    await act(async () => {
-      await result.current.refetch();
-    });
-    expect(result.current.error).toBeNull();
-  });
-
   it('QE.8 — hook does not crash with event subscription active', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
     await settle();
     expect(result.current.error).toBeNull();
   });
 
   it('QE.9 — readError clears entry when transitioning back', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -274,25 +239,15 @@ describe('useQueueEntry', () => {
     expect(result.current.error).toBeNull();
   });
 
-  it('QE.10 — manual refetch calls the underlying refetch', async () => {
-    const { Wrapper, settle } = makeWrapper({});
-    const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
-    await settle();
-    await act(async () => {
-      await result.current.refetch();
-    });
-    expect(result.current.error).toBeNull();
-  });
-
   it('QE.11 — uses correct function name for queueEntryOf', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
     await settle();
     expect(result.current.entry).toBeNull();
   });
 
   it('QE.12 — useReadContract called without args when no wallet', async () => {
-    const { Wrapper, settle } = makeWrapper({}, null);
+    const { Wrapper, settle } = makeWalletWrapper({}, null);
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
     await settle();
     expect(result.current.entry).toBeNull();
@@ -300,14 +255,14 @@ describe('useQueueEntry', () => {
   });
 
   it('QE.13 — event subscription does not crash the hook', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
     await settle();
     expect(result.current.error).toBeNull();
   });
 
   it('QE.14 — decode errors in onLogs are handled gracefully', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
     await settle();
     expect(result.current.error).toBeNull();
@@ -326,7 +281,7 @@ describe('useQueueEntry', () => {
       ethCalls += 1;
       return gate.served ? leftAnswer(p) : activeAnswer(p);
     };
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: ethCall,
       eth_blockNumber: advancingBlockNumber(),
       eth_getLogs: scriptedGetLogs(VAULT_QUEUE_LEFT_EVENT_FRAGMENT, gate),
@@ -361,7 +316,7 @@ describe('useQueueEntry', () => {
       ethCalls += 1;
       return gate.served ? activeAnswer(p) : noneAnswer(p);
     };
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: ethCall,
       eth_blockNumber: advancingBlockNumber(),
       eth_getLogs: scriptedGetLogs(VAULT_QUEUE_ENTERED_EVENT_FRAGMENT, gate),

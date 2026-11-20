@@ -91,11 +91,13 @@ export type ServerMessage =
     }
   | {
       /**
-       * The queue paired you and this is your side of the commitment, sent before
-       * any transaction exists (ADR-0026). NOT a duel: `creator` opens the intent,
-       * `joiner` waits for `match:join_ready` with the intent id. Painting "you are
-       * in a duel" on this message would break property #7 — only a confirmed
-       * on-chain DuelCreated may claim that, and that is `match:found`.
+       * The queue paired both players (ADR-0036); this is the one message that
+       * tells them to create the duel on-chain themselves. Sent to both
+       * players immediately: either may call `createDuelFromQueue`, and the
+       * vault enforces first-creator-wins — it reverts the second call with
+       * `NotReady`. `role` is a client-side tiebreaker only, not an on-chain
+       * constraint. NOT a duel: only a confirmed on-chain DuelCreated may
+       * claim that, and that is `match:found` (property #7).
        */
       readonly type: 'match:commit_required';
       readonly payload: {
@@ -105,25 +107,22 @@ export type ServerMessage =
         readonly tier: number;
         /**
          * Absolute server-clock deadline (unix seconds) when the commit window
-         * expires. The client must store it verbatim and count down to it —
-         * adding to its own clock (the old `expiresInMs`) skewed the countdown
-         * with client clock skew (L20/S20).
+         * expires. Sent for debugging/observability; the web reducer does NOT
+         * store it verbatim — it derives a LOCAL deadline at message receipt
+         * (receipt instant + remaining window). Gating on the server deadline
+         * against the client clock disabled the create-duel CTA permanently
+         * for devices whose clock runs ahead (both instants of a relative
+         * window use the same client clock, so skew cancels; the cost is the
+         * sub-second network latency correction).
          */
         readonly expiresAt: number;
-      };
-    }
-  | {
-      /**
-       * The creator's intent exists on-chain and you can now join it. Only sent to
-       * the `joiner` role, and only after `DuelIntentCreated` confirmed.
-       */
-      readonly type: 'match:join_ready';
-      readonly payload: {
-        /** Decimal string: the intent id to pass to `joinDuel`. */
-        readonly intentId: string;
-        readonly opponent: `0x${string}`;
-        readonly gameType: GameType;
-        readonly tier: number;
+        /**
+         * Relative commit window in ms, sent alongside `expiresAt` during the
+         * alias window; remove it (and the web reducer's local derivation
+         * fallback) once no client older than two releases can still be
+         * connected.
+         */
+        readonly expiresInMs?: number;
       };
     }
   | {

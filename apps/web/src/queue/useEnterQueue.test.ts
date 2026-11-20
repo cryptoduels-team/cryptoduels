@@ -4,17 +4,15 @@
 
 import { VAULT_QUEUE_WRITE_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import { act, renderHook } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
 import { decodeFunctionData } from 'viem';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HARNESS_ADDRESS,
   HARNESS_TX_HASH,
-  harness,
   type RpcAnswers,
   receiptWithQueueEntered,
 } from '@/test/wagmi-harness';
-import { walletWrapper } from '@/test/wallet-context';
+import { makeWalletWrapper } from '@/test/wallet-context';
 import { useEnterQueue } from './useEnterQueue';
 
 function buildSuccessReceipt(): RpcAnswers {
@@ -50,23 +48,6 @@ function _buildDelayedReceipt(): {
   return { answers: { eth_getTransactionReceipt: promise }, resolve };
 }
 
-function makeWrapper(answers: RpcAnswers, address: `0x${string}` | null = HARNESS_ADDRESS) {
-  const h = harness(answers);
-  const WalletCtx = walletWrapper({ address });
-  const Wrapper = function WalletHarness({ children }: { children: ReactNode }) {
-    const walletElement = WalletCtx({ children });
-    return createElement(h.Wrapper, null, walletElement);
-  };
-  return {
-    Wrapper,
-    settle: async () => {
-      await act(async () => {
-        await h.settle();
-      });
-    },
-  };
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -75,7 +56,7 @@ afterEach(() => {
 
 describe('useEnterQueue', () => {
   it('UE.1 — initial state is idle', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
     await settle();
     expect(result.current.step).toBe('idle');
@@ -85,7 +66,7 @@ describe('useEnterQueue', () => {
   });
 
   it('UE.2 — success path: enters queue, flow completes', async () => {
-    const { Wrapper, settle } = makeWrapper(buildSuccessReceipt());
+    const { Wrapper, settle } = makeWalletWrapper(buildSuccessReceipt());
     const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -96,7 +77,7 @@ describe('useEnterQueue', () => {
   });
 
   it('UE.3 — AlreadyQueued error is mapped to Spanish', async () => {
-    const { Wrapper, settle } = makeWrapper(buildRevertAnswer('AlreadyQueued'));
+    const { Wrapper, settle } = makeWalletWrapper(buildRevertAnswer('AlreadyQueued'));
     const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -110,7 +91,7 @@ describe('useEnterQueue', () => {
   });
 
   it('UE.4 — InsufficientBalance maps to Spanish', async () => {
-    const { Wrapper, settle } = makeWrapper(buildRevertAnswer('InsufficientBalance'));
+    const { Wrapper, settle } = makeWalletWrapper(buildRevertAnswer('InsufficientBalance'));
     const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -121,7 +102,7 @@ describe('useEnterQueue', () => {
   });
 
   it('UE.5 — TierNotActive error is mapped', async () => {
-    const { Wrapper, settle } = makeWrapper(buildRevertAnswer('TierNotActive'));
+    const { Wrapper, settle } = makeWalletWrapper(buildRevertAnswer('TierNotActive'));
     const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -132,7 +113,7 @@ describe('useEnterQueue', () => {
   });
 
   it('UE.6 — reset returns to idle', async () => {
-    const { Wrapper, settle } = makeWrapper(buildRevertAnswer('EnforcedPause'));
+    const { Wrapper, settle } = makeWalletWrapper(buildRevertAnswer('EnforcedPause'));
     const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
     await settle();
     await act(async () => {
@@ -147,7 +128,7 @@ describe('useEnterQueue', () => {
   });
 
   it('UE.7 — concurrent calls are guarded (inFlightRef prevents second call)', async () => {
-    const { Wrapper, settle } = makeWrapper(buildSuccessReceipt());
+    const { Wrapper, settle } = makeWalletWrapper(buildSuccessReceipt());
     const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
     await settle();
 
@@ -169,7 +150,7 @@ describe('useEnterQueue', () => {
     // The args must reach the wallet at send time, not via a mutable ref that
     // could still hold [] when execute runs. Assert what the wallet received.
     const sent: { data?: string }[] = [];
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_sendTransaction: (params: unknown) => {
         sent.push((params as [{ data?: string }])[0]);
         return HARNESS_TX_HASH;

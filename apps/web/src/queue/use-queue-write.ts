@@ -5,8 +5,9 @@ import { useReducer, useRef } from 'react';
 import type { ContractFunctionArgs, Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { useWallet } from '@/wallet/context/WalletContext';
-import { parseQueueError, QUEUE_TX_SENT_MESSAGE } from './errors';
+import { parseQueueError, QUEUE_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './errors';
 
 export type QueueWriteFnName = 'enterQueue' | 'leaveQueue' | 'renewEntry';
 
@@ -54,11 +55,15 @@ type Action =
 function reducer(state: QueueWriteState, action: Action): QueueWriteState {
   switch (action.type) {
     case 'SET_SIGNING':
-      return { ...state, step: 'signing', error: null };
+      // Clear any previous attempt's hash: a pre-send failure's explorer link
+      // must not point at a reverted tx from an earlier attempt.
+      return { ...state, step: 'signing', error: null, txHash: undefined };
     case 'SET_PENDING':
       return { ...state, step: 'pending', error: null, txHash: action.txHash };
     case 'SET_FAILED':
-      return { ...state, step: 'failed', error: action.error, txHash: undefined };
+      // Keep the hash when one exists: a reverted tx is still on-chain and
+      // the player may want the explorer link to verify the revert.
+      return { ...state, step: 'failed', error: action.error };
     case 'SET_SENT':
       // The write left the wallet but its confirmation could not be verified:
       // keep the hash so the player can verify it on-chain, and do not offer
@@ -131,7 +136,20 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
       dispatch({ type: 'SET_SIGNING' });
       txHash = await send();
       dispatch({ type: 'SET_PENDING', txHash });
-      await publicClient.waitForTransactionReceipt({ hash: txHash });
+      // Bounded like useCreateDuelFromQueue (RECEIPT_WAIT_TIMEOUT_MS): a
+      // dropped tx must not pin the flow — the timeout throws into the catch,
+      // landing in 'sent'.
+      const receipt = await publicClient.waitForTransactionReceipt({
+        hash: txHash,
+        timeout: RECEIPT_WAIT_TIMEOUT_MS,
+      });
+      // waitForTransactionReceipt RESOLVES for a mined-but-reverted tx: a
+      // revert is a failure (the write did not land), and resetting would
+      // swallow the mapped error hint.
+      if (receipt.status !== 'success') {
+        dispatch({ type: 'SET_FAILED', error: TX_REVERTED_MESSAGE });
+        return;
+      }
       dispatch({ type: 'RESET' });
     } catch (err) {
       // A throw after the hash exists means the write left the wallet: the

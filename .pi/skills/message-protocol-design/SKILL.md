@@ -124,8 +124,7 @@ Fuente: `packages/shared/src/types/message-server.ts` (`ServerMessage`). La colu
 | `queue:timeout` | no | `{ tier, gameType? }` — max-wait agotado |
 | `queue:position_update` / `queue:heartbeat` | no (push) | `{ position }` / `{ queueDepth }` (cada 5 s) |
 | `match:pending` | no (push) | `{ gameType, tier }` — esperando `DuelCreated` on-chain |
-| `match:commit_required` | no | `{ role: 'creator'\|'joiner', opponent, gameType, tier, expiresInMs }` |
-| `match:join_ready` | no | `{ intentId, opponent, gameType, tier }` |
+| `match:commit_required` | no | `{ role: 'creator'\|'joiner', opponent, gameType, tier, expiresAt (s), expiresInMs (alias deprecado) }` |
 | `match:found` | **sí, exige `ack`** | `{ duelId, opponent, gameType, entryAmount }` — el server reintenta 3× cada 5 s |
 | `duel:resolving` | no | `{ duelId }` |
 | `duel:resolved` | sí | `{ duelId, seed, winner, gameType, resolutionSource?: 'vrf'\|'fallback' }` |
@@ -184,7 +183,7 @@ El pairing del cliente MUST tolerar respuestas fuera de orden — nunca asumas F
 | Pattern | Messages |
 |---------|----------|
 | **Client request** (debe llevar `correlationId` para dedup) | `queue:join`, `duel:choose`, `chess:move`, `commit:submit`, `reveal:submit`, `ack` |
-| **Server push** (sin `correlationId`, unsolicited) | `queue:position_update`, `queue:heartbeat`, `queue:timeout`, `match:pending`, `match:commit_required`, `match:join_ready`, `duel:resolving`, `duel:force_cancelled`, `chess:move_made`, `chess:draw_offered`, `chess:opponent_disconnected`, `matchmaking:stats` |
+| **Server push** (sin `correlationId`, unsolicited) | `queue:position_update`, `queue:heartbeat`, `queue:timeout`, `match:pending`, `match:commit_required`, `duel:resolving`, `duel:force_cancelled`, `chess:move_made`, `chess:draw_offered`, `chess:opponent_disconnected`, `matchmaking:stats` |
 | **Response only** (echoes `correlationId`) | `auth:success`, `queue:joined`, `match:found`, `duel:resolved`, `duel:cancelled`, `duel:vrf_timeout`, `duel:choice_required`, `chess:game_start`, `chess:game_over`, `error` (when replying to request) |
 
 Server-initiated events are always fire-and-forget. The client must handle them via event listeners, not awaited promises.
@@ -268,7 +267,7 @@ WebSocket JSON cannot natively carry `BigInt`. All on-chain numeric values MUST 
 |------------|-------------|---------|-------|
 | USDC amount (6 decimals) | `string` raw units | `"10000000"` (= 10 USDC) | `entryAmount`, saldos |
 | `duelId` (bigint) | `string` **decimal** | `"1042"` | `match:found`, `duel:resolved` |
-| `intentId` (bigint) | `string` **decimal** | `"1041"` | `match:join_ready` |
+| Deadline (unix seconds) | `number` | `1737921600` | `match:commit_required.expiresAt` |
 | VRF seed (bigint) | `string` **decimal** | `"73829011…"` | `duel:resolved.seed` |
 | Ethereum address | `string` `0x`+40 hex, **lowercase canónico** para identidad | `"0xabc…ef01"` | payloads y claves de matchmaking |
 | Transaction hash | `string` hex | `"0xabc123…"` | logs y recibos |

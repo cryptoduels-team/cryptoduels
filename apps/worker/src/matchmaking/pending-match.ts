@@ -22,9 +22,10 @@ import { PREFIX } from './redis-queue-keys.js';
 /**
  * How long a pair has to sign before the proposal is abandoned.
  *
- * Below the contract's 60s intent TTL on purpose: the creator spends that TTL
- * waiting for the joiner, so the proposal must expire first and leave room for
- * the joiner's own transaction to land.
+ * Well below the on-chain queue entry TTL (`QUEUE_TTL` = 600 s in
+ * CryptoDuelsVaultQueue.sol) on purpose: a stalled pairing must dissolve
+ * first, so the sweeper can re-queue both players and re-match them while
+ * their escrowed queue entries are still live.
  */
 export const PENDING_MATCH_TTL_MS = 45_000;
 

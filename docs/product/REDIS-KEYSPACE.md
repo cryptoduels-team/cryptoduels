@@ -66,9 +66,6 @@ TTL o añadir un campo a un hash no necesita versión: no rompe a ningún lector
 | `cryptoduels:mm:grace:{addr}` | String | 15 s | Efímero |
 | `cryptoduels:mm:pending:{addr}` | Hash | 45 s | Efímero |
 | `cryptoduels:mm:pending:sweep` | Sorted set | ninguna (el barrido quita miembros, no la clave) | Efímero |
-| `cryptoduels:mm:intents:{gameType}:{tierId}` | Sorted set | ninguna | Reconstruible |
-| `cryptoduels:mm:intent:{intentId}` | Hash | ninguna | Reconstruible |
-| `cryptoduels:mm:joinready:{intentId}` | String | 60 s | Efímero |
 | `cryptoduels:mm:cooldown:{addr}` | String | 2 s | Efímero |
 | `cryptoduels:bot:last_attempt:{addr}` | String | cooldown configurado | Efímero |
 | `cryptoduels:bot:failures:{addr}` | String | `FAILURE_TTL_SECONDS` | Efímero |

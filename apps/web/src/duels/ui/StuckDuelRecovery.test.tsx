@@ -13,11 +13,11 @@
  */
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { receiptWithoutEvents } from '@/test/harness-receipts';
-import { HARNESS_ADDRESS, HARNESS_TX_HASH, harness, type RpcAnswers } from '@/test/wagmi-harness';
-import { walletWrapper } from '@/test/wallet-context';
+import { HARNESS_ADDRESS, HARNESS_TX_HASH } from '@/test/wagmi-harness';
+import { makeWalletWrapper } from '@/test/wallet-context';
 import { StuckDuelRecovery } from './StuckDuelRecovery';
 
 const DUEL_ID = 21n;
@@ -76,23 +76,6 @@ function buildDuelCallAnswer(options: {
   };
 }
 
-function makeWrapper(answers: RpcAnswers, address: `0x${string}` | null = null) {
-  const h = harness(answers);
-  const WalletCtx = walletWrapper({ address: address ?? undefined });
-  const Wrapper = function WalletHarness({ children }: { children: ReactNode }) {
-    const walletElement = WalletCtx({ children });
-    return createElement(h.Wrapper, null, walletElement);
-  };
-  return {
-    Wrapper,
-    settle: async () => {
-      await act(async () => {
-        await h.settle();
-      });
-    },
-  };
-}
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -100,7 +83,7 @@ afterEach(() => {
 
 describe('StuckDuelRecovery', () => {
   it('SR.1 — a duel past its deadline shows the recover button', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
     });
     render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
@@ -111,7 +94,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.2 — an active duel inside its window shows nothing', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 200n }),
     });
     render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
@@ -120,7 +103,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.3 — a resolved duel shows nothing, whatever the deadline', async () => {
-    const { Wrapper, settle } = makeWrapper({
+    const { Wrapper, settle } = makeWalletWrapper({
       eth_call: buildDuelCallAnswer({ status: 2, createdBlock: 40n, expiryBlocks: 50n }),
     });
     render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
@@ -129,7 +112,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.4 — no duelId renders nothing at all', async () => {
-    const { Wrapper, settle } = makeWrapper({});
+    const { Wrapper, settle } = makeWalletWrapper({});
     render(<StuckDuelRecovery duelId={undefined} />, { wrapper: Wrapper });
     await settle();
     expect(screen.queryByRole('button', { name: /Recuperar fondos/ })).toBeNull();
@@ -137,7 +120,7 @@ describe('StuckDuelRecovery', () => {
 
   it('SR.5 — clicking sends expireDuel and confirms success', async () => {
     let sentExpireDuel = false;
-    const { Wrapper, settle } = makeWrapper(
+    const { Wrapper, settle } = makeWalletWrapper(
       {
         eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
         eth_sendTransaction: (params: unknown) => {
@@ -173,7 +156,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.6 — a reverted expiry surfaces an error and the button again', async () => {
-    const { Wrapper, settle } = makeWrapper(
+    const { Wrapper, settle } = makeWalletWrapper(
       {
         eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
         eth_sendTransaction: () => {
@@ -200,7 +183,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.7 — a transaction mined as reverted surfaces the revert message', async () => {
-    const { Wrapper, settle } = makeWrapper(
+    const { Wrapper, settle } = makeWalletWrapper(
       {
         eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
         eth_sendTransaction: () => HARNESS_TX_HASH,
@@ -226,7 +209,7 @@ describe('StuckDuelRecovery', () => {
   });
 
   it('SR.8 — a wallet rejection reads as cancelled, not as a failure', async () => {
-    const { Wrapper, settle } = makeWrapper(
+    const { Wrapper, settle } = makeWalletWrapper(
       {
         eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
         eth_sendTransaction: () => {
@@ -246,5 +229,65 @@ describe('StuckDuelRecovery', () => {
     await waitFor(() => {
       expect(screen.getByText('Transacción cancelada.')).toBeInTheDocument();
     });
+  });
+
+  it('SR.9 — a receipt-wait timeout fails with the hash kept and the explorer link', async () => {
+    // The receipt wait is bounded (RECEIPT_WAIT_TIMEOUT_MS): a tx dropped
+    // from the mempool must not pin the flow forever. The timeout throws into
+    // SET_FAILED with the hash kept — a duplicate expireDuel is safe (if the
+    // first confirmed, the second reverts 'not expired'), so a retryable
+    // failure is honest, and the link lets the player verify on-chain.
+    // Mined-tx answer so viem skips its replacement lookup (whose retry
+    // backoff would exceed the test timeout); no receipt ever arrives.
+    const { Wrapper, settle } = makeWalletWrapper(
+      {
+        eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
+        eth_getTransactionByHash: {
+          blockHash: `0x${'11'.repeat(32)}`,
+          blockNumber: 100n,
+          from: HARNESS_ADDRESS,
+          gas: 21_000n,
+          gasPrice: 20_000_000_000n,
+          hash: HARNESS_TX_HASH,
+          input: '0x',
+          maxFeePerGas: 20_000_000_000n,
+          maxPriorityFeePerGas: 20_000_000_000n,
+          nonce: 0,
+          r: `0x${'01'.repeat(32)}`,
+          s: `0x${'01'.repeat(32)}`,
+          to: '0x3333333333333333333333333333333333333333',
+          transactionIndex: 0,
+          type: 'eip1559',
+          v: 0n,
+          value: 0n,
+          yParity: 0,
+        },
+      },
+      HARNESS_ADDRESS,
+    );
+    render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
+    await settle();
+
+    const button = await screen.findByRole('button', { name: /Recuperar fondos/ });
+    act(() => {
+      fireEvent.click(button);
+    });
+    vi.useFakeTimers();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RECEIPT_WAIT_TIMEOUT_MS + 200);
+    });
+    vi.useRealTimers();
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/falló/)).toBeInTheDocument();
+    // The hash is kept: the player can verify whether the expiry landed.
+    expect(screen.getByRole('link', { name: /Ver transacci/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining(HARNESS_TX_HASH.slice(2, 10)),
+    );
+    // The failed path re-enables the button: a retry must be possible.
+    expect(screen.getByRole('button', { name: /Recuperar fondos/ })).not.toBeDisabled();
   });
 });

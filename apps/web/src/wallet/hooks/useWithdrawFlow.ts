@@ -7,6 +7,7 @@ import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { trackEvent } from '@/shared/lib/analytics';
+import { isReceiptWaitTimeout, RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { preflightGuard } from '@/wallet/application/withdraw-use-case';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { isPlayerBalanceQuery, isUsdcBalanceQuery } from '@/wallet/hooks/usePlayerBalance';
@@ -132,8 +133,9 @@ export function useWithdrawFlow() {
 
     dispatch({ type: 'WITHDRAW' } as WithdrawEvent);
 
+    let txHash: `0x${string}` | undefined;
     try {
-      const txHash = await writeContractAsync({
+      txHash = await writeContractAsync({
         address: VAULT_ADDRESS,
         abi: vaultAbi,
         functionName: 'withdraw',
@@ -142,7 +144,11 @@ export function useWithdrawFlow() {
       });
 
       dispatch({ type: 'TX_SUBMITTED', txHash } as WithdrawEvent);
-      const receipt = await rpc.waitForTransactionReceipt({ hash: txHash });
+      // Bounded (RECEIPT_WAIT_TIMEOUT_MS): a dropped tx must not pin the flow.
+      const receipt = await rpc.waitForTransactionReceipt({
+        hash: txHash,
+        timeout: RECEIPT_WAIT_TIMEOUT_MS,
+      });
 
       // Parse Withdrawn event from receipt logs — source of truth
       let confirmedAmount = amount; // fallback to requested amount
@@ -178,6 +184,13 @@ export function useWithdrawFlow() {
       // Schedule delayed invalidation to reconcile with fresh RPC data
       scheduleDelayedInvalidation(playerAddress);
     } catch (err: unknown) {
+      // A receipt-wait timeout after the tx left the wallet: it may still
+      // confirm, so a retry would double-pay. Stay in 'confirming' — pending,
+      // verifiable on-chain, and no retry — instead of 'error', whose CTA
+      // offers "Reintentar". The machine already holds the hash (TX_SUBMITTED).
+      if (isReceiptWaitTimeout(err) && txHash !== undefined) {
+        return;
+      }
       const msg = parseWithdrawError(err);
       dispatchError(msg);
     }

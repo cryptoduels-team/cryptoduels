@@ -15,7 +15,10 @@
  * `mock-transactions`, whose module-scope `assertMockMode()` refuses to load when
  * `NEXT_PUBLIC_MOCK_MODE` is false, so it cannot serve a live-mode test.
  */
+import { act } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { createElement } from 'react';
+import { HARNESS_ADDRESS, harness, type RpcAnswers } from '@/test/wagmi-harness';
 import { WalletContext, type WalletContextValue } from '@/wallet/context/WalletContext';
 
 /** A connected wallet at the address every fixture in this repo uses. */
@@ -98,5 +101,34 @@ export async function loadWalletWrapper(overrides: WalletOverrides = {}) {
         {children}
       </WalletContext.Provider>
     );
+  };
+}
+
+/**
+ * The wagmi harness plus the wallet wrapper in one composition.
+ *
+ * Six suites re-copied the same ~15-line makeWrapper (harness + walletWrapper
+ * + act-wrapped settle); the copy is what this export replaces. Each suite
+ * keeps its own scripted answers; `sentTransactions` is passed through since
+ * several suites assert the payload that travelled the wire.
+ */
+export function makeWalletWrapper(
+  answers: RpcAnswers,
+  address: `0x${string}` | null = HARNESS_ADDRESS,
+) {
+  const h = harness(answers);
+  const WalletCtx = walletWrapper({ address });
+  const Wrapper = function WalletHarness({ children }: { children: ReactNode }) {
+    const walletElement = WalletCtx({ children });
+    return createElement(h.Wrapper, null, walletElement);
+  };
+  return {
+    Wrapper,
+    settle: async () => {
+      await act(async () => {
+        await h.settle();
+      });
+    },
+    sentTransactions: h.sentTransactions,
   };
 }

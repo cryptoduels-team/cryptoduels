@@ -183,6 +183,30 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // required from a previous session must not resurrect the state.
       if (state.matchPhase !== 'searching') return state;
       // Hygiene: clear stale errors so the commit-required CTA is visible.
+      //
+      // The LOCAL deadline is derived ONCE at message receipt, not the wire's
+      // absolute `expiresAt`: both the countdown and the create-duel CTA gate
+      // compare it to the CLIENT clock, and a device clock minutes ahead (real
+      // on phones) sees the server deadline already past → CTA permanently
+      // disabled while the sweeper keeps re-pairing the player with the stake
+      // escrowed. The relative window (`expiresInMs`, still sent by the worker
+      // during the alias window) measured from receipt is skew-immune — both
+      // instants use the client clock — and only loses the sub-second network
+      // latency correction. Without it (pre-alias worker or missing fields)
+      // the window is already over: 0 renders 0:00 and the CTA stays disabled
+      // instead of a misleading countdown.
+      // (game-state keeps `expiresAt` a plain `number`, so the missing case is
+      // coerced here, at the wire boundary.)
+      const nowSec = Math.floor(Date.now() / 1000);
+      // 0 (not nowSec) is the honest floor when no deadline field arrived:
+      // the window is already over, so the UI shows 0:00 and the CTA stays
+      // disabled instead of a misleading full countdown.
+      const expiresAt =
+        msg.payload.expiresInMs !== undefined
+          ? nowSec + Math.floor(msg.payload.expiresInMs / 1000)
+          : msg.payload.expiresAt !== undefined
+            ? nowSec + Math.max(0, msg.payload.expiresAt - nowSec)
+            : 0;
       return {
         ...state,
         opponent: msg.payload.opponent,
@@ -193,9 +217,11 @@ export function gameReducer(state: GameState, action: Action): GameState {
           opponent: msg.payload.opponent,
           gameType: msg.payload.gameType,
           tier: msg.payload.tier,
-          // Server-clock absolute deadline, stored verbatim — no client-clock
-          // arithmetic (L20/S20: clock skew vs the server window).
-          expiresAt: msg.payload.expiresAt,
+          // Local deadline (receipt + window), never the wire value verbatim:
+          // countdown and CTA gate compare it to the client clock, so storing
+          // the server's absolute deadline would disable the CTA on skewed
+          // devices.
+          expiresAt,
         },
         lastError: null,
       };
