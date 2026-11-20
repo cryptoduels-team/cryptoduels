@@ -1,5 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
-import { encodeEventTopics, type Hash, numberToHex, pad } from 'viem';
+import {
+  encodeEventTopics,
+  type Hash,
+  numberToHex,
+  pad,
+  WaitForTransactionReceiptTimeoutError,
+} from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
@@ -15,7 +21,10 @@ const MOCK_VAULT = VAULT_ADDRESS;
 const MOCK_ADDRESS = '0xABCDabcdABCDabcdABCDabcdABCDabcdABCDabcd' as `0x${string}`;
 const MOCK_TX_HASH = '0x00000000000000000000000000000000000000000000000000000000deadbeef' as Hash;
 
-const receiptTimeoutError = () => Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+// viem's REAL rejection from waitForTransactionReceipt — the predicate under
+// test must recognize this class, not a fabricated error name.
+const receiptTimeoutError = () =>
+  new WaitForTransactionReceiptTimeoutError({ hash: `0x${'ab'.repeat(32)}` });
 
 const mockWriteContractAsync = vi.fn();
 const mockWaitForTransactionReceipt = vi.fn();

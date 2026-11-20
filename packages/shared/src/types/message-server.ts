@@ -107,16 +107,20 @@ export type ServerMessage =
         readonly tier: number;
         /**
          * Absolute server-clock deadline (unix seconds) when the commit window
-         * expires. Canonical field; the client must store it verbatim and
-         * count down to it — adding to its own clock skewed the countdown
-         * with client clock skew (L20/S20).
+         * expires. Sent for debugging/observability; the web reducer does NOT
+         * store it verbatim — it derives a LOCAL deadline at message receipt
+         * (receipt instant + remaining window). Gating on the server deadline
+         * against the client clock disabled the create-duel CTA permanently
+         * for devices whose clock runs ahead (both instants of a relative
+         * window use the same client clock, so skew cancels; the cost is the
+         * sub-second network latency correction).
          */
         readonly expiresAt: number;
         /**
-         * @deprecated Alias for the pre-L20 clients that read the relative
-         * window. The worker sends both fields during the alias window; remove
-         * `expiresInMs` (and the web fallback in game-reducer) once no client
-         * older than two releases can still be connected.
+         * Relative commit window in ms, sent alongside `expiresAt` during the
+         * alias window; remove it (and the web reducer's local derivation
+         * fallback) once no client older than two releases can still be
+         * connected.
          */
         readonly expiresInMs?: number;
       };

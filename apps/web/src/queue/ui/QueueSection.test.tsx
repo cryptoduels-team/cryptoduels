@@ -6,9 +6,12 @@
  * the wallet provider. No mocking of own-source modules.
  */
 
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { receiptWithoutEvents } from '@/test/harness-receipts';
 import { HARNESS_ADDRESS, harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { walletWrapper } from '@/test/wallet-context';
 import { wsWrapper } from '@/test/ws-context';
@@ -430,5 +433,66 @@ describe('QueueSection', () => {
       expect(screen.getByText('— USDC')).toBeInTheDocument();
     });
     expect(screen.queryByText('1.00 USDC')).toBeNull();
+  });
+
+  it('QS.16 — a new pairing after an unverifiable "sent" re-enables the CTA', async () => {
+    // The "sent" state latches forever (no consumer resets the create hook):
+    // after a receipt timeout the player would stay locked out of the CTA for
+    // the whole session while the sweeper keeps re-pairing them. Delivering a
+    // NEW commit_required (new pairing, new local deadline) is the moment to
+    // clear the latch; the old hash belongs to the previous pairing's window.
+    const vault = '0xc36fb6069f7104447553415d73b25eb9ffde3cac' as `0x${string}`;
+    const op1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
+    const op2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
+    const pairing = (opponent: `0x${string}`, expiresAt: number) => ({
+      opponent,
+      gameType: 0 as GameType,
+      tier: 1,
+      expiresAt,
+    });
+    const first = pairing(op1, Math.floor(Date.now() / 1000) + 60);
+    const user = userEvent.setup();
+    // The create write confirms WITHOUT a DuelCreated log → "sent" (hash kept,
+    // no retry). The eth_call answers double as the vrfFeeFallback read:
+    // buildQueueEntryCallAnswer returns 32 zero words for unscripted selectors.
+    const { Wrapper, settle } = makeAllWrappers({
+      eth_call: buildQueueEntryCallAnswer(null),
+      eth_getTransactionReceipt: receiptWithoutEvents(vault),
+    });
+    const { rerender } = render(
+      <QueueSection
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        commitRequired={first}
+      />,
+      { wrapper: Wrapper },
+    );
+    await settle();
+    const cta = () => screen.getByRole('button', { name: /Crear duelo/ });
+    await waitFor(() => {
+      expect(cta()).toBeEnabled();
+    });
+    await user.click(cta());
+    // "sent" latches: no retry offered, the explorer hash is shown.
+    await waitFor(() => {
+      expect(cta()).toBeDisabled();
+      expect(screen.getByRole('link', { name: /Ver transacción/ })).toBeInTheDocument();
+    });
+
+    // The sweeper re-pairs the player: a new commit_required with a new local
+    // deadline. The latch must clear and the CTA re-enable.
+    const second = pairing(op2, Math.floor(Date.now() / 1000) + 60);
+    rerender(
+      <QueueSection
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        commitRequired={second}
+      />,
+    );
+    await waitFor(() => {
+      expect(cta()).toBeEnabled();
+    });
   });
 });

@@ -12,10 +12,14 @@
 export const RECEIPT_WAIT_TIMEOUT_MS = 120_000;
 
 /**
- * Whether an error is the receipt wait's own timeout (viem's `TimeoutError`),
- * as opposed to a wallet rejection, an on-chain revert or an RPC failure.
+ * Whether an error is the receipt wait's own timeout (viem's
+ * `WaitForTransactionReceiptTimeoutError`, the rejection that
+ * `waitForTransactionReceipt` throws when its `timeout` elapses), as opposed
+ * to a wallet rejection, an on-chain revert or an RPC failure.
  * A timeout after the tx left the wallet means "unverified", never "failed".
+ * Duck-typed on `name` so it survives viem's class being minified/bundled in
+ * a way that breaks `instanceof`; the guard test pins the real class.
  */
 export function isReceiptWaitTimeout(err: unknown): boolean {
-  return err instanceof Error && err.name === 'TimeoutError';
+  return err instanceof Error && err.name === 'WaitForTransactionReceiptTimeoutError';
 }

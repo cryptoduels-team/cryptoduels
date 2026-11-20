@@ -4,6 +4,7 @@ import { GAME_META } from '@cryptoduels/shared/constants/games';
 import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { CheckCircleIcon, ClockIcon, XCircleIcon } from '@phosphor-icons/react';
+import { useEffect, useRef } from 'react';
 import { formatUnits } from 'viem';
 import { useReadContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
@@ -61,6 +62,25 @@ export function QueueSection({
   // Commit-window countdown for the create-duel CTA: at 0 the pending proposal
   // is expired and a click would only buy a revert.
   const commitRemaining = useRemainingSeconds(commitRequired?.expiresAt ?? 0);
+
+  // A 'sent' latch survives the whole session (zero consumer called reset):
+  // after a receipt timeout the player stays locked out of the CTA while the
+  // sweeper keeps re-pairing them. A NEW pairing (different opponent, or a
+  // fresh local deadline when the opponent repeats within a second) is the
+  // moment to clear it — the old hash belongs to the previous pairing's
+  // window. Mid-creation (signing/pending) and 'failed' are left alone: the
+  // player is acting on, or can retry, the current pairing.
+  const pairingKeyRef = useRef<string | null>(
+    commitRequired ? `${commitRequired.opponent}:${commitRequired.expiresAt}` : null,
+  );
+  useEffect(() => {
+    const key = commitRequired ? `${commitRequired.opponent}:${commitRequired.expiresAt}` : null;
+    if (key === pairingKeyRef.current) return;
+    pairingKeyRef.current = key;
+    if (createDuel.step === 'sent' && key !== null) {
+      createDuel.reset();
+    }
+  }, [commitRequired, createDuel]);
 
   // Determine the display game label.
   const gameLabel = GAME_META[gameType as GameType]?.name ?? 'Juego';

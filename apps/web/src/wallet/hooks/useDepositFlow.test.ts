@@ -1,12 +1,15 @@
 import { act, renderHook } from '@testing-library/react';
-import { parseUnits } from 'viem';
+import { parseUnits, WaitForTransactionReceiptTimeoutError } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
 // Mocks — vi.mock calls are hoisted before imports
 // ---------------------------------------------------------------------------
 
-const receiptTimeoutError = () => Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+// viem's REAL rejection from waitForTransactionReceipt — the predicate under
+// test must recognize this class, not a fabricated error name.
+const receiptTimeoutError = () =>
+  new WaitForTransactionReceiptTimeoutError({ hash: `0x${'ab'.repeat(32)}` });
 
 const mockWriteApprove = vi.fn();
 const mockWriteDeposit = vi.fn();

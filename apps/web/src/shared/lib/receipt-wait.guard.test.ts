@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { WaitForTransactionReceiptTimeoutError } from 'viem';
 import { describe, expect, it } from 'vitest';
+import { isReceiptWaitTimeout } from './receipt-wait';
 
 /**
  * Mechanical guard for the receipt-wait family (enterprise review of
@@ -43,5 +45,17 @@ describe('receipt-wait guard — every waitForTransactionReceipt is bounded', ()
       offenders,
       `unbounded receipt waits (use RECEIPT_WAIT_TIMEOUT_MS):\n${offenders.join('\n')}`,
     ).toEqual([]);
+  });
+
+  it('matches viem\u2019s real receipt-wait timeout class, not a fabricated name', () => {
+    // Permanence guard: the predicate must recognize viem\u2019s actual rejection
+    // (name 'WaitForTransactionReceiptTimeoutError'). A silent rename in a viem
+    // bump would otherwise disable the timeout routing in deposit/withdraw flows
+    // and fall back to the generic error path.
+    const err = new WaitForTransactionReceiptTimeoutError({
+      hash: `0x${'ab'.repeat(32)}`,
+    });
+    expect(err.name).toBe('WaitForTransactionReceiptTimeoutError');
+    expect(isReceiptWaitTimeout(err)).toBe(true);
   });
 });
