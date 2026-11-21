@@ -49,13 +49,13 @@ preventable" becomes a gate, invariant, or errata in this repo — not prose.
 
 | ID | Spec | Route | Commit |
 |---|---|---|---|
-| T1 | S1 | writer: coordinator-parity gate + baseline + diag chain-read | pending commit |
-| T2 | S2, S5 | writer: worker startup audits (siwe wildcard + rate-limit secret) | pending commit |
-| T3 | S3 | writer: nonce gate + route keeper/reaper through NonceQueue | pending commit |
-| T4 | S4 | writer: dead shared schema removal | pending commit |
-| T5 | S6 | writer: diag-attestor-split + PRE-MAINNET-CHECKLIST row | pending commit |
-| T6 | S7, S8 | writer: forge ladder test + ADR-0037 errata + threat-model note | pending commit |
-| T7 | S1-S7 | parent inline: ci:local stage wiring + package.json entries + HOOKS-INVENTORY row + docs/README index | in progress |
+| T1 | S1 | writer: coordinator-parity gate + baseline + diag chain-read | 8bfec0098 |
+| T2 | S2, S5 | writer: worker startup audits (siwe wildcard + rate-limit secret) | a72cd20b5 |
+| T3 | S3 | writer: nonce gate + route keeper/reaper through NonceQueue | 4a23c96b8 |
+| T4 | S4 | writer: dead shared schema removal | a72cd20b5 |
+| T5 | S6 | writer: diag-attestor-split + PRE-MAINNET-CHECKLIST row | 21f60332e |
+| T6 | S7, S8 | writer: forge ladder test + ADR-0037 errata + threat-model note | 21f60332e |
+| T7 | S1-S7 | parent inline: ci:local stage wiring + package.json entries + knip workspace | 796f77985 |
 
 ## Log
 
