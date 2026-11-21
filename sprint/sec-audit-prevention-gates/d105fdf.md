@@ -36,3 +36,11 @@ Semgrep 0 · Slither 0 HIGH / 0 nuevos vs baseline · pnpm audit 0 · 4 allowlis
 2. Merge del PR (squash; 13 commits en la rama).
 3. Las 3 irreversibles: redeploy coordinator, rotación ATTESTOR (A24), INTERNAL_RATE_LIMIT_SECRET.
 4. Follow-up recomendado: hacer `nonceQueue` requerido en los 4 tipos de deps (cierra la familia "fallback opcional" en el editor vía tsc, sin gates).
+
+## Judgment Day (post-review, ronda completa)
+
+Target congelado 583997c56 → fixes 7895c4fd8 (r1) + 02182dcd9 (r2). Ronda 1: 2 CRITICAL confirmados por ambos jueces (build roto repo-wide: keeper-saigon + fix-reaper sin 8º arg, el mío sin commitear e importando vitest al path Cucumber; slot ERC-1967 erróneo que descartaba el proxy-admin de la matriz A24). Ronda 2: 1 CRITICAL fix-caused confirmado por ambos (mi spec del stub r1 usaba fn(0) — los jueces cazaron mi propio defecto de especificación). Veredicto terminal: **APPROVED** tras re-juzgamiento final limpio de ambos jueces.
+
+Ledger informativo no corregido (por diseño del protocolo): S1 parity gate selector-only vs bytecode (decisión de diseño abierta del director); I1 pino dropea error-función en oracle-submit (pre-existente movido); I2 flips BDD v-validation (decisión abierta structural-debt L7); B-final: blockTag latest vs pending en el nonce del e2e (divergencia confinada al timeout de receipt, sin pérdida de fondos).
+
+review-metrics final: rounds=2 · confirmed=3 (C1,C2,R2-1) · suspect=1 · info=4 · escapes=0
