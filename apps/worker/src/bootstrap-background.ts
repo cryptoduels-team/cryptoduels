@@ -24,6 +24,7 @@ import {
 import { PLAYER_KEY_TTL_SECONDS } from './matchmaking/redis-queue-keys.js';
 import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
+import type { NonceQueue } from './operator/nonce-queue.js';
 import type { SessionManager } from './ws/sessions.js';
 
 export interface BackgroundServiceHandles {
@@ -42,6 +43,8 @@ export interface BackgroundServicesDeps {
   sessions: SessionManager;
   duelState: DuelStateManager;
   duelCreator: DuelCreator;
+  /** Serializes operator-EOA nonces for the orphan keeper's expireDuel sends. */
+  nonceQueue: NonceQueue;
   publicClient: ConstructorParameters<typeof DuelReaper>[4];
   operatorAddress: `0x${string}`;
   pauseController: MatchmakingPauseController;
@@ -97,6 +100,8 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
     deps.sessions,
     deps.publicClient,
     deps.config,
+    undefined,
+    deps.nonceQueue,
   );
   duelReaper.start();
 
@@ -121,6 +126,7 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
               matchmaking: deps.matchmaking,
               sessions: deps.sessions,
               vaultAddress: deps.config.vaultAddress,
+              nonceQueue: deps.nonceQueue,
             },
             duel,
             duel.duelId.toString(),

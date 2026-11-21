@@ -19,6 +19,7 @@ import {
   GET_REQUEST_ABI,
   vrfCoordinatorAbi,
 } from '../operator/abi/vrf-coordinator.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
 import { proofToContractArgs } from './proof-args.js';
 import { prove } from './prover.js';
 
@@ -36,6 +37,12 @@ export interface VrfOracleDeps {
   wsPublicClient: PublicClient | null;
   coordinatorAddress: Address;
   oracleKey: `0x${string}`;
+  /**
+   * Operator nonce queue. The keeper shares the operator EOA, so the fulfill
+   * submit must ride the queue like every other operator transaction; a
+   * queue-less caller (tests, legacy wiring) keeps the direct send.
+   */
+  nonceQueue?: NonceQueue;
 }
 
 /**
@@ -171,17 +178,32 @@ export async function fulfill(
       });
       return;
     }
-    const hash = await state.deps.walletClient.writeContract({
+    const writeArgs = {
       account: state.deps.walletClient.account,
       address: state.deps.coordinatorAddress,
       abi: [FULFILL_RANDOM_SEED_ABI],
-      functionName: 'fulfillRandomSeed',
-      args: [proofToContractArgs(proof), reqHash],
+      // `as const`: viem resolves the overload from this literal; extracted
+      // into the const it would widen to string and fail the parameter type.
+      functionName: 'fulfillRandomSeed' as const,
+      // `as const` (both here and on functionName): viem resolves the
+      // overload from the literal tuple; extracted into a plain const the
+      // elements widen to a union array and fail the parameter type.
+      args: [proofToContractArgs(proof), reqHash] as const,
       gas: gasLimit,
       maxFeePerGas,
       maxPriorityFeePerGas,
       chain: null,
-    });
+    };
+    // The keeper shares the operator EOA: when the queue is injected the nonce
+    // comes from it instead of viem's nonceManager. The key deliberately does
+    // not start with 'createDuel:', so the hourly volume cap never gates a
+    // fulfill (ADR-0033 settle ladder bounds dropped fulfillments).
+    const queue = state.deps.nonceQueue;
+    const hash = queue
+      ? await queue.enqueue(`vrfFulfill:${reqHash}`, (nonce: number) =>
+          state.deps.walletClient.writeContract({ ...writeArgs, nonce }),
+        )
+      : await state.deps.walletClient.writeContract(writeArgs);
     logger.info('vrf_fulfill_submitted', {
       reqHash,
       txHash: hash,

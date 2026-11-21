@@ -125,6 +125,7 @@ function makeDeps(redis: Redis | undefined) {
     sessions: new SessionManager(),
     duelState: {} as DuelStateManager,
     duelCreator: { createDuel: vitestVi.fn() } as unknown as BackgroundServicesDeps['duelCreator'],
+    nonceQueue: { enqueue: vitestVi.fn() } as unknown as BackgroundServicesDeps['nonceQueue'],
     publicClient: PUBLIC_CLIENT as unknown as BackgroundServicesDeps['publicClient'],
     operatorAddress: OPERATOR_ADDRESS,
     pauseController: PAUSE_CONTROLLER,

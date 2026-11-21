@@ -19,6 +19,7 @@ import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
 import type { DuelCreator } from './creator.js';
 import { peekSkillGameType, type SkillGameTypeCache } from './domain/skill-classification.js';
 import {
@@ -56,6 +57,8 @@ export class DuelReaper {
       // this env fallback (0 = disabled) may be omitted by fixtures/tests.
       Pick<Partial<Config>, 'duelExpirationBlocks'>,
     skillTypes?: Pick<SkillGameTypeCache, 'resolve' | 'peek'>,
+    /** Serializes the emergency expireDuel sends through the operator nonce queue. */
+    private readonly nonceQueue?: NonceQueue,
   ) {
     validateReaperConfig(this.config);
     // Built in the body, not as a field initialiser: with `useDefineForClassFields`
@@ -238,6 +241,7 @@ export class DuelReaper {
         matchmaking: this.matchmaking,
         sessions: this.sessions,
         recovery: this.recovery,
+        nonceQueue: this.nonceQueue,
         config: this.config,
         expirationWindow: () => this.expirationWindow(),
       },

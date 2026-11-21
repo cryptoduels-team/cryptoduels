@@ -46,6 +46,7 @@ import { reconcileQueues } from './matchmaking/queue-reconcile.js';
 import { createClients, createReaperChainClient } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { createShutdownHandler } from './shutdown.js';
+import { createVrfOracleService } from './vrf/oracle-service.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
@@ -310,6 +311,7 @@ export async function main(): Promise<void> {
       sessions,
       duelState,
       duelCreator,
+      nonceQueue,
       publicClient: createReaperChainClient(clients.walletClient),
       operatorAddress: clients.operatorAccount.address,
       pauseController,
@@ -319,8 +321,9 @@ export async function main(): Promise<void> {
   // ── Ready ─────────────────────────────────────────────────────────
   healthServer.setState('ready');
 
-  const stopVrfOracle = await startVrfOracleIfConfigured(clients);
-
+  const stopVrfOracle = await startVrfOracleIfConfigured(clients, (cfg) =>
+    createVrfOracleService({ ...cfg, nonceQueue }),
+  );
   if (config.botEnabled && config.botAddress) {
     logger.info('bot:enabled', {
       botAddress: config.botAddress,

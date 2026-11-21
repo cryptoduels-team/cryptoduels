@@ -13,6 +13,7 @@ import type { Config } from '../config.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
 import type { DuelCreator } from './creator.js';
 import { classifyFromSnapshot, SKILL_SNAPSHOT_UNSET } from './domain/skill-classification.js';
 import { attemptEmergencyCancel, attemptExpire } from './duel-reaper-attempts.js';
@@ -46,6 +47,8 @@ export interface StaleDuelHost {
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: ISessionManager;
   readonly recovery: RecoveryTracker;
+  /** Serializes operator-EOA nonces for the expireDuel emergency path. */
+  readonly nonceQueue?: NonceQueue;
   // Mirrors the reaper's own view: `duelExpirationBlocks` is an env fallback that
   // fixtures and tests may omit, in which case the on-chain window is the only source.
   readonly config: Pick<
@@ -232,6 +235,7 @@ export async function handleStaleDuel(
             matchmaking: host.matchmaking,
             sessions: host.sessions,
             vaultAddress: host.config.vaultAddress,
+            nonceQueue: host.nonceQueue,
           },
           duel,
           duelIdStr,
