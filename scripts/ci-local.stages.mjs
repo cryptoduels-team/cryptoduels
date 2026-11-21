@@ -47,9 +47,8 @@ export const STAGES = Object.freeze(
       skipIf: null,
     },
     {
-      // The ratchet only ratchets if something turns it. It spent months as a
-      // hand-run command, and 16 violations accumulated on main with nobody
-      // noticing: a gate nobody runs is documentation with a timeout.
+      // The ratchet only ratchets if the gate runs it: this stage keeps the
+      // test-hygiene violation budget from accumulating on main.
       name: 'test-hygiene',
       cwd: '.',
       cmd: 'node scripts/check-test-hygiene.mjs',
@@ -67,9 +66,8 @@ export const STAGES = Object.freeze(
       skipIf: null,
     },
     {
-      // Same reason as test-hygiene: the alert contract only protects anything
-      // while it runs. A monitor whose log action was renamed stays green
-      // forever, which looks exactly like a system that never fails.
+      // The alert contract only protects anything while the gate runs it: a
+      // renamed log action would otherwise stay green forever.
       name: 'alerts',
       cwd: '.',
       cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
@@ -104,9 +102,7 @@ export const STAGES = Object.freeze(
       group: 'tests',
     },
     {
-      // packages/shared has a test:coverage script but no test:run script and no
-      // stage of its own: before the fuse its suites only ran inside the
-      // aggregate coverage stage. They now have their own instrumented run.
+      // The shared package's vitest suite has its own instrumented run (ADR-0039).
       name: 'shared-tests',
       cwd: '.',
       cmd: 'pnpm --filter @cryptoduels/shared test:coverage',
@@ -116,7 +112,7 @@ export const STAGES = Object.freeze(
     },
     {
       // Fast-check invariants over saga atomicity, reaper authority and VRF
-      // boundaries — fund-adjacent, and red for weeks because nothing ran them.
+      // boundaries — fund-adjacent.
       name: 'property-tests',
       cwd: '.',
       cmd: 'pnpm --filter worker test:property',
@@ -125,8 +121,7 @@ export const STAGES = Object.freeze(
       group: 'tests',
     },
     {
-      // The tests that prove the bundle gate can fail belong in the gate that must
-      // not lie: eight node:test cases existed and nothing ran them.
+      // The tests that prove the bundle gate can fail run inside the gate.
       name: 'bundle-gate',
       cwd: '.',
       cmd: 'pnpm test:bundle',
@@ -144,9 +139,8 @@ export const STAGES = Object.freeze(
     },
     { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
     {
-      // Forge coverage previously only ran inside the deleted aggregate stage;
-      // it needs its own gate slot. The group 'forge' serializes it with
-      // forge test: both write to the contracts out-foundry/ dir.
+      // Forge coverage needs its own gate slot (ADR-0039). The group 'forge'
+      // serializes it with forge test: both write to the contracts out-foundry/ dir.
       name: 'contracts-coverage',
       cwd: '.',
       cmd: 'pnpm --filter @cryptoduels/contracts test:coverage',

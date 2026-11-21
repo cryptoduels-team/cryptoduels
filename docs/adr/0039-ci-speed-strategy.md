@@ -63,7 +63,13 @@ every package with a `test`/`test:run`/`test:coverage` script (vitest
 packages must define `test:coverage`; non-vitest suites such as subgraph are
 pinned to the `NON_VITEST_SUITES` allowlist against their dedicated stage),
 and a signal-killed stage (OOM, 20 min per-stage watchdog) skips the
-contracts diagnostic fallback and reports immediately. This decision does not touch
+contracts diagnostic fallback and reports immediately. The watchdog covers
+**both** attempts (`spawnWithWatchdog`: process-group kill on POSIX,
+`taskkill /T` on Windows — `child.kill()` alone would orphan the tool tree),
+and a watchdog-killed attempt is stamped `killedByWatchdog`, which — not the
+exit code or signal — gates the contracts diagnostic fallback; the structural
+pin includes every stage `cmd`, so an edit that weakens any command fails the
+gate itself. This decision does not touch
 `package.json` scripts, vitest configs, or the concurrency/group machinery.
 
 Measured after the change (full `node scripts/ci-local.mjs`, single run,

@@ -15,11 +15,25 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { auditWorkspacePackages, STAGES } from './ci-local.mjs';
+import { auditWorkspacePackages } from './ci-local.mjs';
+import { DEFAULT_FALLBACK_CMD, STAGES } from './ci-local.stages.mjs';
 
 const REPO_ROOT = resolve(join(dirname(fileURLToPath(import.meta.url)), '..'));
 
 const byName = (name) => STAGES.find((s) => s.name === name);
+
+// One `pnpm ls -r --json` call shared by the two enumeration tests.
+let workspacePackagesCache;
+function workspacePackages() {
+  if (workspacePackagesCache === undefined) {
+    const out = execFileSync('pnpm', ['ls', '-r', '--json', '--depth', '-1'], {
+      encoding: 'utf8',
+      cwd: REPO_ROOT,
+    });
+    workspacePackagesCache = JSON.parse(out);
+  }
+  return workspacePackagesCache;
+}
 
 // Non-vitest suites have no coverage instrumentation in this repo: each must
 // be named here with its dedicated stage (subgraph: codegen && build &&
@@ -27,46 +41,163 @@ const byName = (name) => STAGES.find((s) => s.name === name);
 // silently.
 const NON_VITEST_SUITES = ['@cryptoduels/subgraph'];
 
+/** The exact stage table the pin asserts — data, not logic. */
+const EXPECTED_STAGES = [
+  {
+    name: 'type-check',
+    cwd: '.',
+    cmd: 'pnpm -w turbo run type-check',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
+    name: 'lint',
+    cwd: '.',
+    cmd: 'pnpm biome check .',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
+    name: 'layers',
+    cwd: '.',
+    cmd: 'node scripts/check-layer-imports.mjs',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
+    name: 'test-hygiene',
+    cwd: '.',
+    cmd: 'node scripts/check-test-hygiene.mjs',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
+    name: 'gate-pins',
+    cwd: '.',
+    cmd: 'node --test scripts/ci-local.stages.test.mjs',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
+    name: 'alerts',
+    cwd: '.',
+    cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
+    name: 'redis-keyspace',
+    cwd: '.',
+    cmd: 'pnpm test:redis-keyspace',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
+    name: 'web-tests',
+    cwd: '.',
+    cmd: 'pnpm --filter web test:coverage',
+    linux: false,
+    group: 'tests',
+    fallbackCmd: null,
+  },
+  {
+    name: 'worker-tests',
+    cwd: '.',
+    cmd: 'pnpm --filter worker test:coverage',
+    linux: false,
+    group: 'tests',
+    fallbackCmd: null,
+  },
+  {
+    name: 'shared-tests',
+    cwd: '.',
+    cmd: 'pnpm --filter @cryptoduels/shared test:coverage',
+    linux: false,
+    group: 'tests',
+    fallbackCmd: null,
+  },
+  {
+    name: 'property-tests',
+    cwd: '.',
+    cmd: 'pnpm --filter worker test:property',
+    linux: false,
+    group: 'tests',
+    fallbackCmd: null,
+  },
+  {
+    name: 'bundle-gate',
+    cwd: '.',
+    cmd: 'pnpm test:bundle',
+    linux: false,
+    group: 'tests',
+    fallbackCmd: null,
+  },
+  {
+    name: 'contracts',
+    cwd: 'contracts',
+    cmd: 'pnpm hardhat test',
+    linux: false,
+    group: null,
+    fallbackCmd: 'pnpm exec hardhat test --no-compile',
+  },
+  {
+    name: 'forge',
+    cwd: 'contracts',
+    cmd: 'forge test',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
+    name: 'contracts-coverage',
+    cwd: '.',
+    cmd: 'pnpm --filter @cryptoduels/contracts test:coverage',
+    linux: false,
+    group: 'forge',
+    fallbackCmd: null,
+  },
+  {
+    name: 'slither',
+    cwd: 'contracts',
+    cmd: 'slither . --fail-high --exclude-dependencies',
+    linux: true,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
+    name: 'subgraph',
+    cwd: 'subgraph',
+    cmd: 'pnpm run codegen && pnpm run build && node --import tsx --test tests-node/game-name.test.ts',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+];
+
 // --- stage table -------------------------------------------------------
 
 describe('stage table — fused per-package coverage (ADR-0039)', () => {
   test('the full structural projection of every stage is pinned', () => {
-    // One deepEqual over name, cwd, linux, group and fallbackCmd for every
-    // stage in declaration order: a typo on any structural field of any
-    // stage fails the pin.
+    // One deepEqual over name, cwd, cmd, linux, group and fallbackCmd for
+    // every stage in declaration order: a typo on any structural field —
+    // including the exact command — of any stage fails the pin.
     assert.deepEqual(
       STAGES.map((s) => ({
         name: s.name,
         cwd: s.cwd,
+        cmd: s.cmd,
         linux: s.linux,
         group: s.group ?? null,
         fallbackCmd: s.fallbackCmd ?? null,
       })),
-      [
-        { name: 'type-check', cwd: '.', linux: false, group: null, fallbackCmd: null },
-        { name: 'lint', cwd: '.', linux: false, group: null, fallbackCmd: null },
-        { name: 'layers', cwd: '.', linux: false, group: null, fallbackCmd: null },
-        { name: 'test-hygiene', cwd: '.', linux: false, group: null, fallbackCmd: null },
-        { name: 'gate-pins', cwd: '.', linux: false, group: null, fallbackCmd: null },
-        { name: 'alerts', cwd: '.', linux: false, group: null, fallbackCmd: null },
-        { name: 'redis-keyspace', cwd: '.', linux: false, group: null, fallbackCmd: null },
-        { name: 'web-tests', cwd: '.', linux: false, group: 'tests', fallbackCmd: null },
-        { name: 'worker-tests', cwd: '.', linux: false, group: 'tests', fallbackCmd: null },
-        { name: 'shared-tests', cwd: '.', linux: false, group: 'tests', fallbackCmd: null },
-        { name: 'property-tests', cwd: '.', linux: false, group: 'tests', fallbackCmd: null },
-        { name: 'bundle-gate', cwd: '.', linux: false, group: 'tests', fallbackCmd: null },
-        {
-          name: 'contracts',
-          cwd: 'contracts',
-          linux: false,
-          group: null,
-          fallbackCmd: 'pnpm exec hardhat test --no-compile',
-        },
-        { name: 'forge', cwd: 'contracts', linux: false, group: null, fallbackCmd: null },
-        { name: 'contracts-coverage', cwd: '.', linux: false, group: 'forge', fallbackCmd: null },
-        { name: 'slither', cwd: 'contracts', linux: true, group: null, fallbackCmd: null },
-        { name: 'subgraph', cwd: 'subgraph', linux: false, group: null, fallbackCmd: null },
-      ],
+      EXPECTED_STAGES,
     );
   });
 
@@ -93,7 +224,7 @@ describe('stage table — fused per-package coverage (ADR-0039)', () => {
 
   test('the contracts fallback command is pinned and no fallback uses npx', () => {
     // pnpm exec resolves the workspace-pinned binary; npx would fetch its own.
-    assert.equal(byName('contracts').fallbackCmd, 'pnpm exec hardhat test --no-compile');
+    assert.equal(DEFAULT_FALLBACK_CMD, 'pnpm exec hardhat test --no-compile');
     for (const s of STAGES) {
       assert.ok(
         !s.fallbackCmd?.includes('npx'),
@@ -120,11 +251,7 @@ describe('stage table — fused per-package coverage (ADR-0039)', () => {
     // output-shape drift returning [] is a RED, not a silent green. Non-vitest
     // suites have no coverage instrumentation in this repo: they are pinned
     // separately against the NON_VITEST_SUITES allowlist (dedicated stage).
-    const out = execFileSync('pnpm', ['ls', '-r', '--json', '--depth', '-1'], {
-      encoding: 'utf8',
-      cwd: REPO_ROOT,
-    });
-    const packages = JSON.parse(out);
+    const packages = workspacePackages();
     assert.ok(packages.length > 0, 'pnpm ls returned no packages — output shape drift');
 
     const report = auditWorkspacePackages(REPO_ROOT, packages, STAGES);
@@ -143,10 +270,9 @@ describe('stage table — fused per-package coverage (ADR-0039)', () => {
   });
 
   test('a test:run-only vitest package is flagged, not silently skipped', () => {
-    // The R2 finding: the old guard `if (!scripts['test:coverage']) continue;`
-    // left a package with only test/test:run outside the gate, and the
-    // no-test:run pin made covering it impossible. Fixture workspace: a new
-    // vitest package without test:coverage must land in missingInstrumented.
+    // Regression: a vitest package with only test/test:run must land in
+    // missingInstrumented — the guard must not skip a package whose suite
+    // has no test:coverage script. Fixture workspace.
     const dir = mkdtempSync(join(tmpdir(), 'audit-fixture-'));
     const pkgPath = join(dir, 'pkg');
     mkdirSync(pkgPath, { recursive: true });
@@ -158,6 +284,17 @@ describe('stage table — fused per-package coverage (ADR-0039)', () => {
         devDependencies: { vitest: '^5.1.0' },
       }),
     );
+    // vitest in `dependencies` (not devDependencies) counts as a vitest suite.
+    const pkg2Path = join(dir, 'pkg2');
+    mkdirSync(pkg2Path, { recursive: true });
+    writeFileSync(
+      join(pkg2Path, 'package.json'),
+      JSON.stringify({
+        name: 'fixture-pkg2',
+        scripts: { test: 'vitest' },
+        dependencies: { vitest: '^5.1.0' },
+      }),
+    );
 
     try {
       const report = auditWorkspacePackages(
@@ -165,10 +302,11 @@ describe('stage table — fused per-package coverage (ADR-0039)', () => {
         [
           { name: 'fixture-root', path: '.' },
           { name: 'fixture-pkg', path: 'pkg' },
+          { name: 'fixture-pkg2', path: 'pkg2' },
         ],
         STAGES,
       );
-      assert.deepEqual(report.missingInstrumented, ['fixture-pkg']);
+      assert.deepEqual(report.missingInstrumented, ['fixture-pkg', 'fixture-pkg2']);
       assert.deepEqual(report.uncovered, []);
       assert.equal(report.seenRoot, true, 'the root entry must be seen');
     } finally {
@@ -181,11 +319,7 @@ describe('stage table — fused per-package coverage (ADR-0039)', () => {
     // or land in NON_VITEST_SUITES with its dedicated stage — it cannot pass
     // the enumeration guard silently. A removed package leaves a stale
     // allowlist entry, which is RED too.
-    const out = execFileSync('pnpm', ['ls', '-r', '--json', '--depth', '-1'], {
-      encoding: 'utf8',
-      cwd: REPO_ROOT,
-    });
-    const packages = JSON.parse(out);
+    const packages = workspacePackages();
     const report = auditWorkspacePackages(REPO_ROOT, packages, STAGES);
 
     const unlisted = report.nonVitestSuites.filter((name) => !NON_VITEST_SUITES.includes(name));
@@ -210,7 +344,6 @@ describe('stage table — fused per-package coverage (ADR-0039)', () => {
     assert.throws(() => {
       STAGES[0].cmd = 'x';
     }, TypeError);
-    assert.equal(STAGES[0].cmd, 'pnpm -w turbo run type-check');
   });
 
   test('foundry and hardhat write to disjoint output dirs', () => {
@@ -230,9 +363,9 @@ describe('stage table — fused per-package coverage (ADR-0039)', () => {
   });
 });
 
-// --- CLI --list ---------------------------------------------------------
+// --- CLI glue -----------------------------------------------------------
 
-describe('CLI --list', () => {
+describe('CLI glue (--list, --only)', () => {
   test('prints the run/skip classification and exits 0', () => {
     // execFileSync throws on a non-zero exit: reaching the asserts proves 0.
     const out = execFileSync('node', ['scripts/ci-local.mjs', '--list'], {
@@ -244,5 +377,41 @@ describe('CLI --list', () => {
       assert.match(out, /slither\s+SKIPPED/, 'the Linux-only stage must print SKIPPED');
       assert.ok(out.includes('Linux-only stage'), 'the skip line must name the Linux-only reason');
     }
+  });
+
+  // Spawns the CLI and collects { code, stdout, stderr }; a bounded wait so a
+  // regression that runs the full gate cannot hang the test.
+  async function runCli(args) {
+    const { spawn } = await import('node:child_process');
+    const child = spawn(process.execPath, ['scripts/ci-local.mjs', ...args], { cwd: REPO_ROOT });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (c) => (stdout += c));
+    child.stderr.on('data', (c) => (stderr += c));
+    const code = await new Promise((resolveCode, rejectCode) => {
+      const t = setTimeout(
+        () => rejectCode(new Error(`CLI did not exit fast — stdout: ${stdout}\nstderr: ${stderr}`)),
+        5000,
+      );
+      t.unref();
+      child.on('close', (c) => {
+        clearTimeout(t);
+        resolveCode(c);
+      });
+    });
+    return { code, stdout, stderr };
+  }
+
+  test('--only without a value exits 2 instead of running the full gate', async () => {
+    // A valueless --only (trailing or --only=) must error like an unknown
+    // stage name: silently running the full gate when the flag was meant to
+    // narrow it is the opposite of the flag's job.
+    const trailing = await runCli(['--only']);
+    assert.equal(trailing.code, 2, 'a trailing --only must exit 2');
+    assert.match(trailing.stderr, /--only/, 'the error must name the --only usage');
+
+    const empty = await runCli(['--only=']);
+    assert.equal(empty.code, 2, '--only= with an empty value must exit 2');
+    assert.match(empty.stderr, /--only/, 'the error must name the --only usage');
   });
 });

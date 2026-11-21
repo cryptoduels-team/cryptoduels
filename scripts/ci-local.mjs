@@ -8,16 +8,14 @@
 // concurrency cap 4; stages sharing a group serialize; skipped stages are
 // classified up front, so nothing reports PASS without executing.
 
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Stage table and its data live in ci-local.stages.mjs (pinned by
-// scripts/ci-local.stages.test.mjs, ADR-0039); re-exported for API stability.
+// scripts/ci-local.stages.test.mjs, ADR-0039).
 import { DEFAULT_FALLBACK_CMD, STAGES } from './ci-local.stages.mjs';
-
-export { DEFAULT_FALLBACK_CMD, STAGES } from './ci-local.stages.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -167,7 +165,8 @@ export function auditWorkspacePackages(repoRoot, packages, stages) {
     const raw = JSON.parse(readFileSync(join(pkgPath, 'package.json'), 'utf8'));
     const scripts = raw.scripts ?? {};
     if (!scripts.test && !scripts['test:run'] && !scripts['test:coverage']) continue;
-    const hasVitest = raw.devDependencies?.vitest !== undefined;
+    const hasVitest =
+      raw.devDependencies?.vitest !== undefined || raw.dependencies?.vitest !== undefined;
     if (!scripts['test:coverage']) {
       if (hasVitest) missingInstrumented.push(pkg.name);
       else nonVitestSuites.push(pkg.name);
@@ -178,6 +177,10 @@ export function auditWorkspacePackages(repoRoot, packages, stages) {
   }
   return { seenRoot, missingInstrumented, uncovered, nonVitestSuites };
 }
+
+// Process lifecycle (spawn, watchdog, tree-kill, orphaned-pipe backstop)
+// lives in ci-local.spawn.mjs.
+import { DEFAULT_STAGE_TIMEOUT_MS, spawnWithWatchdog } from './ci-local.spawn.mjs';
 
 /**
  * Run stages concurrently with bounded parallelism, buffering and
@@ -223,127 +226,72 @@ export async function runStagesConcurrent(
     resolveEnd = resolve;
   });
 
-  // 'exit' fires before stdio drains: settling there would drop the last
-  // chunk, which drain() replays synchronously in the same microtask. The
-  // outcome is therefore recorded on 'exit' and the promise settles on
-  // 'close' (the stdio-drained barrier). A killed child whose pipes outlive
-  // the process never fires 'close' on its own: a signalled exit destroys
-  // the streams (destroy guarantees 'close'), and a bounded 2 s unref'd
-  // backstop — armed at 'exit', never while the child is still running —
-  // covers any other orphaned-pipe case.
-  function waitChild(child, push) {
-    return new Promise((resolvePromise, rejectPromise) => {
-      let outcome = null;
-      let settled = false;
-      let backstop;
-      const finish = (err) => {
-        if (settled) return;
-        settled = true;
-        if (backstop !== undefined) clearTimeout(backstop);
-        if (err === null) resolvePromise();
-        else rejectPromise(err);
-      };
-      child.stdout.on('data', (c) => push(c));
-      child.stderr.on('data', (c) => push(c));
-      child.on('exit', (code, signal) => {
-        if (code !== 0) {
-          const err = new Error(signal ? `killed by ${signal}` : `exit ${code}`);
-          err.signal = signal;
-          err.exitCode = code;
-          outcome = err;
-          if (signal) {
-            // A signalled exit (SIGKILL, watchdog) may leave the pipes open
-            // forever; destroying them forces the 'close' barrier.
-            child.stdout.destroy();
-            child.stderr.destroy();
-          }
-        }
-        // 'close' is still outstanding: a bounded backstop so an orphaned
-        // pipe (whatever the exit type) cannot hang the pool. Armed here,
-        // not at spawn: destroying streams of a still-running child would
-        // truncate its output.
-        backstop = setTimeout(() => {
-          child.stdout.destroy();
-          child.stderr.destroy();
-        }, 2000);
-        backstop.unref();
-      });
-      child.on('close', () => finish(outcome));
-      child.on('error', (err) => finish(err));
-    });
-  }
-
+  // 'exit' fires before stdio drains: waitChild settles on 'close' and its
+  // backstop covers any other orphaned-pipe case.
+  //
   // --- Run one stage (with contracts fallback) ---------------------------
   async function runOne(stage, idx) {
     const start = Date.now();
     const cwd = isAbsolute(stage.cwd) ? stage.cwd : join(process.cwd(), stage.cwd);
+    const timeoutMs = stage.timeoutMs ?? DEFAULT_STAGE_TIMEOUT_MS;
 
+    const { done } = spawnWithWatchdog(stage.cmd, cwd, timeoutMs, (c) => buffers[idx].push(c));
     try {
-      // One shell string, not a hand-rolled split: `cmd` is a literal from the
-      // stage table below, and splitting on spaces broke every quoted argument
-      // and every `&&` chain.
-      // `stage.cmd` is a constant in the `stages` table in this same file; no
-      // external input reaches it. The rule matches any non-literal command.
-      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-      const child = spawn(stage.cmd, { cwd, shell: true });
-      // Per-stage watchdog: a hang becomes a FAIL instead of a dead gate. The
-      // kill flows through the signal path — a signalled stage FAILs
-      // immediately with no fallback.
-      const watchdog = setTimeout(() => child.kill(), stage.timeoutMs ?? DEFAULT_STAGE_TIMEOUT_MS);
-      watchdog.unref();
-      try {
-        await waitChild(child, (c) => buffers[idx].push(c));
-      } finally {
-        clearTimeout(watchdog);
-      }
-
+      await done;
       return { name: stage.name, status: 'PASS', ms: Date.now() - start, cwd: stage.cwd };
     } catch (err) {
-      // contracts fallback: `hardhat test` can fail on the compile step alone,
-      // so a second attempt runs the suite against the artifacts on disk. It
-      // only fires on a real exit code — a signalled first attempt (OOM,
-      // watchdog) cannot be diagnosed by the ~80 s re-run. It stays a FAIL
-      // either way: reporting PASS from the second attempt would hide a broken
-      // compile behind a green gate — a gate that reports PASS without
-      // executing is the defect this gate exists to prevent.
+      // contracts fallback: `hardhat test` can fail on the compile step
+      // alone, so a second attempt runs the suite against the artifacts on
+      // disk. It only fires on a real exit code that is not the watchdog's —
+      // the flag is explicit because a taskkilled Windows wrapper exits with
+      // a real code and no signal. It stays a FAIL either way: reporting
+      // PASS from the second attempt would hide a broken compile behind a
+      // green gate.
       if (
         stage.name === 'contracts' &&
         typeof err.exitCode === 'number' &&
         err.exitCode !== 0 &&
-        !err.signal
+        !err.killedByWatchdog
       ) {
         const fallbackCmd = stage.fallbackCmd ?? DEFAULT_FALLBACK_CMD;
         lastFallbackCmd = fallbackCmd;
+        // Same stage budget: a hung fallback would otherwise outlive the
+        // watchdog entirely.
+        const fallback = spawnWithWatchdog(fallbackCmd, cwd, timeoutMs, (c) =>
+          fallbackBuffer.push(c),
+        );
         try {
-          const child2 = spawn(fallbackCmd, { cwd, shell: true });
-          await waitChild(child2, (c) => fallbackBuffer.push(c));
+          await fallback.done;
           // The suite passes against stale artifacts; the compile step did not.
           return {
             name: stage.name,
             status: 'FAIL',
             ms: Date.now() - start,
             cwd: stage.cwd,
-            error:
-              'hardhat test failed, --no-compile passed: the tests are fine against existing artifacts, the compile step is not',
+            error: `${stage.cmd} failed, ${fallbackCmd} passed: the tests are fine against existing artifacts, the compile step is not`,
           };
         } catch (err2) {
-          return {
+          const result = {
             name: stage.name,
             status: 'FAIL',
             ms: Date.now() - start,
             cwd: stage.cwd,
             error: `${err.message}; fallback: ${err2.message}`,
           };
+          if (err2.killedByWatchdog) result.killedByWatchdog = true;
+          return result;
         }
       }
 
-      return {
+      const result = {
         name: stage.name,
         status: 'FAIL',
         ms: Date.now() - start,
         cwd: stage.cwd,
         error: err.message,
       };
+      if (err.killedByWatchdog) result.killedByWatchdog = true;
+      return result;
     }
   }
 
@@ -404,10 +352,6 @@ export async function runStagesConcurrent(
   return poolEnd;
 }
 
-// --- Stage table (data: scripts/ci-local.stages.mjs) --------------------
-
-const DEFAULT_STAGE_TIMEOUT_MS = 1_200_000; // 20 min
-
 // --- CLI pipeline -------------------------------------------------------
 
 if (isCli) {
@@ -415,15 +359,33 @@ if (isCli) {
   const listOnly = args.includes('--list');
 
   // --only <stage> (repeatable, comma-separated): re-run one stage, the way a
-  // flaked stage is re-checked. Also accepted as --only=<stage>.
-  const only = args
-    .flatMap((arg, i) =>
-      arg === '--only' && args[i + 1] !== undefined
-        ? [args[i + 1]]
-        : arg.startsWith('--only=')
-          ? [arg.slice('--only='.length)]
-          : [],
-    )
+  // flaked stage is re-checked. Also accepted as --only=<stage>. A valueless
+  // --only (trailing or --only=) errors like an unknown name: silently
+  // running the full gate when the flag was meant to narrow it is the
+  // opposite of the flag's job.
+  const ONLY_USAGE =
+    'ci-local: --only needs a stage name — usage: --only <stage> or --only=<stage>';
+  const onlyValues = [];
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--only') {
+      const value = args[i + 1];
+      if (value === undefined || value === '') {
+        console.error(ONLY_USAGE);
+        process.exit(2);
+      }
+      onlyValues.push(value);
+      i++;
+    } else if (arg.startsWith('--only=')) {
+      const value = arg.slice('--only='.length);
+      if (value.length === 0) {
+        console.error(ONLY_USAGE);
+        process.exit(2);
+      }
+      onlyValues.push(value);
+    }
+  }
+  const only = onlyValues
     .flatMap((value) => value.split(','))
     .map((value) => value.trim())
     .filter((value) => value.length > 0);
