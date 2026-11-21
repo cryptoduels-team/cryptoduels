@@ -9,7 +9,7 @@
  *  (e) handler exception does not propagate
  *  (f) logs elapsed latency (measured via service internals)
  *
- * Nonce-queue routing tests (h), (i) and (j) live in oracle-service.queue.test.ts.
+ * Nonce-queue routing tests (h) and (i) live in oracle-service.queue.test.ts.
  * Shared viem-client mocks live in oracle-test-mocks.ts.
  *
  * @module vrf/oracle-service.test

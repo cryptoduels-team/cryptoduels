@@ -320,7 +320,7 @@ export async function main(): Promise<void> {
   // ── Ready ─────────────────────────────────────────────────────────
   healthServer.setState('ready');
 
-  const stopVrfOracle = await startVrfOracleIfConfigured(clients, (cfg) =>
+  const stopVrfOracle = await startVrfOracleIfConfigured(clients, nonceQueue, (cfg) =>
     createVrfOracleService({ ...cfg, nonceQueue }),
   );
   if (config.botEnabled && config.botAddress) {

@@ -12,7 +12,19 @@
 
 import type { Address, PublicClient, WalletClient } from 'viem';
 import { vi } from 'vitest';
+import type { NonceQueue } from '../operator/nonce-queue.js';
 import type { VrfOracleDeps } from './oracle-service.js';
+
+// A queue whose enqueue runs the callback with the next nonce: the default for
+// makeDeps, so the non-queue oracle tests exercise the enqueue path end to end
+// without asserting on the queue.
+function makeDefaultNonceQueue(): NonceQueue {
+  return {
+    enqueue: vi.fn(async (_key: string, send: (nonce: number) => Promise<`0x${string}`>) =>
+      send(0),
+    ),
+  } as unknown as NonceQueue;
+}
 
 // ── Constants ──────────────────────────────────────────────────────────
 
@@ -65,6 +77,7 @@ export function makeDeps(overrides: Partial<VrfOracleDeps> = {}): VrfOracleDeps 
     wsPublicClient: null,
     coordinatorAddress: COORDINATOR,
     oracleKey: ORACLE_KEY,
+    nonceQueue: makeDefaultNonceQueue(),
     ...overrides,
   } as VrfOracleDeps;
 }

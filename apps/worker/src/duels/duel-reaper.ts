@@ -56,9 +56,12 @@ export class DuelReaper {
       // Optional: the reaper prefers the on-chain duelExpirationBlocks value;
       // this env fallback (0 = disabled) may be omitted by fixtures/tests.
       Pick<Partial<Config>, 'duelExpirationBlocks'>,
-    skillTypes?: Pick<SkillGameTypeCache, 'resolve' | 'peek'>,
-    /** Serializes the emergency expireDuel sends through the operator nonce queue. */
-    private readonly nonceQueue?: NonceQueue,
+    // Defaulted (not a bare `?`): a required parameter may not follow a bare
+    // optional one (TS1016), and `nonceQueue` must stay the final constructor
+    // arg — the bootstrap-wiring pin asserts `...undefined, deps.nonceQueue`
+    // as the closing arguments.
+    skillTypes: Pick<SkillGameTypeCache, 'resolve' | 'peek'> | undefined = undefined,
+    private readonly nonceQueue: NonceQueue,
   ) {
     validateReaperConfig(this.config);
     // Built in the body, not as a field initialiser: with `useDefineForClassFields`

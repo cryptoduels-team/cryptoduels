@@ -14,6 +14,7 @@ import { parseEther } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';
 import { DUEL_FIELD } from '../operator/abi.js';
+import { makeNonceQueue } from './creator-test-helpers.js';
 import { attemptExpire } from './duel-reaper-attempts.js';
 import type { WorkerDuel } from './state.js';
 
@@ -51,6 +52,7 @@ function deps(client: unknown) {
     matchmaking: {},
     sessions: { notifyPlayer: vi.fn() },
     vaultAddress: VAULT,
+    nonceQueue: makeNonceQueue() as never,
   } as never;
 }
 

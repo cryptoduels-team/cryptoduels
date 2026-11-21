@@ -1,10 +1,9 @@
 /**
- * VRF oracle service — nonce-queue routing tests (h), (i) and (j).
+ * VRF oracle service — nonce-queue routing tests (h) and (i).
  *
  * Covers:
  *  (h) fulfill submit routes through the injected nonce queue (S3 gate)
  *  (i) a rejected queue submit is dropped with vrf_fulfill_failed, no retry
- *  (j) a queue-less construction warns once at boot
  *
  * Shared viem-client mocks live in oracle-test-mocks.ts.
  *
@@ -93,23 +92,5 @@ describe('fulfill (nonce-queue routing)', () => {
     expect(enqueue).toHaveBeenCalledTimes(2);
 
     service.stop();
-  });
-
-  it('(j) a queue-less construction warns once at boot; with a queue it stays silent', () => {
-    const warnSpy = vi.spyOn(logger, 'warn');
-
-    createVrfOracleService(makeDeps());
-    expect(warnSpy).toHaveBeenCalledWith(
-      'vrf_oracle_no_nonce_queue',
-      expect.objectContaining({ action: 'vrf_oracle_no_nonce_queue' }),
-    );
-    warnSpy.mockClear();
-
-    createVrfOracleService(
-      makeDeps({ nonceQueue: { enqueue: vi.fn() } as unknown as VrfOracleDeps['nonceQueue'] }),
-    );
-    expect(warnSpy).not.toHaveBeenCalledWith('vrf_oracle_no_nonce_queue', expect.anything());
-
-    warnSpy.mockRestore();
   });
 });

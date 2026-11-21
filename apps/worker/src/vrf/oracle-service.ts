@@ -36,10 +36,9 @@ export interface VrfOracleDeps {
   oracleKey: `0x${string}`;
   /**
    * Operator nonce queue. The keeper shares the operator EOA, so the fulfill
-   * submit must ride the queue like every other operator transaction; a
-   * queue-less caller (tests, legacy wiring) keeps the direct send.
+   * submit must ride the queue like every other operator transaction.
    */
-  nonceQueue?: NonceQueue;
+  nonceQueue: NonceQueue;
 }
 
 /**
@@ -148,16 +147,13 @@ export async function fulfill(
       maxPriorityFeePerGas,
       chain: null,
     };
-    // The keeper shares the operator EOA: when the queue is injected the nonce
-    // comes from it instead of viem's nonceManager. The key deliberately does
-    // not start with 'createDuel:', so the hourly volume cap never gates a
+    // The keeper shares the operator EOA: the nonce always comes from the
+    // queue instead of viem's nonceManager. The key deliberately does not
+    // start with 'createDuel:', so the hourly volume cap never gates a
     // fulfill (ADR-0033 settle ladder bounds dropped fulfillments).
-    const queue = state.deps.nonceQueue;
-    const hash = queue
-      ? await queue.enqueue(`vrfFulfill:${reqHash}`, (nonce: number) =>
-          state.deps.walletClient.writeContract({ ...writeArgs, nonce }),
-        )
-      : await state.deps.walletClient.writeContract(writeArgs);
+    const hash = await state.deps.nonceQueue.enqueue(`vrfFulfill:${reqHash}`, (nonce: number) =>
+      state.deps.walletClient.writeContract({ ...writeArgs, nonce }),
+    );
     logger.info('vrf_fulfill_submitted', {
       reqHash,
       txHash: hash,
@@ -237,17 +233,6 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
       stop: () => {},
       __testFulfill: () => Promise.resolve(),
     };
-  }
-
-  // Queue-less boot must be visible: without the queue the keeper's sends ride
-  // viem's nonceManager, unserialized against the operator's NonceQueue.
-  if (!deps.nonceQueue) {
-    logger.warn('vrf_oracle_no_nonce_queue', {
-      action: 'vrf_oracle_no_nonce_queue',
-      reason:
-        'nonceQueue missing — keeper sends ride viem nonceManager, unserialized vs the operator NonceQueue',
-      hint: 'Bootstrap must inject the operator nonce queue into createVrfOracleService.',
-    });
   }
 
   let unwatch: (() => void) | null = null;

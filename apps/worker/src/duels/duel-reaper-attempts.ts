@@ -48,10 +48,9 @@ export interface ReaperAttemptDeps {
   readonly vaultAddress?: `0x${string}`;
   /**
    * Operator nonce queue. When injected, the refund shares the operator EOA's
-   * nonce space and is serialized with the rest of the operator traffic;
-   * a queue-less caller keeps the legacy direct send.
+   * nonce space and is serialized with the rest of the operator traffic.
    */
-  readonly nonceQueue?: NonceQueue;
+  readonly nonceQueue: NonceQueue;
 }
 
 /**
@@ -225,31 +224,16 @@ export async function attemptExpire(
       functionName: 'expireDuel',
       args: [duel.duelId],
     };
-    // When the queue is injected the refund shares the operator EOA's nonce
-    // space: serialize it with the rest of the operator traffic. The key
-    // deliberately does not start with 'createDuel:', so the hourly volume cap
-    // never gates a player refund.
+    // The refund shares the operator EOA's nonce space: it is serialized with
+    // the rest of the operator traffic through the queue. The key deliberately
+    // does not start with 'createDuel:', so the hourly volume cap never gates
+    // a player refund.
     // The guard above narrows writer.writeContract to a function; capture it
     // so the narrowing survives inside the enqueue callback.
     const send = writer.writeContract;
-    const queue = deps.nonceQueue;
-    let hash: `0x${string}`;
-    if (queue) {
-      hash = await queue.enqueue(`expireDuel:${duelIdStr}`, (nonce: number) =>
-        send({ ...writeArgs, nonce }),
-      );
-    } else {
-      // Queue-less boot must be visible: without the queue the refund rides
-      // viem's nonceManager, unserialized against the operator's NonceQueue.
-      logger.warn('reaper:expire_no_nonce_queue', {
-        action: 'duel:reaper_expire_no_nonce_queue',
-        duelId: duelIdStr,
-        reason:
-          'nonceQueue missing — refund rides viem nonceManager, unserialized vs the operator NonceQueue',
-        hint: 'Bootstrap must inject the operator nonce queue into the DuelReaper.',
-      });
-      hash = await send(writeArgs);
-    }
+    const hash = await deps.nonceQueue.enqueue(`expireDuel:${duelIdStr}`, (nonce: number) =>
+      send({ ...writeArgs, nonce }),
+    );
 
     // Wait for the receipt before reading status. Without this the next read
     // sees ACTIVE (our own tx is still pending), the tick returns false, and the
