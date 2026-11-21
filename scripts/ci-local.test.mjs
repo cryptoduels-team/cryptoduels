@@ -12,6 +12,7 @@
  *   Defect 1 — multi-command stages (&&) execute fully with shell:true
  *   Defect 2 — summary prints even when a stage fails (runner resolves, not throws)
  *   Defect 4 — classifyStages honours skipIf
+ *   ADR-0039 — stage table pins the fused per-package coverage stages
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,8 +24,42 @@ import {
   getRunnableStages,
   isBinaryAvailable,
   runStagesConcurrent,
+  STAGES,
   selectStages,
 } from './ci-local.mjs';
+
+describe('stage table — fused per-package coverage (ADR-0039)', () => {
+  // The table is the gate: a wrong command here is a wrong gate. Pin the
+  // fused stage table so the fuse cannot regress into two uninstrumented runs
+  // plus a turbo --force stage that can lie about PASS from a cache hit.
+  const byName = (name) => STAGES.find((s) => s.name === name);
+
+  test('web-tests and worker-tests run the instrumented per-package suites', () => {
+    assert.equal(byName('web-tests').cmd, 'pnpm --filter web test:coverage');
+    assert.equal(byName('worker-tests').cmd, 'pnpm --filter worker test:coverage');
+  });
+
+  test('shared-tests exists and runs the shared instrumented suite in the tests group', () => {
+    const shared = byName('shared-tests');
+    assert.ok(shared, 'a shared-tests stage must exist');
+    assert.equal(shared.cmd, 'pnpm --filter @cryptoduels/shared test:coverage');
+    assert.equal(shared.group, 'tests');
+  });
+
+  test('there is no standalone coverage stage', () => {
+    assert.equal(byName('coverage'), undefined, 'the aggregate coverage stage must be gone');
+  });
+
+  test('no stage uses --force on a test task', () => {
+    for (const s of STAGES) {
+      const runsTestTask = /test:(run|coverage|property)/.test(s.cmd);
+      assert.ok(
+        !runsTestTask || !s.cmd.includes('--force'),
+        `stage ${s.name} must not force a test task (direct pnpm --filter calls have no cache): ${s.cmd}`,
+      );
+    }
+  });
+});
 
 describe('selectStages — re-running one stage instead of the whole gate', () => {
   const stages = [
@@ -420,9 +455,10 @@ describe('runStagesConcurrent', () => {
   });
 
   test('stages in the same group never overlap', async () => {
-    // web-tests, worker-tests and coverage run the same vitest suites. Running
-    // them concurrently made two processes bind the same port and fail, and
-    // made ci:local report failures that no suite reproduces on its own.
+    // web-tests, worker-tests, shared-tests and the other tests-group stages run
+    // vitest suites. Running them concurrently made two processes bind the same
+    // port and fail, and made ci:local report failures that no suite reproduces
+    // on its own.
     const stagedir = mkdtempSync(join(tmpdir(), 'ci-local-group-'));
     const trace = join(stagedir, 'trace.txt');
     const script = (tag) =>

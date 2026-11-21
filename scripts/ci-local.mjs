@@ -157,11 +157,11 @@ export async function runStagesConcurrent(
   const results = new Array(stages.length);
   // Indices still to run, in declaration order.
   const pending = stages.map((_, index) => index);
-  // Groups currently executing. Stages that run the same suites share a group
-  // so they never overlap: web-tests, worker-tests and coverage all run the
-  // same vitest suites, and running them at once made them bind the same port
-  // and fail. Results stay indexed by declaration order, so grouping does not
-  // reorder the output.
+  // Groups currently executing. Stages that share a group serialize because
+  // they fight for the same local resources (ports, CPU): the instrumented
+  // vitest stages historically bound the same port and failed intermittently
+  // when they overlapped. Results stay indexed by declaration order, so
+  // grouping does not reorder the output.
   const activeGroups = new Set();
   let active = 0;
   let resolveEnd;
@@ -303,6 +303,127 @@ export async function runStagesConcurrent(
   return poolEnd;
 }
 
+// --- Stage table ---------------------------------------------------------
+
+// The gate itself. Direct `pnpm --filter <pkg> test:coverage` calls instead of
+// `turbo run test:coverage --force` (ADR-0039): one instrumented run per
+// package — the suites run once and the coverage thresholds from each package's
+// vitest config fire on that same run — and no turbo layer to cache behind,
+// so nothing can report PASS without executing. The `--force` honesty comment
+// is retired for the same reason: there is no cache left to distrust.
+export const STAGES = [
+  {
+    name: 'type-check',
+    cwd: '.',
+    cmd: 'pnpm -w turbo run type-check',
+    linux: false,
+    skipIf: null,
+  },
+  { name: 'lint', cwd: '.', cmd: 'pnpm biome check .', linux: false, skipIf: null },
+  {
+    name: 'layers',
+    cwd: '.',
+    cmd: 'node scripts/check-layer-imports.mjs',
+    linux: false,
+    skipIf: null,
+  },
+  {
+    // The ratchet only ratchets if something turns it. It spent months as a
+    // hand-run command, and 16 violations accumulated on main with nobody
+    // noticing: a gate nobody runs is documentation with a timeout.
+    name: 'test-hygiene',
+    cwd: '.',
+    cmd: 'node scripts/check-test-hygiene.mjs',
+    linux: false,
+    skipIf: null,
+  },
+  {
+    // Same reason as test-hygiene: the alert contract only protects anything
+    // while it runs. A monitor whose log action was renamed stays green
+    // forever, which looks exactly like a system that never fails.
+    name: 'alerts',
+    cwd: '.',
+    cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
+    linux: false,
+    skipIf: null,
+  },
+  {
+    name: 'redis-keyspace',
+    cwd: '.',
+    cmd: 'pnpm test:redis-keyspace',
+    linux: false,
+    skipIf: null,
+  },
+  // The instrumented vitest stages share a group so the pool never runs two of
+  // them at once: concurrent runs bound the same port and failed
+  // intermittently (measured 2026-11-06: one ci:local run failed all three
+  // while each passed alone, the next run passed all three).
+  {
+    // Fused (ADR-0039): suites run once, instrumented, thresholds on the same run.
+    name: 'web-tests',
+    cwd: '.',
+    cmd: 'pnpm --filter web test:coverage',
+    linux: false,
+    skipIf: null,
+    group: 'tests',
+  },
+  {
+    name: 'worker-tests',
+    cwd: '.',
+    cmd: 'pnpm --filter worker test:coverage',
+    linux: false,
+    skipIf: null,
+    group: 'tests',
+  },
+  {
+    // packages/shared has a test:coverage script but no test:run script and no
+    // stage of its own: before the fuse its suites only ran inside the
+    // aggregate coverage stage. They now have their own instrumented run.
+    name: 'shared-tests',
+    cwd: '.',
+    cmd: 'pnpm --filter @cryptoduels/shared test:coverage',
+    linux: false,
+    skipIf: null,
+    group: 'tests',
+  },
+  {
+    // Fast-check invariants over saga atomicity, reaper authority and VRF
+    // boundaries — fund-adjacent, and red for weeks because nothing ran them.
+    name: 'property-tests',
+    cwd: '.',
+    cmd: 'pnpm --filter worker test:property',
+    linux: false,
+    skipIf: null,
+    group: 'tests',
+  },
+  {
+    // The tests that prove the bundle gate can fail belong in the gate that must
+    // not lie: eight node:test cases existed and nothing ran them.
+    name: 'bundle-gate',
+    cwd: '.',
+    cmd: 'pnpm test:bundle',
+    linux: false,
+    skipIf: null,
+    group: 'tests',
+  },
+  { name: 'contracts', cwd: 'contracts', cmd: 'pnpm hardhat test', linux: false, skipIf: null },
+  { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
+  {
+    name: 'slither',
+    cwd: 'contracts',
+    cmd: 'slither . --fail-high --exclude-dependencies',
+    linux: true,
+    skipIf: null,
+  },
+  {
+    name: 'subgraph',
+    cwd: 'subgraph',
+    cmd: 'npx graph codegen && npx graph build && node --import tsx --test tests-node/game-name.test.ts',
+    linux: false,
+    skipIf: null,
+  },
+];
+
 // --- CLI pipeline -------------------------------------------------------
 
 if (isCli) {
@@ -323,123 +444,9 @@ if (isCli) {
     .map((value) => value.trim())
     .filter((value) => value.length > 0);
 
-  const allStages = [
-    {
-      name: 'type-check',
-      cwd: '.',
-      cmd: 'pnpm -w turbo run type-check',
-      linux: false,
-      skipIf: null,
-    },
-    { name: 'lint', cwd: '.', cmd: 'pnpm biome check .', linux: false, skipIf: null },
-    {
-      name: 'layers',
-      cwd: '.',
-      cmd: 'node scripts/check-layer-imports.mjs',
-      linux: false,
-      skipIf: null,
-    },
-    {
-      // The ratchet only ratchets if something turns it. It spent months as a
-      // hand-run command, and 16 violations accumulated on main with nobody
-      // noticing: a gate nobody runs is documentation with a timeout.
-      name: 'test-hygiene',
-      cwd: '.',
-      cmd: 'node scripts/check-test-hygiene.mjs',
-      linux: false,
-      skipIf: null,
-    },
-    {
-      // Same reason as test-hygiene: the alert contract only protects anything
-      // while it runs. A monitor whose log action was renamed stays green
-      // forever, which looks exactly like a system that never fails.
-      name: 'alerts',
-      cwd: '.',
-      cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
-      linux: false,
-      skipIf: null,
-    },
-    {
-      name: 'redis-keyspace',
-      cwd: '.',
-      cmd: 'pnpm test:redis-keyspace',
-      linux: false,
-      skipIf: null,
-    },
-    // The three vitest stages run the SAME suites. They share a group so the
-    // pool never runs two of them at once: concurrent runs bound the same port
-    // and failed intermittently (measured 2026-11-06: one ci:local run failed
-    // all three while each passed alone, the next run passed all three).
-    {
-      name: 'web-tests',
-      cwd: '.',
-      cmd: 'pnpm --filter web test:run',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    {
-      name: 'worker-tests',
-      cwd: '.',
-      cmd: 'pnpm --filter worker test:run',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    {
-      // Fast-check invariants over saga atomicity, reaper authority and VRF
-      // boundaries — fund-adjacent, and red for weeks because nothing ran them.
-      name: 'property-tests',
-      cwd: '.',
-      cmd: 'pnpm --filter worker test:property',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    {
-      // The tests that prove the bundle gate can fail belong in the gate that must
-      // not lie: eight node:test cases existed and nothing ran them.
-      name: 'bundle-gate',
-      cwd: '.',
-      cmd: 'pnpm test:bundle',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    {
-      name: 'coverage',
-      cwd: '.',
-      // --force: ci:local is the full gate, so it must not trust a turbo cache
-      // hit. Measured 2026-11-06: this stage reported PASS in 212 ms — it
-      // replayed a cached result instead of running the suites. A gate that
-      // reports success without executing is the defect this repo keeps
-      // finding. Devs still get cache hits from `pnpm test:coverage`.
-      cmd: 'pnpm -w turbo run test:coverage --force',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    { name: 'contracts', cwd: 'contracts', cmd: 'pnpm hardhat test', linux: false, skipIf: null },
-    { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
-    {
-      name: 'slither',
-      cwd: 'contracts',
-      cmd: 'slither . --fail-high --exclude-dependencies',
-      linux: true,
-      skipIf: null,
-    },
-    {
-      name: 'subgraph',
-      cwd: 'subgraph',
-      cmd: 'npx graph codegen && npx graph build && node --import tsx --test tests-node/game-name.test.ts',
-      linux: false,
-      skipIf: null,
-    },
-  ];
-
   let stages;
   try {
-    stages = selectStages(allStages, only);
+    stages = selectStages(STAGES, only);
   } catch (err) {
     console.error(`ci-local: ${err.message}`);
     process.exit(2);
