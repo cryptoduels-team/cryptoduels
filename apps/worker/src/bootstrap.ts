@@ -303,7 +303,6 @@ export async function main(): Promise<void> {
   heartbeat.start();
   const statsBroadcaster = new StatsBroadcaster(matchmaking, sessions, bus);
   statsBroadcaster.start();
-
   const { duelReaper, orphanKeeper, matchmakingTick, balanceMonitor, stopPendingSweep } =
     startBackgroundServices({
       redis,
