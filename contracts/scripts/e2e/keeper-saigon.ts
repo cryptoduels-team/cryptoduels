@@ -336,9 +336,12 @@ async function main(): Promise<void> {
       duelExpirationBlocks: 300,
     } as never,
     undefined,
-    // Inline stub: the reaper refunds via the publicClient here, never the queue.
+    // Per-send RPC nonce resolution: reproduces viem's nonceManager for this
+    // standalone e2e (the worker's real NonceQueue is not exported here; the
+    // keeper key is this script's own EOA).
     {
-      enqueue: async (_key: string, fn: (n: number) => unknown) => fn(0),
+      enqueue: async (_key: string, fn: (n: number) => unknown) =>
+        fn(Number(await pub.getTransactionCount({ address: keeper.account.address }))),
     } as never,
   );
 
