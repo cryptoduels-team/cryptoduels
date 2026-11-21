@@ -34,6 +34,7 @@ import {
   isAddress,
   keccak256,
   toBytes,
+  toHex,
 } from 'viem';
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses.js';
 import { saigon } from './lib/saigon.js';
@@ -44,8 +45,9 @@ import { saigon } from './lib/saigon.js';
 // for checklist A24, so the operator address must be explicit (fail-closed).
 // ERC-1967 proxy admin slot — the address the deploy scripts point the
 // proxy admin at; the standing candidate for DEFAULT_ADMIN_ROLE.
-const ERC1967_ADMIN_SLOT: Hex =
-  '0xb53127684a568b3173ae13b9286b001ec4421a189be2f1f3f4b0586c140b0809';
+// Computed, not hardcoded: keccak256('eip1967.proxy.admin') - 1, so the
+// constant cannot drift from the spec again.
+const ERC1967_ADMIN_SLOT: Hex = toHex(BigInt(keccak256(toBytes('eip1967.proxy.admin'))) - 1n);
 
 const OPERATOR_ROLE: Hex = keccak256(toBytes('OPERATOR_ROLE'));
 const ATTESTOR_ROLE: Hex = keccak256(toBytes('ATTESTOR_ROLE'));

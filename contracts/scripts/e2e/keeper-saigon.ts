@@ -335,6 +335,11 @@ async function main(): Promise<void> {
       vaultAddress: vault,
       duelExpirationBlocks: 300,
     } as never,
+    undefined,
+    // Inline stub: the reaper refunds via the publicClient here, never the queue.
+    {
+      enqueue: async (_key: string, fn: (n: number) => unknown) => fn(0),
+    } as never,
   );
 
   const keeperRonBefore = await pub.getBalance({ address: keeper.account.address });

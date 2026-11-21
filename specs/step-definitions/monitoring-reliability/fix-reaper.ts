@@ -58,8 +58,22 @@ function _makeReaper(
     reaperEmergencyTimeoutBlocks: opts.emergencyTimeoutBlocks ?? 10,
     vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
   };
+  // Inline stub, not the worker's test helper: specs must stay Cucumber/CommonJS-clean
+  // (the helper imports vitest and aborts the BDD load path).
+  const nonceQueueStub = {
+    enqueue: async (_key: string, fn: (n: number) => unknown) => fn(0),
+  } as unknown as ConstructorParameters<typeof DuelReaper>[7];
   return {
-    reaper: new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, config),
+    reaper: new DuelReaper(
+      mockDuelState,
+      mockCreator,
+      mockMM,
+      mockSessions,
+      mockClient,
+      config,
+      undefined,
+      nonceQueueStub,
+    ),
     mockDuelState,
     mockCreator,
     mockMM,
