@@ -52,11 +52,18 @@ Fuse the two passes into one instrumented pass per package in `scripts/ci-local.
 The suites now run once, instrumented; the per-package coverage thresholds
 (`apps/web/vitest.config.mts:74`, `apps/worker/vitest.config.ts:54`,
 `packages/shared/vitest.config` 90/90/90/90) fire on that same gate run. The
-instrumentation is pinned by `scripts/ci-local.test.mjs` against the exported,
-frozen stage table (full name set in declaration order, fused commands, groups,
-cwds, no `--force`, no uninstrumented `test:run`, and an enumeration guard that
-fails when a workspace package gains a `test:coverage` script no stage runs), so
-the fuse cannot regress silently. This decision does not touch
+instrumentation is pinned by `scripts/ci-local.stages.test.mjs` against the
+exported, frozen stage table (full structural projection in declaration
+order, fused commands, groups, cwds, no `--force`, no uninstrumented
+`test:run`, and an enumeration guard that fails when a workspace package
+gains a `test:coverage` script no stage runs), so the fuse cannot regress
+silently. A `gate-pins` stage runs the pin suite inside the gate itself, so a
+weakening edit to the table fails the gate. The enumeration guard covers
+every package with a `test`/`test:run`/`test:coverage` script (vitest
+packages must define `test:coverage`; non-vitest suites such as subgraph are
+pinned to the `NON_VITEST_SUITES` allowlist against their dedicated stage),
+and a signal-killed stage (OOM, 20 min per-stage watchdog) skips the
+contracts diagnostic fallback and reports immediately. This decision does not touch
 `package.json` scripts, vitest configs, or the concurrency/group machinery.
 
 Measured after the change (full `node scripts/ci-local.mjs`, single run,
@@ -101,8 +108,9 @@ per side; the claim is the ≈58% class, not the decimal.
 - **Trade-off**: dev loop is deliberately unchanged — `pnpm --filter web test:run`
   stays uninstrumented for fast iteration; only the gate pass is instrumented.
 - **Trade-off (enumeration guard)**: a new workspace package with a
-  `test:coverage` script will FAIL the pin suite (`scripts/ci-local.test.mjs`)
-  until a stage covers it — that is the guard working, not a defect.
+  `test:coverage` script will FAIL the pin suite
+  (`scripts/ci-local.stages.test.mjs`) until a stage covers it — that is the
+  guard working, not a defect.
 - **Rejected**: swapping to Bun 1.4.3. `bun check`/`lint`/`fmt` (Oct 2026) are real,
   but lint (1.6 s) and type-check (4.4 s) are not the bottleneck — contracts
   (`hardhat test`, measured 137 s class) and `forge test` (measured 63 s class) are,

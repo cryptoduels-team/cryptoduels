@@ -3,14 +3,21 @@
 // Usage: node scripts/ci-local.mjs [--list] [--only <stage>]
 //
 // The stage table (STAGES) is the single source of truth, exported frozen
-// and pinned by scripts/ci-local.test.mjs. One instrumented test pass per
-// package (ADR-0039); concurrency cap 4; stages sharing a group serialize;
-// skipped stages are classified up front, so nothing reports PASS without
-// executing.
+// and pinned by scripts/ci-local.stages.test.mjs, which the gate runs itself
+// as the gate-pins stage. One instrumented test pass per package (ADR-0039);
+// concurrency cap 4; stages sharing a group serialize; skipped stages are
+// classified up front, so nothing reports PASS without executing.
 
 import { execFileSync, spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Stage table and its data live in ci-local.stages.mjs (pinned by
+// scripts/ci-local.stages.test.mjs, ADR-0039); re-exported for API stability.
+import { DEFAULT_FALLBACK_CMD, STAGES } from './ci-local.stages.mjs';
+
+export { DEFAULT_FALLBACK_CMD, STAGES } from './ci-local.stages.mjs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -127,6 +134,52 @@ export function selectStages(stages, only) {
 }
 
 /**
+ * Check the workspace against the instrumented-only contract (ADR-0039).
+ *
+ * Every package with a `test`/`test:run`/`test:coverage` script is a test
+ * package. Vitest suites must define `test:coverage` — the gate runs the
+ * instrumented run, so a vitest package without it is outside the gate by
+ * construction. Every package that defines `test:coverage` needs a stage
+ * that runs `--filter <name> test:coverage`. Non-vitest suites (the
+ * subgraph node:test + graph test) have no coverage instrumentation in this
+ * repo and are covered by their dedicated stage.
+ *
+ * The root's test scripts are turbo passthroughs, not a package suite: it is
+ * excluded, and `seenRoot` asserts it was present, so a pnpm
+ * output-shape drift returning [] is a RED, not a silent green. Non-vitest
+ * suites (node:test-style) have no instrumentation contract in this repo: they
+ * surface in `nonVitestSuites` so the caller pins each one to a dedicated
+ * stage instead of passing through the guard silently.
+ *
+ * @param {string} repoRoot — resolved repo root; entry paths resolve against it
+ * @param {{ name: string, path: string }[]} packages — `pnpm ls -r --json --depth -1`
+ * @param {Stage[]} stages — the gate's stage table
+ * @returns {{ seenRoot: boolean, missingInstrumented: string[], uncovered: string[], nonVitestSuites: string[] }}
+ */
+export function auditWorkspacePackages(repoRoot, packages, stages) {
+  const seenRoot = packages.some((p) => resolve(repoRoot, p.path) === repoRoot);
+  const missingInstrumented = [];
+  const uncovered = [];
+  const nonVitestSuites = [];
+  for (const pkg of packages) {
+    const pkgPath = resolve(repoRoot, pkg.path);
+    if (pkgPath === repoRoot) continue;
+    const raw = JSON.parse(readFileSync(join(pkgPath, 'package.json'), 'utf8'));
+    const scripts = raw.scripts ?? {};
+    if (!scripts.test && !scripts['test:run'] && !scripts['test:coverage']) continue;
+    const hasVitest = raw.devDependencies?.vitest !== undefined;
+    if (!scripts['test:coverage']) {
+      if (hasVitest) missingInstrumented.push(pkg.name);
+      else nonVitestSuites.push(pkg.name);
+      continue;
+    }
+    const covered = stages.some((s) => s.cmd.includes(`--filter ${pkg.name} test:coverage`));
+    if (!covered) uncovered.push(pkg.name);
+  }
+  return { seenRoot, missingInstrumented, uncovered, nonVitestSuites };
+}
+
+/**
  * Run stages concurrently with bounded parallelism, buffering and
  * replaying output in declaration order.
  *
@@ -170,25 +223,53 @@ export async function runStagesConcurrent(
     resolveEnd = resolve;
   });
 
-  // 'exit' fires even when stdio never fully closes (a killed child whose
-  // pipes outlive the process), so both events are listened and both settle
-  // the same promise idempotently.
-  function settleChild(code, signal) {
-    return code === 0 ? 'resolve' : new Error(signal ? `killed by ${signal}` : `exit ${code}`);
-  }
-
+  // 'exit' fires before stdio drains: settling there would drop the last
+  // chunk, which drain() replays synchronously in the same microtask. The
+  // outcome is therefore recorded on 'exit' and the promise settles on
+  // 'close' (the stdio-drained barrier). A killed child whose pipes outlive
+  // the process never fires 'close' on its own: a signalled exit destroys
+  // the streams (destroy guarantees 'close'), and a bounded 2 s unref'd
+  // backstop — armed at 'exit', never while the child is still running —
+  // covers any other orphaned-pipe case.
   function waitChild(child, push) {
-    return new Promise((resolve, reject) => {
-      const onExit = (code, signal) => {
-        const outcome = settleChild(code, signal);
-        if (outcome === 'resolve') resolve();
-        else reject(outcome);
+    return new Promise((resolvePromise, rejectPromise) => {
+      let outcome = null;
+      let settled = false;
+      let backstop;
+      const finish = (err) => {
+        if (settled) return;
+        settled = true;
+        if (backstop !== undefined) clearTimeout(backstop);
+        if (err === null) resolvePromise();
+        else rejectPromise(err);
       };
       child.stdout.on('data', (c) => push(c));
       child.stderr.on('data', (c) => push(c));
-      child.on('exit', onExit);
-      child.on('close', onExit);
-      child.on('error', reject);
+      child.on('exit', (code, signal) => {
+        if (code !== 0) {
+          const err = new Error(signal ? `killed by ${signal}` : `exit ${code}`);
+          err.signal = signal;
+          err.exitCode = code;
+          outcome = err;
+          if (signal) {
+            // A signalled exit (SIGKILL, watchdog) may leave the pipes open
+            // forever; destroying them forces the 'close' barrier.
+            child.stdout.destroy();
+            child.stderr.destroy();
+          }
+        }
+        // 'close' is still outstanding: a bounded backstop so an orphaned
+        // pipe (whatever the exit type) cannot hang the pool. Armed here,
+        // not at spawn: destroying streams of a still-running child would
+        // truncate its output.
+        backstop = setTimeout(() => {
+          child.stdout.destroy();
+          child.stderr.destroy();
+        }, 2000);
+        backstop.unref();
+      });
+      child.on('close', () => finish(outcome));
+      child.on('error', (err) => finish(err));
     });
   }
 
@@ -205,21 +286,33 @@ export async function runStagesConcurrent(
       // external input reaches it. The rule matches any non-literal command.
       // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
       const child = spawn(stage.cmd, { cwd, shell: true });
-      await waitChild(child, (c) => buffers[idx].push(c));
+      // Per-stage watchdog: a hang becomes a FAIL instead of a dead gate. The
+      // kill flows through the signal path — a signalled stage FAILs
+      // immediately with no fallback.
+      const watchdog = setTimeout(() => child.kill(), stage.timeoutMs ?? DEFAULT_STAGE_TIMEOUT_MS);
+      watchdog.unref();
+      try {
+        await waitChild(child, (c) => buffers[idx].push(c));
+      } finally {
+        clearTimeout(watchdog);
+      }
 
       return { name: stage.name, status: 'PASS', ms: Date.now() - start, cwd: stage.cwd };
     } catch (err) {
-      const ms = Date.now() - start;
-
       // contracts fallback: `hardhat test` can fail on the compile step alone,
-      // so a second attempt runs the suite against the artifacts on disk.
-      //
-      // It runs on any non-zero exit and stays a FAIL either way. Reporting
-      // PASS because the second attempt passed would hide a broken compile
-      // behind a green gate — a gate that reports PASS without executing is
-      // the defect this gate exists to prevent.
-      if (stage.name === 'contracts') {
-        const fallbackCmd = stage.fallbackCmd ?? 'npx hardhat test --no-compile';
+      // so a second attempt runs the suite against the artifacts on disk. It
+      // only fires on a real exit code — a signalled first attempt (OOM,
+      // watchdog) cannot be diagnosed by the ~80 s re-run. It stays a FAIL
+      // either way: reporting PASS from the second attempt would hide a broken
+      // compile behind a green gate — a gate that reports PASS without
+      // executing is the defect this gate exists to prevent.
+      if (
+        stage.name === 'contracts' &&
+        typeof err.exitCode === 'number' &&
+        err.exitCode !== 0 &&
+        !err.signal
+      ) {
+        const fallbackCmd = stage.fallbackCmd ?? DEFAULT_FALLBACK_CMD;
         lastFallbackCmd = fallbackCmd;
         try {
           const child2 = spawn(fallbackCmd, { cwd, shell: true });
@@ -228,17 +321,29 @@ export async function runStagesConcurrent(
           return {
             name: stage.name,
             status: 'FAIL',
-            ms,
+            ms: Date.now() - start,
             cwd: stage.cwd,
             error:
               'hardhat test failed, --no-compile passed: the tests are fine against existing artifacts, the compile step is not',
           };
         } catch (err2) {
-          return { name: stage.name, status: 'FAIL', ms, cwd: stage.cwd, error: err2.message };
+          return {
+            name: stage.name,
+            status: 'FAIL',
+            ms: Date.now() - start,
+            cwd: stage.cwd,
+            error: `${err.message}; fallback: ${err2.message}`,
+          };
         }
       }
 
-      return { name: stage.name, status: 'FAIL', ms, cwd: stage.cwd, error: err.message };
+      return {
+        name: stage.name,
+        status: 'FAIL',
+        ms: Date.now() - start,
+        cwd: stage.cwd,
+        error: err.message,
+      };
     }
   }
 
@@ -280,9 +385,9 @@ export async function runStagesConcurrent(
       // contracts fallback: label so the reader can distinguish from the
       // initial attempt that shares the same stage slot.
       if (fallbackBuffer.length > 0) {
-        onOutput(
-          `\n--- contracts fallback (${lastFallbackCmd ?? 'npx hardhat test --no-compile'}) ---\n`,
-        );
+        // lastFallbackCmd is always set when the fallback ran, which is the
+        // only way the fallback buffer gets content.
+        onOutput(`\n--- contracts fallback (${lastFallbackCmd}) ---\n`);
         onOutput(Buffer.concat(fallbackBuffer).toString());
       }
 
@@ -299,153 +404,9 @@ export async function runStagesConcurrent(
   return poolEnd;
 }
 
-// --- Stage table ---------------------------------------------------------
+// --- Stage table (data: scripts/ci-local.stages.mjs) --------------------
 
-/**
- * One stage of the local gate.
- *
- * @typedef {object} Stage
- * @property {string} name — unique stage name (used by --only, results and the contracts fallback)
- * @property {string} cwd — working directory, absolute or relative to the repo root
- * @property {string} cmd — exact command line, executed via shell
- * @property {boolean} linux — true means the stage runs only on a Linux runner
- * @property {(() => string | null | undefined) | null} skipIf — custom skip guard; a returned string is the skip reason
- * @property {string} [group] — stages sharing a group never run concurrently
- * @property {string} [fallbackCmd] — diagnostic fallback command for the contracts stage (the stage stays FAIL either way)
- */
-
-// The gate itself. Direct `pnpm --filter <pkg> test:coverage` calls instead
-// of `turbo run test:coverage --force` (ADR-0039): one instrumented run per
-// package, thresholds on that same run, no turbo cache left to lie behind.
-// The table is frozen and pinned by scripts/ci-local.test.mjs: the
-// enumeration guard fails the pin suite when a workspace package gains a
-// test:coverage script that no stage runs.
-/** @type {Stage[]} */
-export const STAGES = Object.freeze(
-  [
-    {
-      name: 'type-check',
-      cwd: '.',
-      cmd: 'pnpm -w turbo run type-check',
-      linux: false,
-      skipIf: null,
-    },
-    { name: 'lint', cwd: '.', cmd: 'pnpm biome check .', linux: false, skipIf: null },
-    {
-      name: 'layers',
-      cwd: '.',
-      cmd: 'node scripts/check-layer-imports.mjs',
-      linux: false,
-      skipIf: null,
-    },
-    {
-      // The ratchet only ratchets if something turns it. It spent months as a
-      // hand-run command, and 16 violations accumulated on main with nobody
-      // noticing: a gate nobody runs is documentation with a timeout.
-      name: 'test-hygiene',
-      cwd: '.',
-      cmd: 'node scripts/check-test-hygiene.mjs',
-      linux: false,
-      skipIf: null,
-    },
-    {
-      // Same reason as test-hygiene: the alert contract only protects anything
-      // while it runs. A monitor whose log action was renamed stays green
-      // forever, which looks exactly like a system that never fails.
-      name: 'alerts',
-      cwd: '.',
-      cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
-      linux: false,
-      skipIf: null,
-    },
-    {
-      name: 'redis-keyspace',
-      cwd: '.',
-      cmd: 'pnpm test:redis-keyspace',
-      linux: false,
-      skipIf: null,
-    },
-    // The instrumented vitest stages share a group so the pool never runs two
-    // of them at once: concurrent runs bound the same port and failed
-    // intermittently (measured 2026-11-06).
-    {
-      // Fused (ADR-0039): suites run once, instrumented, thresholds on the same run.
-      name: 'web-tests',
-      cwd: '.',
-      cmd: 'pnpm --filter web test:coverage',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    {
-      name: 'worker-tests',
-      cwd: '.',
-      cmd: 'pnpm --filter worker test:coverage',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    {
-      // packages/shared has a test:coverage script but no test:run script and no
-      // stage of its own: before the fuse its suites only ran inside the
-      // aggregate coverage stage. They now have their own instrumented run.
-      name: 'shared-tests',
-      cwd: '.',
-      cmd: 'pnpm --filter @cryptoduels/shared test:coverage',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    {
-      // Fast-check invariants over saga atomicity, reaper authority and VRF
-      // boundaries — fund-adjacent, and red for weeks because nothing ran them.
-      name: 'property-tests',
-      cwd: '.',
-      cmd: 'pnpm --filter worker test:property',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    {
-      // The tests that prove the bundle gate can fail belong in the gate that must
-      // not lie: eight node:test cases existed and nothing ran them.
-      name: 'bundle-gate',
-      cwd: '.',
-      cmd: 'pnpm test:bundle',
-      linux: false,
-      skipIf: null,
-      group: 'tests',
-    },
-    { name: 'contracts', cwd: 'contracts', cmd: 'pnpm hardhat test', linux: false, skipIf: null },
-    { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
-    {
-      // Forge coverage previously only ran inside the deleted aggregate stage;
-      // it needs its own gate slot. The group 'forge' serializes it with
-      // forge test: both write to the contracts out/ dir.
-      name: 'contracts-coverage',
-      cwd: '.',
-      cmd: 'pnpm --filter @cryptoduels/contracts test:coverage',
-      linux: false,
-      skipIf: null,
-      group: 'forge',
-    },
-    {
-      name: 'slither',
-      cwd: 'contracts',
-      cmd: 'slither . --fail-high --exclude-dependencies',
-      linux: true,
-      skipIf: null,
-    },
-    {
-      // The package's own node_modules/.bin via its scripts — pnpm, never npx.
-      name: 'subgraph',
-      cwd: 'subgraph',
-      cmd: 'pnpm run codegen && pnpm run build && node --import tsx --test tests-node/game-name.test.ts',
-      linux: false,
-      skipIf: null,
-    },
-  ].map((s) => Object.freeze(s)),
-);
+const DEFAULT_STAGE_TIMEOUT_MS = 1_200_000; // 20 min
 
 // --- CLI pipeline -------------------------------------------------------
 
