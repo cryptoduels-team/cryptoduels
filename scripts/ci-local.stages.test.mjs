@@ -84,6 +84,14 @@ const EXPECTED_STAGES = [
     fallbackCmd: null,
   },
   {
+    name: 'operator-nonce',
+    cwd: '.',
+    cmd: 'node scripts/check-operator-nonce.mjs',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
     name: 'alerts',
     cwd: '.',
     cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
@@ -144,8 +152,16 @@ const EXPECTED_STAGES = [
     cwd: 'contracts',
     cmd: 'pnpm hardhat test',
     linux: false,
-    group: null,
+    group: 'hardhat',
     fallbackCmd: 'pnpm exec hardhat test --no-compile',
+  },
+  {
+    name: 'coordinator-parity',
+    cwd: '.',
+    cmd: 'node scripts/check-coordinator-parity.mjs',
+    linux: false,
+    group: 'hardhat',
+    fallbackCmd: null,
   },
   {
     name: 'forge',

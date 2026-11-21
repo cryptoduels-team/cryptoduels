@@ -66,6 +66,15 @@ export const STAGES = Object.freeze(
       skipIf: null,
     },
     {
+      // Security-audit run-2 prevention: every operator-EOA writeContract
+      // must carry an explicit NonceQueue nonce (allowlist with reasons).
+      name: 'operator-nonce',
+      cwd: '.',
+      cmd: 'node scripts/check-operator-nonce.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
       // The alert contract only protects anything while the gate runs it: a
       // renamed log action would otherwise stay green forever.
       name: 'alerts',
@@ -136,6 +145,19 @@ export const STAGES = Object.freeze(
       linux: false,
       skipIf: null,
       fallbackCmd: DEFAULT_FALLBACK_CMD,
+      group: 'hardhat',
+    },
+    {
+      // Security-audit run-2 prevention: the coordinator source must match
+      // the committed deploy artifact up to the dated baseline (the known
+      // live drift). Shares the hardhat group: its incremental compile
+      // writes the same artifacts/cache dirs as the contracts stage.
+      name: 'coordinator-parity',
+      cwd: '.',
+      cmd: 'node scripts/check-coordinator-parity.mjs',
+      linux: false,
+      skipIf: null,
+      group: 'hardhat',
     },
     { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
     {
