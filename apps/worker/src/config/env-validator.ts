@@ -5,15 +5,13 @@
  * rules of the hand-rolled validators (required, optional, validatePrivateKey,
  * validateAddress, optionalInt, optionalPositiveInt) so behaviour is preserved
  * verbatim.
- *
- * STARTUP AUDITS are kept at module level (run after config is built), exactly
- * as before.
  */
 
 import type { z } from 'zod';
 import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
 import { resolveBotEnabled } from '../matchmaking/domain/bot-network-gate.js';
+import { runSecurityAudits } from './env-audits.js';
 import {
   DEFAULT_ALLOWED_ORIGINS,
   DEFAULT_SIWE_DOMAINS,
@@ -398,47 +396,4 @@ if (config.testnetVrfAddress) {
   });
 }
 
-/**
- * Security audit (S2) -- a wildcard in SIWE_DOMAINS breaks SIWE's
- * anti-phishing property: the wallet shows the exact signing domain, so
- * `*.github.io` lets a stranger's subdomain authenticate as this app
- * (audit run-1 B). Wildcards belong in ALLOWED_ORIGINS
- * ("where may the connection come from"), never in SIWE_DOMAINS ("whose
- * identity is this session bound to"). Mirrors the `bot:disabled_by_network_gate`
- * audit pattern -- the WARN is the contract, no behaviour change.
- */
-{
-  const siweDomainsRaw = optional('SIWE_DOMAINS', optional('SIWE_DOMAIN', DEFAULT_SIWE_DOMAINS));
-  const wildcardEntries = siweDomainsRaw
-    .split(',')
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.includes('*'));
-  if (wildcardEntries.length > 0) {
-    logger.warn('siwe:domains_wildcard', {
-      entries: wildcardEntries,
-      risk: 'free-hosting phishing path: any provider subdomain can authenticate as this app',
-      hint: 'Use exact domains only in SIWE_DOMAINS. Wildcards belong in ALLOWED_ORIGINS, never in SIWE_DOMAINS.',
-    });
-  }
-}
-
-/**
- * Operational warning (S5) -- INTERNAL_RATE_LIMIT_SECRET unset in production
- * leaves the distributed rate-limit gateway inert: web limiters then run
- * per-instance in-memory only, so per-client limits scale with the instance
- * count. Outside production the state is expected, so it logs at debug.
- * Mirrors the `config:siwe_verbose_in_prod_ignored` pattern.
- */
-if (config.internalRateLimitSecret === '') {
-  if (config.nodeEnv === 'production') {
-    logger.warn('config:rate_limit_gateway_inert', {
-      reason: 'INTERNAL_RATE_LIMIT_SECRET unset in production',
-      impact: 'web limiters per-instance in-memory only; limits scale with instance count',
-      hint: 'Set INTERNAL_RATE_LIMIT_SECRET before scaling web instances.',
-    });
-  } else {
-    logger.debug('config:rate_limit_gateway_inert', {
-      reason: 'INTERNAL_RATE_LIMIT_SECRET unset; gateway inert (expected outside production)',
-    });
-  }
-}
+runSecurityAudits(config);
