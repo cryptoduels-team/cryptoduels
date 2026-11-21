@@ -233,11 +233,23 @@ export async function attemptExpire(
     // so the narrowing survives inside the enqueue callback.
     const send = writer.writeContract;
     const queue = deps.nonceQueue;
-    const hash = queue
-      ? await queue.enqueue(`expireDuel:${duelIdStr}`, (nonce: number) =>
-          send({ ...writeArgs, nonce }),
-        )
-      : await send(writeArgs);
+    let hash: `0x${string}`;
+    if (queue) {
+      hash = await queue.enqueue(`expireDuel:${duelIdStr}`, (nonce: number) =>
+        send({ ...writeArgs, nonce }),
+      );
+    } else {
+      // Queue-less boot must be visible: without the queue the refund rides
+      // viem's nonceManager, unserialized against the operator's NonceQueue.
+      logger.warn('reaper:expire_no_nonce_queue', {
+        action: 'duel:reaper_expire_no_nonce_queue',
+        duelId: duelIdStr,
+        reason:
+          'nonceQueue missing — refund rides viem nonceManager, unserialized vs the operator NonceQueue',
+        hint: 'Bootstrap must inject the operator nonce queue into the DuelReaper.',
+      });
+      hash = await send(writeArgs);
+    }
 
     // Wait for the receipt before reading status. Without this the next read
     // sees ACTIVE (our own tx is still pending), the tick returns false, and the

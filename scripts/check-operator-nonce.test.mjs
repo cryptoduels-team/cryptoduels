@@ -226,6 +226,20 @@ async function run(queue, writer, writeArgs) {
   );
 });
 
+test('H1g: a `writeContract.bind(client) as T` capture without a nonce is flagged', () => {
+  const source = `
+type Send = (args: unknown) => Promise<string>;
+async function run(client, writeArgs) {
+  const send = client.writeContract.bind(client) as Send;
+  return send(writeArgs);
+}
+`;
+  const problems = checkOperatorNonce(files([['apps/worker/src/x/combined.ts', source]]), []);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /combined\.ts:/);
+  assert.match(problems[0], /nonce/);
+});
+
 // ────────────────────────────────────────────────────────────────
 // F2 — an explicit `nonce` property may be sourced from a second tracker
 // (`nonce: await getTransactionCount()`). A file that sends with explicit
@@ -267,6 +281,25 @@ async function send(nonceQueue, walletClient) {
 }
 `;
   assert.deepEqual(checkOperatorNonce(files([['apps/worker/src/x/foreign.ts', source]]), []), []);
+});
+
+test('F2: the marker is anchored to queue receivers — an unrelated .enqueue( does not pass', () => {
+  const source = `
+async function send(jobQueue, walletClient) {
+  jobQueue.enqueue({ job: 'analysis' });
+  return walletClient.writeContract({
+    address: vaultAddress,
+    abi: vaultAbi,
+    functionName: 'expireDuel',
+    args: [1n],
+    nonce: 41,
+  });
+}
+`;
+  const problems = checkOperatorNonce(files([['apps/worker/src/x/other.ts', source]]), []);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /other\.ts/);
+  assert.match(problems[0], /NonceQueue/);
 });
 
 test('H1c: a .bind() captured writeContract without a nonce is flagged', () => {

@@ -39,14 +39,10 @@ describe('bootstrap drain wiring', () => {
     expect(flushAt).toBeGreaterThan(redisAt);
   });
 
-  it('stops the slowlog reporter during shutdown', () => {
-    expect(source).toMatch(/slowlogReporter\?\.stop\(\);/);
-  });
-
   it('stops the slowlog reporter before Redis is disconnected', () => {
+    expect(source).toMatch(/slowlogReporter\?\.stop\(\);/);
     const stopAt = source.indexOf('slowlogReporter?.stop();');
     const redisAt = source.indexOf('await disconnectRedis();');
-    expect(stopAt).toBeGreaterThan(-1);
     expect(redisAt).toBeGreaterThan(-1);
     // Stopping the reporter after disconnectRedis ticks a closed Redis client
     // during drain.
