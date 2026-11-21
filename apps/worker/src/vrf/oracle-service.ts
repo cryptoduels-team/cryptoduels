@@ -12,21 +12,19 @@
  */
 
 import type { Address, Log, PublicClient, WalletClient } from 'viem';
-import { encodeFunctionData, parseGwei } from 'viem';
 import { logger } from '../logger.js';
 import {
   FULFILL_RANDOM_SEED_ABI,
   GET_REQUEST_ABI,
   vrfCoordinatorAbi,
 } from '../operator/abi/vrf-coordinator.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
+import { estimateFulfillSubmitCost } from './oracle-submit.js';
 import { proofToContractArgs } from './proof-args.js';
 import { prove } from './prover.js';
 
 /** SLA target: end-to-end event → confirmation (ms). */
 const E2E_SLA_MS = 60_000;
-
-/** Gas multiplier for fulfillment — estimateGas buffer. */
-const GAS_MULTIPLIER = 1.2;
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -36,6 +34,11 @@ export interface VrfOracleDeps {
   wsPublicClient: PublicClient | null;
   coordinatorAddress: Address;
   oracleKey: `0x${string}`;
+  /**
+   * Operator nonce queue. The keeper shares the operator EOA, so the fulfill
+   * submit must ride the queue like every other operator transaction.
+   */
+  nonceQueue: NonceQueue;
 }
 
 /**
@@ -111,57 +114,14 @@ export async function fulfill(
     return;
   }
 
-  // Estimate gas for fulfillRandomSeed via viem (ABI-encoded).
-  // Fallback when estimateGas fails: forge measured ~2.7M gas for a real
-  // fulfill (ECVRF verification dominates); 500k would revert on-chain.
-  let gasLimit: bigint = 3_500_000n;
-  let encodedData: `0x${string}` | undefined;
-  try {
-    encodedData = encodeFunctionData({
-      abi: [FULFILL_RANDOM_SEED_ABI],
-      functionName: 'fulfillRandomSeed',
-      args: [proofToContractArgs(proof), reqHash],
-    });
-  } catch {
-    // Encoding failed; keep fallback gas limit.
-  }
-
-  if (encodedData) {
-    try {
-      gasLimit = (await state.deps.publicClient.estimateGas({
-        account: state.deps.walletClient.account?.address,
-        to: state.deps.coordinatorAddress,
-        data: encodedData,
-      })) as bigint;
-      gasLimit = (gasLimit * BigInt(Math.ceil(GAS_MULTIPLIER * 1000))) / 1000n;
-    } catch {
-      logger.warn('vrf_estimateGas_failed', {
-        reqHash,
-        error: (err: unknown) => (err instanceof Error ? err.message : String(err)),
-        action: 'vrf_estimateGas_failed',
-        hint: 'Using safe fallback gas limit.',
-      });
-      gasLimit = 3_500_000n;
-    }
-  }
-
-  // Estimate fees from the RPC.
-  let maxFeePerGas: bigint;
-  let maxPriorityFeePerGas: bigint;
-  try {
-    const fees = await state.deps.publicClient.estimateFeesPerGas();
-    maxFeePerGas = fees.maxFeePerGas;
-    maxPriorityFeePerGas = fees.maxPriorityFeePerGas;
-  } catch {
-    logger.warn('vrf_estimateFeesPerGas_failed', {
-      reqHash,
-      error: (err: unknown) => (err instanceof Error ? err.message : String(err)),
-      action: 'vrf_estimateFeesPerGas_failed',
-      hint: 'Using chain default fees.',
-    });
-    maxPriorityFeePerGas = parseGwei('20');
-    maxFeePerGas = maxPriorityFeePerGas;
-  }
+  // Estimate gas and EIP-1559 fees for the submit (fail-soft fallbacks).
+  const { gasLimit, maxFeePerGas, maxPriorityFeePerGas } = await estimateFulfillSubmitCost({
+    publicClient: state.deps.publicClient,
+    accountAddress: state.deps.walletClient.account?.address,
+    coordinatorAddress: state.deps.coordinatorAddress,
+    proof,
+    reqHash,
+  });
 
   // Submit the transaction.
   try {
@@ -171,17 +131,29 @@ export async function fulfill(
       });
       return;
     }
-    const hash = await state.deps.walletClient.writeContract({
+    const writeArgs = {
       account: state.deps.walletClient.account,
       address: state.deps.coordinatorAddress,
       abi: [FULFILL_RANDOM_SEED_ABI],
-      functionName: 'fulfillRandomSeed',
-      args: [proofToContractArgs(proof), reqHash],
+      // `as const`: viem resolves the overload from this literal; extracted
+      // into the const it would widen to string and fail the parameter type.
+      functionName: 'fulfillRandomSeed' as const,
+      // `as const` (both here and on functionName): viem resolves the
+      // overload from the literal tuple; extracted into a plain const the
+      // elements widen to a union array and fail the parameter type.
+      args: [proofToContractArgs(proof), reqHash] as const,
       gas: gasLimit,
       maxFeePerGas,
       maxPriorityFeePerGas,
       chain: null,
-    });
+    };
+    // The keeper shares the operator EOA: the nonce always comes from the
+    // queue instead of viem's nonceManager. The key deliberately does not
+    // start with 'createDuel:', so the hourly volume cap never gates a
+    // fulfill (ADR-0033 settle ladder bounds dropped fulfillments).
+    const hash = await state.deps.nonceQueue.enqueue(`vrfFulfill:${reqHash}`, (nonce: number) =>
+      state.deps.walletClient.writeContract({ ...writeArgs, nonce }),
+    );
     logger.info('vrf_fulfill_submitted', {
       reqHash,
       txHash: hash,

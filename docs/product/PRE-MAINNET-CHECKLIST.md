@@ -66,6 +66,7 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | A21 | El vault nunca retiene RON | **DONE** | `contracts/test/invariants/native-and-escrow.test.ts` + `vrf-refund-native-zero.test.ts` (usa el coordinador de testnet, que sí reembolsa). Verificado en cadena el 2026-10-20 | N |
 | A22 | Skill duels liquidados por atestación del árbitro | **PENDING** | `settleSkillDuel` existe en `CryptoDuelsVaultSkill.sol` con 13 tests. **Falta el cliente y el worker** | Y |
 | A23 | Rol `ATTESTOR_ROLE` separado del break-glass | **DONE** | `CryptoDuelsVaultSkill.sol` + `contracts/test/post-deploy/validate-separate-attestor-role.test.ts` | N |
+| A24 | Split de la clave ATTESTOR verificado on-chain (post-deploy) | **PENDING** | `cd contracts && node --import tsx scripts/diag-attestor-split.ts --operator 0x<operador-actual>` (fail-closed: sin `--operator` ni `OPERATOR_ADDRESS` hace exit 2) — condición de paso: **exit 0 sin `--allow-concentrated`** (ATTESTOR_ROLE no está en la clave del operator; ADR-0024). En testnet se admite `--allow-concentrated` (WARN + exit 0) | Y |
 
 > **A10 y A11 han bajado de `DONE` a `PENDING`.** Declaraban 100 % de kill rate con informes
 >mutation que **no están en el repositorio** (están en `.gitignore`, y además no hay Stryker
@@ -152,17 +153,17 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 
 ## Recuento
 
-**71 condiciones** (A: 23, B: 23, C: 12, D: 7, E: 6).
+**72 condiciones** (A: 24, B: 23, C: 12, D: 7, E: 6).
 
 | Estado | Antes | **Ahora** | Cambio |
 |---|---|---|---|
 | DONE | 25 | **23** | −2: A10 y A11 (evidencia inexistente) |
-| PENDING | 32 | **34** | +2: A10 y A11; +1: C3 (pasó de UNKNOWN, el aviso existe pero no en la UI de juego); −1: B9 (pasó a N/A) |
+| PENDING | 32 | **35** | +2: A10 y A11; +1: C3 (pasó de UNKNOWN, el aviso existe pero no en la UI de juego); −1: B9 (pasó a N/A); +1: A24 (nueva, 2026-11-21) |
 | UNKNOWN | 10 | **9** | −1: C3 |
 | BLOCKED | 1 | **1** | A13 |
 | N/A | 3 | **4** | +1: B9 |
 
-**Bloquean el lanzamiento: 49** de 71 (C5 incluido: bloquea si la jurisdicción de C4 lo exige).
+**Bloquean el lanzamiento: 50** de 72 (C5 incluido: bloquea si la jurisdicción de C4 lo exige).
 
 ### Los tres caminos más largos
 
@@ -205,3 +206,4 @@ Huecos conocidos, registrados para que no se confundan con «todo verde»:
 | 1.0 | 2026-05-28 | Versión inicial. Auditoría empírica post-sesión maratón. |
 | 2.0 | 2026-10-26 | **Reclasificado a clase F** y reauditado entero contra el repositorio. La política de bloqueo pasa a `PHASES.md`; aquí queda solo el estado, con la fecha. Cambios materiales: **A10 y A11 de `DONE` a `PENDING`** — declaraban 100 % de kill rate de mutation testing con informes que no están en el repo (están en `.gitignore` y no hay Stryker configurado para contratos); **A12 ya no es "DONE en CI"** — el PR que lo activa (#1533) sigue abierto; **A19 corregido**: el cooldown real es de 7 días, no 72 h; **B20 corregido**: 19 workflows y 15 con `--frozen-lockfile`, no 21 y 16; **B9 de `PENDING` a `N/A`** — con ADR-0022 el contrato no gasta RON, así que no hay nada que rellenar; **C3 precisado**: el aviso «no es un casino» existe en `practice/` pero no en la UI de juego. Añadida la sección «Lo que este gate NO cubre», que antes no existía: un gate que solo enseña lo que pasa puede leerse como cobertura total. |
 | 2.1 | 2026-11-18 | B8 corregido tras ADR-0036: el VRF lo paga el jugador que firma `createDuelFromQueue` (antes citaba `joinDuel`, retirado). |
+| 2.2 | 2026-11-21 | Añadida A24: gate post-deploy de split de la clave ATTESTOR (`contracts/scripts/diag-attestor-split.ts`, security-audit run-2). A: 23 → 24, total 71 → 72. |

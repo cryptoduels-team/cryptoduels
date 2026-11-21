@@ -14,6 +14,7 @@ import type { PublicClient } from 'viem';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, DUEL_RESOLVED_EVENT, vaultAbi } from '../operator/abi.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
 import type { DuelCreator } from './creator.js';
 import { reapDuel } from './duel-reaper-ops.js';
 import type { EmergencyCancelResult } from './ports/vault-port.js';
@@ -45,6 +46,11 @@ export interface ReaperAttemptDeps {
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: ISessionManager;
   readonly vaultAddress?: `0x${string}`;
+  /**
+   * Operator nonce queue. When injected, the refund shares the operator EOA's
+   * nonce space and is serialized with the rest of the operator traffic.
+   */
+  readonly nonceQueue: NonceQueue;
 }
 
 /**
@@ -204,6 +210,7 @@ export async function attemptExpire(
         abi: readonly unknown[];
         functionName: string;
         args: unknown[];
+        nonce?: number;
       }) => Promise<`0x${string}`>;
     };
     if (typeof writer.writeContract !== 'function') {
@@ -211,12 +218,22 @@ export async function attemptExpire(
         'reaper: the injected client has no writeContract — a read-only client cannot refund a duel',
       );
     }
-    const hash = await writer.writeContract({
+    const writeArgs = {
       address: deps.vaultAddress,
       abi: vaultAbi,
       functionName: 'expireDuel',
       args: [duel.duelId],
-    });
+    };
+    // The refund shares the operator EOA's nonce space: it is serialized with
+    // the rest of the operator traffic through the queue. The key deliberately
+    // does not start with 'createDuel:', so the hourly volume cap never gates
+    // a player refund.
+    // The guard above narrows writer.writeContract to a function; capture it
+    // so the narrowing survives inside the enqueue callback.
+    const send = writer.writeContract;
+    const hash = await deps.nonceQueue.enqueue(`expireDuel:${duelIdStr}`, (nonce: number) =>
+      send({ ...writeArgs, nonce }),
+    );
 
     // Wait for the receipt before reading status. Without this the next read
     // sees ACTIVE (our own tx is still pending), the tick returns false, and the

@@ -5,15 +5,13 @@
  * rules of the hand-rolled validators (required, optional, validatePrivateKey,
  * validateAddress, optionalInt, optionalPositiveInt) so behaviour is preserved
  * verbatim.
- *
- * STARTUP AUDITS are kept at module level (run after config is built), exactly
- * as before.
  */
 
 import type { z } from 'zod';
 import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
 import { resolveBotEnabled } from '../matchmaking/domain/bot-network-gate.js';
+import { runSecurityAudits } from './env-audits.js';
 import {
   DEFAULT_ALLOWED_ORIGINS,
   DEFAULT_SIWE_DOMAINS,
@@ -397,3 +395,5 @@ if (config.testnetVrfAddress) {
       : 'auto-fulfil is off: either VRF_AUTO_FULFILL_QA is not true, or TESTNET_VRF_ADDRESS is a canonical Ronin coordinator that has no fulfillPending(). On-chain async VRF resolves duels.',
   });
 }
+
+runSecurityAudits(config);

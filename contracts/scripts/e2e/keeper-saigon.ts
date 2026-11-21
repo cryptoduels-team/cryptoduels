@@ -335,6 +335,14 @@ async function main(): Promise<void> {
       vaultAddress: vault,
       duelExpirationBlocks: 300,
     } as never,
+    undefined,
+    // Per-send RPC nonce resolution: reproduces viem's nonceManager for this
+    // standalone e2e (the worker's real NonceQueue is not exported here; the
+    // keeper key is this script's own EOA).
+    {
+      enqueue: async (_key: string, fn: (n: number) => unknown) =>
+        fn(Number(await pub.getTransactionCount({ address: keeper.account.address }))),
+    } as never,
   );
 
   const keeperRonBefore = await pub.getBalance({ address: keeper.account.address });

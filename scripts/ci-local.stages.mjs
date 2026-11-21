@@ -57,11 +57,23 @@ export const STAGES = Object.freeze(
     },
     {
       // The gate runs its own pin suite: an edit to the table that weakens
-      // the gate fails the gate itself. No group — it spawns short-lived
+      // the gate fails the gate itself. The operator-nonce and
+      // coordinator-parity suites ride along: their package.json entries
+      // (test:operator-nonce / test:coordinator-parity) are otherwise only
+      // reachable via test:hooks. No group — it spawns short-lived
       // node children, not a vitest suite.
       name: 'gate-pins',
       cwd: '.',
-      cmd: 'node --test scripts/ci-local.stages.test.mjs',
+      cmd: 'node --test scripts/ci-local.stages.test.mjs scripts/check-operator-nonce.test.mjs scripts/check-coordinator-parity.test.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
+      // Security-audit run-2 prevention: every operator-EOA writeContract
+      // must carry an explicit NonceQueue nonce (allowlist with reasons).
+      name: 'operator-nonce',
+      cwd: '.',
+      cmd: 'node scripts/check-operator-nonce.mjs',
       linux: false,
       skipIf: null,
     },
@@ -136,6 +148,19 @@ export const STAGES = Object.freeze(
       linux: false,
       skipIf: null,
       fallbackCmd: DEFAULT_FALLBACK_CMD,
+      group: 'hardhat',
+    },
+    {
+      // Security-audit run-2 prevention: the coordinator source must match
+      // the committed deploy artifact up to the dated baseline (the known
+      // live drift). Shares the hardhat group: its incremental compile
+      // writes the same artifacts/cache dirs as the contracts stage.
+      name: 'coordinator-parity',
+      cwd: '.',
+      cmd: 'node scripts/check-coordinator-parity.mjs',
+      linux: false,
+      skipIf: null,
+      group: 'hardhat',
     },
     { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
     {

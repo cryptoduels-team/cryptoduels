@@ -202,7 +202,11 @@ marca sin devolverla y ese dinero quedaba varado sin dueño.
 **Aplicado en cadena (2026-11-17, Saigon)**: `duelExpirationBlocks` pasó de 900 a **450** (15 min a
 los 2,000 s medidos) con la tx `0x58aedf7a33804f35dd94fb203d59046786ce66f7c6400f09974732ca8cf7750c`.
 Se forzó con `--force` porque 450 queda por debajo de la escalera de fallback (550): esa escalera
-deja de poder liquidar antes del reembolso, aceptado en ADR-0037.
+deja de poder liquidar antes del reembolso, aceptado en ADR-0037. [Errata 2026-11-21,
+security-audit run-2: the 550-block ladder figure was wrong arithmetic — `FALLBACK_REVEAL_WINDOW = 200`
+is a re-announce guard, not an execution delay; the ladder settles at ≈ 351 blocks (announce at
+`createdBlock + 300`, reveal at `+ 50`, execution at `+ 1`), i.e. BEFORE the 450-block refund. Pinned
+by `contracts/test/fallback-ladder-timing.test.ts`. The ADR-0037 decision stands unchanged.]
 
 **Invariante**: `CryptoDuelsVault` custodia solo USDC, nunca RON, y jamás gasta
 de su propio saldo. Cualquier función que necesite `msg.value` lo recibe del

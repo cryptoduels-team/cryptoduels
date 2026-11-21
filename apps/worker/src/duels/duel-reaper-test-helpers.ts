@@ -5,6 +5,7 @@
 
 import { vi } from 'vitest';
 import { COIN_FLIP, PLAYER_A, PLAYER_B, VAULT } from '../__tests__/factories/constants.js';
+import { makeNonceQueue } from './creator-test-helpers.js';
 import { DuelReaper } from './duel-reaper.js';
 import type { WorkerDuel } from './state.js';
 
@@ -97,5 +98,7 @@ export function createReaper(mocks: Mocks, configOverrides: Record<string, unkno
     mocks.sessions as unknown as ConstructorParameters<typeof DuelReaper>[3],
     mocks.publicClient as unknown as ConstructorParameters<typeof DuelReaper>[4],
     { ...defaultConfig(), ...configOverrides },
+    undefined,
+    makeNonceQueue() as unknown as ConstructorParameters<typeof DuelReaper>[7],
   );
 }

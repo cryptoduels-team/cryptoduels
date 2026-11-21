@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NonceQueue } from '../operator/nonce-queue.js';
 import type { VrfOracleFactory } from './vrf-oracle.js';
 
 /**
@@ -14,6 +15,9 @@ const { resolveVrfOracleEnabled, startVrfOracleIfConfigured } = await import('./
 
 const COORDINATOR = '0x997021d723f3d91fa6491e34c1f980c6352d144b';
 const KEY = `0x${'ab'.repeat(32)}`;
+
+/** A stub queue for the factory wiring: identity, never used by the fake factory. */
+const NONCE_QUEUE: NonceQueue = { enqueue: vi.fn() } as unknown as NonceQueue;
 
 function clients(wsPublicClient: unknown = null) {
   return {
@@ -80,21 +84,26 @@ describe('startVrfOracleIfConfigured', () => {
   it('does nothing when the environment is incomplete', async () => {
     delete process.env.VRF_ORACLE_KEY;
     delete process.env.VRF_COORDINATOR_ADDRESS;
-    expect(await startVrfOracleIfConfigured(clients(), oracleFactory)).toBeUndefined();
+    expect(await startVrfOracleIfConfigured(clients(), NONCE_QUEUE, oracleFactory)).toBeUndefined();
     expect(oracleFactory).not.toHaveBeenCalled();
   });
 
   it('starts the keeper and returns its stop handle when configured', async () => {
     process.env.VRF_ORACLE_KEY = KEY;
     process.env.VRF_COORDINATOR_ADDRESS = COORDINATOR;
-    expect(await startVrfOracleIfConfigured(clients(), oracleFactory)).toBe(stop);
+    expect(await startVrfOracleIfConfigured(clients(), NONCE_QUEUE, oracleFactory)).toBe(stop);
     expect(oracleFactory).toHaveBeenCalledOnce();
+    // The queue must reach the factory config: a factory that drops it must not
+    // be able to build a service — that is what the allowlist entry rests on.
+    expect(oracleFactory).toHaveBeenCalledWith(
+      expect.objectContaining({ nonceQueue: NONCE_QUEUE }),
+    );
   });
 
   it('stays off and never starts when the key is malformed', async () => {
     process.env.VRF_ORACLE_KEY = '0x1234';
     process.env.VRF_COORDINATOR_ADDRESS = COORDINATOR;
-    expect(await startVrfOracleIfConfigured(clients(), oracleFactory)).toBeUndefined();
+    expect(await startVrfOracleIfConfigured(clients(), NONCE_QUEUE, oracleFactory)).toBeUndefined();
     expect(oracleFactory).not.toHaveBeenCalled();
   });
 
@@ -104,6 +113,7 @@ describe('startVrfOracleIfConfigured', () => {
     const http = { id: 'http' };
     await startVrfOracleIfConfigured(
       { ...(clients() as object), publicClient: http } as never,
+      NONCE_QUEUE,
       oracleFactory,
     );
     expect(oracleFactory).toHaveBeenCalledWith(expect.objectContaining({ wsPublicClient: http }));
@@ -113,7 +123,7 @@ describe('startVrfOracleIfConfigured', () => {
     process.env.VRF_ORACLE_KEY = KEY;
     process.env.VRF_COORDINATOR_ADDRESS = COORDINATOR;
     const ws = { id: 'ws' };
-    await startVrfOracleIfConfigured(clients(ws), oracleFactory);
+    await startVrfOracleIfConfigured(clients(ws), NONCE_QUEUE, oracleFactory);
     expect(oracleFactory).toHaveBeenCalledWith(expect.objectContaining({ wsPublicClient: ws }));
   });
 });

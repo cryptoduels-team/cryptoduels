@@ -11,6 +11,7 @@
 
 import type { PublicClient, WalletClient } from 'viem';
 import { logger } from '../logger.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
 import { createVrfOracleService } from '../vrf/oracle-service.js';
 
 /**
@@ -55,6 +56,7 @@ export type VrfOracleFactory = (config: Parameters<typeof createVrfOracleService
  */
 export async function startVrfOracleIfConfigured(
   clients: VrfOracleClients,
+  nonceQueue: NonceQueue,
   createOracleOverride?: VrfOracleFactory,
 ): Promise<(() => void) | undefined> {
   const makeOracle = createOracleOverride ?? createVrfOracleService;
@@ -100,6 +102,7 @@ export async function startVrfOracleIfConfigured(
     wsPublicClient: watchClient,
     coordinatorAddress: coordinatorAddress.trim() as `0x${string}`,
     oracleKey: oracleKey.trim() as `0x${string}`,
+    nonceQueue,
   });
   await oracle.start();
   return oracle.stop;

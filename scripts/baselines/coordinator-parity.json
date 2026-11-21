@@ -1,0 +1,12 @@
+{
+  "contract": "VRFCoordinator",
+  "artifact": "contracts/deployments/saigon/VRFCoordinator.json",
+  "reason": "redeploy deferred to director — security-audit run-2, confirmed finding vrf-coordinator-source-bytecode-drift",
+  "date": "2026-11-21",
+  "diff": {
+    "sourceOnly": [
+      "0x66928bea ZeroRefundAddress()"
+    ],
+    "artifactOnly": []
+  }
+}
