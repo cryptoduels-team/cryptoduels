@@ -57,11 +57,14 @@ export const STAGES = Object.freeze(
     },
     {
       // The gate runs its own pin suite: an edit to the table that weakens
-      // the gate fails the gate itself. No group — it spawns short-lived
+      // the gate fails the gate itself. The operator-nonce and
+      // coordinator-parity suites ride along: their package.json entries
+      // (test:operator-nonce / test:coordinator-parity) are otherwise only
+      // reachable via test:hooks. No group — it spawns short-lived
       // node children, not a vitest suite.
       name: 'gate-pins',
       cwd: '.',
-      cmd: 'node --test scripts/ci-local.stages.test.mjs',
+      cmd: 'node --test scripts/ci-local.stages.test.mjs scripts/check-operator-nonce.test.mjs scripts/check-coordinator-parity.test.mjs',
       linux: false,
       skipIf: null,
     },

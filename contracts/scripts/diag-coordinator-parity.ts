@@ -23,7 +23,13 @@ import 'dotenv/config';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
-import { type AbiItem, type Address, createPublicClient, http, keccak256, toBytes } from 'viem';
+import { type AbiItem, type Address, createPublicClient, http } from 'viem';
+// The offline gate exports the selector logic; the diag reuses it instead of
+// keeping a second copy (tsx runs the .mjs; the gate's CLI is behind its
+// isMain guard, so importing it has no side effects). Local readAbi stays:
+// it resolves the same files with different error semantics.
+// @ts-expect-error -- the gate is a plain .mjs module with no .d.ts (repo scripts are untyped by convention, and generating declarations for one consumer was discarded as overkill); the imported shape is structural and behaviorally pinned by check-coordinator-parity.test.mjs
+import { selectorsFromAbi } from '../../scripts/check-coordinator-parity.mjs';
 import { saigon } from './lib/saigon.js';
 
 const COORDINATOR_ADDRESS: Address = (process.env.VRF_COORDINATOR_ADDRESS ??
@@ -41,29 +47,12 @@ const DEPLOY_ARTIFACT_PATH = resolve(
 
 type SelectorItem = { selector: `0x${string}`; signature: string };
 
-type ParamLike = { readonly type: string; readonly components?: readonly ParamLike[] };
-
-function canonicalParamType(param: ParamLike): string {
-  const type = param.type ?? '';
-  if (!type.startsWith('tuple')) return type;
-  const inner = (param.components ?? []).map(canonicalParamType).join(',');
-  return `(${inner})${type.slice('tuple'.length)}`;
-}
-
-/** Function + error selector entries of an ABI, sorted by selector. */
-function selectorItems(abi: AbiItem[]): SelectorItem[] {
-  const bySelector = new Map<string, string>();
-  for (const item of abi) {
-    if (item.type !== 'function' && item.type !== 'error') continue;
-    const args = (item.inputs ?? []).map(canonicalParamType).join(',');
-    bySelector.set(
-      keccak256(toBytes(`${item.name}(${args})`)).slice(2, 10),
-      `${item.name}(${args})`,
-    );
-  }
-  return [...bySelector.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([hex, signature]) => ({ selector: `0x${hex}` as `0x${string}`, signature }));
+/** Gate `{ selectors, signatures }` (parallel arrays) → per-selector rows. */
+function toItems(gate: { selectors: string[]; signatures: string[] }): SelectorItem[] {
+  return gate.selectors.map((selector, i) => ({
+    selector: selector as `0x${string}`,
+    signature: gate.signatures[i],
+  }));
 }
 
 function readAbi(path: string): AbiItem[] {
@@ -76,8 +65,8 @@ function readAbi(path: string): AbiItem[] {
 }
 
 async function main() {
-  const sourceItems = selectorItems(readAbi(SOURCE_ABI_PATH));
-  const artifactItems = selectorItems(readAbi(DEPLOY_ARTIFACT_PATH));
+  const sourceItems = toItems(selectorsFromAbi(readAbi(SOURCE_ABI_PATH)));
+  const artifactItems = toItems(selectorsFromAbi(readAbi(DEPLOY_ARTIFACT_PATH)));
   const artifactSelectors = new Set(artifactItems.map((x) => x.selector));
 
   const client = createPublicClient({

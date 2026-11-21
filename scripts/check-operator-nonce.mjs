@@ -16,7 +16,10 @@
  *       an explicit `nonce` property in its argument object, or a
  *       single-identifier argument produced by a preceding
  *       simulateContract({ ..., nonce ... }) in the same file (the
- *       adapter's request variable)
+ *       adapter's request variable). Captured references — `const X =
+ *       <expr>.writeContract` or `const X = <expr>.writeContract.bind(...)`
+ *       — are writeContract( call sites: every `X(` must satisfy N1 the
+ *       same way (a binding that is never called is not a finding)
  *   N2  a file that cannot satisfy N1 must be listed in
  *       scripts/baselines/operator-nonce-allowlist.json with a reason
  *   N3  an allowlist entry whose file no longer has a nonceless site is
@@ -38,6 +41,13 @@ import { isMain } from './lib/is-main.mjs';
 const NONCE_PROP = /\bnonce\s*[:,}\]]/;
 /** A single-identifier argument list (possibly with a trailing comma). */
 const SINGLE_IDENT = /^([A-Za-z_$][\w$]*)\s*,?\s*$/;
+/**
+ * A captured writeContract reference:
+ * `const X = <expr>.writeContract` or `const X = <expr>.writeContract.bind(...)`. `X` is a
+ * write-binding: every `X(` must satisfy N1 like a direct writeContract( call.
+ */
+const WRITE_BINDING =
+  /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*[\w$]+(?:\.[\w$]+)*\.writeContract(?:\s*\.\s*bind\s*\([^;()]*\))?\s*;/g;
 
 /**
  * Blank comments AND string/template contents, preserving newlines and
@@ -110,8 +120,10 @@ function balancedBlock(source, openParen) {
 
 /**
  * writeContract call sites: line number, argument text, and the index of
- * the call (used to bound the simulateContract search). Expects
- * comment-stripped source.
+ * the call (used to bound the simulateContract search). Also includes the
+ * call sites of captured writeContract references (`const X = <expr>
+ * .writeContract[.bind(...)]` → every `X(`). Expects comment-stripped
+ * source.
  */
 export function findWriteContractSites(source) {
   const sites = [];
@@ -122,6 +134,18 @@ export function findWriteContractSites(source) {
       line: source.slice(0, open).split('\n').length,
       args: balancedBlock(source, open),
     });
+  }
+  const bindings = new Set();
+  for (const m of source.matchAll(WRITE_BINDING)) bindings.add(m[1]);
+  for (const name of bindings) {
+    for (const m of source.matchAll(new RegExp(`\\b${name}\\s*\\(`, 'g'))) {
+      const open = m.index + m[0].length - 1;
+      sites.push({
+        index: m.index,
+        line: source.slice(0, open).split('\n').length,
+        args: balancedBlock(source, open),
+      });
+    }
   }
   return sites;
 }

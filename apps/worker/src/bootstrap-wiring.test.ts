@@ -39,3 +39,17 @@ describe('bootstrap drain wiring', () => {
     expect(source).toMatch(/slowlogReporter\?\.stop\(\);/);
   });
 });
+
+describe('bootstrap VRF operator-nonce wiring', () => {
+  // The operator-nonce allowlist entry for oracle-service.ts rests on the
+  // injection below: if the queue ever stops reaching the oracle service or
+  // the reaper, every CI stage stays green while keeper sends ride viem's
+  // nonceManager on the operator EOA.
+  it('the VRF oracle service override closure injects the operator nonce queue', () => {
+    expect(source).toMatch(/createVrfOracleService\(\{\s*\.\.\.cfg,\s*nonceQueue\s*\}\)/);
+  });
+
+  it('startBackgroundServices receives the operator nonce queue (reaper path)', () => {
+    expect(source).toMatch(/startBackgroundServices\(\{[^}]*\bnonceQueue,\n/);
+  });
+});

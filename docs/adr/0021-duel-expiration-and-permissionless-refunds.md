@@ -86,6 +86,13 @@ Consecuencia aceptada: la escalera de fallback (anuncio 300 + revelación 200 =
 está en el mínimo. Es intencional — un reembolso garantizado vale más que una
 victoria oportunista que depende de que alguien actúe después del matchmaking.
 Un operador que quiera el fallback operativo debe subir la ventana a >= 900.
+[Errata 2026-11-21, security-audit run-2: the "anuncio 300 + revelación 200 = ~800 bloques"
+arithmetic added `FALLBACK_REVEAL_WINDOW = 200` — a re-announce guard, not an execution delay —
+to the ladder as if it delayed execution. The ladder actually settles at ≈ 351 blocks
+(announce at `createdBlock + 300`, reveal at `+ 50`, execution at `+ 1`), well inside a
+450-block window, so the corrected arithmetic makes the ">= 900" recommendation unnecessary
+above; the historical recommendation text is kept as recorded. Pinned by
+`contracts/test/fallback-ladder-timing.test.ts`; see also ADR-0037's errata.]
 
 El mínimo de `setDuelExpirationBlocks` baja de 900 a 300 en el mismo cambio; el
 techo de 30 días no cambia.

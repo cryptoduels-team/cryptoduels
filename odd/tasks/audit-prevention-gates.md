@@ -80,3 +80,12 @@ preventable" becomes a gate, invariant, or errata in this repo — not prose.
   the contracts stage (same artifacts/cache dirs — the R1 stale-build-info lesson);
   operator-nonce stage early (fast scan); packages/shared added to knip workspaces (T4
   writer flag); package.json gains check/test entries for both gates + test:hooks.
+- L6 (2026-11-21, enterprise-review R1, group C): the 3 BDD expectation flips in
+  specs/features/websocket-core/ (envelope v validation, duel:cancel) assert production truth per
+  this review round; they implement option (b) of the pending wire-format decision (structural-debt
+  L7: v-validation and/or a duel:cancel variant), which REMAINS OPEN for the director — if
+  ratified later as (a), the three scenarios revert with this entry as the trail.
+- L7 (2026-11-21, enterprise-review R1, group C): S7 delivered as a Hardhat TS test
+  (contracts/test/fallback-ladder-timing.test.ts) instead of the ODD's "Foundry test": the existing
+  contract fixtures live in hardhat and the pinning semantics are identical; it runs in the
+  contracts stage.

@@ -1,9 +1,10 @@
 /**
  * Shared WebSocket message schemas — the consumed cross-package subset.
  *
- * The worker's canonical inbound wire contract is
- * `apps/worker/src/ws/schemas.ts` (`ClientMessageSchema`, 14 variants incl.
- * chess/pong, `ack` and commit-reveal). The worker's real gate
+ * The worker's canonical inbound wire contract is the `ClientMessageSchema`
+ * union in `apps/worker/src/ws/schemas.ts` — no variant count or enumeration is
+ * mirrored here, so the header cannot rot out of step with the worker. The
+ * worker's real gate
  * (`apps/worker/src/ws/handlers.ts`) safeParses against that union — nothing
  * in production routes through this file (ODD audit-prevention-gates S4:
  * the dead inbound union + parseInboundMessage were deleted 2026-11-21 so

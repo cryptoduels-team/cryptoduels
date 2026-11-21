@@ -15,7 +15,6 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import { z } from 'zod';
 import { handleChoose } from '../../../apps/worker/src/ws/commands/choose.js';
 import { handleJoinQueue } from '../../../apps/worker/src/ws/commands/join-queue.js';
 import { handleLeaveQueue } from '../../../apps/worker/src/ws/commands/leave-queue.js';
@@ -27,25 +26,9 @@ import { createBddWsContext } from '../../support/bdd-ws-helpers.js';
 
 import { ClientMessageSchema } from '../../../apps/worker/src/ws/schemas.js';
 
-/**
- * BDD-specific `ack` twin of the worker's `AckSchema`.
- *
- * The production wire contract (`ClientMessageSchema`,
- * apps/worker/src/ws/schemas.ts) is the single source of truth and already
- * carries an identical `ack` variant; this local twin exists because the
- * specs runner resolves a different (hoisted) zod copy than the worker, and
- * merging unions across zod major instances throws. Two independent
- * `safeParse` calls never need the same instance.
- */
-const AckMessageSchema = z.object({
-  type: z.literal('ack'),
-  correlationId: z.string().min(1).max(64),
-});
-
-/** True when `message` is valid against the production wire contract (or the BDD `ack` twin). */
+/** True when `message` is valid against the production wire contract. */
 function isValidClientMessage(message: unknown): boolean {
-  if (ClientMessageSchema.safeParse(message).success) return true;
-  return AckMessageSchema.safeParse(message).success;
+  return ClientMessageSchema.safeParse(message).success;
 }
 
 /* ── Parse ───────────────────────────────────────────────────────────── */
@@ -183,10 +166,6 @@ When(/el jugador envia el mensaje ({.+})\s*$/, async function (this: BDDWorld, r
       }
       break;
     }
-
-    // --- ack: no response ---
-    case 'ack':
-      break;
 
     // --- auth:siwe: feature expects auth:success for valid signatures ---
     case 'auth:siwe': {

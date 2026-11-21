@@ -78,7 +78,7 @@ const EXPECTED_STAGES = [
   {
     name: 'gate-pins',
     cwd: '.',
-    cmd: 'node --test scripts/ci-local.stages.test.mjs',
+    cmd: 'node --test scripts/ci-local.stages.test.mjs scripts/check-operator-nonce.test.mjs scripts/check-coordinator-parity.test.mjs',
     linux: false,
     group: null,
     fallbackCmd: null,

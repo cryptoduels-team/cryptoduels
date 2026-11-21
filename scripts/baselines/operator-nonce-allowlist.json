@@ -10,6 +10,14 @@
     {
       "file": "apps/worker/src/matchmaking/bot-recovery.ts",
       "reason": "Bot wallet cancels stuck duels; the bot EOA is not the operator EOA and its nonce is not managed by the operator NonceQueue."
+    },
+    {
+      "file": "apps/worker/src/duels/duel-reaper-attempts.ts",
+      "reason": "Queue-less legacy fallback is intentional; production wiring injects the NonceQueue (pinned by a wiring test) and the enqueue callback sends with the queue nonce. The `send(writeArgs)` fallback on the queue-less branch is the only nonceless site."
+    },
+    {
+      "file": "apps/worker/src/keeper-main.ts",
+      "reason": "Standalone keeper EOA (KEEPER_PRIVATE_KEY) by design — a separate key that never competes with the operator for nonces (see file header); expireDuel is permissionless and the bounty pays its gas."
     }
   ]
 }

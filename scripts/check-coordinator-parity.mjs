@@ -34,6 +34,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keccak256, toBytes } from 'viem';
+import { isMain } from './lib/is-main.mjs';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const SOURCE_ARTIFACT =
@@ -134,7 +135,8 @@ export function parseBaseline(raw, sourceLabel) {
       `${sourceLabel} has no "diff" array — regenerate it with --update --reason "..."`,
     );
   }
-  if (typeof parsed.reason !== 'string' || typeof parsed.date !== 'string') {
+  const blankReason = typeof parsed.reason !== 'string' || parsed.reason.trim() === '';
+  if (blankReason || typeof parsed.date !== 'string') {
     throw new Error(
       `${sourceLabel} is missing "reason" or "date" — regenerate it with --update --reason "..."`,
     );
@@ -166,29 +168,34 @@ export function buildBaseline(input) {
 }
 
 /**
- * Classify the current diff against the baseline.
- *
+ * Classify the current diff against the baseline, matched per side.
  * - clean: no diff at all.
- * - known-drift: the diff is exactly what the dated baseline records.
- * - new-drift: any selector appears on the diff without a baseline entry for it.
- * - stale-baseline: the diff is gone but the baseline still records it — the
- *   redeploy probably happened and nobody confirmed it.
+ * - known-drift: the diff is exactly what the dated baseline records, per side.
+ * - new-drift: a selector on a diff side with no baseline entry on that side (side flips count).
+ * - stale-baseline: a baseline entry no longer applies on its side (partial matches are stale too).
  */
 export function evaluateParity({ source, artifact, baseline }) {
   const { sourceOnly, artifactOnly } = diffSelectors(source, artifact);
-  const current = new Set([
-    ...sourceOnly.map((x) => x.selector),
-    ...artifactOnly.map((x) => x.selector),
-  ]);
   const recorded = baseline ? baselineSelectors(baseline) : { sourceOnly: [], artifactOnly: [] };
-  const baselineSet = new Set([...recorded.sourceOnly, ...recorded.artifactOnly]);
-  const unexpected = [...current].filter((selector) => !baselineSet.has(selector)).sort();
-  const stale = [...baselineSet].filter((selector) => !current.has(selector)).sort();
+  const recordedSource = new Set(recorded.sourceOnly);
+  const recordedArtifact = new Set(recorded.artifactOnly);
+  const currentSource = new Set(sourceOnly.map((x) => x.selector));
+  const currentArtifact = new Set(artifactOnly.map((x) => x.selector));
+  const unexpected = [
+    ...sourceOnly.filter((x) => !recordedSource.has(x.selector)),
+    ...artifactOnly.filter((x) => !recordedArtifact.has(x.selector)),
+  ]
+    .map((x) => x.selector)
+    .sort();
+  const stale = [
+    ...recorded.sourceOnly.filter((s) => !currentSource.has(s)),
+    ...recorded.artifactOnly.filter((s) => !currentArtifact.has(s)),
+  ].sort();
 
   let status;
   if (unexpected.length > 0) status = 'new-drift';
-  else if (current.size === 0) status = stale.length > 0 ? 'stale-baseline' : 'clean';
-  else status = 'known-drift';
+  else if (stale.length > 0) status = 'stale-baseline';
+  else status = currentSource.size + currentArtifact.size === 0 ? 'clean' : 'known-drift';
 
   return { status, sourceOnly, artifactOnly, unexpected, stale };
 }
@@ -204,12 +211,12 @@ export function parseUpdateArgs(argv) {
   return { update, reason };
 }
 
-/** Refusal message when --update is used without --reason, or null. */
+/** Refusal message when --update is used without a non-blank --reason, or null. */
 export function validateUpdateArgs(argv) {
   const { update, reason } = parseUpdateArgs(argv);
-  if (!update || reason !== null) return null;
+  if (!update || (typeof reason === 'string' && reason.trim() !== '')) return null;
   return (
-    '--update requires --reason "..." — a baseline without a reason and a date ' +
+    '--update requires --reason "..." (non-empty) — a baseline without a reason and a date ' +
     'would re-authorise any drift silently.'
   );
 }
@@ -381,10 +388,7 @@ function main(argv) {
 }
 
 // Run only when invoked directly, not when imported by the test file.
-const invokedDirectly =
-  process.argv[1] !== undefined &&
-  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
-if (invokedDirectly) {
+if (isMain(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (err) {

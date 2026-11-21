@@ -195,3 +195,76 @@ test('--update requires --reason', () => {
   assert.ok(typeof missing === 'string' && missing.includes('--reason'));
   assert.equal(validateUpdateArgs([]), null);
 });
+
+// M4 — an empty (or whitespace-only) reason must not authorise a baseline.
+
+test('M4: --update --reason "" and a whitespace reason are refused', () => {
+  const empty = validateUpdateArgs(['--update', '--reason', '']);
+  assert.ok(typeof empty === 'string' && empty.includes('--reason'));
+  const blank = validateUpdateArgs(['--update', '--reason', '   ']);
+  assert.ok(typeof blank === 'string' && blank.includes('--reason'));
+  assert.equal(validateUpdateArgs(['--update', '--reason', 'why']), null);
+});
+
+test('M4: parseBaseline rejects a blank reason', () => {
+  assert.throws(
+    () =>
+      parseBaseline(
+        JSON.stringify({
+          reason: '   ',
+          date: '2026-11-21',
+          diff: { sourceOnly: [], artifactOnly: [] },
+        }),
+        'x.json',
+      ),
+    /reason/,
+  );
+});
+
+// M3 — partial stale: baseline {A,B}, current diff {A}. The vanished selector
+// makes the baseline stale; the surviving one does not paper it over as
+// known-drift (the header contract is "exactly the set").
+
+test('M3: partial stale (baseline {A,B}, current {A}) fails as stale-baseline', () => {
+  const source = selectorsFromAbi([...BASE_ABIS.source, err('ZeroRefundAddress')]);
+  const artifact = selectorsFromAbi(BASE_ABIS.artifact);
+  const baseline = parseBaseline(
+    JSON.stringify({
+      reason: 'r',
+      date: '2026-11-21',
+      diff: {
+        sourceOnly: ['0x66928bea ZeroRefundAddress()', '0xfdc3b828 FreshError()'],
+        artifactOnly: [],
+      },
+    }),
+    'baseline.json',
+  );
+  const verdict = evaluateParity({ source, artifact, baseline });
+  assert.equal(verdict.status, 'stale-baseline');
+  assert.deepEqual(verdict.stale, ['0xfdc3b828']);
+  assert.deepEqual(verdict.unexpected, []);
+});
+
+// L5 — baseline matching is per side: a selector that flips side
+// (recorded sourceOnly, now artifactOnly) is NOT the drift the baseline
+// excused; it is unexpected on one side + stale on the other.
+
+test('L5: a baseline entry that flips side (sourceOnly → artifactOnly) is not a match', () => {
+  const source = selectorsFromAbi(BASE_ABIS.source);
+  const artifact = selectorsFromAbi([...BASE_ABIS.artifact, err('ZeroRefundAddress')]);
+  const baseline = parseBaseline(
+    JSON.stringify({
+      reason: 'r',
+      date: '2026-11-21',
+      diff: {
+        sourceOnly: ['0x66928bea ZeroRefundAddress()'],
+        artifactOnly: [],
+      },
+    }),
+    'baseline.json',
+  );
+  const verdict = evaluateParity({ source, artifact, baseline });
+  assert.equal(verdict.status, 'new-drift');
+  assert.deepEqual(verdict.unexpected, ['0x66928bea']);
+  assert.deepEqual(verdict.stale, ['0x66928bea']);
+});

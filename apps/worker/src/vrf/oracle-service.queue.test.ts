@@ -1,81 +1,20 @@
 /**
- * VRF oracle service — nonce-queue routing tests (h) and (i), split from
- * oracle-service.test.ts (line-count split; helpers duplicated from it).
+ * VRF oracle service — nonce-queue routing tests (h), (i) and (j).
  *
  * Covers:
  *  (h) fulfill submit routes through the injected nonce queue (S3 gate)
  *  (i) a rejected queue submit is dropped with vrf_fulfill_failed, no retry
+ *  (j) a queue-less construction warns once at boot
+ *
+ * Shared viem-client mocks live in oracle-test-mocks.ts.
  *
  * @module vrf/oracle-service.queue.test
  */
 
-import type { Address, PublicClient, WalletClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';
 import { createVrfOracleService, type VrfOracleDeps } from './oracle-service.js';
-
-// ── Constants ──────────────────────────────────────────────────────────
-
-const COORDINATOR: Address = '0x1111111111111111111111111111111111111111';
-const ORACLE_KEY: `0x${string}` = `0x${'aa'.repeat(32)}` as `0x${string}`;
-const REQ_HASH: `0x${string}` =
-  '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
-
-// ── Helpers (duplicated from oracle-service.test.ts) ───────────────────
-
-function makeMockPublicClient(overrides: Partial<PublicClient> = {}): PublicClient {
-  return {
-    getBlockNumber: vi.fn().mockResolvedValue(100n),
-    readContract: vi.fn().mockResolvedValue([
-      '0x0000000000000000000000000000000000000000',
-      '0x0000000000000000000000000000000000000000',
-      0n,
-      500_000n,
-      21n,
-      20_000_000_000_000n,
-      false, // fulfilled = false by default
-      0n,
-    ]),
-    estimateGas: vi.fn().mockResolvedValue(300_000n),
-    estimateFeesPerGas: vi.fn().mockResolvedValue({
-      maxFeePerGas: 22_000_000_000n,
-      maxPriorityFeePerGas: 20_000_000_000n,
-    }),
-    waitForTransactionReceipt: vi.fn().mockResolvedValue({
-      status: 'success' as const,
-      transactionHash: '0x9999999999999999999999999999999999999999999999999999999999999999',
-    }),
-    getContractEvents: vi.fn().mockResolvedValue([]),
-    getBlock: vi.fn().mockResolvedValue({
-      number: 100n,
-      timestamp: Math.floor(Date.now() / 1000),
-    }),
-    ...overrides,
-  } as unknown as PublicClient;
-}
-
-function makeMockWalletClient(overrides: Partial<WalletClient> = {}): WalletClient {
-  return {
-    account: {
-      address: '0xoperator12345678901234567890123456789012' as Address,
-    },
-    writeContract: vi
-      .fn()
-      .mockResolvedValue('0x8888888888888888888888888888888888888888888888888888888888888888'),
-    ...overrides,
-  } as unknown as WalletClient;
-}
-
-function makeDeps(overrides: Partial<VrfOracleDeps> = {}): VrfOracleDeps {
-  return {
-    publicClient: makeMockPublicClient(),
-    walletClient: makeMockWalletClient(),
-    wsPublicClient: null,
-    coordinatorAddress: COORDINATOR,
-    oracleKey: ORACLE_KEY,
-    ...overrides,
-  } as VrfOracleDeps;
-}
+import { makeDeps, makeMockWalletClient, REQ_HASH } from './oracle-test-mocks.js';
 
 // ── Tests ──────────────────────────────────────────────────────────────
 
@@ -155,5 +94,23 @@ describe('fulfill (nonce-queue routing)', () => {
     expect(enqueue).toHaveBeenCalledTimes(2);
 
     service.stop();
+  });
+
+  it('(j) a queue-less construction warns once at boot; with a queue it stays silent', () => {
+    const warnSpy = vi.spyOn(logger, 'warn');
+
+    createVrfOracleService(makeDeps());
+    expect(warnSpy).toHaveBeenCalledWith(
+      'vrf_oracle_no_nonce_queue',
+      expect.objectContaining({ action: 'vrf_oracle_no_nonce_queue' }),
+    );
+    warnSpy.mockClear();
+
+    createVrfOracleService(
+      makeDeps({ nonceQueue: { enqueue: vi.fn() } as unknown as VrfOracleDeps['nonceQueue'] }),
+    );
+    expect(warnSpy).not.toHaveBeenCalledWith('vrf_oracle_no_nonce_queue', expect.anything());
+
+    warnSpy.mockRestore();
   });
 });

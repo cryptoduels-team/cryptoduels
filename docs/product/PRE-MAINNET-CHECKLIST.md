@@ -66,7 +66,7 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | A21 | El vault nunca retiene RON | **DONE** | `contracts/test/invariants/native-and-escrow.test.ts` + `vrf-refund-native-zero.test.ts` (usa el coordinador de testnet, que sí reembolsa). Verificado en cadena el 2026-10-20 | N |
 | A22 | Skill duels liquidados por atestación del árbitro | **PENDING** | `settleSkillDuel` existe en `CryptoDuelsVaultSkill.sol` con 13 tests. **Falta el cliente y el worker** | Y |
 | A23 | Rol `ATTESTOR_ROLE` separado del break-glass | **DONE** | `CryptoDuelsVaultSkill.sol` + `contracts/test/post-deploy/validate-separate-attestor-role.test.ts` | N |
-| A24 | Split de la clave ATTESTOR verificado on-chain (post-deploy) | **PENDING** | `cd contracts && node --import tsx scripts/diag-attestor-split.ts` — condición de paso: **exit 0 sin `--allow-concentrated`** (ATTESTOR_ROLE no está en la clave del operator; ADR-0024). En testnet se admite `--allow-concentrated` (WARN + exit 0) | Y |
+| A24 | Split de la clave ATTESTOR verificado on-chain (post-deploy) | **PENDING** | `cd contracts && node --import tsx scripts/diag-attestor-split.ts --operator 0x<operador-actual>` (fail-closed: sin `--operator` ni `OPERATOR_ADDRESS` hace exit 2) — condición de paso: **exit 0 sin `--allow-concentrated`** (ATTESTOR_ROLE no está en la clave del operator; ADR-0024). En testnet se admite `--allow-concentrated` (WARN + exit 0) | Y |
 
 > **A10 y A11 han bajado de `DONE` a `PENDING`.** Declaraban 100 % de kill rate con informes
 >mutation que **no están en el repositorio** (están en `.gitignore`, y además no hay Stryker

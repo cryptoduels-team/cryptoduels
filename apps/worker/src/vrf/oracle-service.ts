@@ -239,6 +239,17 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
     };
   }
 
+  // Queue-less boot must be visible: without the queue the keeper's sends ride
+  // viem's nonceManager, unserialized against the operator's NonceQueue.
+  if (!deps.nonceQueue) {
+    logger.warn('vrf_oracle_no_nonce_queue', {
+      action: 'vrf_oracle_no_nonce_queue',
+      reason:
+        'nonceQueue missing — keeper sends ride viem nonceManager, unserialized vs the operator NonceQueue',
+      hint: 'Bootstrap must inject the operator nonce queue into createVrfOracleService.',
+    });
+  }
+
   let unwatch: (() => void) | null = null;
   let isPolling = false;
   let pollingTimer: ReturnType<typeof setTimeout> | null = null;

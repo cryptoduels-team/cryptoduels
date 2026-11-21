@@ -27,9 +27,9 @@ la escalera de resolución alternativa liquida en **≈ 351 bloques** (anuncio e
 revelación en `+ 50`, ejecución en `+ 1`). `FALLBACK_REVEAL_WINDOW = 200` es la guarda de
 re-anuncio (mientras el hash del objetivo sigue siendo legible no es preciso re-anunciar), no una
 demora de ejecución. [Errata 2026-11-21, security-audit run-2: the original arithmetic added the
-re-announce window to the ladder and claimed 550 blocks; the ladder settles at ≈ 351, which IS
-reachable before the 450-block expiry, and no post-seed player action exists — pinned by
-`contracts/test/fallback-ladder-timing.test.ts`. The decision stands unchanged.]
+re-announce window to the ladder and claimed 550 blocks — the corrected arithmetic and the pinning
+test are in the canonical "Errata 2026-11-21" block at the end of this document. The decision
+stands unchanged.]
 
 ## Decisión
 
@@ -54,10 +54,9 @@ Dónde aplica: `contracts/contracts/CryptoDuelsVaultQueue.sol`, `CryptoDuelsVaul
 
 **Precio declarado:** con 450 bloques la escalera de fallback (`announceFallback` +
 `executeFallback`) liquida en ≈ 351 bloques, es decir **es alcanzable antes de la expiración**.
-[Errata 2026-11-21, security-audit run-2: "revelación de 200 bloques" treated FALLBACK_REVEAL_WINDOW
-as an execution delay; the window is a re-announce guard. The ladder IS reachable before the
-450-block expiry, but the decision (450) stands because no post-seed player action exists for
-chance duels — pinned by `contracts/test/fallback-ladder-timing.test.ts`.] Se mantiene el código:
+[Errata 2026-11-21, security-audit run-2: "revelación de 200 bloques" treated `FALLBACK_REVEAL_WINDOW`
+as an execution delay; the window is a re-announce guard (canonical "Errata 2026-11-21" block at
+the end of this document). The decision (450) stands because no post-seed player action exists.] Se mantiene el código:
 borrarlo liberaría ~1,4 KB de los 1 166 bytes de margen EIP-170 que hoy quedan, y esa decisión
 pertenece a un cambio propio.
 
@@ -71,9 +70,9 @@ pertenece a un cambio propio.
   ejecutor que uno grande.
 - **Compensación**: la ventana de 15 minutos admite que la escalera de fallback liquide dentro de
   ella. [Errata 2026-11-21, security-audit run-2: "el fallback quede inalcanzable" was the same
-  550-block arithmetic; the ladder settles at ≈ 351 blocks, before the 450-block deadline. The
-  decision (450) stands for a different reason: no post-seed player action exists, so a
-  pre-readable seed yields no exploitable edge (`contracts/test/fallback-ladder-timing.test.ts`).]
+  550-block arithmetic — corrected arithmetic in the canonical "Errata 2026-11-21" block at the end
+  of this document. The decision (450) stands for a different reason: no post-seed player action
+  exists, so a pre-readable seed yields no exploitable edge.]
   Un reembolso garantizado se prefiere a una victoria oportunista que exige que alguien actúe
   después del matchmaking, y el coordinador propio entrega la semilla en segundos cuando funciona.
 
@@ -82,9 +81,9 @@ pertenece a un cambio propio.
 - **Ventana de 550 bloques (18,3 min)** para conservar la escalera de fallback: rechazada por ahora —
   el director fijó 15 minutos como promesa al jugador, y la escalera es una red de segundo orden
   frente a un oráculo propio ya monitorizado. [Errata 2026-11-21, security-audit run-2: the 550
-  figure counted the re-announce window as delay; the ladder settles at ≈ 351 blocks, so the
-  450-block window already keeps it operative — this alternative is moot, the rejection stands on
-  the player-promise grounds.]
+  figure counted the re-announce window as delay; the ladder settles before the 450-block window
+  (canonical "Errata 2026-11-21" block at the end of this document) — this alternative is moot,
+  the rejection stands on the player-promise grounds.]
 - **Borrar la escalera de fallback** para liberar bytecode: rechazada — es una decisión que merece su
   propio ADR y hoy no hay presión de tamaño (margen 1 166 bytes).
 - **Devolver también la comisión**: rechazada — costaría entre 0,10 y 4,90 USDC de ingreso por duelo
@@ -100,3 +99,17 @@ pertenece a un cambio propio.
 - Relacionadas: ADR-0022 (el gas y el VRF los paga el jugador), ADR-0034 (coordinador propio en
   Saigon), ADR-0036 (entrada por jugador).
 - Plan y evidencia: `odd/tasks/refund-on-incident.md`.
+
+## Errata 2026-11-21 (security-audit run-2)
+
+Canonical block for the four inline "Errata 2026-11-21" corrections in this document — all four
+repeat the same arithmetic error. The original text treated `FALLBACK_REVEAL_WINDOW = 200` as an
+execution delay and derived "≈ 550 bloques" for the fallback ladder. Measured against the chain
+constants (`FALLBACK_MIN_AGE = 300`, `FALLBACK_REVEAL_DISTANCE = 50`), the ladder settles at
+**≈ 351 bloques**: announcement at `createdBlock + 300`, reveal at `+ 50`, execution at `+ 1`;
+the window is a re-announce guard (no re-announce is needed while the target hash is still
+readable), not a delay. Consequences of the correction, all already stated next to the inline
+errata: the ladder IS reachable before the 450-block expiry, the 550-block alternative is moot,
+and every decision in this document stands for the reason recorded beside it (no post-seed
+player action exists for chance duels). The arithmetic is pinned by
+`contracts/test/fallback-ladder-timing.test.ts`.

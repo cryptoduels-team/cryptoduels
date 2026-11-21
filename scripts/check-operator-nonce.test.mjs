@@ -161,3 +161,87 @@ test('an allowlist entry for a file outside the scan scope fails', () => {
   assert.equal(problems.length, 1);
   assert.match(problems[0], /gone\.ts/);
 });
+
+// ────────────────────────────────────────────────────────────────
+// H1 — captured references (`const X = <expr>.writeContract[.bind]`) must
+// satisfy N1 at every X( call site, or the file is flagged.
+// ────────────────────────────────────────────────────────────────
+
+const BINDING_NONCELESS = `
+const client = { writeContract: async () => '0xh' };
+async function run(writeArgs) {
+  const send = client.writeContract;
+  return send(writeArgs);
+}
+`;
+
+test('H1a: a captured writeContract reference without a nonce is flagged', () => {
+  const problems = checkOperatorNonce(
+    files([['apps/worker/src/x/alias.ts', BINDING_NONCELESS]]),
+    [],
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /alias\.ts:/);
+  assert.match(problems[0], /nonce/);
+});
+
+test('H1b: a captured writeContract reference with an explicit nonce passes', () => {
+  const source = `
+async function run(writer, writeArgs, nonce) {
+  const send = writer.writeContract;
+  return send({ ...writeArgs, nonce });
+}
+`;
+  assert.deepEqual(checkOperatorNonce(files([['apps/worker/src/x/alias.ts', source]]), []), []);
+});
+
+test('H1c: a .bind() captured writeContract without a nonce is flagged', () => {
+  const source = `
+async function run(walletClient, writeArgs) {
+  const write = walletClient.writeContract.bind(walletClient);
+  return write(writeArgs);
+}
+`;
+  const problems = checkOperatorNonce(files([['apps/worker/src/x/bind.ts', source]]), []);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /bind\.ts:/);
+});
+
+test('H1d: a captured writeContract that is never called is not a finding', () => {
+  const source = `
+const ref = walletClient.writeContract.bind(walletClient);
+export const stored = ref;
+`;
+  assert.deepEqual(checkOperatorNonce(files([['apps/worker/src/x/idle.ts', source]]), []), []);
+});
+
+test('H1e: an allowlisted file whose only nonceless site is a captured reference passes', () => {
+  const problems = checkOperatorNonce(files([['apps/worker/src/x/alias.ts', BINDING_NONCELESS]]), [
+    {
+      file: 'apps/worker/src/x/alias.ts',
+      reason: 'legacy fallback — queue injected in production',
+    },
+  ]);
+  assert.deepEqual(problems, []);
+});
+
+// L6 — fail-closed paths.
+
+test('L6a: an unbalanced writeContract( is treated as nonceless (fail-closed)', () => {
+  const source = `
+async function broken(wallet) {
+  return wallet.writeContract({
+    address: vaultAddress,
+`;
+  const problems = checkOperatorNonce(files([['apps/worker/src/x/broken.ts', source]]), []);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /broken\.ts:/);
+});
+
+test('L6b: writeContract( inside a string literal is not a call site', () => {
+  const source = `
+const msg = 'wallet.writeContract({ nonce }) is documented here';
+export const noop = true;
+`;
+  assert.deepEqual(checkOperatorNonce(files([['apps/worker/src/x/str.ts', source]]), []), []);
+});

@@ -17,11 +17,11 @@
  * Pure read: signs nothing, sends nothing.
  *
  * Usage (from contracts/):
- *   node --import tsx scripts/diag-attestor-split.ts
  *   node --import tsx scripts/diag-attestor-split.ts --operator 0x...
  *   node --import tsx scripts/diag-attestor-split.ts --allow-concentrated
  *
- * Env: OPERATOR_ADDRESS (falls back to the known operator), SAIGON_RPC_URL,
+ * Env: OPERATOR_ADDRESS (required unless --operator is passed — there is no
+ *      silent default; the pre-rotation operator is retired), SAIGON_RPC_URL,
  *      VAULT_PROXY_ADDRESS (falls back to ADDRESSES.saigon.vault).
  */
 
@@ -38,7 +38,10 @@ import {
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses.js';
 import { saigon } from './lib/saigon.js';
 
-const KNOWN_OPERATOR: Address = '0x257cAd0e46E98c155765060Bed21DF70EbB5D11e';
+// Retired pre-rotation operator (0x257cAd0e46E98c155765060Bed21DF70EbB5D11e) —
+// documentation only. The gate no longer falls back to it: after the ATTESTOR
+// rotation a bare run would audit a retired key and can print a false PASS
+// for checklist A24, so the operator address must be explicit (fail-closed).
 // ERC-1967 proxy admin slot — the address the deploy scripts point the
 // proxy admin at; the standing candidate for DEFAULT_ADMIN_ROLE.
 const ERC1967_ADMIN_SLOT: Hex =
@@ -71,11 +74,19 @@ function argValue(name: string): string | undefined {
 
 async function main(): Promise<void> {
   const allowConcentrated = process.argv.includes('--allow-concentrated');
-  const operator = (
-    argValue('--operator') ??
-    process.env.OPERATOR_ADDRESS ??
-    KNOWN_OPERATOR
-  ).toLowerCase() as Address;
+  // Fail-closed: no silent default operator. After the director's ATTESTOR
+  // rotation the pre-rotation key is retired, and a bare run defaulting to it
+  // checks the wrong account and can print a false PASS for checklist A24.
+  const explicit = argValue('--operator') ?? process.env.OPERATOR_ADDRESS;
+  if (!explicit) {
+    console.error(
+      'No operator address: pass --operator 0x... or set OPERATOR_ADDRESS. ' +
+        'No silent default — the pre-rotation operator is retired; guessing a key would ' +
+        'audit the wrong account and can print a false PASS for checklist A24.',
+    );
+    process.exit(2);
+  }
+  const operator = explicit.toLowerCase() as Address;
   if (!isAddress(operator)) {
     throw new Error(`operator must be a valid address, got: ${operator}`);
   }

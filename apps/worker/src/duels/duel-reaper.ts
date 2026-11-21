@@ -67,8 +67,9 @@ export class DuelReaper {
     //
     // When nothing is injected the reaper keeps its previous behaviour — the local
     // list, no chain call — so a reaper built without a source still works and the
-    // existing fixtures do not have to know about this. The bootstrap injects the
-    // chain-backed cache.
+    // existing fixtures do not have to know about this. In production the bootstrap
+    // currently passes nothing (bootstrap-background.ts), so the worker runs the
+    // local-list fallback today; the chain-backed cache is an available injection.
     this.skillTypes = skillTypes ?? {
       // Answered from the local list, synchronously. `peek` is what the tick reads
       // first, so a reaper with no injected source never suspends mid-tick — the
