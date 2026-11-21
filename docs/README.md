@@ -133,7 +133,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-11-18 |
 | [product/CAPACITY.md](product/CAPACITY.md) | **N** — qué debe cumplir el sistema para poder crecer: pregunta de control, cuatro corolarios, definición de éxito bajo carga | 2026-10-26 |
 | [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-11-18 |
-| [product/REDIS-KEYSPACE.md](product/REDIS-KEYSPACE.md) | **N** — qué vive en Redis: convención de nombres, política de cambio de forma, inventario por familia con clase de durabilidad, y cómo se verifica | 2026-11-08 |
+| [product/REDIS-KEYSPACE.md](product/REDIS-KEYSPACE.md) | **N** — qué vive en Redis: convención de nombres, política de cambio de forma, inventario por familia con clase de durabilidad, y cómo se verifica | 2026-11-19 |
 | [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos, hueco real del lint. Medido y fechado | 2026-10-27 |
 | [product/DEPLOY-SAIGON.md](product/DEPLOY-SAIGON.md) | **R** — desplegar, configurar tipos de juego, verificar, límites conocidos del pipeline | 2026-10-26 |
 | [product/STACK.md](product/STACK.md) | **F** — stack y dependencias por workspace, leídas de los `package.json` | 2026-11-09 |
@@ -244,6 +244,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0036-entry-per-player-replaces-duel-intent.md](adr/0036-entry-per-player-replaces-duel-intent.md) | **D** — una entrada por jugador sustituye la intención de duelo; el jugador paga gas y fee | 2026-11-16 |
 | [adr/0037-refund-window-and-deterministic-queue-cleanup.md](adr/0037-refund-window-and-deterministic-queue-cleanup.md) | **D** — reembolso a los 15 min con comisión retenida; ningún duelo jugado se reembolsa; `releaseExpiredEntry` limpia la cola | 2026-11-17 |
 | [adr/0038-chess-disconnect-clock-no-grace.md](adr/0038-chess-disconnect-clock-no-grace.md) | **D** — la desconexión no pausa el reloj del ajedrez: sin gracia paralela; el handler muerto se elimina | 2026-11-18 |
+| [adr/0039-ci-speed-strategy.md](adr/0039-ci-speed-strategy.md) | **D** — una sola pasada instrumentada por paquete en ci:local; sin Bun ni shards (cuota congelada) | 2026-11-21 |
 
 ## Runbooks — `docs/runbooks/`
 
