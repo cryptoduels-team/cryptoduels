@@ -53,7 +53,6 @@ describe('fulfill (nonce-queue routing)', () => {
     expect(enqueue).toHaveBeenCalledTimes(1);
     const key = enqueue.mock.calls[0]?.[0];
     expect(key).toBe(`vrfFulfill:${REQ_HASH}`);
-    expect(String(key).startsWith('createDuel:')).toBe(false);
     expect(writeContract).toHaveBeenCalledTimes(1);
     expect(writeContract).toHaveBeenCalledWith(
       expect.objectContaining({

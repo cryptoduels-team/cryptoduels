@@ -311,7 +311,8 @@ function printTable(source, artifact, verdict, baseline) {
       note,
     ];
   });
-  const widths = [10, 44, 8, 8, 36];
+  // Dynamic width: the longest real signature (fulfillRandomSeed is 57 chars) must never be clipped.
+  const widths = [10, Math.max(44, ...rows.map((row) => row[1].length)), 8, 8, 36];
   console.log(
     `  ${rows
       .map((row) =>

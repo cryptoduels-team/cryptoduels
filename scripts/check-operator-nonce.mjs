@@ -9,7 +9,9 @@
  * (apps/worker/src/duels/adapters/viem-vault-adapter.ts):
  * nonceQueue.enqueue(key, (nonce) => ...) and send with that nonce —
  * either explicitly, or through the simulateContract({ ..., nonce }) whose
- * request is sent.
+ * request is sent. A file that sends with explicit `nonce` properties must
+ * also contain the NonceQueue consumption marker (.enqueue( — otherwise the
+ * nonce may be sourced from a second tracker (viem nonceManager).
  *
  * Rules:
  *   N1  every writeContract( call site in apps/worker/src passes a nonce:
@@ -17,7 +19,8 @@
  *       single-identifier argument produced by a preceding
  *       simulateContract({ ..., nonce ... }) in the same file (the
  *       adapter's request variable). Captured references — `const X =
- *       <expr>.writeContract` or `const X = <expr>.writeContract.bind(...)`
+ *       <expr>.writeContract`, optionally `... writeContract as T` and/or
+ *       `... writeContract.bind(...)`
  *       — are writeContract( call sites: every `X(` must satisfy N1 the
  *       same way (a binding that is never called is not a finding)
  *   N2  a file that cannot satisfy N1 must be listed in
@@ -28,6 +31,8 @@
  * Structural scan (like check-alert-contract): regex over comment-stripped
  * source, no AST. Fail-closed: anything it cannot read structurally counts
  * as nonceless.
+ *
+ * shortcut: bindings are tracked only as "const X = <chain>.writeContract[.bind]"; renamed destructures ({ writeContract: send }) are invisible to the gate, catch them by review until an AST pass is justified.
  *
  * Exit 1 with the offending file:line. Pure: reads a tree + one JSON,
  * writes stdout.
@@ -43,11 +48,12 @@ const NONCE_PROP = /\bnonce\s*[:,}\]]/;
 const SINGLE_IDENT = /^([A-Za-z_$][\w$]*)\s*,?\s*$/;
 /**
  * A captured writeContract reference:
- * `const X = <expr>.writeContract` or `const X = <expr>.writeContract.bind(...)`. `X` is a
+ * `const X = <expr>.writeContract`, optionally with a type assertion
+ * (`... writeContract as T`) and/or a trailing `.bind(...)` call. `X` is a
  * write-binding: every `X(` must satisfy N1 like a direct writeContract( call.
  */
 const WRITE_BINDING =
-  /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*[\w$]+(?:\.[\w$]+)*\.writeContract(?:\s*\.\s*bind\s*\([^;()]*\))?\s*;/g;
+  /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*[\w$]+(?:\.[\w$]+)*\.writeContract(?:\s+as\s+[^;\n]+)?(?:\s*\.\s*bind\s*\([^;()]*\))?\s*;/g;
 
 /**
  * Blank comments AND string/template contents, preserving newlines and
@@ -202,8 +208,12 @@ export function checkOperatorNonce(files, allowlist = []) {
   const flagged = new Map(); // file -> nonceless site count
   for (const { file, text } of files) {
     const source = stripComments(text);
+    let explicitNonce = false;
     for (const site of findWriteContractSites(source)) {
-      if (siteHasNonce(source, site)) continue;
+      if (siteHasNonce(source, site)) {
+        if (NONCE_PROP.test(site.args.trim())) explicitNonce = true;
+        continue;
+      }
       flagged.set(file, (flagged.get(file) ?? 0) + 1);
       if (!allow.has(file)) {
         problems.push(
@@ -213,6 +223,17 @@ export function checkOperatorNonce(files, allowlist = []) {
             `entry to scripts/baselines/operator-nonce-allowlist.json`,
         );
       }
+    }
+    // F2: an explicit `nonce` property can be sourced from a second tracker
+    // (`nonce: await getTransactionCount()`). A file that sends with explicit
+    // nonces must also show the NonceQueue consumption marker in the same file.
+    if (explicitNonce && !allow.has(file) && !/\.enqueue\(/.test(source)) {
+      problems.push(
+        `${file} — writeContract nonce is explicit but the file has no NonceQueue .enqueue( — ` +
+          `the nonce may come from a second tracker (viem nonceManager); consume it through ` +
+          `NonceQueue.enqueue (pattern: apps/worker/src/duels/adapters/viem-vault-adapter.ts) ` +
+          `or add a reasoned entry to scripts/baselines/operator-nonce-allowlist.json`,
+      );
     }
   }
 

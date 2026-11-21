@@ -99,13 +99,18 @@ async function main() {
   ].sort();
 
   const mark = (present: boolean) => (present ? 'yes' : '  -  ');
+  // Dynamic width: the longest real signature (fulfillRandomSeed((uint256[2],
+  // uint256,address),bytes32) at 57 chars) must never be clipped.
+  const sigWidth = Math.max(44, ...rows.map((s) => (bySelector.get(s) ?? s).length));
   let drift = 0;
-  console.log('\nSELECTOR    SIGNATURE                                    ARTIFACT  CHAIN');
+  console.log(
+    `\n  ${'SELECTOR'.padEnd(10)}  ${'SIGNATURE'.padEnd(sigWidth)}  ${'ARTIFACT'.padEnd(8)}  CHAIN`,
+  );
   for (const selector of rows) {
     const inArtifact = artifactSelectors.has(selector);
     const inChain = body.includes(selector.slice(2));
     const signature = bySelector.get(selector) ?? selector;
-    const line = `  ${selector}  ${signature.padEnd(44).slice(0, 44)}  ${mark(inArtifact)}  ${mark(inChain)}`;
+    const line = `  ${selector}  ${signature.padEnd(sigWidth)}  ${mark(inArtifact)}  ${mark(inChain)}`;
     if (inArtifact !== inChain) {
       drift += 1;
       console.log(`${line}  DRIFT`);

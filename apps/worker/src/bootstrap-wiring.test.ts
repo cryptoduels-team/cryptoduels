@@ -16,6 +16,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const source = readFileSync(new URL('./bootstrap.ts', import.meta.url), 'utf8');
+const backgroundSource = readFileSync(
+  new URL('./bootstrap-background.ts', import.meta.url),
+  'utf8',
+);
 
 describe('bootstrap drain wiring', () => {
   it('flushes telemetry during shutdown', () => {
@@ -38,6 +42,16 @@ describe('bootstrap drain wiring', () => {
   it('stops the slowlog reporter during shutdown', () => {
     expect(source).toMatch(/slowlogReporter\?\.stop\(\);/);
   });
+
+  it('stops the slowlog reporter before Redis is disconnected', () => {
+    const stopAt = source.indexOf('slowlogReporter?.stop();');
+    const redisAt = source.indexOf('await disconnectRedis();');
+    expect(stopAt).toBeGreaterThan(-1);
+    expect(redisAt).toBeGreaterThan(-1);
+    // Stopping the reporter after disconnectRedis ticks a closed Redis client
+    // during drain.
+    expect(stopAt).toBeLessThan(redisAt);
+  });
 });
 
 describe('bootstrap VRF operator-nonce wiring', () => {
@@ -51,5 +65,24 @@ describe('bootstrap VRF operator-nonce wiring', () => {
 
   it('startBackgroundServices receives the operator nonce queue (reaper path)', () => {
     expect(source).toMatch(/startBackgroundServices\(\{[^}]*\bnonceQueue,\n/);
+  });
+});
+
+describe('bootstrap background reaper wiring', () => {
+  // The bootstrap.ts pin stops at the startBackgroundServices call. This is
+  // the hop that actually reaches the DuelReaper and attemptExpire: both
+  // params are optional, so dropping the queue there compiles and leaves
+  // every gate green while the sends ride viem's nonceManager on the operator
+  // EOA.
+  it('the DuelReaper construction passes the nonce queue as its final argument', () => {
+    expect(backgroundSource).toMatch(
+      /new DuelReaper\([\s\S]*?undefined,\s*deps\.nonceQueue\s*,?\s*\)/,
+    );
+  });
+
+  it('the orphan keeper attemptExpire deps include the nonce queue', () => {
+    expect(backgroundSource).toMatch(
+      /attemptExpire\(\s*\{[\s\S]*?nonceQueue:\s*deps\.nonceQueue\b/,
+    );
   });
 });
