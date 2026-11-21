@@ -302,6 +302,15 @@ async function main() {
     data: deployData,
     maxFeePerGas,
     maxPriorityFeePerGas,
+    // Explicit gas: the node rejects eth_estimateGas on this creation with
+    // CreateContractSizeLimit (92KB of initcode); a fixed limit skips
+    // estimation. Must stay under the node's per-tx gas cap (25M was rejected
+    // as "gas limit too high"; ~10M is the measured deploy cost, 12M headroom).
+    // Explicit gas: the node rejects eth_estimateGas on this creation with
+    // CreateContractSizeLimit; a fixed limit skips estimation. The node's
+    // per-tx gas cap sits between 12M (accepted) and 20M ("gas limit too
+    // high"), so 12M is the ceiling this script can request.
+    gas: 12_000_000n,
   });
   console.log(`Deploy tx: ${deployHash}`);
   const deployReceipt = await publicClient.waitForTransactionReceipt({ hash: deployHash });

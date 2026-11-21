@@ -66,7 +66,8 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | A21 | El vault nunca retiene RON | **DONE** | `contracts/test/invariants/native-and-escrow.test.ts` + `vrf-refund-native-zero.test.ts` (usa el coordinador de testnet, que sí reembolsa). Verificado en cadena el 2026-10-20 | N |
 | A22 | Skill duels liquidados por atestación del árbitro | **PENDING** | `settleSkillDuel` existe en `CryptoDuelsVaultSkill.sol` con 13 tests. **Falta el cliente y el worker** | Y |
 | A23 | Rol `ATTESTOR_ROLE` separado del break-glass | **DONE** | `CryptoDuelsVaultSkill.sol` + `contracts/test/post-deploy/validate-separate-attestor-role.test.ts` | N |
-| A24 | Split de la clave ATTESTOR verificado on-chain (post-deploy) | **PENDING** | `cd contracts && node --import tsx scripts/diag-attestor-split.ts --operator 0x<operador-actual>` (fail-closed: sin `--operator` ni `OPERATOR_ADDRESS` hace exit 2) — condición de paso: **exit 0 sin `--allow-concentrated`** (ATTESTOR_ROLE no está en la clave del operator; ADR-0024). En testnet se admite `--allow-concentrated` (WARN + exit 0) | Y |
+| A24 | Split de la clave ATTESTOR verificado on-chain (post-deploy) | **DONE** (2026-11-21) | `cd contracts && node --import tsx scripts/diag-attestor-split.ts --operator 0x<operador-actual>` (fail-closed: sin `--operator` ni `OPERATOR_ADDRESS` hace exit 2) — condición de paso: **exit 0 sin `--allow-concentrated`** (ATTESTOR_ROLE no está en la clave del operator; ADR-0024). Ejecutado 2026-11-21: grant a `0x46e9…3C97` (tx `0x1fe6…e58b`, bloque 58010259) + revoke del operator (tx `0x9e53…5caf`, bloque 58010261); diag PASS | N |
+| A25 | Vault source bajo el límite EIP-170 (24.576 bytes) — requisito para CUALQUIER upgrade futuro | **PENDING** | `node -e "const a=require('./artifacts/contracts/CryptoDuelsVault.sol/CryptoDuelsVault.json');const b=(a.deployedBytecode.length-2)/2;console.log(b, b<=24576?'OK':'OVER')"` tras `hardhat compile` — condición de paso: **≤ 24576**. Detectado 2026-11-21 durante el redeploy del coordinator: el source compila a 27.288 bytes (la implementación viva pesa 23.578); el deploy de la implementación nueva revierte con CreateContractSizeLimit y el upgrade queda bloqueado hasta slimming (Hardhat no aplica EIP-170, por eso los tests pasan). El coordinator nuevo `0x68c8…5776` (con guard ZeroRefundAddress y clave comprometida) queda desplegado y esperando el rebind | Y |
 
 > **A10 y A11 han bajado de `DONE` a `PENDING`.** Declaraban 100 % de kill rate con informes
 >mutation que **no están en el repositorio** (están en `.gitignore`, y además no hay Stryker
@@ -158,7 +159,7 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | Estado | Antes | **Ahora** | Cambio |
 |---|---|---|---|
 | DONE | 25 | **23** | −2: A10 y A11 (evidencia inexistente) |
-| PENDING | 32 | **35** | +2: A10 y A11; +1: C3 (pasó de UNKNOWN, el aviso existe pero no en la UI de juego); −1: B9 (pasó a N/A); +1: A24 (nueva, 2026-11-21) |
+| PENDING | 33 | **36** | +2: A10 y A11; +1: C3 (pasó de UNKNOWN, el aviso existe pero no en la UI de juego); −1: B9 (pasó a N/A); +1: A24 (nueva, 2026-11-21); +1: A25 (nueva, 2026-11-21, EIP-170) |
 | UNKNOWN | 10 | **9** | −1: C3 |
 | BLOCKED | 1 | **1** | A13 |
 | N/A | 3 | **4** | +1: B9 |

@@ -116,7 +116,8 @@ export default deployScript(
         // Parameters to call: setOracleKey([pkX, pkY])
         // To execute:
         //   cast send <deployResult.address> "setOracleKey(uint256[2])" '[${pkXBigInt}, ${pkYBigInt}]' --rpc-url <rpc>
-        args: [pkXBigInt, pkYBigInt],
+        // Serialized as strings: JSON.stringify throws on BigInt.
+        args: [pkXBigInt.toString(), pkYBigInt.toString()],
         timestamp: Date.now(),
       }),
     );
