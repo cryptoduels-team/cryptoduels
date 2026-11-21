@@ -40,10 +40,13 @@ abstract contract CryptoDuelsVaultAdmin is
     ///      VRF SLA: a healthy callback lands in seconds, so 10 minutes is ~10x
     ///      headroom, and anything shorter starts to race a healthy resolution for
     ///      instant duels (the admin-induced variant of the zero-window drain).
-    ///      Consequence to keep in mind: the commit-to-future-block fallback needs
-    ///      ~800 blocks to complete, so an operator who wants that path operative
-    ///      must raise the window to >= 900. At the 300 floor the fallback cannot
-    ///      finish before expiration — a deliberate trade: a guaranteed refund
+    ///      Consequence to keep in mind: the commit-to-future-block fallback settles
+    ///      ≈ 351 blocks after creation (announce at +300, reveal +50, execute +1 —
+    ///      Errata 2026-11-21: the earlier ~800 figure counted the re-announce window
+    ///      as an execution delay), so at this 300 floor it cannot finish before
+    ///      expiration, while at the 450-block default (ADR-0037) it can; no post-seed
+    ///      player action exists for chance duels, so that is not an exploitable edge
+    ///      (pinned by test/fallback-ladder-timing.test.ts). A guaranteed refund
     ///      beats an opportunistic win that depends on someone acting. 0 stays
     ///      allowed at any time (expiration disabled).
     uint256 internal constant MIN_DUEL_EXPIRATION_BLOCKS = 300;

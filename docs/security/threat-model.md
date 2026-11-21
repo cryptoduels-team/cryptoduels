@@ -34,6 +34,12 @@ Andamiaje derivado de alfred-dev v0.7.0 (MIT) — ver docs/NOTICE-alfred-dev.md.
 | Denegación de servicio | inundación de peticiones | Protección de rate limiting de Next.js (skill `nextjs-rate-limiting-protection`), edge de Vercel por delante |
 | Elevación | privilegio vía estado del cliente | modelo autoritativo del servidor — el cliente nunca decide resultados de dinero |
 
+> **Nota (2026-11-21).** La identidad del rate-limit web (clave por IP) depende de que el
+> edge de Vercel **sobrescriba** `x-forwarded-for` con la IP real del cliente (comportamiento
+> oficial documentado, anti-spoofing). Migrar de plataforma, o activar Enterprise Trusted Proxy
+> con cabeceras no validadas, **re-activa** el análisis de rotación de la clave XFF
+> (security-audit run-2; candidato rechazado `internal-rate-limit:xff-key-rotation-bypass`).
+
 ### B2 · Navegador ↔ worker WebSocket
 
 | Categoría | Amenaza | Mitigación |

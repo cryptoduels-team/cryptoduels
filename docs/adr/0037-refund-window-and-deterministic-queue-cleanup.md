@@ -22,9 +22,14 @@ Ese diseño dejó tres huecos que este ADR cierra:
 3. **Tres cifras de ventana convivían.** `ECONOMY.md` y ADR-0021 decían 10 minutos, la cadena tenía
    900 bloques (30 minutos) y el contrato sembraba 300. Ninguna era la promesa real.
 
-Restricción medida: en Saigon `FALLBACK_MIN_AGE = 300`, `FALLBACK_REVEAL_DISTANCE = 50` y
-`FALLBACK_REVEAL_WINDOW = 200`, luego la escalera de resolución alternativa necesita **550 bloques**
-para poder liquidar.
+Restricción medida: en Saigon `FALLBACK_MIN_AGE = 300` y `FALLBACK_REVEAL_DISTANCE = 50`, luego
+la escalera de resolución alternativa liquida en **≈ 351 bloques** (anuncio en `createdBlock + 300`,
+revelación en `+ 50`, ejecución en `+ 1`). `FALLBACK_REVEAL_WINDOW = 200` es la guarda de
+re-anuncio (mientras el hash del objetivo sigue siendo legible no es preciso re-anunciar), no una
+demora de ejecución. [Errata 2026-11-21, security-audit run-2: the original arithmetic added the
+re-announce window to the ladder and claimed 550 blocks; the ladder settles at ≈ 351, which IS
+reachable before the 450-block expiry, and no post-seed player action exists — pinned by
+`contracts/test/fallback-ladder-timing.test.ts`. The decision stands unchanged.]
 
 ## Decisión
 
@@ -47,10 +52,14 @@ Vamos a:
 Dónde aplica: `contracts/contracts/CryptoDuelsVaultQueue.sol`, `CryptoDuelsVaultSkill.sol`
 (siembra), `docs/product/ECONOMY.md`. No cambia el reparto 20/20/60 ni el flujo feliz.
 
-**Precio declarado:** con 450 bloques la escalera de fallback (`announceFallback` + revelación de
-200 bloques) queda inalcanzable antes de la expiración, igual que ADR-0021 ya aceptó para la ventana
-mínima. Se mantiene el código dormido: borrarlo liberaría ~1,4 KB de los 1 166 bytes de margen
-EIP-170 que hoy quedan, y esa decisión pertenece a un cambio propio.
+**Precio declarado:** con 450 bloques la escalera de fallback (`announceFallback` +
+`executeFallback`) liquida en ≈ 351 bloques, es decir **es alcanzable antes de la expiración**.
+[Errata 2026-11-21, security-audit run-2: "revelación de 200 bloques" treated FALLBACK_REVEAL_WINDOW
+as an execution delay; the window is a re-announce guard. The ladder IS reachable before the
+450-block expiry, but the decision (450) stands because no post-seed player action exists for
+chance duels — pinned by `contracts/test/fallback-ladder-timing.test.ts`.] Se mantiene el código:
+borrarlo liberaría ~1,4 KB de los 1 166 bytes de margen EIP-170 que hoy quedan, y esa decisión
+pertenece a un cambio propio.
 
 ## Consecuencias
 
@@ -60,15 +69,22 @@ EIP-170 que hoy quedan, y esa decisión pertenece a un cambio propio.
 - **Negativa**: el retorno al jugador en el tier más barato baja a 85 %, porque el bounty de 0,10 es
   fijo y pesa el 10 % de un bote de 2 USDC. Un tier con bote pequeño subvenciona relativamente más al
   ejecutor que uno grande.
-- **Compensación**: se acepta que el fallback quede inalcanzable con la ventana de 15 minutos. Un
-  reembolso garantizado se prefiere a una victoria oportunista que exige que alguien actúe después
-  del matchmaking, y el coordinador propio entrega la semilla en segundos cuando funciona.
+- **Compensación**: la ventana de 15 minutos admite que la escalera de fallback liquide dentro de
+  ella. [Errata 2026-11-21, security-audit run-2: "el fallback quede inalcanzable" was the same
+  550-block arithmetic; the ladder settles at ≈ 351 blocks, before the 450-block deadline. The
+  decision (450) stands for a different reason: no post-seed player action exists, so a
+  pre-readable seed yields no exploitable edge (`contracts/test/fallback-ladder-timing.test.ts`).]
+  Un reembolso garantizado se prefiere a una victoria oportunista que exige que alguien actúe
+  después del matchmaking, y el coordinador propio entrega la semilla en segundos cuando funciona.
 
 ## Alternativas consideradas
 
 - **Ventana de 550 bloques (18,3 min)** para conservar la escalera de fallback: rechazada por ahora —
   el director fijó 15 minutos como promesa al jugador, y la escalera es una red de segundo orden
-  frente a un oráculo propio ya monitorizado.
+  frente a un oráculo propio ya monitorizado. [Errata 2026-11-21, security-audit run-2: the 550
+  figure counted the re-announce window as delay; the ladder settles at ≈ 351 blocks, so the
+  450-block window already keeps it operative — this alternative is moot, the rejection stands on
+  the player-promise grounds.]
 - **Borrar la escalera de fallback** para liberar bytecode: rechazada — es una decisión que merece su
   propio ADR y hoy no hay presión de tamaño (margen 1 166 bytes).
 - **Devolver también la comisión**: rechazada — costaría entre 0,10 y 4,90 USDC de ingreso por duelo
