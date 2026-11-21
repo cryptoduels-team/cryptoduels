@@ -1,17 +1,32 @@
 /**
- * Shared WebSocket message schemas for CryptoDuels.
+ * Shared WebSocket message schemas — the consumed cross-package subset.
  *
- * Both worker (inbound validation) and frontend (outbound building)
- * consume these schemas. Moving them to shared ensures a single source
- * of truth for message types, versions, and field constraints.
+ * The worker's canonical inbound wire contract is
+ * `apps/worker/src/ws/schemas.ts` (`ClientMessageSchema`, 14 variants incl.
+ * chess/pong, `ack` and commit-reveal). The worker's real gate
+ * (`apps/worker/src/ws/handlers.ts`) safeParses against that union — nothing
+ * in production routes through this file (ODD audit-prevention-gates S4:
+ * the dead inbound union + parseInboundMessage were deleted 2026-11-21 so
+ * this file can no longer drift from the real contract).
  *
- * Boundary: Worker uses safeParse (inbound), frontend uses parse in tests.
+ * What remains here and who consumes it:
+ * - Field schemas the worker's wire code imports directly:
+ *   `CorrelationId`, `SiweAuthPayloadSchema`, `SKILL_GAME_TYPE`, `BigIntDecimal`.
+ * - Shared inbound message copies consumed by the worker's contract tests
+ *   (`apps/worker/tests/ws-messages.contract.test.ts`): `AuthMessageSchema`,
+ *   `QueueJoinSchema`, `QueueLeaveSchema`, `DuelChooseSchema`, `PingSchema`.
+ *   These describe the shared wire format (no per-message correlationId,
+ *   strict-ULID requestId on `DuelChooseSchema`) — NOT the worker gate.
+ * - Queue outbound schemas consumed by the same contract tests:
+ *   `QueuePositionUpdateSchema`, `QueueHeartbeatSchema`.
+ *
+ * Do not add message variants here: if the worker routes a message, its
+ * schema belongs in `ClientMessageSchema`.
  */
 
 import { z } from 'zod';
 import { isUlid } from '../lib/ulid.js';
 import { SKILL_GAME_TYPES } from '../types/duel.js';
-import { WsErrorCode } from '../types/ws-error-codes.js';
 
 /**
  * Skill-game preselection — accepts only CHESS (3) or PONG (4).
@@ -70,31 +85,16 @@ export const CorrelationId = z
  */
 const versionField = z.number().int().min(1).default(1).optional();
 
-/**
- * Base envelope — all WS messages share `type` and optional `v`.
- *
- * @security correlationId is the idempotency key for WS message dedup
- * (Redis SET NX with 5 min TTL). State-mutating messages MUST include it.
- */
-export const WsEnvelopeSchema = z.object({
-  type: z.string().min(1),
-  v: versionField,
-  /**
-   * Client-generated ULID for deduplication. Same correlationId within
-   * the reconnect window (5 min) yields the cached result.
-   * Optional for fire-and-forget messages (ping, ack).
-   */
-  correlationId: ulidField.optional(),
-});
-
-// --- Inbound (Client → Server) ---
+// --- Inbound (Client → Server) — shared copies; the worker gate is
+// ClientMessageSchema in apps/worker/src/ws/schemas.ts ---
 
 export const SiweAuthPayloadSchema = z.object({
   message: z.string().min(1).max(2048),
   signature: z.string().min(1).max(256),
 });
 
-export const ResumeAuthPayloadSchema = z.object({
+/** Internal to this file — used by the auth:resume branch of `AuthMessageSchema`. */
+const ResumeAuthPayloadSchema = z.object({
   token: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
@@ -152,69 +152,10 @@ export const DuelChooseSchema = z.object({
   }),
 });
 
-export const DuelCancelSchema = z.object({
-  type: z.literal('duel:cancel'),
-  v: versionField,
-  payload: z.object({
-    duelId: BigIntDecimal,
-  }),
-});
-
 export const PingSchema = z.object({
   type: z.literal('ping'),
   v: versionField,
 });
-
-// ─── Commit-Reveal Inbound (Client → Server) ───────────────────────
-
-export const CommitRevealSubmitSchema = z.object({
-  v: versionField,
-  type: z.literal('commit:submit'),
-  payload: z.object({
-    duelId: BigIntDecimal,
-    /** Transaction hash of the on-chain commitChoice call. */
-    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
-  }),
-});
-
-export const CommitRevealRevealSchema = z.object({
-  v: versionField,
-  type: z.literal('reveal:submit'),
-  payload: z.object({
-    duelId: BigIntDecimal,
-    /** Transaction hash of the on-chain revealChoice call. */
-    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
-  }),
-});
-
-/**
- * Discriminated union of all inbound WS messages.
- * Worker uses this for routing: the `type` field selects the schema in O(1).
- */
-export const InboundMessageSchema = z.discriminatedUnion('type', [
-  AuthMessageSchema,
-  QueueJoinSchema,
-  QueueLeaveSchema,
-  DuelChooseSchema,
-  DuelCancelSchema,
-  PingSchema,
-  CommitRevealSubmitSchema,
-  CommitRevealRevealSchema,
-]);
-
-export type InboundMessage = z.infer<typeof InboundMessageSchema>;
-
-/**
- * Parse an inbound WS message with safe error handling.
- * Returns a Result type instead of throwing.
- */
-export function parseInboundMessage(
-  raw: unknown,
-): { ok: true; data: InboundMessage } | { ok: false; error: string } {
-  const result = InboundMessageSchema.safeParse(raw);
-  if (result.success) return { ok: true, data: result.data };
-  return { ok: false, error: result.error.message };
-}
 
 // --- Outbound (Server → Client) ---
 
@@ -230,104 +171,4 @@ export const QueueHeartbeatSchema = z.object({
   payload: z.object({
     queueDepth: z.number().int().min(0),
   }),
-});
-
-// ─── Commit-Reveal Outbound (Server → Client) ──────────────────────
-
-export const DuelCommittedSchema = z.object({
-  type: z.literal('duel:committed'),
-  payload: z.object({
-    duelId: BigIntDecimal,
-    player: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'invalid hex address'),
-  }),
-});
-
-export const OpponentCommittedSchema = z.object({
-  type: z.literal('opponent:committed'),
-  payload: z.object({
-    duelId: BigIntDecimal,
-    revealDeadlineBlock: z.number().int().positive(),
-  }),
-});
-
-export const DuelRevealedSchema = z.object({
-  type: z.literal('duel:revealed'),
-  payload: z.object({
-    duelId: BigIntDecimal,
-    player: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'invalid hex address'),
-  }),
-});
-
-export const TimeoutClaimedSchema = z.object({
-  type: z.literal('timeout:claimed'),
-  payload: z.object({
-    duelId: BigIntDecimal,
-    winner: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'invalid hex address'),
-  }),
-});
-
-export const DuelCommittedResolveSchema = z.object({
-  type: z.literal('duel:committed:resolve'),
-  payload: z.object({
-    duelId: BigIntDecimal,
-  }),
-});
-
-/**
- * Discriminated union of all outbound (server → client) WS messages.
- * Frontend uses this for routing: the `type` field selects the schema.
- */
-export const OutboundMessageSchema = z.discriminatedUnion('type', [
-  QueuePositionUpdateSchema,
-  QueueHeartbeatSchema,
-  DuelCommittedSchema,
-  OpponentCommittedSchema,
-  DuelRevealedSchema,
-  TimeoutClaimedSchema,
-  DuelCommittedResolveSchema,
-]);
-
-export type OutboundMessage = z.infer<typeof OutboundMessageSchema>;
-
-// ─── Error Message Schema ───────────────────────────────────────────
-
-/**
- * Error message payload — standardized error code + human message.
- * `code` MUST be one of WsErrorCode values (validated at the WS boundary).
- */
-export const WsErrorMessagePayloadSchema = z.object({
-  code: z.union([
-    z.literal(WsErrorCode.PROTOCOL_ERROR),
-    z.literal(WsErrorCode.UNAUTHORIZED),
-    z.literal(WsErrorCode.INVALID_MESSAGE),
-    z.literal(WsErrorCode.RATE_LIMITED),
-    z.literal(WsErrorCode.HEARTBEAT_TIMEOUT),
-    z.literal(WsErrorCode.CONNECTION_THROTTLED),
-    z.literal(WsErrorCode.ALREADY_IN_QUEUE),
-    z.literal(WsErrorCode.ALREADY_IN_DUEL),
-    z.literal(WsErrorCode.NOT_IN_QUEUE),
-    z.literal(WsErrorCode.QUEUE_FULL),
-    z.literal(WsErrorCode.INSUFFICIENT_BALANCE),
-    z.literal(WsErrorCode.COOLDOWN_ACTIVE),
-    z.literal(WsErrorCode.PAIRING_IN_PROGRESS),
-    z.literal(WsErrorCode.AUTH_EXPIRED),
-    z.literal(WsErrorCode.AUTH_FAILED),
-    z.literal(WsErrorCode.DUEL_NOT_FOUND),
-    z.literal(WsErrorCode.CHESS_GAME_NOT_FOUND),
-    z.literal(WsErrorCode.PONG_GAME_NOT_FOUND),
-    z.literal(WsErrorCode.CHOICE_INVALID),
-    z.literal(WsErrorCode.CHOICE_TIMEOUT),
-    z.literal(WsErrorCode.INTERNAL_ERROR),
-  ]),
-  message: z.string().min(1).max(256),
-  cid: CorrelationId.optional(),
-});
-
-/** Full error envelope — type: 'error', v, ts, cid?, data with typed code. */
-export const WsErrorMessageSchema = z.object({
-  type: z.literal('error'),
-  v: versionField,
-  ts: z.number().int().positive().optional(),
-  correlationId: ulidField.optional(),
-  payload: WsErrorMessagePayloadSchema,
 });

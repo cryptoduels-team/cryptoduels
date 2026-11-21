@@ -25,31 +25,26 @@ import { createBddWsContext } from '../../support/bdd-ws-helpers.js';
 
 /* ── Zod schema from production (single source of truth) ──────────────── */
 
-import { InboundMessageSchema } from '../../../packages/shared/src/schemas/ws-messages.js';
+import { ClientMessageSchema } from '../../../apps/worker/src/ws/schemas.js';
 
 /**
- * BDD-specific extension of production validation — adds the test-only `ack` type.
+ * BDD-specific `ack` twin of the worker's `AckSchema`.
  *
- * Production does not handle 'ack', but BDD scenarios send it and expect no response
- * (valid but no-op). It is validated separately instead of being merged into the
- * production schema, so `InboundMessageSchema` stays the single source of truth.
- *
- * Why not `z.discriminatedUnion('type', [...InboundMessageSchema.options, ack])`:
- * `options` is a private zod structure, and rebuilding the union requires the SAME zod
- * instance that built the schema. This file resolves a different zod copy than
- * `packages/shared` (the specs runner has no local zod, so it gets the hoisted
- * transitive one), and zod's discriminator extractor cannot read another major's
- * internals — it throws "A discriminator value for key `type` could not be extracted
- * from all schema options".
+ * The production wire contract (`ClientMessageSchema`,
+ * apps/worker/src/ws/schemas.ts) is the single source of truth and already
+ * carries an identical `ack` variant; this local twin exists because the
+ * specs runner resolves a different (hoisted) zod copy than the worker, and
+ * merging unions across zod major instances throws. Two independent
+ * `safeParse` calls never need the same instance.
  */
 const AckMessageSchema = z.object({
   type: z.literal('ack'),
   correlationId: z.string().min(1).max(64),
 });
 
-/** True when `message` is a valid inbound client message (production or BDD-only `ack`). */
+/** True when `message` is valid against the production wire contract (or the BDD `ack` twin). */
 function isValidClientMessage(message: unknown): boolean {
-  if (InboundMessageSchema.safeParse(message).success) return true;
+  if (ClientMessageSchema.safeParse(message).success) return true;
   return AckMessageSchema.safeParse(message).success;
 }
 
@@ -192,20 +187,6 @@ When(/el jugador envia el mensaje ({.+})\s*$/, async function (this: BDDWorld, r
     // --- ack: no response ---
     case 'ack':
       break;
-
-    // --- duel:cancel: no production handler, but feature expects duel:cancelled ---
-    case 'duel:cancel': {
-      sendBddMessage(ctx, {
-        type: 'duel:cancelled',
-        payload: {
-          duelId:
-            typeof obj.payload === 'object' && obj.payload !== null
-              ? (obj.payload as Record<string, unknown>).duelId || 'unknown'
-              : 'unknown',
-        },
-      });
-      break;
-    }
 
     // --- auth:siwe: feature expects auth:success for valid signatures ---
     case 'auth:siwe': {

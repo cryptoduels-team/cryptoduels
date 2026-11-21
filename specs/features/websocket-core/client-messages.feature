@@ -37,9 +37,10 @@ Feature: Mensajes del cliente al servidor (WS)
 
   @bdd
   Scenario: Cancelar duelo
-    Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000007"
+    # Antes esperaba la confirmacion "duel:cancelled"; el wire real del worker no acepta duel:cancel del cliente (INVALID_MESSAGE) — decision de formato en odd/tasks/structural-debt.md
+    Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000000000000000007"
     When el jugador envia el mensaje { type: "duel:cancel", payload: { duelId: "123" } }
-    Then debe recibirse mensaje de confirmacion "duel:cancelled"
+    Then debe recibirse mensaje de error "INVALID_MESSAGE"
 
   @bdd
   Scenario: Separarse de la cola
