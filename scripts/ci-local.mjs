@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// ci-local.mjs — local CI pipeline (no deps, Node 22+ ESM)
-// Usage: node scripts/ci-local.mjs [--list]
+// ci-local.mjs — local CI gate (no deps, Node 22+ ESM)
+// Usage: node scripts/ci-local.mjs [--list] [--only <stage>]
 //
-// Changes (T1 — S5, S6, S7):
-//   S6 — fix shouldSkip(): use execFileSync so ENOENT is actually caught.
-//   S5 — pure decision layer exported for testing.
-//   S7 — run stages concurrently (cap 4), buffer output, replay in order.
+// The stage table (STAGES) is the single source of truth, exported frozen
+// and pinned by scripts/ci-local.test.mjs. One instrumented test pass per
+// package (ADR-0039); concurrency cap 4; stages sharing a group serialize;
+// skipped stages are classified up front, so nothing reports PASS without
+// executing.
 
 import { execFileSync, spawn } from 'node:child_process';
 import { isAbsolute, join, resolve } from 'node:path';
@@ -49,9 +50,9 @@ export function isBinaryAvailable(binary) {
 /**
  * Determine which stages should skip vs run, without spawning anything.
  *
- * @param {Object[]} stages — stage definitions
+ * @param {Stage[]} stages — stage definitions
  * @param {function} probeFn — binary availability probe (default isBinaryAvailable)
- * @returns {{ skipped: { name: string, skipReason: string }[], runnable: { name: string, cwd: string, cmd: string, linux: boolean, skipIf: Function|null }[] }}
+ * @returns {{ skipped: { name: string, skipReason: string }[], runnable: Stage[] }}
  */
 export function classifyStages(stages, probeFn = isBinaryAvailable) {
   const skipped = [];
@@ -62,7 +63,7 @@ export function classifyStages(stages, probeFn = isBinaryAvailable) {
     if (stage.linux && !process.platform.startsWith('linux')) {
       skipped.push({
         name: stage.name,
-        skipReason: 'Linux binary (echidna/matchstick/pip) — needs Linux runner',
+        skipReason: 'Linux-only stage — needs Linux runner',
       });
       continue;
     }
@@ -90,9 +91,9 @@ export function classifyStages(stages, probeFn = isBinaryAvailable) {
 /**
  * Get the list of runnable stages (preserving declaration order).
  *
- * @param {Object[]} stages — full stage list
+ * @param {Stage[]} stages — full stage list
  * @param {function} probeFn — binary availability probe
- * @returns {Object[]} — stages that will run
+ * @returns {Stage[]} — stages that will run
  */
 export function getRunnableStages(stages, probeFn = isBinaryAvailable) {
   return classifyStages(stages, probeFn).runnable;
@@ -101,15 +102,14 @@ export function getRunnableStages(stages, probeFn = isBinaryAvailable) {
 /**
  * Filter the stage list down to the names given on the command line.
  *
- * Exists for the one workflow the full gate cannot serve: a single stage just
- * failed, or flaked, and re-running thirteen stages to learn whether it was a
- * flake costs minutes. An unknown name throws instead of falling back to the
- * full list: falling back after a typo would spend exactly the time the flag is
- * there to save, while looking like it worked.
+ * A single stage just failed or flaked; re-running thirteen stages to learn
+ * whether it was a flake costs minutes. An unknown name throws instead of
+ * falling back to the full list: falling back after a typo would spend exactly
+ * the time the flag is there to save, while looking like it worked.
  *
- * @param {Object[]} stages — full stage list, in declaration order
+ * @param {Stage[]} stages — full stage list, in declaration order
  * @param {string[]} only — stage names, as typed
- * @returns {Object[]} — the selected stages, still in declaration order
+ * @returns {Stage[]} — the selected stages, still in declaration order
  */
 export function selectStages(stages, only) {
   if (!only || only.length === 0) return stages;
@@ -134,15 +134,13 @@ export function selectStages(stages, only) {
  * the CLI always has access to results so it can print the summary table
  * regardless of failures.
  *
- * @param {Object[]} stages — stages to run
- * @param {function} probeFn — binary availability probe (unused but kept for API consistency)
+ * @param {Stage[]} stages — stages to run
  * @param {number} concurrency — max concurrent stages (default 4)
  * @param {function} onOutput — called with output chunks (chunk: string)
  * @returns {Promise<{ results: Object[], failed: number }>}
  */
 export async function runStagesConcurrent(
   stages,
-  _probeFn = isBinaryAvailable,
   concurrency = 4,
   onOutput = (chunk) => {
     if (typeof chunk === 'string' && chunk.length > 0) process.stdout.write(chunk);
@@ -164,60 +162,68 @@ export async function runStagesConcurrent(
   // grouping does not reorder the output.
   const activeGroups = new Set();
   let active = 0;
+  // The actual command of the contracts fallback attempt, if any ran — the
+  // end-of-run label names it so the fallback section is self-describing.
+  let lastFallbackCmd = null;
   let resolveEnd;
   const poolEnd = new Promise((resolve) => {
     resolveEnd = resolve;
   });
 
+  // 'exit' fires even when stdio never fully closes (a killed child whose
+  // pipes outlive the process), so both events are listened and both settle
+  // the same promise idempotently.
+  function settleChild(code, signal) {
+    return code === 0 ? 'resolve' : new Error(signal ? `killed by ${signal}` : `exit ${code}`);
+  }
+
+  function waitChild(child, push) {
+    return new Promise((resolve, reject) => {
+      const onExit = (code, signal) => {
+        const outcome = settleChild(code, signal);
+        if (outcome === 'resolve') resolve();
+        else reject(outcome);
+      };
+      child.stdout.on('data', (c) => push(c));
+      child.stderr.on('data', (c) => push(c));
+      child.on('exit', onExit);
+      child.on('close', onExit);
+      child.on('error', reject);
+    });
+  }
+
   // --- Run one stage (with contracts fallback) ---------------------------
   async function runOne(stage, idx) {
     const start = Date.now();
+    const cwd = isAbsolute(stage.cwd) ? stage.cwd : join(process.cwd(), stage.cwd);
 
     try {
-      const cwd = isAbsolute(stage.cwd) ? stage.cwd : join(process.cwd(), stage.cwd);
       // One shell string, not a hand-rolled split: `cmd` is a literal from the
       // stage table below, and splitting on spaces broke every quoted argument
       // and every `&&` chain.
       // `stage.cmd` is a constant in the `stages` table in this same file; no
       // external input reaches it. The rule matches any non-literal command.
       // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-      const child = spawn(stage.cmd, {
-        cwd,
-        shell: true,
-      });
-
-      await new Promise((resolve, reject) => {
-        child.stdout.on('data', (c) => buffers[idx].push(c));
-        child.stderr.on('data', (c) => buffers[idx].push(c));
-        child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`exit ${code}`))));
-        child.on('error', reject);
-      });
+      const child = spawn(stage.cmd, { cwd, shell: true });
+      await waitChild(child, (c) => buffers[idx].push(c));
 
       return { name: stage.name, status: 'PASS', ms: Date.now() - start, cwd: stage.cwd };
     } catch (err) {
       const ms = Date.now() - start;
 
-      // contracts fallback: `hardhat test` can fail on the compile step alone, so
-      // `--no-compile` runs the same suite against the artifacts already on disk.
+      // contracts fallback: `hardhat test` can fail on the compile step alone,
+      // so a second attempt runs the suite against the artifacts on disk.
       //
-      // It stays a FAIL either way. Reporting PASS because the second attempt
-      // passed would hide a broken compile behind a green gate — the exact defect
-      // this file's coverage comment warns about. The fallback exists to surface
-      // the compile error and the test result together, not to forgive one.
-      if (stage.name === 'contracts' && err.message.includes('exit 1')) {
+      // It runs on any non-zero exit and stays a FAIL either way. Reporting
+      // PASS because the second attempt passed would hide a broken compile
+      // behind a green gate — a gate that reports PASS without executing is
+      // the defect this gate exists to prevent.
+      if (stage.name === 'contracts') {
+        const fallbackCmd = stage.fallbackCmd ?? 'npx hardhat test --no-compile';
+        lastFallbackCmd = fallbackCmd;
         try {
-          const child2 = spawn('npx hardhat test --no-compile', {
-            cwd: join(process.cwd(), stage.cwd),
-            shell: true,
-          });
-          await new Promise((resolve, reject) => {
-            child2.stdout.on('data', (c) => fallbackBuffer.push(c));
-            child2.stderr.on('data', (c) => fallbackBuffer.push(c));
-            child2.on('close', (code) =>
-              code === 0 ? resolve() : reject(new Error(`exit ${code}`)),
-            );
-            child2.on('error', reject);
-          });
+          const child2 = spawn(fallbackCmd, { cwd, shell: true });
+          await waitChild(child2, (c) => fallbackBuffer.push(c));
           // The suite passes against stale artifacts; the compile step did not.
           return {
             name: stage.name,
@@ -228,23 +234,11 @@ export async function runStagesConcurrent(
               'hardhat test failed, --no-compile passed: the tests are fine against existing artifacts, the compile step is not',
           };
         } catch (err2) {
-          return {
-            name: stage.name,
-            status: 'FAIL',
-            ms,
-            cwd: stage.cwd,
-            error: err2.message,
-          };
+          return { name: stage.name, status: 'FAIL', ms, cwd: stage.cwd, error: err2.message };
         }
       }
 
-      return {
-        name: stage.name,
-        status: 'FAIL',
-        ms,
-        cwd: stage.cwd,
-        error: err.message,
-      };
+      return { name: stage.name, status: 'FAIL', ms, cwd: stage.cwd, error: err.message };
     }
   }
 
@@ -286,7 +280,9 @@ export async function runStagesConcurrent(
       // contracts fallback: label so the reader can distinguish from the
       // initial attempt that shares the same stage slot.
       if (fallbackBuffer.length > 0) {
-        onOutput('\n--- contracts fallback (npx hardhat test --no-compile) ---\n');
+        onOutput(
+          `\n--- contracts fallback (${lastFallbackCmd ?? 'npx hardhat test --no-compile'}) ---\n`,
+        );
         onOutput(Buffer.concat(fallbackBuffer).toString());
       }
 
@@ -305,124 +301,151 @@ export async function runStagesConcurrent(
 
 // --- Stage table ---------------------------------------------------------
 
-// The gate itself. Direct `pnpm --filter <pkg> test:coverage` calls instead of
-// `turbo run test:coverage --force` (ADR-0039): one instrumented run per
-// package — the suites run once and the coverage thresholds from each package's
-// vitest config fire on that same run — and no turbo layer to cache behind,
-// so nothing can report PASS without executing. The `--force` honesty comment
-// is retired for the same reason: there is no cache left to distrust.
-export const STAGES = [
-  {
-    name: 'type-check',
-    cwd: '.',
-    cmd: 'pnpm -w turbo run type-check',
-    linux: false,
-    skipIf: null,
-  },
-  { name: 'lint', cwd: '.', cmd: 'pnpm biome check .', linux: false, skipIf: null },
-  {
-    name: 'layers',
-    cwd: '.',
-    cmd: 'node scripts/check-layer-imports.mjs',
-    linux: false,
-    skipIf: null,
-  },
-  {
-    // The ratchet only ratchets if something turns it. It spent months as a
-    // hand-run command, and 16 violations accumulated on main with nobody
-    // noticing: a gate nobody runs is documentation with a timeout.
-    name: 'test-hygiene',
-    cwd: '.',
-    cmd: 'node scripts/check-test-hygiene.mjs',
-    linux: false,
-    skipIf: null,
-  },
-  {
-    // Same reason as test-hygiene: the alert contract only protects anything
-    // while it runs. A monitor whose log action was renamed stays green
-    // forever, which looks exactly like a system that never fails.
-    name: 'alerts',
-    cwd: '.',
-    cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
-    linux: false,
-    skipIf: null,
-  },
-  {
-    name: 'redis-keyspace',
-    cwd: '.',
-    cmd: 'pnpm test:redis-keyspace',
-    linux: false,
-    skipIf: null,
-  },
-  // The instrumented vitest stages share a group so the pool never runs two of
-  // them at once: concurrent runs bound the same port and failed
-  // intermittently (measured 2026-11-06: one ci:local run failed all three
-  // while each passed alone, the next run passed all three).
-  {
-    // Fused (ADR-0039): suites run once, instrumented, thresholds on the same run.
-    name: 'web-tests',
-    cwd: '.',
-    cmd: 'pnpm --filter web test:coverage',
-    linux: false,
-    skipIf: null,
-    group: 'tests',
-  },
-  {
-    name: 'worker-tests',
-    cwd: '.',
-    cmd: 'pnpm --filter worker test:coverage',
-    linux: false,
-    skipIf: null,
-    group: 'tests',
-  },
-  {
-    // packages/shared has a test:coverage script but no test:run script and no
-    // stage of its own: before the fuse its suites only ran inside the
-    // aggregate coverage stage. They now have their own instrumented run.
-    name: 'shared-tests',
-    cwd: '.',
-    cmd: 'pnpm --filter @cryptoduels/shared test:coverage',
-    linux: false,
-    skipIf: null,
-    group: 'tests',
-  },
-  {
-    // Fast-check invariants over saga atomicity, reaper authority and VRF
-    // boundaries — fund-adjacent, and red for weeks because nothing ran them.
-    name: 'property-tests',
-    cwd: '.',
-    cmd: 'pnpm --filter worker test:property',
-    linux: false,
-    skipIf: null,
-    group: 'tests',
-  },
-  {
-    // The tests that prove the bundle gate can fail belong in the gate that must
-    // not lie: eight node:test cases existed and nothing ran them.
-    name: 'bundle-gate',
-    cwd: '.',
-    cmd: 'pnpm test:bundle',
-    linux: false,
-    skipIf: null,
-    group: 'tests',
-  },
-  { name: 'contracts', cwd: 'contracts', cmd: 'pnpm hardhat test', linux: false, skipIf: null },
-  { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
-  {
-    name: 'slither',
-    cwd: 'contracts',
-    cmd: 'slither . --fail-high --exclude-dependencies',
-    linux: true,
-    skipIf: null,
-  },
-  {
-    name: 'subgraph',
-    cwd: 'subgraph',
-    cmd: 'npx graph codegen && npx graph build && node --import tsx --test tests-node/game-name.test.ts',
-    linux: false,
-    skipIf: null,
-  },
-];
+/**
+ * One stage of the local gate.
+ *
+ * @typedef {object} Stage
+ * @property {string} name — unique stage name (used by --only, results and the contracts fallback)
+ * @property {string} cwd — working directory, absolute or relative to the repo root
+ * @property {string} cmd — exact command line, executed via shell
+ * @property {boolean} linux — true means the stage runs only on a Linux runner
+ * @property {(() => string | null | undefined) | null} skipIf — custom skip guard; a returned string is the skip reason
+ * @property {string} [group] — stages sharing a group never run concurrently
+ * @property {string} [fallbackCmd] — diagnostic fallback command for the contracts stage (the stage stays FAIL either way)
+ */
+
+// The gate itself. Direct `pnpm --filter <pkg> test:coverage` calls instead
+// of `turbo run test:coverage --force` (ADR-0039): one instrumented run per
+// package, thresholds on that same run, no turbo cache left to lie behind.
+// The table is frozen and pinned by scripts/ci-local.test.mjs: the
+// enumeration guard fails the pin suite when a workspace package gains a
+// test:coverage script that no stage runs.
+/** @type {Stage[]} */
+export const STAGES = Object.freeze(
+  [
+    {
+      name: 'type-check',
+      cwd: '.',
+      cmd: 'pnpm -w turbo run type-check',
+      linux: false,
+      skipIf: null,
+    },
+    { name: 'lint', cwd: '.', cmd: 'pnpm biome check .', linux: false, skipIf: null },
+    {
+      name: 'layers',
+      cwd: '.',
+      cmd: 'node scripts/check-layer-imports.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
+      // The ratchet only ratchets if something turns it. It spent months as a
+      // hand-run command, and 16 violations accumulated on main with nobody
+      // noticing: a gate nobody runs is documentation with a timeout.
+      name: 'test-hygiene',
+      cwd: '.',
+      cmd: 'node scripts/check-test-hygiene.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
+      // Same reason as test-hygiene: the alert contract only protects anything
+      // while it runs. A monitor whose log action was renamed stays green
+      // forever, which looks exactly like a system that never fails.
+      name: 'alerts',
+      cwd: '.',
+      cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
+      name: 'redis-keyspace',
+      cwd: '.',
+      cmd: 'pnpm test:redis-keyspace',
+      linux: false,
+      skipIf: null,
+    },
+    // The instrumented vitest stages share a group so the pool never runs two
+    // of them at once: concurrent runs bound the same port and failed
+    // intermittently (measured 2026-11-06).
+    {
+      // Fused (ADR-0039): suites run once, instrumented, thresholds on the same run.
+      name: 'web-tests',
+      cwd: '.',
+      cmd: 'pnpm --filter web test:coverage',
+      linux: false,
+      skipIf: null,
+      group: 'tests',
+    },
+    {
+      name: 'worker-tests',
+      cwd: '.',
+      cmd: 'pnpm --filter worker test:coverage',
+      linux: false,
+      skipIf: null,
+      group: 'tests',
+    },
+    {
+      // packages/shared has a test:coverage script but no test:run script and no
+      // stage of its own: before the fuse its suites only ran inside the
+      // aggregate coverage stage. They now have their own instrumented run.
+      name: 'shared-tests',
+      cwd: '.',
+      cmd: 'pnpm --filter @cryptoduels/shared test:coverage',
+      linux: false,
+      skipIf: null,
+      group: 'tests',
+    },
+    {
+      // Fast-check invariants over saga atomicity, reaper authority and VRF
+      // boundaries — fund-adjacent, and red for weeks because nothing ran them.
+      name: 'property-tests',
+      cwd: '.',
+      cmd: 'pnpm --filter worker test:property',
+      linux: false,
+      skipIf: null,
+      group: 'tests',
+    },
+    {
+      // The tests that prove the bundle gate can fail belong in the gate that must
+      // not lie: eight node:test cases existed and nothing ran them.
+      name: 'bundle-gate',
+      cwd: '.',
+      cmd: 'pnpm test:bundle',
+      linux: false,
+      skipIf: null,
+      group: 'tests',
+    },
+    { name: 'contracts', cwd: 'contracts', cmd: 'pnpm hardhat test', linux: false, skipIf: null },
+    { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
+    {
+      // Forge coverage previously only ran inside the deleted aggregate stage;
+      // it needs its own gate slot. The group 'forge' serializes it with
+      // forge test: both write to the contracts out/ dir.
+      name: 'contracts-coverage',
+      cwd: '.',
+      cmd: 'pnpm --filter @cryptoduels/contracts test:coverage',
+      linux: false,
+      skipIf: null,
+      group: 'forge',
+    },
+    {
+      name: 'slither',
+      cwd: 'contracts',
+      cmd: 'slither . --fail-high --exclude-dependencies',
+      linux: true,
+      skipIf: null,
+    },
+    {
+      // The package's own node_modules/.bin via its scripts — pnpm, never npx.
+      name: 'subgraph',
+      cwd: 'subgraph',
+      cmd: 'pnpm run codegen && pnpm run build && node --import tsx --test tests-node/game-name.test.ts',
+      linux: false,
+      skipIf: null,
+    },
+  ].map((s) => Object.freeze(s)),
+);
 
 // --- CLI pipeline -------------------------------------------------------
 
@@ -453,15 +476,11 @@ if (isCli) {
   }
 
   if (listOnly) {
+    // Same classification as the real run: one source of the skip reasons.
+    const { skipped } = classifyStages(stages);
+    const skipReason = new Map(skipped.map((s) => [s.name, s.skipReason]));
     for (const s of stages) {
-      const reason =
-        s.linux && !process.platform.startsWith('linux')
-          ? 'Linux binary (echidna/matchstick/pip) — needs Linux runner'
-          : s.cmd.includes('slither') && !isBinaryAvailable('slither')
-            ? 'slither not installed locally'
-            : s.skipIf
-              ? s.skipIf()
-              : null;
+      const reason = skipReason.get(s.name);
       console.log(`${s.name.padEnd(16)} ${reason ? `SKIPPED (${reason})` : 'RUN'}`);
     }
     process.exit(0);
@@ -477,14 +496,7 @@ if (isCli) {
   }
 
   // Run runnable stages concurrently — always resolves (never throws)
-  const { results: runnerResults, failed } = await runStagesConcurrent(
-    runnable,
-    () => true,
-    4,
-    (chunk) => {
-      if (typeof chunk === 'string' && chunk.length > 0) process.stdout.write(chunk);
-    },
-  );
+  const { results: runnerResults, failed } = await runStagesConcurrent(runnable, 4);
 
   // Print each result with timing/status
   for (const r of runnerResults) {

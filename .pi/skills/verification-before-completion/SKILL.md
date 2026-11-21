@@ -60,8 +60,10 @@ pnpm ci:local --list   # ver los stages sin ejecutarlos
 
 Stages que ejecuta (`scripts/ci-local.mjs`, con cap de 4 en paralelo y salida reproducible en orden):
 `type-check` (`pnpm -w turbo run type-check`) · `lint` (`pnpm biome check .`) · `layers` · `test-hygiene` ·
-`alerts` · `redis-keyspace` · `web-tests` (`pnpm --filter web test:run`) · `worker-tests` ·
-`property-tests` · `bundle-gate` · `coverage` · `contracts` (`pnpm hardhat test`) · `forge` (`forge test`) ·
+`alerts` · `redis-keyspace` · `web-tests` (`pnpm --filter web test:coverage`) · `worker-tests`
+(`pnpm --filter worker test:coverage`) · `shared-tests` (`pnpm --filter @cryptoduels/shared test:coverage`) ·
+`property-tests` · `bundle-gate` · `contracts` (`pnpm hardhat test`) · `forge` (`forge test`) ·
+`contracts-coverage` (`pnpm --filter @cryptoduels/contracts test:coverage`) ·
 `slither` (`slither . --fail-high --exclude-dependencies`) · `subgraph`.
 
 Loop corto mientras trabajas — **no sustituye** al gate:

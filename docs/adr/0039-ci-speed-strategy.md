@@ -44,23 +44,46 @@ Fuse the two passes into one instrumented pass per package in `scripts/ci-local.
 - **new** `shared-tests` (group `tests`, declared after `worker-tests`) →
   `pnpm --filter @cryptoduels/shared test:coverage`
 - the standalone `coverage` stage (`pnpm -w turbo run test:coverage --force`) is deleted.
+- **new** `contracts-coverage` (group `forge`, declared after `forge`) →
+  `pnpm --filter @cryptoduels/contracts test:coverage`. Forge coverage previously
+  only ran inside the deleted aggregate; the group serializes it with `forge`
+  because both write to the contracts `out/` dir.
 
 The suites now run once, instrumented; the per-package coverage thresholds
 (`apps/web/vitest.config.mts:74`, `apps/worker/vitest.config.ts:54`,
 `packages/shared/vitest.config` 90/90/90/90) fire on that same gate run. The
-instrumentation is pinned by `scripts/ci-local.test.mjs` against the exported stage
-table (fused commands, `shared-tests` present, no `coverage` stage, no `--force` on any
-test task), so the fuse cannot regress silently. This decision does not touch
+instrumentation is pinned by `scripts/ci-local.test.mjs` against the exported,
+frozen stage table (full name set in declaration order, fused commands, groups,
+cwds, no `--force`, no uninstrumented `test:run`, and an enumeration guard that
+fails when a workspace package gains a `test:coverage` script no stage runs), so
+the fuse cannot regress silently. This decision does not touch
 `package.json` scripts, vitest configs, or the concurrency/group machinery.
 
-Measured after the change (full `node scripts/ci-local.mjs`, same `tests` group,
-2026-11-21): web-tests 42,427 ms, worker-tests 9,694 ms, shared-tests 1,111 ms,
-property-tests 3,976 ms, bundle-gate 648 ms — group total ≈ 57.9 s vs ≈ 137.3 s before:
-**79.4 s (≈ 58%) faster**, beyond the 45–55 s estimate. The estimate assumed the fused
-instrumented passes would cost more than the old uninstrumented ones; in practice the
-old aggregate `--force` coverage stage (83.3 s for all three packages) was slower than
-the three per-package instrumented runs (53.3 s combined), which more than offset the
-instrumentation overhead on web (+4.1 s vs its old uninstrumented run).
+Measured after the change (full `node scripts/ci-local.mjs`, single run,
+2026-11-21):
+
+| Stage | ms |
+|---|---|
+| slither | SKIP (Linux-only stage) |
+| type-check | 300 |
+| lint | 1,468 |
+| layers | 102 |
+| test-hygiene | 793 |
+| alerts | 298 |
+| redis-keyspace | 486 |
+| web-tests | 46,206 |
+| worker-tests | 8,758 |
+| shared-tests | 1,154 |
+| property-tests | 3,466 |
+| bundle-gate | 667 |
+| contracts | 81,484 |
+| forge | 18,407 |
+| contracts-coverage | 66,489 |
+| subgraph | 14,291 |
+
+`tests` group total ≈ 60.3 s vs ≈ 137.3 s before the fuse: ≈ 77 s faster, the
+≈58% class. The measurements are from a single Windows dev machine, single run
+per side; the claim is the ≈58% class, not the decimal.
 
 ## Consequences
 
@@ -77,6 +100,9 @@ instrumentation overhead on web (+4.1 s vs its old uninstrumented run).
   `ci:local` run that a plain `test:run` did not have.
 - **Trade-off**: dev loop is deliberately unchanged — `pnpm --filter web test:run`
   stays uninstrumented for fast iteration; only the gate pass is instrumented.
+- **Trade-off (enumeration guard)**: a new workspace package with a
+  `test:coverage` script will FAIL the pin suite (`scripts/ci-local.test.mjs`)
+  until a stage covers it — that is the guard working, not a defect.
 - **Rejected**: swapping to Bun 1.4.3. `bun check`/`lint`/`fmt` (Oct 2026) are real,
   but lint (1.6 s) and type-check (4.4 s) are not the bottleneck — contracts
   (`hardhat test`, measured 137 s class) and `forge test` (measured 63 s class) are,
