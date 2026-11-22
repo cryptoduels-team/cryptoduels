@@ -386,3 +386,40 @@ describe('authorization guards', () => {
     expect(await controller.reset(DUEL_ID, P3)).toEqual({ kind: 'error', code: 'DUEL_NOT_FOUND' });
   });
 });
+
+// ── Server-authoritative replayHash (director-flagged gap, T5 pre-flight) ──
+
+describe('server-authoritative replayHash fallback', () => {
+  it('falls back to the persisted draw-seed hash when no report carries one', async () => {
+    const { controller, duelState, submit } = makeController();
+    const persisted = `0x${'cd'.repeat(32)}`;
+    duelState.setPendingDrawSeed(DUEL_ID.toString(), persisted);
+
+    await controller.report(DUEL_ID, P1, 'won', null);
+    const second = await controller.report(DUEL_ID, P2, 'lost', null);
+    expect(second).toEqual({ kind: 'agreed' });
+
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect((submit.mock.calls[0] as [WorkerDuel, 1 | 2, `0x${string}` | null])[2]).toBe(persisted);
+  });
+
+  it('prefers the report hash over the persisted one (explicit beats inferred)', async () => {
+    const { controller, duelState, submit } = makeController();
+    duelState.setPendingDrawSeed(DUEL_ID.toString(), `0x${'cd'.repeat(32)}`);
+    const reported = `0x${'ab'.repeat(32)}`;
+
+    await controller.report(DUEL_ID, P1, 'won', reported);
+    await controller.report(DUEL_ID, P2, 'lost', null);
+
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect((submit.mock.calls[0] as [WorkerDuel, 1 | 2, `0x${string}` | null])[2]).toBe(reported);
+  });
+
+  it('drops when neither report nor persistence has a hash (honest ladder)', async () => {
+    const { controller, submit } = makeController();
+    await controller.report(DUEL_ID, P1, 'won', null);
+    await controller.report(DUEL_ID, P2, 'lost', null);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect((submit.mock.calls[0] as [WorkerDuel, 1 | 2, `0x${string}` | null])[2]).toBeNull();
+  });
+});

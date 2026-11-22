@@ -155,15 +155,22 @@ export class SettlementController {
         // Fire-and-forget (house pattern, pong resolver): the submission has
         // its own drop ladder; the WS response must not block on a nonce slot.
         const winner = action.record.winner === 'p1' ? 1 : 2;
-        void this.deps
-          .submit(duel, winner, action.record.replayHash as `0x${string}` | null)
-          .catch((err) => {
-            this.deps.logger.error('settle:submission_unhandled', {
-              action: 'settle:submission_unhandled',
-              duelId: duelIdStr,
-              error: err instanceof Error ? err.message : String(err),
-            });
+        // Server-authoritative replayHash fallback: the game resolver persists
+        // its computed hash via setPendingDrawSeed before requesting the VRF
+        // seed — an explicit report hash wins (explicit beats inferred), but a
+        // report-less agreement still settles instead of dropping.
+        let replayHash = action.record.replayHash as `0x${string}` | null;
+        if (replayHash === null) {
+          const pending = await this.deps.duelState.getPendingDrawSeed(duelIdStr);
+          replayHash = pending?.replayHash ?? null;
+        }
+        void this.deps.submit(duel, winner, replayHash).catch((err) => {
+          this.deps.logger.error('settle:submission_unhandled', {
+            action: 'settle:submission_unhandled',
+            duelId: duelIdStr,
+            error: err instanceof Error ? err.message : String(err),
           });
+        });
         return { kind: 'agreed' };
       }
 
