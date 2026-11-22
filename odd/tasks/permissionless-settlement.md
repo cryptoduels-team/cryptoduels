@@ -45,10 +45,10 @@ feature doc tracks all of them; each lands as its own commit slice.
 | ID | Spec | Route | Commit |
 |---|---|---|---|
 | T1 | S2 | Worker: EIP-712 attestation signer module (typed-data builder + signTypedData with ATTESTOR_PRIVATE_KEY + recover/verify helper) with fixture-key unit tests proving contract-equivalent digests | DONE (mwrsrm07-7, this branch) |
-| T2 | S2 | Worker: result-report consensus layer (Won/Lost/Dispute messages, first-tap-locks, disagreement→void request) — shared schemas + worker handlers | feat branch |
-| T3 | S2 | Worker: settlement-preference per duel + submission path (prefer permissionless settle when attested, fall back to operator resolveSkillDuel) | feat branch |
-| T4 | S2 | Web: Won/Lost/Dispute UI on skill-duel end + disagreement visibility | feat branch |
-| T5 | S1-S3 | End-to-end: Saigon test duel settled via permissionless path, evidence in log | feat branch |
+| T2 | S2 | Worker: result-report consensus layer (Won/Lost/Dispute messages, first-tap-locks, disagreement→void request) — shared schemas + worker handlers | DONE (mwrtrvxn-8, PR merged) |
+| T3 | S2 | Worker: settlement-preference per duel + submission path (prefer permissionless settle when attested, fall back to operator resolveSkillDuel) | DONE (mwrtrvxn-8 + signing fix 98c4a2666 / PR #1747) |
+| T4 | S2 | Web: Won/Lost/Dispute UI on skill-duel end + disagreement visibility | DONE (mwrvq43t, PR merged) |
+| T5 | S1-S3 | End-to-end: Saigon test duel settled via permissionless path, evidence in log | DONE (duelo 31, L5-L7) |
 
 ## Log
 
@@ -91,3 +91,51 @@ logs + ATTESTOR key loaded (settle:attestor_disabled absent) → run
 contracts/scripts/e2e/keeper-saigon.ts (or a chess duel) → verify
 SkillDuelResolved emitted via settleSkillDuel (attested path) → record
 tx hash here.
+
+L5 (2026-11-22, T5 DONE — Saigon live e2e, attested path PROVEN):
+Production Railway worker (commit 98c4a2666) + vault proxy 0x7779…3f20
+(impl 0x03ba…1d54). Flow: two real wallets SIWE-auth to the worker →
+enterQueue(chess, tier1) ×2 on-chain (txs 0xfe38dbaa…/0xee6ae2cb…) →
+worker pairs (WS queue:join → match:commit_required, roles creator/joiner,
+opponent field verified) → createDuelFromQueue by player A (duelo 31, tx
+0x7822cc82…) → chess:game_start ×2 → settle:report consensus: p1 'won'
+WITH explicit replayHash (first-tap-locks; the ACTIVE game has no
+resolver-persisted hash yet, so the proposer carries one — designed path),
+p2 'lost' confirms → settle:consensus_proposed → settle:consensus_agreed →
+**settle:submitted via='attested'** tx 0x5d59a28b818fca587b09841ef51545f5d9
+eb5189d6b0b19d98f178b36f639e16 → **SkillDuelResolved on-chain** (block
+58047031, status 1): winner=0xaBBE…cf52, replayHash
+0x5509fa805d0c5f8a1a22165ba7c673be234b68213941e7864fe68ecdcf8edde8, prize
+1800000 (1.8 USDC), fee 200000 (10%), gameType 3. The late chess-timeout
+resolveSkillDuel correctly reverted DuelNotActive(31, 2) — ADR-0033 race
+lost by design, no double-pay. Zero settle:submission_dropped for duel 31.
+Balances after: A 177.25 / B 169.8 USDC.
+
+L6 (2026-11-22, T5 defects found+fixed by the e2e — 2 prod bugs): (1)
+submission.ts passed the operator's bare ADDRESS string as the viem
+account → writeContract emitted wallet_sendTransaction (RPC signs) →
+public RPC 400; the attested path had never succeeded live. Fixed:
+account object (PrivateKeyAccount) wired in config/settlement.ts,
+type narrowed in submission.ts, test pins the shape — PR #1747 merged
+(98c4a2666), Railway redeployed. (2) matchmaking: with the dynamic rating
+window (wave 1), two humans with an ELO gap (A-B 32 pts) could NEVER pair
+in chess tier-1 — the bot (rating mid-gap, diff 16) intercepts at widen 16
+(5s timer + ~2s retries) before the window reaches 32, and the bot
+proposal TTL (45s) exceeds the tier-1 queue timeout (30s) so the
+sweeper-requeue path never survives; the bot also pairs WITHOUT the
+constitution-#8 consent flow (INV-Consent still a comment heading).
+Director-approved immediate mitigation: MM_WIDEN_CAP=0 on Railway
+(documented kill switch, pure FIFO) — pairing then works (duelo 31 paired
+in 1.0s, widenPts=0 ratingDiff=0). Root-cause fix tracked in
+odd/tasks/bot-fallback-liveness.md (bot as real plan C + consent #8).
+Ratings post-31: A 1476, B 1524.
+
+L7 (2026-11-22, T5-A companion evidence, chance path): chain-level
+queue-entry e2e (contracts/scripts/e2e-chance-duel.ts) against the same
+vault: enterQueue ×2 (txs 0xcb719a9d…/0x1a7995b5…), createDuelFromQueue
+(duelo 27, tx 0x5b3f6673…, 3.7s), both queue entries consumed (0), VRF
+resolved in 1 block (7.1s vs 60s SLA). The UI two-player flow remains
+incomplete per the documented follow-up UX (odd/tasks/queue-entry-payments
+L10: commit CTA only in lobby QueueSection; crossing route groups remounts
+the WS provider and drops commit_required) — the e2e drives the WS + chain
+directly, which is exactly the flow the UI must reproduce.
