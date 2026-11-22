@@ -30,18 +30,18 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { logger } from '../logger.js';
 
 // ── EIP-712 constants (contract source of truth, read-only) ─────────────
-// Exact strings of the `bytes32 public constant` values at
-// CryptoDuelsVaultSkill.sol:39-45:
-//   DOMAIN_TYPE_HASH      = keccak256(SKILL_RESULT_DOMAIN_TYPE)
-//   SKILL_RESULT_TYPE_HASH = keccak256(SKILL_RESULT_TYPE)
-export const SKILL_RESULT_DOMAIN_TYPE =
-  'EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)';
-export const SKILL_RESULT_TYPE = 'SkillResult(uint256 duelId,uint8 winner,bytes32 replayHash)';
+// The contract's typehashes (CryptoDuelsVaultSkill.sol:39-45) are
+// keccak256 of these exact strings:
+//   DOMAIN_TYPE_HASH       = keccak256('EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)')
+//   SKILL_RESULT_TYPE_HASH = keccak256('SkillResult(uint256 duelId,uint8 winner,bytes32 replayHash)')
+// The test fixtures recompute both digests by hand from these strings to
+// prove contract equivalence; viem's hashTypedData consumes them via the
+// domain + types objects below.
 
 export const SKILL_RESULT_DOMAIN_NAME = 'CryptoDuels';
 export const SKILL_RESULT_DOMAIN_VERSION = '1';
 
-export const SKILL_RESULT_TYPES = {
+const SKILL_RESULT_TYPES = {
   SkillResult: [
     { name: 'duelId', type: 'uint256' },
     { name: 'winner', type: 'uint8' },
