@@ -11,7 +11,7 @@ import type { z } from 'zod';
 import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
 import { resolveBotEnabled } from '../matchmaking/domain/bot-network-gate.js';
-import { runSecurityAudits } from './env-audits.js';
+import { runOperationalAudits, runSecurityAudits } from './env-audits.js';
 import {
   DEFAULT_ALLOWED_ORIGINS,
   DEFAULT_SIWE_DOMAINS,
@@ -118,6 +118,11 @@ function buildConfig() {
     /** Max wait time in queue before timeout (default: 60s) */
     maxQueueWaitMs: raw.MAX_QUEUE_WAIT_MS,
 
+    /** Dynamic rating window: widening rate in rating points per second of anchor wait (default: 2). */
+    mmWidenRate: raw.MM_WIDEN_RATE,
+    /** Dynamic rating window cap in rating points (default: 300). 0 = kill switch → pure FIFO (lichess-pool-study §5.5). */
+    mmWidenCap: raw.MM_WIDEN_CAP,
+
     /** Redis URL -- optional; enables Redis-backed matchmaking, checkpoint, mutex, pub/sub */
     redisUrl: raw.REDIS_URL,
 
@@ -153,6 +158,13 @@ function buildConfig() {
      * reaper, pendingVrf) are NOT wired yet (default false).
      */
     vrfUseXstate: raw.VRF_USE_XSTATE === 'true',
+
+    // --- Settlement attestation (permissionless settleSkillDuel, odd/tasks/permissionless-settlement.md T1) ---
+    /** EIP-712 attestation key for `settleSkillDuel`. Empty = attestation signer module disabled (worker logs settle:attestor_disabled). Never logged or echoed back. */
+    attestorPrivateKey:
+      raw.ATTESTOR_PRIVATE_KEY === ''
+        ? ('' as const)
+        : validatePrivateKey('ATTESTOR_PRIVATE_KEY', raw.ATTESTOR_PRIVATE_KEY),
 
     /**
      * HMAC-SHA256 secret for `/internal/rate-limit` gateway. Empty = feature
@@ -310,90 +322,6 @@ export const config = buildConfig() as Omit<
 
 export type Config = typeof config;
 
-// ---------------------------------------------------------------------------
-// Startup audits
-// ---------------------------------------------------------------------------
-
-/**
- * Startup audit -- if BOT_ENABLED=true reached a non-allowlisted network (mainnet
- * 2020, or any chain outside the testnet allowlist), the gate overrides it to
- * false to protect real funds and real players. Emit a prominent structured warn
- * so operators see the misconfiguration in boot logs. `chainId` is a discrete
- * field so the offending network is always identifiable, whatever it is.
- */
-if (optional('BOT_ENABLED', 'false') === 'true' && !config.botEnabled) {
-  logger.warn('bot:disabled_by_network_gate', {
-    action: 'bot:disabled_by_network_gate',
-    chainId: config.chainId,
-    reason: 'bot is testnet-QA-only',
-  });
-}
-
-/**
- * Operational warning -- TRUST_PROXY=true without any CIDR in TRUSTED_PROXY_CIDRS
- * is a misconfiguration: the helper safely falls back to `socket.remoteAddress`
- * but the operator clearly intended to trust XFF. Logging this at startup
- * surfaces the gap before traffic arrives, mirroring the `bot:disabled_by_network_gate`
- * audit pattern above. No behaviour change -- the WARN is the contract.
- */
-if (config.trustProxy && config.trustedProxyCidrs.length === 0) {
-  logger.warn('ws:trust_proxy_no_cidrs_configured', {
-    hint: 'Set TRUSTED_PROXY_CIDRS=<csv> (e.g. 10.0.0.0/8,127.0.0.1/32) or unset TRUST_PROXY.',
-  });
-}
-
-/**
- * Operator footgun -- `0.0.0.0/0` or `::/0` in the trusted-proxy allowlist trusts
- * every IP on the public internet, which means any attacker can pick the
- * rate-limit key by forging X-Forwarded-For. Loud startup WARN so misconfig is
- * visible before traffic arrives. The helper itself does not block these
- * entries (they may be intentional for closed test networks), but in
- * production the operator needs to know.
- */
-{
-  const zeroCidrs = config.trustedProxyCidrs.filter((c) => c === '0.0.0.0/0' || c === '::/0');
-  if (zeroCidrs.length > 0) {
-    logger.warn('ws:trust_proxy_zero_cidr', {
-      cidrs: zeroCidrs,
-      hint: 'TRUSTED_PROXY_CIDRS includes 0.0.0.0/0 or ::/0 -- every IP on the internet is treated as a trusted proxy, allowing XFF spoofing. Restrict to your real proxy ranges.',
-    });
-  }
-}
-
-/**
- * Operational warning -- if `SIWE_VERBOSE_AUTH_LOG=true` reaches production
- * somehow (env injection, misconfig, accidental copy of `.env.integration`),
- * the `SiweVerifier` already refuses to emit verbose details because of its
- * `nodeEnv !== 'production'` guard. This audit log makes that refusal visible
- * at startup so operators see the misconfig in the boot logs and can fix the
- * upstream env before a real incident. Cheap defense-in-depth, no behaviour change
- * (defaults to false, so the production happy path is silent).
- */
-if (config.nodeEnv === 'production' && config.siweVerboseAuthLog) {
-  logger.warn('config:siwe_verbose_in_prod_ignored', {
-    reason: 'flag_ignored_in_production',
-  });
-}
-
-/**
- * Operational warning -- `TESTNET_VRF_ADDRESS` in production is a footgun: the
- * canonical Saigon coordinator has no `fulfillPending()`, so any operator who
- * copied a testnet `.env` into prod would previously leave every VRF duel stuck
- * in `pending` (no winner, no prize). The fail-closed QA flag
- * (`vrfAutoFulfillQa`, default false) already prevents the broken call,
- * but the worker should say so at startup instead of silently skipping it.
- * Mirrors the `bot:disabled_by_network_gate` and `config:siwe_verbose_in_prod_ignored`
- * audit pattern -- the WARN is the contract, no behaviour change.
- */
-if (config.testnetVrfAddress) {
-  logger.warn('config:testnet_vrf_address_set', {
-    action: 'config:testnet_vrf_address_set',
-    reason: 'testnetVrfAddress configured',
-    autoFulfill: config.vrfAutoFulfillQa,
-    hint: config.vrfAutoFulfillQa
-      ? 'VRF_AUTO_FULFILL_QA=true and a non-canonical coordinator -- fulfillPending() will run after createDuel.'
-      : 'auto-fulfil is off: either VRF_AUTO_FULFILL_QA is not true, or TESTNET_VRF_ADDRESS is a canonical Ronin coordinator that has no fulfillPending(). On-chain async VRF resolves duels.',
-  });
-}
-
+// Operational + security startup audits live in env-audits.ts (400-line gate split).
+runOperationalAudits(config);
 runSecurityAudits(config);
