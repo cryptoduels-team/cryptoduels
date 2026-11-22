@@ -7,6 +7,7 @@
  * frames are injected through the captured subscriber.
  */
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -190,5 +191,17 @@ describe('SRP — actionable error codes (4045–4047)', () => {
     emit({ type: 'error', payload: { code: 4047 } });
     expect(screen.getByText(/no admite reportes manuales/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+// ── R3: unknown error codes render the retryable message (no filter here) ──
+
+describe('unknown error codes reach the panel (R2/R3 no-silence contract)', () => {
+  it('SRP.17 — 4040 DUEL_NOT_FOUND renders the retry message and keeps actions enabled', async () => {
+    const { emit } = renderPanel();
+    emit({ type: 'error', payload: { code: WsErrorCode.DUEL_NOT_FOUND } });
+    expect(await screen.findByText(/No se pudo procesar tu reporte/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gané' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Perdí' })).toBeEnabled();
   });
 });

@@ -109,6 +109,21 @@ describeIfRedis(`Wire-level — consensus CAS Lua (run ${runId})`, () => {
     expect(loaded?.replayHash).toBeNull();
     expect(loaded?.state).toBe('proposed');
     expect(loaded?.v).toBe(2);
+    // Isolation: the planted garbage must not leak into later tests.
+    await redis.del(settleConsensusKey(duelId));
+  });
+
+  it('a partially corrupt v (truncated parse) also degrades to null', async () => {
+    await redis.hset(settleConsensusKey(duelId), {
+      state: 'proposed',
+      proposedBy: 'p1',
+      winner: 'p1',
+      replayHash: `0x${'ab'.repeat(32)}`,
+      v: '2.5',
+    });
+    expect(await store.load(duelId)).toBeNull();
+    // Isolation: the planted garbage must not leak into later tests.
+    await redis.del(settleConsensusKey(duelId));
   });
 
   it('a non-numeric v degrades the whole record to null (CAS cannot proceed)', async () => {
@@ -121,9 +136,22 @@ describeIfRedis(`Wire-level — consensus CAS Lua (run ${runId})`, () => {
     });
     const loaded = await store.load(duelId);
     expect(loaded).toBeNull();
+    // Isolation: the planted garbage must not leak into later tests.
+    await redis.del(settleConsensusKey(duelId));
   });
 
   it('accepts a write when the expected version matches', async () => {
+    // Self-contained seed: the corrupt-record tests above clean their key,
+    // so this test must not depend on a record planted by an earlier one.
+    const seeded: ConsensusRecord = {
+      state: 'proposed',
+      proposedBy: 'p1',
+      winner: 'p1',
+      replayHash: `0x${'ab'.repeat(32)}`,
+      v: 1,
+    };
+    await redis.del(settleConsensusKey(duelId));
+    expect(await store.save(duelId, null, seeded)).toBe(true);
     const current = (await store.load(duelId))!;
     const next: ConsensusRecord = { ...current, state: 'agreed', v: current.v + 1 };
     expect(await store.save(duelId, current, next)).toBe(true);
@@ -184,5 +212,32 @@ describeIfRedis(`Wire-level — consensus CAS Lua (run ${runId})`, () => {
     const ok = await redis.eval(CONSENSUS_CAS_LUA, 1, key, '1', '__DEL__', '60');
     expect(ok).toBe(1);
     expect(await redis.exists(key)).toBe(0);
+  });
+
+  it('re-issues EXPIRE on every save (re-report race protection)', async () => {
+    const key = settleConsensusKey(duelId);
+    await redis.hset(key, { state: 'proposed', proposedBy: 'p1', winner: 'p1', v: '1' });
+    await redis.persist(key); // strip any TTL so the assertion measures the script
+    await redis.eval(
+      CONSENSUS_CAS_LUA,
+      1,
+      key,
+      '1',
+      'state',
+      'agreed',
+      'proposedBy',
+      'p1',
+      'winner',
+      'p1',
+      'replayHash',
+      '',
+      'v',
+      '2',
+      '60',
+    );
+    const ttl = await redis.ttl(key);
+    expect(ttl).toBeGreaterThan(0);
+    expect(ttl).toBeLessThanOrEqual(60);
+    await redis.del(key);
   });
 });

@@ -30,7 +30,7 @@ export interface SettleReportState {
   readonly voidedByDispute: boolean;
   /** Terminal: force-cancelled for another reason — the panel steps aside. */
   readonly cancelledExternally: boolean;
-  /** Actionable error code from the settle gate (4045/4046/4047); null when none. */
+  /** Last wire error code; the settle-gate trio gets specific copy, the rest the generic retry. */
   readonly errorCode: SettleErrorCode | null;
 }
 

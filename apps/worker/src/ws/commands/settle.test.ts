@@ -131,11 +131,10 @@ describe('settle command layer (ws/commands/settle.ts)', () => {
     await store.save(77n, null, {
       state: 'proposed',
       proposedBy: 'p1',
-      outcome: 'won',
       winner: 'p1',
       replayHash: null,
       v: 1,
-    } as unknown as ConsensusRecord);
+    } satisfies ConsensusRecord);
     const deps = makeHandlerDeps({ settlement: controller });
     const ws = makeWs(P1);
 
@@ -143,6 +142,7 @@ describe('settle command layer (ws/commands/settle.ts)', () => {
 
     expect(findSent(ws, 'error')).toBeUndefined();
     expect(sessions.notifyPlayers).toHaveBeenCalledTimes(1); // reset broadcast
+    expect(await store.load(77n)).toBeNull(); // the proposal was cleared
   });
 
   it('SCL.2 — unparseable duelId → INVALID_MESSAGE, controller never called', async () => {
@@ -164,10 +164,9 @@ describe('settle command layer (ws/commands/settle.ts)', () => {
       state: 'agreed',
       v: 3,
       proposedBy: 'p1',
-      outcome: 'won',
       winner: 'p1',
       replayHash: null,
-    } as unknown as ConsensusRecord;
+    } satisfies ConsensusRecord;
     await store.save(77n, null, record);
     const deps = makeHandlerDeps({ settlement: controller });
     const ws = makeWs(P1);
@@ -292,5 +291,33 @@ describe('settle:report fund-critical revalidation gate (handlers.ts)', () => {
     expect(closeCalls.every((c) => c[0] !== CLOSE_CODES.AUTH_EXPIRED)).toBe(true);
     // The routing claim: the stale session reached the controller.
     expect(resetSpy).toHaveBeenCalledWith(77n, P1);
+  });
+
+  it('FCG.3 — fresh session settle:report passes the gate and reaches the controller', async () => {
+    const { controller } = makeSettlement();
+    const reportSpy = vi.spyOn(controller, 'report');
+    const deps = gateDeps(controller);
+    const ws = makeWs(P1);
+    (ws as unknown as { lastAuthValidation: number }).lastAuthValidation = Date.now();
+    ws.close = vi.fn() as never;
+
+    await handleMessage(
+      ws,
+      Buffer.from(
+        JSON.stringify({
+          type: 'settle:report',
+          requestId: '01ARZ3NDEKTSV4RRFFQ69G5FAV',
+          correlationId: '01ARZ3NDEKTSV4RRFFQ69G5FAW',
+          payload: { duelId: '77', outcome: 'won' },
+        }),
+      ),
+      deps,
+    );
+
+    // The gate's happy path: no 4010, no AUTH_EXPIRED, the controller ran.
+    expect(findSent(ws, 'error')).toBeUndefined();
+    const close = (ws as unknown as { close: { mock?: { calls: unknown[][] } } }).close;
+    expect(close.mock?.calls.every((c) => c[0] !== CLOSE_CODES.AUTH_EXPIRED)).toBe(true);
+    expect(reportSpy).toHaveBeenCalledWith(77n, P1, 'won', null);
   });
 });

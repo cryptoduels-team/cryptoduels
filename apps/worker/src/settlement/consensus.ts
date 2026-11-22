@@ -281,11 +281,13 @@ export class ConsensusStore implements ConsensusStorePort {
       raw.replayHash !== `0x${'0'.repeat(64)}`
         ? raw.replayHash
         : null;
-    // v is the CAS version — a non-integer poisons every future CAS compare
-    // into a guaranteed conflict (NaN never equals anything), burning the
-    // controller's retries forever. Degrade the whole record instead.
-    const v = Number.parseInt(raw.v, 10);
-    if (!Number.isInteger(v) || v <= 0) return null;
+    // v is the CAS version — a non-integer (NaN, or a truncated parse like
+    // '2.5' → 2) poisons every future CAS compare into a guaranteed conflict
+    // (the stored string never equals the rehydrated one), burning the
+    // controller's retries forever. Degrade the whole record instead. Legit
+    // records start at v: 1, so v <= 0 is corruption-only.
+    if (!/^[1-9][0-9]*$/.test(raw.v)) return null;
+    const v = Number(raw.v);
     return {
       state,
       proposedBy,

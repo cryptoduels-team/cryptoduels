@@ -7,7 +7,8 @@
  *  - the rating lives in its OWN durable hash (`cryptoduels:rating:{addr}`),
  *    never in `mm:player:{addr}`, which is ephemeral (600 s TTL, deleted on
  *    every match/queue exit);
- *  - a failing READ falls back to 1500 silently (DEFAULT_RATING), never throws.
+ *  - a failing/corrupt READ logs a warn and falls back to 1500 for the read;
+ *    the settle WRITE is then skipped so the fallback never becomes durable.
  */
 
 import type { Redis } from 'ioredis';

@@ -109,7 +109,7 @@ export async function submitSettledSkillDuel(
     // Same alertable signal as a failed submission: players saw 'agreed' but
     // the on-chain leg will not follow — an operator must be able to see
     // silent settlement stalls on /metricsz, not only in logs.
-    metrics.settleSubmissionsDropped.increment({ via: 'missing_replay_hash' });
+    metrics.settleSubmissionsDropped.increment({ reason: 'missing_replay_hash' });
     logger.warn('settle:submission_dropped', {
       action: 'settle:submission_dropped',
       reason: 'missing_replay_hash',

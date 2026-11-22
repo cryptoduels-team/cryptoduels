@@ -18,7 +18,7 @@
  *
  * Why not Glicko-2 now (S2 upgrade cost, recorded): Glicko-2 adds
  * rating-deviation (RD) + volatility per player and a time-based RD growth —
-  state that must live next to the rating (a hash field per player), a
+ * state that must live next to the rating (a hash field per player), a
  * periodic decay pass (players' RDs inflate while idle, like lichess'
  * periodsPerDay 0.21436), and the pool would want the RD-adjusted join
  * rating (lichess toJoinRating) rather than the raw rating. v1 payoff of

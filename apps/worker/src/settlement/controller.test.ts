@@ -423,3 +423,30 @@ describe('server-authoritative replayHash fallback', () => {
     expect((submit.mock.calls[0] as [WorkerDuel, 1 | 2, `0x${string}` | null])[2]).toBeNull();
   });
 });
+
+// ── R3: CAS exhaustion (fund-adjacent retry semantics) ──────────────────────
+
+describe('CAS exhaustion (R3)', () => {
+  it('report with 3 consecutive conflicts → INTERNAL_ERROR, cas_exhausted logged, no broadcast, no submit', async () => {
+    const { controller, store, pairBroadcasts, submit, logs } = makeController();
+    store.conflictsLeft = 10; // every save loses
+
+    const result = await controller.report(DUEL_ID, P1, 'won', null);
+
+    expect(result).toEqual({ kind: 'error', code: 'INTERNAL_ERROR' });
+    expect(logs.some((l) => l.name === 'settle:cas_exhausted')).toBe(true);
+    expect(pairBroadcasts).toHaveLength(0);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('reset with 3 consecutive conflicts → INTERNAL_ERROR, no reset broadcast', async () => {
+    const { controller, store, pairBroadcasts, logs } = makeController();
+    store.conflictsLeft = 10;
+
+    const result = await controller.reset(DUEL_ID, P1);
+
+    expect(result).toEqual({ kind: 'error', code: 'INTERNAL_ERROR' });
+    expect(logs.some((l) => l.name === 'settle:reset_cas_exhausted')).toBe(true);
+    expect(pairBroadcasts).toHaveLength(0);
+  });
+});

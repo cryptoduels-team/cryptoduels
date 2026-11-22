@@ -51,13 +51,15 @@ export function SettleReportPanel({ duelId }: SettleReportPanelProps) {
         return;
       }
       if (msg.type === 'error') {
-        // Any error while this panel is open is settle-related: the panel is
-        // the only sender of settle:report/settle:reset on this connection and
-        // the reducer + errorText own the classification (settle-gate codes
-        // keep the claim; unknown codes like DUEL_NOT_FOUND/INTERNAL_ERROR
-        // surface with the retry message and un-claim the report). Filtering
-        // to the three settle codes here would swallow 4040/4500 — the exact
-        // silent-dead-buttons failure R1 fixed in the reducer.
+        // Never silence an error while this panel is open: in the settlement
+        // phase the player's only commands are settle:report/settle:reset, so
+        // error frames reaching this duel are settle-related (revisit if that
+        // phase gains other commands). The reducer + errorText own the
+        // classification: settle-gate codes keep the claim; unknown codes like
+        // DUEL_NOT_FOUND/INTERNAL_ERROR surface the retry message and
+        // un-claim the report. Filtering to the three settle codes here would
+        // swallow 4040/4500 — the silent-dead-buttons failure the reducer fix
+        // exists for.
         dispatch({ type: 'error', code: msg.payload.code });
       }
     });
