@@ -38,7 +38,12 @@ export type SettleOutcome = z.infer<typeof SETTLE_OUTCOME>;
  */
 export const REPLAY_HASH = z
   .string()
-  .regex(/^0x[0-9a-fA-F]{64}$/, 'replayHash must be a 32-byte 0x-prefixed hex string');
+  .regex(/^0x[0-9a-fA-F]{64}$/, 'replayHash must be a 32-byte 0x-prefixed hex string')
+  // The contract reverts with InvalidReplayHash on the zero hash — rejecting
+  // it at the boundary stops a first report from locking a value that
+  // guarantees the on-chain submission (and the nonce/simulate work it
+  // consumes) can never succeed.
+  .refine((v) => v !== `0x${'0'.repeat(64)}`, 'replayHash must not be the zero hash');
 export type ReplayHash = z.infer<typeof REPLAY_HASH>;
 
 // ── Inbound payloads (Client → Server) ─────────────────────────────────────

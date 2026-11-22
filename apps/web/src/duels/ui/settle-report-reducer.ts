@@ -73,14 +73,22 @@ export function settleReportReducer(
     case 'cancelled_external':
       return { ...state, cancelledExternally: true };
     case 'error':
-      if (
-        action.code !== WsErrorCode.SETTLE_PROPOSAL_LOCKED &&
-        action.code !== WsErrorCode.SETTLE_CONSENSUS_FINAL &&
-        action.code !== WsErrorCode.SETTLE_NOT_SKILL_DUEL
-      ) {
-        return state;
-      }
-      return { ...state, errorCode: action.code };
+      // Known settle-gate codes set the specific message; any OTHER error on
+      // this duel (DUEL_NOT_FOUND after an on-chain resolve, INTERNAL_ERROR,
+      // transport) must still surface — a swallowed error leaves the player
+      // tapping disabled buttons with no explanation. Un-claim hasReported so
+      // the buttons stay retryable: the server rejected the report, so the
+      // client's local claim is false.
+      return {
+        ...state,
+        errorCode: action.code,
+        hasReported:
+          action.code === WsErrorCode.SETTLE_PROPOSAL_LOCKED ||
+          action.code === WsErrorCode.SETTLE_CONSENSUS_FINAL ||
+          action.code === WsErrorCode.SETTLE_NOT_SKILL_DUEL
+            ? state.hasReported
+            : false,
+      };
     default: {
       // Exhaustive check — TypeScript errors here if a new action type is added
       // without a corresponding case.

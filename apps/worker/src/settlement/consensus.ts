@@ -271,11 +271,21 @@ export class ConsensusStore implements ConsensusStorePort {
     const proposedBy = raw.proposedBy === 'p1' || raw.proposedBy === 'p2' ? raw.proposedBy : null;
     const winner = raw.winner === 'p1' || raw.winner === 'p2' ? raw.winner : null;
     if (proposedBy === null || winner === null) return null;
+    // Re-validate the rehydrated replayHash with the wire schema's shape: the
+    // hash feeds the EIP-712 attestation and the settleSkillDuel bytes32, and
+    // HGETALL is not a trusted boundary. A corrupt value degrades the record
+    // to null (submission drops honestly) instead of riding an unchecked cast.
+    const replayHash =
+      raw.replayHash !== undefined &&
+      /^0x[0-9a-fA-F]{64}$/.test(raw.replayHash) &&
+      raw.replayHash !== `0x${'0'.repeat(64)}`
+        ? raw.replayHash
+        : null;
     return {
       state,
       proposedBy,
       winner,
-      replayHash: raw.replayHash !== undefined && raw.replayHash !== '' ? raw.replayHash : null,
+      replayHash,
       v: Number.parseInt(raw.v, 10),
     };
   }

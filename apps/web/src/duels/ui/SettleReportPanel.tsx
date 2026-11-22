@@ -177,7 +177,12 @@ function errorText(code: SettleErrorCode): string {
   if (code === WsErrorCode.SETTLE_CONSENSUS_FINAL) {
     return 'Este consenso ya terminó: el duelo está liquidándose o se ha anulado.';
   }
-  return 'Este tipo de duelo no admite reportes manuales: se liquida automáticamente en cadena.';
+  if (code === WsErrorCode.SETTLE_NOT_SKILL_DUEL) {
+    return 'Este tipo de duelo no admite reportes manuales: se liquida automáticamente en cadena.';
+  }
+  // DUEL_NOT_FOUND (the duel resolved on-chain a moment ago), INTERNAL_ERROR,
+  // or any future code: a readable, retryable message — never silence.
+  return 'No se pudo procesar tu reporte. Inténtalo de nuevo en unos segundos.';
 }
 
 interface ActionButtonProps {

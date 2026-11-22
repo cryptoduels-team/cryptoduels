@@ -169,14 +169,44 @@ export class RedisRatingStore {
       // so the score is derived from the winner, never passed in.
       const score: DuelScore = w === a ? 1 : 0;
 
-      const ra = await this.readRating(a);
-      const rb = await this.readRating(b);
+      // Read with provenance: a player whose read had to fall back to 1500
+      // (Redis blip, corrupt value) must not become the baseline of a durable
+      // write — that would permanently overwrite their true rating with the
+      // fallback. A lost update degrades; a corrupted overwrite destroys.
+      const [ra, raFresh] = await this.readRatingTracked(a);
+      const [rb, rbFresh] = await this.readRatingTracked(b);
+      if (!raFresh || !rbFresh) {
+        logger.warn('rating:update_skipped', {
+          action: 'rating_update',
+          playerA: a,
+          playerB: b,
+          winner: w,
+          reason: 'stale_read_baseline',
+          note: 'A rating read fell back to the default; skipping the write so the fallback never becomes a durable rating',
+        });
+        return;
+      }
       const { ra2, rb2 } = updateRatings(ra, rb, score);
 
       const pipeline = this.redis.pipeline();
       pipeline.hset(ratingKey(a), 'rating', String(ra2));
       pipeline.hset(ratingKey(b), 'rating', String(rb2));
-      await pipeline.exec();
+      const results = await pipeline.exec();
+      // ioredis resolves exec() with per-command [err, result] tuples — a
+      // partial write does NOT reject. Log the failure instead of reporting a
+      // success that breaks the zero-sum invariant.
+      const failed = (results ?? []).filter(([err]) => err !== null).length;
+      if (failed > 0) {
+        logger.warn('rating:partial_update', {
+          action: 'rating_update',
+          playerA: a,
+          playerB: b,
+          winner: w,
+          failed,
+          note: 'One HSET of the zero-sum pair failed; the invariant is broken until the next update',
+        });
+        return;
+      }
 
       logger.info('rating:updated', {
         action: 'rating_update',
@@ -201,23 +231,29 @@ export class RedisRatingStore {
     }
   }
 
-  private async readRating(addr: `0x${string}`): Promise<number> {
+  /**
+   * Read a player's rating AND whether it came from durable storage. The
+   * fallback paths (missing key is `fresh` — a new player genuinely has no
+   * history; a corrupt value or a failed read is NOT fresh — we don't know
+   * the true rating) let the write path protect durable history.
+   */
+  private async readRatingTracked(addr: `0x${string}`): Promise<[number, boolean]> {
     try {
       const raw = await this.redis.hget(ratingKey(addr), 'rating');
-      if (raw === null) return DEFAULT_RATING;
+      if (raw === null) return [DEFAULT_RATING, true]; // new player: no history to destroy
       const rating = Number(raw);
       if (!Number.isFinite(rating)) {
         logger.warn('rating:corrupt_value', { address: addr, raw });
-        return DEFAULT_RATING;
+        return [DEFAULT_RATING, false]; // unknown true rating
       }
-      return Math.round(rating);
+      return [Math.round(rating), true];
     } catch (err) {
       logger.warn('rating:read_failed', {
         address: addr,
         error: err instanceof Error ? err.message : String(err),
-        note: 'Falling back to 1500 for this player only',
+        note: 'Read failed — the write path skips rather than baseline the durable rating on the fallback',
       });
-      return DEFAULT_RATING;
+      return [DEFAULT_RATING, false]; // unknown true rating
     }
   }
 }

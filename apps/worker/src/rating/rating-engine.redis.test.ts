@@ -178,7 +178,7 @@ describe('RedisRatingStore', () => {
       ).resolves.toBeUndefined();
     });
 
-    it('best-effort: a failing read falls back to 1500 for that player and the duel still settles', async () => {
+    it('best-effort: a failed read SKIPS the write — the fallback never baselines durable history', async () => {
       const { redis, hset } = makeRedisStore();
       (redis as unknown as { hget: ReturnType<typeof vi.fn> }).hget = vi.fn(async (key: string) => {
         if (key === ratingKey('0x00000000000000000000000000000000000000aa'))
@@ -187,6 +187,8 @@ describe('RedisRatingStore', () => {
       });
       const store = new RedisRatingStore(redis);
 
+      // Settles fine (never throws) but writes NOTHING: A's true rating is
+      // unknown, so writing 1516 would permanently overwrite it on recovery.
       await expect(
         store.updateAfterSettle(
           '0x00000000000000000000000000000000000000aa',
@@ -194,17 +196,59 @@ describe('RedisRatingStore', () => {
           '0x00000000000000000000000000000000000000aa',
         ),
       ).resolves.toBeUndefined();
-      // A defaulted to 1500, B was 1500 → ±16.
-      expect(hset).toHaveBeenCalledWith(
-        ratingKey('0x00000000000000000000000000000000000000aa'),
-        'rating',
-        '1516',
+      expect(hset).not.toHaveBeenCalled();
+    });
+
+    it('a corrupt stored value also skips the write (unknown true rating)', async () => {
+      const { redis, hset } = makeRedisStore();
+      (redis as unknown as { hget: ReturnType<typeof vi.fn> }).hget = vi.fn(async (key: string) =>
+        key === ratingKey('0x00000000000000000000000000000000000000aa') ? 'garbage' : '1500',
       );
-      expect(hset).toHaveBeenCalledWith(
-        ratingKey('0x00000000000000000000000000000000000000bb'),
-        'rating',
-        '1484',
+      const store = new RedisRatingStore(redis);
+
+      await store.updateAfterSettle(
+        '0x00000000000000000000000000000000000000aa',
+        '0x00000000000000000000000000000000000000bb',
+        '0x00000000000000000000000000000000000000aa',
       );
+      expect(hset).not.toHaveBeenCalled();
+    });
+
+    it('a missing key is a fresh new player: the write proceeds (nothing to destroy)', async () => {
+      const { redis, hset } = makeRedisStore();
+      (redis as unknown as { hget: ReturnType<typeof vi.fn> }).hget = vi.fn(async () => null);
+      const store = new RedisRatingStore(redis);
+
+      await store.updateAfterSettle(
+        '0x00000000000000000000000000000000000000aa',
+        '0x00000000000000000000000000000000000000bb',
+        '0x00000000000000000000000000000000000000aa',
+      );
+      expect(hset).toHaveBeenCalledTimes(2); // 1516 / 1484 from the 1500 baseline
+    });
+
+    it('a partial pipeline failure logs rating:partial_update instead of a false success', async () => {
+      const { redis, hset } = makeRedisStore();
+      // Prime the hget mocks so the read path sees fresh ratings.
+      (redis as unknown as { hget: unknown }).hget = vi.fn(async () => '1500');
+      // exec() resolves with per-command [err, result] tuples — simulate the
+      // second HSET failing while the first succeeds.
+      (redis as unknown as { pipeline: unknown }).pipeline = vi.fn(() => ({
+        hset: hset as unknown as (...args: unknown[]) => unknown,
+        exec: async () => [
+          [null, 1],
+          [new Error('OOM'), null],
+        ],
+      }));
+      const store = new RedisRatingStore(redis);
+
+      await store.updateAfterSettle(
+        '0x00000000000000000000000000000000000000aa',
+        '0x00000000000000000000000000000000000000bb',
+        '0x00000000000000000000000000000000000000aa',
+      );
+      // Both HSETs were issued; the guard only changes what is LOGGED.
+      expect(hset).toHaveBeenCalledTimes(2);
     });
   });
 

@@ -25,19 +25,23 @@ import { ConsensusStore } from '../settlement/consensus.js';
 import { SettlementController } from '../settlement/controller.js';
 import { submitSettledSkillDuel } from '../settlement/submission.js';
 
-/** Contract default for `duelExpirationBlocks` (CryptoDuelsVault.sol). */
-const DUEL_EXPIRATION_BLOCKS_DEFAULT = 900;
+/** Contract seed for `duelExpirationBlocks` (CryptoDuelsVault.sol:68 — V9 seeds 450 = 15 min @ 2 s). */
+const DUEL_EXPIRATION_BLOCKS_DEFAULT = 450;
 /** Ronin block time (2 s on Saigon — see the CANCEL_DELAY comment in the vault). */
 const BLOCK_TIME_SECONDS = 2;
 
 /**
  * Consensus-record TTL ≈ the on-chain duel lifetime. The env value is a
- * fallback (0 = the reaper reads the on-chain value); use the contract default
- * when unset. A record expiring early is harmless: a fresh report re-proposes
- * and the on-chain `DuelNotActive` check backstops any stale settlement.
+ * fallback (0 = the reaper reads the on-chain value); use the contract seed
+ * when unset — never CLAMP an explicit operator value upward (the on-chain
+ * lifetime is the truth; a longer Redis TTL only leaves stale keys, a shorter
+ * one must be the operator's explicit choice). A record expiring early is
+ * harmless: a fresh report re-proposes and the on-chain `DuelNotActive` check
+ * backstops any stale settlement.
  */
 function consensusTtlSeconds(config: Config): number {
-  const blocks = Math.max(config.duelExpirationBlocks, DUEL_EXPIRATION_BLOCKS_DEFAULT);
+  const blocks =
+    config.duelExpirationBlocks > 0 ? config.duelExpirationBlocks : DUEL_EXPIRATION_BLOCKS_DEFAULT;
   return blocks * BLOCK_TIME_SECONDS;
 }
 

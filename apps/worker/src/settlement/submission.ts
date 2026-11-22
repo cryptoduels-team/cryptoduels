@@ -25,6 +25,7 @@
  */
 
 import type { Abi, PublicClient, WalletClient } from 'viem';
+import { metrics } from '../infra/metrics.js';
 import { logger } from '../logger.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
 import type { AttestationSigner } from './attestation-signer.js';
@@ -188,6 +189,7 @@ function dropSubmission(
   err: unknown,
 ): SettleSubmissionOutcome {
   const message = err instanceof Error ? err.message : String(err);
+  metrics.settleSubmissionsDropped.increment({ via });
   logger.error('settle:submission_failed', {
     action: 'settle:submission_failed',
     duelId: duelId.toString(),
@@ -195,7 +197,9 @@ function dropSubmission(
     error: message,
     note:
       'ADR-0033 drop ladder — logged once, no retry. The duel stays ACTIVE on-chain; ' +
-      'another attester or the reaper/expire ladder backstops it.',
+      'another attester or the reaper/expire ladder backstops it. Players were ' +
+      'already shown the agreed/consensus state — this counter is the alertable ' +
+      'signal that the on-chain leg did not follow.',
   });
   return { kind: 'dropped', reason: 'submission_failed' };
 }

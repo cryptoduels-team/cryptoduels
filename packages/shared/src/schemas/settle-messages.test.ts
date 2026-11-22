@@ -32,7 +32,7 @@ describe('SettleReportPayloadSchema — BigInt as decimal string (TDD f)', () =>
     expect(SETTLE_OUTCOME.safeParse('win').success).toBe(false);
   });
 
-  it('replayHash is optional but validated as 32-byte hex when present', () => {
+  it('replayHash is optional but validated as 32-byte non-zero hex when present', () => {
     expect(
       SettleReportPayloadSchema.parse({ duelId: '7', outcome: 'won' }).replayHash,
     ).toBeUndefined();
@@ -40,9 +40,21 @@ describe('SettleReportPayloadSchema — BigInt as decimal string (TDD f)', () =>
       SettleReportPayloadSchema.parse({
         duelId: '7',
         outcome: 'won',
-        replayHash: `0x${'00'.repeat(32)}`,
+        replayHash: `0x${'ab'.repeat(32)}`,
       }).replayHash,
-    ).toBe(`0x${'00'.repeat(32)}`); // zero hash is legal ON THE WIRE (worker drops the submission)
+    ).toBe(`0x${'ab'.repeat(32)}`);
+    // R1 review fix: the zero hash is now rejected AT THE WIRE — a first
+    // report locking `0x000…0` guaranteed the on-chain submission would
+    // revert (InvalidReplayHash) and wasted the nonce/simulate work. The old
+    // contract ("legal on the wire, worker drops") pushed the waste to the
+    // settle path; rejecting at the boundary is cheaper and fails faster.
+    expect(
+      SettleReportPayloadSchema.safeParse({
+        duelId: '7',
+        outcome: 'won',
+        replayHash: `0x${'00'.repeat(32)}`,
+      }).success,
+    ).toBe(false);
     expect(REPLAY_HASH.safeParse(`0x${'ab'.repeat(31)}`).success).toBe(false);
     expect(REPLAY_HASH.safeParse('ab'.repeat(64)).success).toBe(false); // missing 0x prefix
   });
@@ -110,5 +122,20 @@ describe('SettleConsensusSchema — outbound broadcast', () => {
       payload: { duelId: '1', state: 'reset' },
     });
     expect('correlationId' in parsed).toBe(false);
+  });
+});
+
+// ── R1 fix: zero replayHash rejected at the boundary ─────────────────────
+
+describe('REPLAY_HASH zero-hash rejection (R1 fix)', () => {
+  it('rejects the all-zero hash the contract would revert on', () => {
+    const result = REPLAY_HASH.safeParse(`0x${'0'.repeat(64)}`);
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts a real 32-byte hash and rejects malformed ones (preserve)', () => {
+    expect(REPLAY_HASH.safeParse(`0x${'ab'.repeat(32)}`).success).toBe(true);
+    expect(REPLAY_HASH.safeParse(`0x${'ab'.repeat(31)}`).success).toBe(false);
+    expect(REPLAY_HASH.safeParse('nothex').success).toBe(false);
   });
 });
