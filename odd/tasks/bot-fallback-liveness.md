@@ -61,6 +61,8 @@ full queue:bot_offered → queue:bot_accepted/queue:leave flow per S2).
 
 Slice note (T1): commit 1 of this branch = 580 lines (worker bot gate + test migrations + the two ODD docs). The ~400-line slice rule was exceeded because the T1 sweep touched 11 legacy test files mechanically; T2 (consent) lands as its own commit.
 
+Slice note (T2): commit ec28a9144 = 1308 lines (shared schemas + worker offer/accept + web BotOfferCard + INV-Consent property). Exceeds one 400-line slice by design: the consent flow is one behavior across three packages — splitting it would strand a half-wired protocol. Delivery strategy: chained review in the PR by package (shared → worker → web).
+
 ## Tasks
 
 | ID | Spec | Route | Commit |
