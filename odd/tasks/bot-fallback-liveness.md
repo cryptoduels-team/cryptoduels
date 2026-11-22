@@ -81,3 +81,8 @@ task for the root-cause fix (bot gated to liveness + consent #8).
 L2 (2026-11-22, director, this session): "Ambas juntas" (order) +
 "Consent completo" (scope). The commit-UX feature rides the same branch;
 its specs live in odd/tasks/commit-required-ux.md.
+
+L3 (2026-11-22, T4 ejecutado): MM_WIDEN_CAP restaurado a 300 en Railway
+worker (variables --set + redeploy d6d40115 SUCCESS 21:25Z, healthz ok /
+readyz {rpc:true,redis:true}). El kill switch queda documentado en
+qa-saigon-railway-setup.md con la vía de rollback (CAP=0 sin deploy).
