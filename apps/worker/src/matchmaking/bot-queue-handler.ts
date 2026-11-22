@@ -10,7 +10,7 @@ import type { DuelCreator } from '../duels/creator.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
-import { MAX_BOT_RETRIES, MAX_DESYNC_RECOVERIES } from './bot-constants.js';
+import { MAX_DESYNC_RECOVERIES } from './bot-constants.js';
 import { buildBotSagaDeps } from './bot-saga-deps.js';
 import { queueKey } from './queue-keys.js';
 
@@ -107,30 +107,4 @@ export async function handleBotAlreadyInQueue(
     logger.debug('bot:skip_busy', { tierId, gameType });
     return;
   }
-}
-
-/**
- * Retry-cap guard shared by the bot retry paths. Emits BotMatchExhausted when
- * the counter hits MAX_BOT_RETRIES so monitoring can observe the give-up.
- */
-export function isRetryExhausted(
-  retryCounters: Map<string, number>,
-  key: string,
-  tierId: number,
-  gameType: GameType | undefined,
-  logTag: string,
-  bus?: { emit(event: string, payload: Record<string, unknown>): void },
-): boolean {
-  const currentRetries = retryCounters.get(key) ?? 0;
-  if (currentRetries >= MAX_BOT_RETRIES) {
-    logger.error(logTag, {
-      tierId,
-      gameType,
-      retries: currentRetries,
-      maxRetries: MAX_BOT_RETRIES,
-    });
-    bus?.emit('BotMatchExhausted', { tierId, gameType });
-    return true;
-  }
-  return false;
 }
