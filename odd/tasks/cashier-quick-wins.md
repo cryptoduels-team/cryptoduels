@@ -42,3 +42,8 @@ S2 (checklist source, binding):
 
 L1 (2026-11-22, director): "procede con lo que queda: 3. Quick wins de
 cashier C1-C3 — pequeños, aislados, cualquier día."
+
+L2 (2026-11-22, execution): T1-T3 done by worker mwrrxfs5-6, committed as
+0b848bddd. RED: 6 failing tests; GREEN: 66/66 targeted, wallet 425/425,
+shared/ui 148/148, GGA review PASSED. C2 confirmation count sourced:
+DEFAULT_CONFIRMATION_MARGIN = 2 (events/listener-recovery-strategy.ts:18).

@@ -44,7 +44,7 @@ feature doc tracks all of them; each lands as its own commit slice.
 
 | ID | Spec | Route | Commit |
 |---|---|---|---|
-| T1 | S2 | Worker: EIP-712 attestation signer module (typed-data builder + signTypedData with ATTESTOR_PRIVATE_KEY + recover/verify helper) with fixture-key unit tests proving contract-equivalent digests | feat branch |
+| T1 | S2 | Worker: EIP-712 attestation signer module (typed-data builder + signTypedData with ATTESTOR_PRIVATE_KEY + recover/verify helper) with fixture-key unit tests proving contract-equivalent digests | DONE (mwrsrm07-7, this branch) |
 | T2 | S2 | Worker: result-report consensus layer (Won/Lost/Dispute messages, first-tap-locks, disagreement→void request) — shared schemas + worker handlers | feat branch |
 | T3 | S2 | Worker: settlement-preference per duel + submission path (prefer permissionless settle when attested, fall back to operator resolveSkillDuel) | feat branch |
 | T4 | S2 | Web: Won/Lost/Dispute UI on skill-duel end + disagreement visibility | feat branch |
@@ -55,3 +55,11 @@ feature doc tracks all of them; each lands as its own commit slice.
 L1 (2026-11-22, director): "procede con lo que queda: 2. Cablear el
 settlement permissionless usando los patrones de EWIO/ChainEsport ya
 documentados (no hay que inventar diseño)."
+
+L2 (2026-11-22, execution): T1 done by worker mwrsrm07-7. RED: 3 tests failing
+(module absent, schema field absent); GREEN: settlement 14/14, config 33/33
+preserve, type-check clean, biome clean. Typehashes hardcoded from
+CryptoDuelsVaultSkill.sol:39-45 and verified contract-equivalent by manual
+keccak256 recomputation. ATTESTOR_PRIVATE_KEY optional in env (empty =
+settle:attestor_disabled, vrf-oracle convention). T2-T5 remain (consensus,
+preference/submission, web UI, e2e).
