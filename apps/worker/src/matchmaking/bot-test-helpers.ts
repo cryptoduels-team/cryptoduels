@@ -9,11 +9,8 @@
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { vi } from 'vitest';
-import { BOT_DELAY } from '../__tests__/factories/constants.js';
 import type { BotDeps } from './bot.js';
-import { scheduleBotMatch } from './bot.js';
-
-const BOT_DELAY_MS = BOT_DELAY;
+import { executeBotMatch } from './bot.js';
 
 /**
  * Count match:commit_required notifications sent by the saga.
@@ -39,8 +36,8 @@ export async function simulateFullGame(
   const addResult = await deps.matchmaking.addPlayer(playerAddress, tierId, gameType);
   if (!addResult.success) return null;
 
-  scheduleBotMatch(tierId, gameType, deps);
-  await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+  // T1 liveness gate: the bot joins via the timeout path — direct invocation.
+  await executeBotMatch(tierId, gameType, deps);
 
   const notifyCalls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
   const commitCalls = notifyCalls.filter(

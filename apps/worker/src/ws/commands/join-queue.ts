@@ -17,7 +17,7 @@ import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
-import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
+import { cancelBotMatch, executeBotMatch } from '../../matchmaking/bot.js';
 import { hasLivePairing } from '../../matchmaking/pending-match.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
@@ -375,11 +375,15 @@ async function doJoinQueue(
     // Push position updates to all remaining players in the queue.
     pushPositionUpdatesToQueue(tierId, gameType, deps);
   } else {
-    scheduleBotMatch(tierId, gameType, sharedDeps);
+    // Bot = plan C (odd/tasks/bot-fallback-liveness.md T1, study §5.4): NO
+    // scheduled injection on join — the timer used to intercept the dynamic
+    // rating window before two humans could pair (live defect, duels 28-31).
+    // The bot fires ONLY when this human's max-wait expires (below).
 
-    // Start max-wait timeout — fires if no match found within maxQueueWaitMs.
-    // Capture address into a local so the async closure preserves narrowing
-    // (ws.address is `0x${string} | undefined` on the WS type itself).
+    // Max-wait timeout — the liveness guarantee (constitution #6): when it
+    // fires the player is offered the bot (consent #8, T2) and the bot is
+    // injected via executeBotMatch. The offer-and-inject live in the shared
+    // handler; this callback passes the WS so the offer reaches the player.
     const address = ws.address;
     restartQueueTimeout(
       address,
@@ -392,6 +396,10 @@ async function doJoinQueue(
           type: 'queue:timeout',
           payload: { tier: info.tierId, gameType: info.gameType },
         });
+        // Liveness bot injection: the waiting human has been told their wait
+        // expired; offer the bot (T2 adds the consent offer — until it lands,
+        // executeBotMatch pairs directly, matching today's protocol).
+        await executeBotMatch(info.tierId, info.gameType, sharedDeps);
       },
       deps.config.maxQueueWaitMs,
     );

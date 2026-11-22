@@ -17,7 +17,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import {
   BOT,
-  BOT_DELAY,
   COIN_FLIP,
   DICE,
   PLAYER_A,
@@ -30,6 +29,7 @@ import type { BotDeps } from './bot.js';
 import {
   cancelAllBotTimers,
   cancelBotMatch,
+  executeBotMatch,
   resetBotRecoveryState,
   scheduleBotMatch,
 } from './bot.js';
@@ -49,7 +49,7 @@ async function runFullGame(
 ): Promise<void> {
   await deps.matchmaking.addPlayer(player, tierId, gameType);
   scheduleBotMatch(tierId, gameType, deps);
-  await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+  await executeBotMatch(tierId, gameType, deps); // liveness gate: direct invocation (was timer+delay)
 }
 
 /** Simulate duel resolution clearing both players. */
@@ -101,7 +101,7 @@ describe('Matchmaking Integration', () => {
       expect(result.success).toBe(true);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
       expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
     });
 
@@ -115,7 +115,7 @@ describe('Matchmaking Integration', () => {
       await deps.matchmaking.addPlayer(PLAYER_A, TIER_1, DICE);
       scheduleBotMatch(TIER_1, DICE, deps);
 
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, DICE, deps); // liveness gate: direct invocation (was timer+delay)
       expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
       // Verify gameType is DICE
       const calls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
@@ -203,7 +203,7 @@ describe('Matchmaking Integration', () => {
       // Player rejoins for game 2
       await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // Bot sees isInDuel=true, should schedule retry
       // Now clear bot's inDuel (simulating event arriving)
@@ -263,7 +263,7 @@ describe('Matchmaking Integration', () => {
       await deps.matchmaking.removePlayer(PLAYER_A);
       cancelBotMatch(TIER_1, COIN_FLIP);
 
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
       expect(commitCount(deps)).toBe(0);
       expect(await deps.matchmaking.queueDepth(TIER_1, COIN_FLIP)).toBe(0);
     });
@@ -275,7 +275,7 @@ describe('Matchmaking Integration', () => {
 
       // Player leaves before timer fires
       await deps.matchmaking.removePlayer(PLAYER_A);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       expect(commitCount(deps)).toBe(0);
     });
@@ -291,7 +291,7 @@ describe('Matchmaking Integration', () => {
       const result = await deps.matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       expect(result.success).toBe(true);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
       expect(commitCount(deps)).toBe(2);
     });
 

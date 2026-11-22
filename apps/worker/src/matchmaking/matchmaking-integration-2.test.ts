@@ -20,7 +20,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import {
   BOT,
-  BOT_DELAY,
   CHESS,
   COIN_FLIP,
   DICE,
@@ -32,7 +31,12 @@ import {
 } from '../__tests__/factories/constants.js';
 
 import type { BotDeps } from './bot.js';
-import { cancelAllBotTimers, resetBotRecoveryState, scheduleBotMatch } from './bot.js';
+import {
+  cancelAllBotTimers,
+  executeBotMatch,
+  resetBotRecoveryState,
+  scheduleBotMatch,
+} from './bot.js';
 import { commitCount } from './bot-test-helpers.js';
 import { MatchmakingQueue } from './queue.js';
 
@@ -62,7 +66,7 @@ describe('Matchmaking Integration (Part 2)', () => {
       const deps = createDeps({ config: { botEnabled: false } as unknown as BotDeps['config'] });
       await deps.matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
       expect(commitCount(deps)).toBe(0);
     });
 
@@ -78,7 +82,7 @@ describe('Matchmaking Integration (Part 2)', () => {
       });
       await deps.matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
       expect(commitCount(deps)).toBe(0);
     });
 
@@ -89,7 +93,7 @@ describe('Matchmaking Integration (Part 2)', () => {
       // Game 1: full cycle
       await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
       expect(commitCount(deps)).toBe(2);
 
       // Resolve player only — bot inDuel stays (simulating event lag)
@@ -98,7 +102,7 @@ describe('Matchmaking Integration (Part 2)', () => {
       // Game 2: player rejoins
       await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // Bot should have scheduled a retry. Clear bot now.
       await queue.clearDuel(BOT);
@@ -120,7 +124,7 @@ describe('Matchmaking Integration (Part 2)', () => {
 
       await deps.matchmaking.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // Bot should have tried recovery, not crashed
       // No notifications sent (bot is stuck)
@@ -175,7 +179,7 @@ describe('Matchmaking Integration (Part 2)', () => {
       await queue.addPlayer(PLAYER_B, TIER_1, DICE);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // Only coinflip should have matched
       expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications

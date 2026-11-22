@@ -17,12 +17,7 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
-import {
-  type BotMatchDeps,
-  handleBotAlreadyInQueue,
-  handleBotInDuelRetry,
-  isRetryExhausted,
-} from './bot-queue-handler.js';
+import { type BotMatchDeps, handleBotAlreadyInQueue } from './bot-queue-handler.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
@@ -31,9 +26,6 @@ import {
 import { buildBotSagaDeps } from './bot-saga-deps.js';
 import { queueKey } from './queue-keys.js';
 import { cancelQueueTimeout } from './queue-timeout.js';
-
-/** Delay before retrying bot matchmaking after a successful recovery (ms) */
-const RECOVERY_RETRY_DELAY_MS = 1_500;
 
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -53,8 +45,15 @@ const desyncRecoveryCounters = new Map<string, number>();
 export type BotDeps = BotMatchDeps;
 
 /**
- * Schedule a bot join for a queue. Idempotent per queue key.
- * Called after a real player joins — fires after BOT_MATCH_DELAY_MS.
+ * Retired scheduler — bot auto-inject is GONE (odd/tasks/bot-fallback-liveness.md
+ * T1/S3). The bot joins only via the liveness path: the queue-timeout handler
+ * calls executeBotMatch when a waiting human's max-wait fires. A scheduled
+ * timer must never pair the bot inside the dynamic-window race, so this is a
+ * logged no-op kept for the call sites (saga compensation, recovery) until
+ * they are re-pointed in this commit.
+ *
+ * @security The empty body is the fix: any accidental call site fails the
+ * bot-liveness tests (L1.1/L1.4) instead of silently pairing a bot.
  */
 export function scheduleBotMatch(
   tierId: number,
@@ -62,39 +61,10 @@ export function scheduleBotMatch(
   deps: Readonly<BotDeps>,
 ): void {
   if (!deps.config.botEnabled || !deps.config.botAddress?.startsWith('0x')) return;
-  if (isBotDisabledByRecovery()) return;
-
-  const key = queueKey(tierId, gameType);
-
-  // Check retry counter — prevents infinite compensation reschedule loops
-  if (
-    isRetryExhausted(
-      retryCounters,
-      key,
-      tierId,
-      gameType,
-      'bot:compensation_retries_exhausted',
-      deps.bus,
-    )
-  )
-    return;
-
-  // Already scheduled for this queue — skip
-  if (pendingTimers.has(key)) return;
-
-  const timer = setTimeout(() => {
-    pendingTimers.delete(key);
-    void executeBotMatch(tierId, gameType, deps);
-  }, deps.config.botMatchDelayMs);
-
-  // Do not keep the process alive just for the bot timer
-  timer.unref();
-  pendingTimers.set(key, timer);
-
-  logger.debug('bot:scheduled', {
+  logger.debug('bot:schedule_retired', {
     tierId,
     gameType,
-    delayMs: deps.config.botMatchDelayMs,
+    note: 'bot auto-inject removed — executeBotMatch fires only from the queue-timeout path',
   });
 }
 
@@ -134,13 +104,20 @@ export function resetBotRecoveryState(): void {
 /**
  * Execute a bot match attempt: pre-checks, join queue, tryMatch, run createDuelSaga.
  * Idempotent per (tierId, gameType) via pendingTimers and retryCounters; invoked
- * directly by scheduleBotMatch and via pendingTimers retries.
+ * Called ONLY from the liveness path — the queue-timeout handler in
+ * join-queue.ts fires it when a waiting human's max-wait expires. The old
+ * auto-inject (5s timer + ~2s retries) let the bot intercept the dynamic
+ * rating window before two humans could pair (live defect: duels 28-31 on
+ * Saigon — see odd/tasks/bot-fallback-liveness.md S1).
  */
 export async function executeBotMatch(
   tierId: number,
   gameType: GameType | undefined,
   deps: BotDeps,
 ): Promise<void> {
+  // Liveness gate: config gate first (disabled bot = no-op), then address.
+  if (!deps.config.botEnabled || !deps.config.botAddress?.startsWith('0x')) return;
+  if (isBotDisabledByRecovery()) return;
   const botAddress = deps.config.botAddress.toLowerCase() as `0x${string}`;
 
   const depth = await deps.matchmaking.queueDepth(tierId, gameType);
@@ -194,11 +171,12 @@ export async function executeBotMatch(
     }
   }
 
-  // Check: bot is not in a duel (in-memory state may lag behind on-chain)
+  // Check: bot is not in a duel (in-memory state may lag behind on-chain).
+  // Liveness gate: NO retry loop — the only re-entry is the next queue:timeout
+  // fire (the human was already notified queue:timeout by the handler that
+  // called this). Log and return.
   if (await deps.matchmaking.isInDuel(botAddress)) {
-    // In-memory inDuel may be stale (DuelResolved event not yet processed).
-    // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
-    handleBotInDuelRetry(tierId, gameType, retryCounters, pendingTimers, executeBotMatch, deps);
+    logger.warn('bot:skip_in_duel_redis', { tierId, gameType, botAddress });
     return;
   }
 
@@ -242,22 +220,14 @@ export async function executeBotMatch(
 
     if (inDuel) {
       logger.warn('bot:skip_in_duel_onchain', { tierId, gameType, botAddress });
-      // Attempt self-healing via bot-recovery module
+      // Attempt self-healing via bot-recovery module. NO scheduling retry: the
+      // bot returns via the next queue:timeout fire (liveness path only).
       const recovered = await attemptBotRecovery(botAddress, deps);
       if (recovered) {
         // Reset retry counter after successful recovery so the bot doesn't
         // permanently stop after 5 recovery cycles across process lifetime.
         retryCounters.delete(queueKey(tierId, gameType));
-
-        // Re-trigger bot matchmaking after a short delay to let on-chain state settle
-        logger.info('bot:recovery:scheduling_retry', {
-          tierId,
-          gameType,
-          delayMs: RECOVERY_RETRY_DELAY_MS,
-        });
-        setTimeout(() => {
-          scheduleBotMatch(tierId, gameType, deps);
-        }, RECOVERY_RETRY_DELAY_MS).unref();
+        logger.info('bot:recovery:done', { tierId, gameType });
       }
       return;
     }

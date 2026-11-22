@@ -5,7 +5,10 @@ fallback (plan C of the lichess-pool-study design) currently runs as a
 CONCURRENT interceptor of the dynamic rating window instead of the LAST
 RESORT the study and the constitution describe. Two humans with an ELO gap
 cannot pair in chess tier-1 (proven live on Saigon, duels 28-31, see
-odd/tasks/permissionless-settlement.md L6).
+odd/tasks/permissionless-settlement.md L6). Director decisions this session:
+implement BOTH features on branch feat/bot-liveness-and-commit-ux, and
+restore the FULL constitution-#8 consent flow (it existed in PRs #407-#410
+and was removed by #1066 in August).
 
 ## Specs
 
@@ -25,13 +28,20 @@ contra un bot sin haberlo aceptado explícitamente. El bot se OFRECE
 (`queue:bot_accepted` o `queue:leave`), y solo entonces se procede."
 Current prod pairs silently (queue:bot_offered/accepted unimplemented;
 INV-Consent in matchmaking-invariants-isolation.property.test.ts is a
-comment heading — blocked contract).
+comment heading — blocked contract). The flow existed: PR #407-#410 chain +
+runbook docs/runbooks/bot-consent-flip.md, removed by #1066 (d144e37f0,
+"bot auto-inject — remove Property #8 consent flow", 2026-08-24).
 
 S3 (design source, binding): odd/rea-intelligence/matchmaking/lichess-pool-study.md
 §5.4 — "ensanche = espera menos, timeout = no esperas nunca para siempre,
 bot fallback = plan C". The three are ordered: the bot may only fire on the
 LIVENESS path (queue:timeout / expired max-wait), never inside the widening
 race.
+
+S4 (director, this session, verbatim): implement "Ambas juntas" — the
+bot-liveness/consent work AND the commit-UX fix on the same branch
+(feat/bot-liveness-and-commit-ux) — with "Consent completo" (restore the
+full queue:bot_offered → queue:bot_accepted/queue:leave flow per S2).
 
 ## Boundary conditions
 
@@ -45,18 +55,25 @@ race.
   tracking if needed.
 - The consent messages go through packages/shared schemas (versioned,
   BigInt-as-string at the boundary).
+- The consent offer is UI-visible state: the waiting player must SEE the
+  offer and choose (accept keeps waiting for a bot duel; leave exits the
+  queue with their escrow intact — leaveQueue is never pausable).
 
 ## Tasks
 
 | ID | Spec | Route | Commit |
 |---|---|---|---|
-| T1 | S3 | Worker: gate executeBotMatch to the liveness path — fire only when the anchor's window has reached its tier max-wait (or the queue:timeout fired), remove the 2s retry loop; wire test: two humans with rating gap X pair before the bot when X ≤ widen(tier timeout) | feat branch |
-| T2 | S2 | Worker + shared: queue:bot_offered → queue:bot_accepted / queue:leave consent flow; no createDuel for the bot without accept; RED→GREEN INV-Consent property un-blocked | feat branch |
-| T3 | S1 | Worker: expired-bot-proposal recovery test (stale mm:induel cleared, human requeued with original score, no retries-exhausted dead end) | feat branch |
-| T4 | S1 | Ops: restore MM_WIDEN_CAP on Railway (post T1+T2 deploy) + A/B note in docs/runbooks/qa-saigon-railway-setup.md | ops task |
+| T1 | S3, S1 | Worker: gate executeBotMatch to the liveness path — the 5s timer (scheduleBotMatch) no longer auto-injects; the bot joins only when the human's queue timeout fires (queue:timeout path in join-queue.ts) or when no human is left waiting; remove the 2s retry loop | feat branch |
+| T2 | S2 | Shared + worker + web: restore queue:bot_offered → queue:bot_accepted / queue:leave consent flow (schema, worker handler, lobby/matchmaking UI with offer + silence-timeout auto-decline); RED→GREEN INV-Consent un-blocks the it.todo | feat branch |
+| T3 | S1 | Worker: expired-bot-proposal recovery — stale mm:induel cleared, human requeued with original score, no retries-exhausted dead end (property/wire test) | feat branch |
+| T4 | S1 | Ops: restore MM_WIDEN_CAP on Railway (post T1-T3 deploy) + A/B note in docs/runbooks/qa-saigon-railway-setup.md | ops task |
 
 ## Log
 
 L1 (2026-11-22, director): "CAP=0 hoy + fix bot en ODD" — approved the
 immediate MM_WIDEN_CAP=0 mitigation on Railway QA and the creation of this
 task for the root-cause fix (bot gated to liveness + consent #8).
+
+L2 (2026-11-22, director, this session): "Ambas juntas" (order) +
+"Consent completo" (scope). The commit-UX feature rides the same branch;
+its specs live in odd/tasks/commit-required-ux.md.
