@@ -41,6 +41,8 @@ reducer only from matchPhase 'searching'; `match:found` clears
 - Mock mode keeps working (MockWebSocketProvider path).
 - The lobby QueueSection keeps its idle 'Entrar en la cola' flow unchanged.
 
+Slice note (U1+U2): one commit — the card and the single WS boundary are one behavior (the CTA must render AND survive); splitting them would land a CTA that dies on navigation. 296 files green, tsc 0.
+
 ## Tasks
 
 | ID | Spec | Route | Commit |
