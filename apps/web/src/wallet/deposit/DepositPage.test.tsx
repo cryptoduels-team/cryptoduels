@@ -10,7 +10,7 @@
  *  - StepBadge inline progress visibility (only when isBusy).
  *  - getButtonLabel chain across the 8 steps.
  *  - CTA disabled gate (!hasAmount || (isBusy && step !== 'done' && step !== 'error')).
- *  - reset() called at step=done | step=error; deposit() at idle.
+ *  - reset() at step=done; deposit() re-triggered at step=error (C3) and at idle.
  *  - IS_MOCK_MODE production-leak guard (engram pattern).
  *  - depositError → role=alert.
  */
@@ -291,8 +291,10 @@ describe('DepositPage — getButtonLabel state machine', () => {
     expect(flow.deposit).not.toHaveBeenCalled();
   });
 
-  it('DP.22 — step=error: CTA "Reintentar" is NOT disabled + aria-busy=false; click invokes reset()', async () => {
+  it('DP.22 — step=error: CTA "Reintentar" is NOT disabled + aria-busy=false; click re-triggers the SAME mutation deposit(amount) (C3)', async () => {
     // R3 cross-model HIGH (H1): same carve-out as DP.21 for the error path.
+    // Cashier C3: "Reintentar" must retry the failed mutation with the same
+    // amount, not merely reset() and leave the user to re-tap the original CTA.
     const user = userEvent.setup();
     const flow = makeFlow({ step: 'error', error: 'rpc failed' });
     mockUseDepositFlow.mockReturnValue(flow);
@@ -301,8 +303,9 @@ describe('DepositPage — getButtonLabel state machine', () => {
     expect(cta).not.toBeDisabled();
     expect(cta).toHaveAttribute('aria-busy', 'false');
     await user.click(cta);
-    expect(flow.reset).toHaveBeenCalledTimes(1);
-    expect(flow.deposit).not.toHaveBeenCalled();
+    expect(flow.deposit).toHaveBeenCalledTimes(1);
+    expect(flow.deposit).toHaveBeenCalledWith('50.00');
+    expect(flow.reset).not.toHaveBeenCalled();
   });
 });
 
@@ -318,6 +321,20 @@ describe('DepositPage — error banner', () => {
   it('DP.24 — depositError null: no alert rendered', async () => {
     render(<DepositPageInnerLive />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+// === Deposit crediting rule (cashier C2) ===
+
+describe('DepositPage — crediting rule disclosure (C2)', () => {
+  it('DP.31 — declares when the balance becomes playable: on network confirmation (worker margin: latest − 2 blocks)', async () => {
+    // Wording sourced from the worker: apps/worker/src/events/listener-recovery-strategy.ts
+    // DEFAULT_CONFIRMATION_MARGIN = 2 — the event listener only credits blocks at
+    // `latest − 2` (reorg buffer), so "confirmed on the network" with a 2-block margin.
+    render(<DepositPageInnerLive />);
+    expect(
+      screen.getByText(/saldo se actualiza cuando tu depósito se confirma en la red/),
+    ).toBeInTheDocument();
   });
 });
 
@@ -338,12 +355,13 @@ describe('DepositPage — wallet-disconnect guard', () => {
 
   // Cross-model R1 MEDIUM (90%): done/error must stay dismissable when wagmi
   // oscillates back to undefined post-success — deposit is already on-chain,
-  // the click only resets the UI. Without the carve-out the user is trapped.
+  // the click resets (done) or re-triggers the mutation (error: the hook's
+  // preflight re-dispatches the cause). Without the carve-out the user is trapped.
   it.each([
     ['done' as const, 'Depositado', null],
     ['error' as const, 'Reintentar', 'rpc failed'],
   ])(
-    'DP.28 — step=%s + address=undefined: CTA enabled, click invokes reset()',
+    'DP.28 — step=%s + address=undefined: CTA enabled, click re-triggers the flow',
     async (step, label, error) => {
       const user = userEvent.setup();
       const flow = makeFlow({ step, error, address: undefined });
@@ -352,8 +370,16 @@ describe('DepositPage — wallet-disconnect guard', () => {
       const cta = screen.getByRole('button', { name: label });
       expect(cta).not.toBeDisabled();
       await user.click(cta);
-      expect(flow.reset).toHaveBeenCalledTimes(1);
-      expect(flow.deposit).not.toHaveBeenCalled();
+      if (step === 'done') {
+        expect(flow.reset).toHaveBeenCalledTimes(1);
+        expect(flow.deposit).not.toHaveBeenCalled();
+      } else {
+        // C3: error → the retry re-triggers the same mutation even when the
+        // wallet has dropped; the hook's preflight surfaces the cause again.
+        expect(flow.deposit).toHaveBeenCalledTimes(1);
+        expect(flow.deposit).toHaveBeenCalledWith('50.00');
+        expect(flow.reset).not.toHaveBeenCalled();
+      }
     },
   );
 });

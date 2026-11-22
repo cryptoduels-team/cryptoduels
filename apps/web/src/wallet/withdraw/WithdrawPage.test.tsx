@@ -18,7 +18,7 @@
  */
 
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -192,6 +192,26 @@ describe('WithdrawPage — balance display', () => {
     expect(screen.getByTestId('amount-input')).toHaveValue('0.00');
     const cta = screen.getByRole('button', { name: 'Retirar USDC' });
     expect(cta).toBeDisabled();
+  });
+});
+
+// === Pre-withdraw disclosure table (cashier C1: method / fee / network / time) ===
+
+describe('WithdrawPage — pre-withdraw fee table (C1)', () => {
+  it('WP.30 — fee cell shows the vault tier-fee range as a percentage (TIERS 250–1000 bps → 2.5–10 %)', () => {
+    render(<Page />, { wrapper });
+    const table = screen.getByRole('table');
+    expect(within(table).getByText(/2\.5–10 %/)).toBeInTheDocument();
+  });
+
+  it('WP.31 — table declares method, network (Ronin) and on-chain time before the CTA', () => {
+    render(<Page />, { wrapper });
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('Ronin')).toBeInTheDocument();
+    expect(within(table).getByText(/~6 s/)).toBeInTheDocument();
+    // The fee row must be honest: the vault fee applies at match time, not at
+    // withdraw time — the withdraw itself only costs network gas.
+    expect(within(table).getByText(/retiro no tiene fee/)).toBeInTheDocument();
   });
 });
 
