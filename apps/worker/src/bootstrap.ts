@@ -132,29 +132,25 @@ export async function main(): Promise<void> {
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
   const duelState = new DuelStateManager();
-  // ELO engine: only skill duels move ratings (instant games are chance);
-  // the update is best-effort inside the store and never fails the settle.
+  // ELO engine: only skill duels move ratings (chance games never do); the
+  // update is best-effort inside the store and never fails the settle. A
   // Redis-less local boot has no ratings — the window stays at 1500.
   if (ratingStore) {
     duelState.onDuelResolved((a, b, winner, { isSkill }) => {
       if (isSkill) void ratingStore.updateAfterSettle(a, b, winner);
     });
   }
-  // Vault and randomness adapters implement the port interfaces.
-  const vaultAdapter = new ViemVaultAdapter({
+  // Vault and randomness adapters implement the port interfaces; both share
+  // the same viem client set + operator identity (D2 fail-closed above).
+  const adapterClients = {
     publicClient: clients.publicClient,
     walletClient: clients.walletClient,
     nonceQueue,
     cfg: config,
     account: clients.operatorAccount,
-  });
-  const randomnessAdapter = new ViemRandomnessAdapter({
-    publicClient: clients.publicClient,
-    walletClient: clients.walletClient,
-    nonceQueue,
-    cfg: config,
-    account: clients.operatorAccount,
-  });
+  };
+  const vaultAdapter = new ViemVaultAdapter(adapterClients);
+  const randomnessAdapter = new ViemRandomnessAdapter(adapterClients);
   const clock = systemClock;
 
   const duelCreator = new DuelCreator(vaultAdapter, randomnessAdapter, clock, config);
