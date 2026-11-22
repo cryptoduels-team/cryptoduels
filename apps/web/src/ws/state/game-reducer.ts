@@ -24,7 +24,7 @@
  * (AGENTS.md 400-line compliance split).
  */
 
-import { wsLog } from '@/ws/lib/ws-log';
+import { handleForceCancelled } from '@/ws/state/force-cancelled-reducer';
 import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 import { handlePongMessage } from '@/ws/state/pong-reducer';
 
@@ -326,54 +326,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         pongOpponentDisconnect: null,
         commitRequired: null,
       };
-    case 'duel:force_cancelled': {
-      const { duelId, reason } = msg.payload ?? {};
-      // Computed up front so BOTH log paths report the same field set — a
-      // malformed payload can then be triaged from a single log line.
-      // `rawReason` is captured as `unknown` first: inside the `!reasonValid`
-      // branch the declared union is already narrowed to `never`, which would
-      // make the diagnostic read below unreachable to the type checker.
-      const rawReason: unknown = reason;
-      // `timeout` was removed as a productive token — the worker now resolves
-      // fallback correctly. A rolling deploy may still send it from an
-      // outdated worker; the web tolerates unknown tokens (falls back to
-      // 'emergency') so the UI never crashes.
-      const reasonValid = reason === 'emergency' || reason === 'expired' || reason === 'dispute';
-      if (!duelId) {
-        // Structured log — discrete fields only, no payload spread
-        // (project rule: "Never log WS payloads or auth tokens").
-        wsLog('ws:invalid_force_cancelled_payload', { duelIdPresent: false, reasonValid });
-        return state;
-      }
-      // Forward compatibility during rolling deploys: a NEWER worker may send
-      // a reason token this build does not know. Dropping the message would
-      // leave the player stuck on the duel screen — degrade to 'emergency'
-      // and log the unknown token for observability.
-      const effectiveReason = reasonValid
-        ? (reason as 'emergency' | 'expired' | 'dispute')
-        : 'emergency';
-      if (!reasonValid) {
-        wsLog('ws:unknown_force_cancelled_reason', {
-          duelIdPresent: true,
-          // Truncated and type-narrowed: the token is server-supplied, but a
-          // bounded field keeps a rogue emitter from inflating log lines.
-          reasonToken: typeof rawReason === 'string' ? rawReason.slice(0, 32) : typeof rawReason,
-        });
-      }
-      return {
-        ...state,
-        activeDuelId: null,
-        opponent: null,
-        isOpponentBot: false,
-        matchPhase: 'idle',
-        duelResult: null,
-        pendingGameStart: null,
-        pendingPongGameStart: null,
-        pongOpponentDisconnect: null,
-        forceCancelledDuel: { duelId, reason: effectiveReason },
-        commitRequired: null,
-      };
-    }
+    case 'duel:force_cancelled':
+      return handleForceCancelled(state, msg);
     case 'chess:game_start':
       // Phase + duelId guard (P4.4 R2, Sonnet R2-5): without this, a stale
       // chess:game_start from a previous duel could pre-populate the chess
