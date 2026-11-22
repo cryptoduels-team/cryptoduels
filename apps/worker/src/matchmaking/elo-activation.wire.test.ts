@@ -35,7 +35,9 @@ describe.skipIf(!available)('elo activation (wire)', () => {
 
   it('elo.1 — settled duel moves ratings; distance gates pairing until the window widens', async () => {
     // Seed history: AAA (1500) beat BBB (1500) → AAA 1516, BBB 1484 (K=32).
-    await store.updateAfterSettle(addrAAA, addrBBB, addrAAA);
+    // The per-duel idempotency key (rating:applied:{duelId}) is fresh — the
+    // wire harness flushes DB 15 before every test.
+    await store.updateAfterSettle('elo-activation-duel', addrAAA, addrBBB, addrAAA);
     expect(await store.ratingSource(addrAAA)).toBe(1516);
     expect(await store.ratingSource(addrBBB)).toBe(1484);
 

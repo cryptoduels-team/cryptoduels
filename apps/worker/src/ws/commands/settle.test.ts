@@ -43,6 +43,22 @@ class FakeConsensusStore {
     return this.records.get(this.key(duelId)) ?? null;
   }
 
+  /**
+   * Full-record CAS compare (ABA-safe, mirrors CONSENSUS_CAS_LUA): expected
+   * null = the key must be absent; otherwise ALL record fields must match —
+   * same v with different content is a conflict.
+   */
+  sameRecord(a: ConsensusRecord | null, b: ConsensusRecord | null): boolean {
+    if (a === null || b === null) return a === b;
+    return (
+      a.state === b.state &&
+      a.proposedBy === b.proposedBy &&
+      a.winner === b.winner &&
+      a.replayHash === b.replayHash &&
+      a.v === b.v
+    );
+  }
+
   async save(
     duelId: bigint,
     expected: ConsensusRecord | null,
@@ -52,15 +68,12 @@ class FakeConsensusStore {
       this.conflictsLeft--;
       return false;
     }
+    const current = this.records.get(this.key(duelId)) ?? null;
+    if (!this.sameRecord(current, expected)) return false; // real CAS conflict
     if (next === null) {
       this.records.delete(this.key(duelId));
       return true;
     }
-    // Real CAS semantics: only persist when the version matches the record
-    // the transition was computed from (null expected = key must be absent).
-    const current = this.records.get(this.key(duelId)) ?? null;
-    if ((expected === null) !== (current === null)) return false;
-    if (current !== null && expected !== null && current.v !== expected.v) return false;
     this.records.set(this.key(duelId), next);
     return true;
   }

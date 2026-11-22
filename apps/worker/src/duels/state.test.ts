@@ -79,6 +79,54 @@ describe('DuelStateManager', () => {
     });
   });
 
+  describe('setPendingDrawSeed → getPendingDrawSeed (Redis branch)', () => {
+    /**
+     * Hash-backed fake: hset(field|object, value) writes into a per-key store
+     * and hgetall returns exactly what was written — a real durability seam.
+     */
+    function makeHashRedisMock() {
+      const store = new Map<string, Record<string, string>>();
+      const redis = {
+        hset: async (
+          key: string,
+          fieldOrObject: string | Record<string, string>,
+          value?: string,
+        ) => {
+          const entry = store.get(key) ?? {};
+          if (typeof fieldOrObject === 'string') entry[fieldOrObject] = String(value);
+          else Object.assign(entry, fieldOrObject);
+          store.set(key, entry);
+          return 1;
+        },
+        hgetall: async (key: string) => store.get(key),
+        expire: async () => true,
+        del: async (key: string) => (store.delete(key) ? 1 : 0),
+      } as unknown as import('ioredis').Redis;
+      return { redis, store };
+    }
+
+    it('persists requestedAt so a Redis-only read (post-restart / cross-instance) returns the record', async () => {
+      const { redis, store } = makeHashRedisMock();
+      const manager = new DuelStateManager({ redis });
+      const hash = `0x${'ab'.repeat(32)}` as `0x${string}`;
+
+      await manager.setPendingDrawSeed('42', hash);
+
+      // Both fields must land in Redis — the Redis-only readers
+      // (getPendingDrawSeed, duel-draw-seed-recovery.ts) require requestedAt
+      // for the TTL check; without it a cross-process read returns undefined.
+      const written = store.get(drawSeedKey('42'))!;
+      expect(written.replayHash).toBe(hash);
+      expect(written.requestedAt).toBeDefined();
+
+      // Force the Redis branch: wipe the in-memory map (restart / other instance).
+      (manager as unknown as { pendingDrawSeed: Map<string, unknown> }).pendingDrawSeed.clear();
+      const rec = await manager.getPendingDrawSeed('42');
+      expect(rec?.replayHash).toBe(hash);
+      expect(rec?.requestedAt).toBeLessThanOrEqual(Date.now());
+    });
+  });
+
   describe('addDuel', () => {
     it('tracks a new duel', () => {
       manager.addDuel(makeDuel());
@@ -287,7 +335,7 @@ describe('DuelStateManager', () => {
       manager.resolveDuel('1', ADDR_A, 0n);
 
       expect(hook).toHaveBeenCalledTimes(1);
-      expect(hook).toHaveBeenCalledWith(ADDR_A, ADDR_B, ADDR_A, { isSkill: true });
+      expect(hook).toHaveBeenCalledWith(ADDR_A, ADDR_B, ADDR_A, { isSkill: true, duelId: '1' });
     });
 
     it('reports the loser as winner for the second player', () => {
@@ -297,7 +345,7 @@ describe('DuelStateManager', () => {
 
       manager.resolveDuel('1', ADDR_B, 0n);
 
-      expect(hook).toHaveBeenCalledWith(ADDR_A, ADDR_B, ADDR_B, { isSkill: true });
+      expect(hook).toHaveBeenCalledWith(ADDR_A, ADDR_B, ADDR_B, { isSkill: true, duelId: '1' });
     });
 
     it('marks instant games isSkill=false — the hook owner skips them', () => {
@@ -307,7 +355,7 @@ describe('DuelStateManager', () => {
 
       manager.resolveDuel('1', ADDR_A, 0n);
 
-      expect(hook).toHaveBeenCalledWith(ADDR_A, ADDR_B, ADDR_A, { isSkill: false });
+      expect(hook).toHaveBeenCalledWith(ADDR_A, ADDR_B, ADDR_A, { isSkill: false, duelId: '1' });
     });
 
     it('double-resolve does not double-count (idempotent resolve ⇒ one hook call)', () => {

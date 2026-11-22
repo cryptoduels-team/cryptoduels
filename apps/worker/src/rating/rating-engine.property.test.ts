@@ -82,18 +82,24 @@ describe('updateRatings properties', () => {
     );
   });
 
-  it('the gap is respected: a higher-rated player never gains on a win over a far lower one', () => {
-    // Expected > 0.5 ⇒ Δ < 0 for score 1? No — a win always gains (monotonicity);
-    // the property that IS true: a 1000-point favorite winning still gains LESS
-    // than the underdog loses.
+  it('the gap is respected: a bigger favorite never gains more, and the split stays zero-sum', () => {
+    // The delta is SHARED (A +Δ, B −Δ): away from the bounds favGain equals
+    // -underLoss exactly (zero-sum), and a wider gap never pays the favorite
+    // more than an even match (Δ ≤ K/2). At extreme gaps Δ rounds to 0 for
+    // both (the ratings genuinely stop moving), so ≥ 0, not > 0. Clamps are
+    // where conservation breaks — same guard as the conservation test.
     fc.assert(
       fc.property(RATING, RATING, (ra, rb) => {
         const hi = Math.max(ra, rb);
         const lo = Math.min(ra, rb);
         const win = updateRatings(hi, lo, 1);
+        if (clamped(hi, lo, 1)) return;
         const favGain = win.ra2 - hi;
-        const underLoss = win.rb2 - lo; // negative
-        if (hi - lo >= 1000) expect(favGain).toBeLessThan(-underLoss);
+        const underLoss = win.rb2 - lo; // negative or 0
+        expect(favGain).toBeGreaterThanOrEqual(0);
+        expect(favGain + underLoss).toBe(0); // shared delta — zero-sum (avoids -0)
+        const even = updateRatings(hi, hi, 1);
+        expect(favGain).toBeLessThanOrEqual(even.ra2 - hi); // ≤ K/2
       }),
       { numRuns: 300 },
     );

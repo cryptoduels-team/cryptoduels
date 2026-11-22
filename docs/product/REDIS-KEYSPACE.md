@@ -111,6 +111,7 @@ argumento real, y hoy no lo tiene: la recuperación es volver a leer la cadena y
 |---|---|---|---|---|
 | `cryptoduels:draw-seed:pending:{duelId}` | Hash | 1 800 s | En vuelo | `duels/duel-draw-seed-key.ts` |
 | `cryptoduels:rating:{addr}` | Hash | ninguna (historial, no estado de cola) | Duradera (best-effort; una pérdida degrada la ventana a 1500) | `rating/rating-engine.ts` |
+ | `cryptoduels:rating:applied:{duelId}` | String ('1') | 2 592 000 s (30 días) | Marcador duradero (claim NX de idempotencia ELO por duelo; la primera instancia en reclamarlo aplica el delta, las demás registran y omiten) | `rating/rating-engine.ts` |
 | `cryptoduels:settlement:consensus:{duelId}` | Hash | vida del duelo | En vuelo | `settlement/consensus.ts` |
 | `fence:{resource}` | String (INCR) | ninguna | Efímero | `concurrency/fencing-token.ts` |
 | `cryptoduels:anticheat:stats:{addr}` | Hash | 2 592 000 s | Reconstruible | `chess/` |
