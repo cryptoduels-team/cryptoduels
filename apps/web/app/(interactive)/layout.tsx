@@ -10,6 +10,7 @@ import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
 import { LazyCommandPalette } from '@/shared/ui/LazyCommandPalette';
+import { WsShell } from '@/ws/WsShell';
 
 /**
  * Everything a client component needs, and nothing a static page should pay for.
@@ -48,7 +49,13 @@ export default function InteractiveLayout({ children }: { children: ReactNode })
     <TrustedTypesProvider>
       <MotionFeaturesProvider>
         <QueryProvider>
-          {children}
+          {/* Commit UX (queue-entry-payments follow-up): ONE WS session above the
+              route groups. The old per-group WsShell mounts ((app) AND
+              (matchmaking) each wrapped their children) remounted the socket on
+              every lobby↔matchmaking navigation, dropping commitRequired and
+              killing the pairing mid-window. Route groups do not change URLs;
+              the shell above them does not remount when only the group swaps. */}
+          <WsShell>{children}</WsShell>
           <LazyCommandPalette />
         </QueryProvider>
       </MotionFeaturesProvider>
