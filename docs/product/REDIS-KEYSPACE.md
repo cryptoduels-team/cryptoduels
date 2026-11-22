@@ -66,6 +66,7 @@ TTL o añadir un campo a un hash no necesita versión: no rompe a ningún lector
 | `cryptoduels:mm:grace:{addr}` | String | 15 s | Efímero |
 | `cryptoduels:mm:pending:{addr}` | Hash | 45 s | Efímero |
 | `cryptoduels:mm:pending:sweep` | Sorted set | ninguna (el barrido quita miembros, no la clave) | Efímero |
+| `cryptoduels:mm:timeout:{addr}` | String (contador) | 24 h | Efímero (heurística bad-behavior para el cap ±150 de la ventana de rating) |
 | `cryptoduels:mm:cooldown:{addr}` | String | 2 s | Efímero |
 | `cryptoduels:bot:last_attempt:{addr}` | String | cooldown configurado | Efímero |
 | `cryptoduels:bot:failures:{addr}` | String | `FAILURE_TTL_SECONDS` | Efímero |
@@ -109,6 +110,9 @@ argumento real, y hoy no lo tiene: la recuperación es volver a leer la cadena y
 | Familia | Tipo | TTL | Clase | Dueño |
 |---|---|---|---|---|
 | `cryptoduels:draw-seed:pending:{duelId}` | Hash | 1 800 s | En vuelo | `duels/duel-draw-seed-key.ts` |
+| `cryptoduels:rating:{addr}` | Hash | ninguna (historial, no estado de cola) | Duradera (best-effort; una pérdida degrada la ventana a 1500) | `rating/rating-engine.ts` |
+ | `cryptoduels:rating:applied:{duelId}` | String ('1') | 2 592 000 s (30 días) | Marcador duradero (claim NX de idempotencia ELO por duelo; la primera instancia en reclamarlo aplica el delta, las demás registran y omiten) | `rating/rating-engine.ts` |
+| `cryptoduels:settlement:consensus:{duelId}` | Hash | vida del duelo | En vuelo | `settlement/consensus.ts` |
 | `fence:{resource}` | String (INCR) | ninguna | Efímero | `concurrency/fencing-token.ts` |
 | `cryptoduels:anticheat:stats:{addr}` | Hash | 2 592 000 s | Reconstruible | `chess/` |
 

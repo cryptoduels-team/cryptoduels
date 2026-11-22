@@ -45,7 +45,10 @@ function mockDuelState(opts?: { status?: string; missing?: boolean }) {
         player2: PLAYER_B,
         status: opts?.status ?? 'ACTIVE',
       };
-  return { getDuel: vi.fn().mockReturnValue(duel) };
+  return {
+    getDuel: vi.fn().mockReturnValue(duel),
+    setPendingDrawSeed: vi.fn().mockResolvedValue(undefined),
+  };
 }
 
 function makeDrawSeedService() {
@@ -158,6 +161,31 @@ describe('PongResolver — winner and draw routing', () => {
     expect(svc.requestDrawSeed).not.toHaveBeenCalled();
   });
 
+  // JD-K-001: the winner path must persist its replayHash via the same
+  // DuelStateManager record the settlement controller's getPendingDrawSeed
+  // fallback reads — otherwise an agreed report-less consensus drops the
+  // missing_replay_hash instead of settling.
+  it('T17-03b: winner path persists replayHash via setPendingDrawSeed BEFORE resolveSkillDuel (settle fallback)', async () => {
+    const creator = mockDuelCreator();
+    const state = mockDuelState();
+    const svc = makeDrawSeedService();
+    const resolver = new PongResolver(
+      creator as unknown as import('../../duels/creator.js').DuelCreator,
+      state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
+    );
+
+    await resolver.resolve(makeResult({ winner: PLAYER_A, reason: 'points' }));
+
+    const [duelArg, , hash] = creator.resolveSkillDuel.mock.calls[0];
+    expect(duelArg).toBe(DUEL_ID);
+    expect(state.setPendingDrawSeed).toHaveBeenCalledWith(String(DUEL_ID), hash);
+    // Persistence must happen BEFORE the on-chain resolution (recoverability).
+    const persistIdx = state.setPendingDrawSeed.mock.invocationCallOrder[0];
+    const resolveIdx = creator.resolveSkillDuel.mock.invocationCallOrder[0];
+    expect(persistIdx).toBeLessThan(resolveIdx);
+  });
+
   it('T17-04: ACTIVE + winner=PLAYER_B → resolveSkillDuel(duelId, 2, replayHash)', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
@@ -257,6 +285,7 @@ describe('PongResolver — address case normalization', () => {
         player2: P2_LOWER,
         status: 'ACTIVE',
       }),
+      setPendingDrawSeed: vi.fn().mockResolvedValue(undefined),
     };
     const svc = makeDrawSeedService();
     const resolver = new PongResolver(

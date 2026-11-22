@@ -190,6 +190,7 @@ const baseProps = {
   gamePlugin,
   gameId: 4,
   tierId: 1,
+  settlePanel: (duelId: string) => <div data-testid="settle-panel-stub" data-duel-id={duelId} />,
 };
 
 beforeEach(async () => {
@@ -522,6 +523,87 @@ describe('SkillDuelContent — handlePlayAgain wiring', () => {
     expect(dispatchSpy).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
     expect(sendSpy).toHaveBeenCalledWith({ type: 'queue:leave' });
     expect(pushMock).toHaveBeenCalledWith('/matchmaking?game=4&tier=1');
+  });
+});
+
+describe('SkillDuelContent — settle report panel wiring (T4)', () => {
+  it('SDC.17 — PROD result phase renders the settle report panel for the active duel', () => {
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    wsContextRef.current = {
+      pendingGameStart: {
+        duelId: 'duel-prod-1',
+        color: 'white',
+        opponentAddress: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`,
+      },
+      pendingPongGameStart: null,
+      dispatch: vi.fn(),
+      send: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+    };
+    render(<SkillDuelContentLive {...baseProps} gameId={3} wsDuelId="duel-prod-1" />, {
+      wrapper: LiveWrapper,
+    });
+    act(() => {
+      gameOverHandlerRef.current!({
+        winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
+        loserId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        winnerDisplay: 'win',
+        loserDisplay: 'lose',
+        isTie: false,
+      });
+    });
+    expect(screen.getByTestId('settle-panel-stub')).toHaveAttribute('data-duel-id', 'duel-prod-1');
+  });
+
+  it('SDC.18 — the panel hides once the duel is resolved on-chain (ws.duelResult for the same duel)', () => {
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    wsContextRef.current = {
+      pendingGameStart: {
+        duelId: 'duel-prod-1',
+        color: 'white',
+        opponentAddress: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`,
+      },
+      pendingPongGameStart: null,
+      dispatch: vi.fn(),
+      send: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+      duelResult: {
+        duelId: 'duel-prod-1',
+        seed: '1',
+        winner: '0xplayer000000000000000000000000000000000a' as `0x${string}`,
+        gameType: 3,
+      },
+    } as unknown as (typeof wsContextRef)['current'];
+    render(<SkillDuelContentLive {...baseProps} gameId={3} wsDuelId="duel-prod-1" />, {
+      wrapper: LiveWrapper,
+    });
+    act(() => {
+      gameOverHandlerRef.current!({
+        winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
+        loserId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        winnerDisplay: 'win',
+        loserDisplay: 'lose',
+        isTie: false,
+      });
+    });
+    expect(screen.getByTestId('result-state-stub')).toBeInTheDocument();
+    expect(screen.queryByTestId('settle-panel-stub')).not.toBeInTheDocument();
+  });
+
+  it('SDC.19 — MOCK result phase never renders the settle report panel', () => {
+    walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
+    render(<SkillDuelContentMock {...baseProps} />, { wrapper: MockWrapper });
+    act(() => {
+      gameOverHandlerRef.current!({
+        winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
+        loserId: '0xother',
+        winnerDisplay: 'win',
+        loserDisplay: 'lose',
+        isTie: false,
+      });
+    });
+    expect(screen.getByTestId('result-state-stub')).toBeInTheDocument();
+    expect(screen.queryByTestId('settle-panel-stub')).not.toBeInTheDocument();
   });
 });
 

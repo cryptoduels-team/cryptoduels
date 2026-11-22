@@ -18,6 +18,7 @@ import type { PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
+import type { SettlementController } from '../settlement/controller.js';
 import type { DeliveryManager } from './delivery-manager.js';
 import type { MessageSerializer } from './message-serializer.js';
 import type { ResumeTokenStore } from './resume-tokens.js';
@@ -75,6 +76,10 @@ export interface HandlerDeps {
   // duels — paddle inputs, replay log, and forfeit timer. Optional to keep the
   // type narrowable for unit tests that don't exercise the Pong path.
   readonly pongManager?: PongGameManager;
+  // @security SettlementController owns the skill-duel settlement consensus
+  // (first-tap-locks, void-on-disagreement, T3 submission trigger). Optional for
+  // the same reason as pongManager: unit tests narrow the deps.
+  readonly settlement?: SettlementController;
   /** Optional message serializer for per-player ordering. */
   readonly messageSerializer?: MessageSerializer;
   /** Optional resume-token store for session resumption auth. */

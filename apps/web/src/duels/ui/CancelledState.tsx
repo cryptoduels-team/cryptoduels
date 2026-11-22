@@ -19,6 +19,7 @@ interface CancelledStateProps {
 const REASON_LABEL: Record<DuelCancelReason, string> = {
   emergency: 'Cancelado por seguridad',
   expired: 'Duelo expirado',
+  dispute: 'Anulado por disputa',
 };
 
 /**
@@ -49,6 +50,14 @@ function reasonExplanation(reason: DuelCancelReason, refundedAmount?: string) {
           El duelo superó su plazo de expiración on-chain y el reembolso
           {amount ? <> de {amount}</> : null} ya está en tu saldo de CryptoDuels. Es un importe
           parcial: se descuentan la comisión de entrada y el coste del reembolso.
+        </>
+      );
+    case 'dispute':
+      return (
+        <>
+          Al no haber acuerdo entre los jugadores, el duelo se ha anulado: el importe
+          {amount ? <> de {amount}</> : null} se devuelve en su totalidad y sin comisión. El
+          reembolso se procesa en cadena.
         </>
       );
   }

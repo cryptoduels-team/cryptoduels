@@ -109,6 +109,20 @@ describe('CancelledState', () => {
     expect(screen.queryByText(/se reembolsó a tu saldo/i)).not.toBeInTheDocument();
   });
 
+  it('dispute reason: full refund without fee (void-on-disagreement)', () => {
+    render(
+      <CancelledState
+        reason="dispute"
+        refundedAmount="4.55"
+        onPlayAgain={() => {}}
+        onBackToLobby={() => {}}
+      />,
+    );
+    expect(screen.getByText('Anulado por disputa')).toBeInTheDocument();
+    expect(screen.getByText(/Al no haber acuerdo entre los jugadores/)).toBeInTheDocument();
+    expect(screen.getByText(/se devuelve en su totalidad y sin comisión/)).toBeInTheDocument();
+  });
+
   it('renders reason label for each valid reason', () => {
     render(
       <CancelledState

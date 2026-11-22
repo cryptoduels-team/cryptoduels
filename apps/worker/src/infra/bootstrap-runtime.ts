@@ -16,6 +16,7 @@ import { RedisMatchmakingQueue } from '../matchmaking/redis-queue.js';
 import { CompensationMonitor } from '../monitoring/compensation-monitor.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
 import { VolumeCap } from '../operator/volume-cap.js';
+import { RedisRatingStore } from '../rating/rating-engine.js';
 import { startDlqMonitor } from '../ws/saga/dlq.js';
 import { RedisCheckpointStore } from './checkpoint-store.js';
 import { TypedEventBus } from './event-bus.js';
@@ -28,6 +29,7 @@ export interface WorkerRuntime {
   readonly bus: TypedEventBus;
   readonly checkpointStore: ICheckpointStore;
   readonly matchmaking: IMatchmakingQueue;
+  readonly ratingStore: RedisRatingStore | undefined;
   readonly playerMutex: PlayerMutex | null;
   readonly compensationMonitor: CompensationMonitor;
   readonly stopDlqMonitor: (() => void) | undefined;
@@ -64,8 +66,15 @@ export function createWorkerRuntime(deps: {
     ? new RedisCheckpointStore(redis)
     : new InMemoryCheckpointStore();
 
+  const ratingStore = redis ? new RedisRatingStore(redis) : undefined;
   const matchmaking: IMatchmakingQueue = redis
-    ? new RedisMatchmakingQueue(redis)
+    ? new RedisMatchmakingQueue(redis, {
+        // ELO engine (odd/tasks/elo-rating-engine.md): the join-time rating
+        // read feeds the dynamic pairing window. Best-effort by contract: a
+        // failing read falls back to 1500. ratingStore is defined whenever
+        // redis is (same ternary guard).
+        ratingSource: ratingStore?.ratingSource,
+      })
     : new MatchmakingQueue();
 
   logger.info('worker:infra', {
@@ -80,6 +89,7 @@ export function createWorkerRuntime(deps: {
     bus,
     checkpointStore,
     matchmaking,
+    ratingStore,
     playerMutex: redis ? new PlayerMutex(redis) : null,
     compensationMonitor,
     stopDlqMonitor,

@@ -315,7 +315,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // fallback correctly. A rolling deploy may still send it from an
       // outdated worker; the web tolerates unknown tokens (falls back to
       // 'emergency') so the UI never crashes.
-      const reasonValid = reason === 'emergency' || reason === 'expired';
+      const reasonValid = reason === 'emergency' || reason === 'expired' || reason === 'dispute';
       if (!duelId) {
         // Structured log — discrete fields only, no payload spread
         // (project rule: "Never log WS payloads or auth tokens").
@@ -326,7 +326,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // a reason token this build does not know. Dropping the message would
       // leave the player stuck on the duel screen — degrade to 'emergency'
       // and log the unknown token for observability.
-      const effectiveReason = reasonValid ? (reason as 'emergency' | 'expired') : 'emergency';
+      const effectiveReason = reasonValid
+        ? (reason as 'emergency' | 'expired' | 'dispute')
+        : 'emergency';
       if (!reasonValid) {
         wsLog('ws:unknown_force_cancelled_reason', {
           duelIdPresent: true,
