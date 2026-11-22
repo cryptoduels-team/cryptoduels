@@ -26,6 +26,7 @@
 
 import { wsLog } from '@/ws/lib/ws-log';
 import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
+import { handlePongMessage } from '@/ws/state/pong-reducer';
 
 /** Bot address from env — used to detect bot opponents on the client side */
 const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
@@ -390,21 +391,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
         },
       };
     case 'pong:game_start':
-      // Dual guard: same pattern as chess:game_start (P4.4 R2, Sonnet R2-5).
-      if (state.matchPhase !== 'matched' || state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pendingPongGameStart: msg.payload };
     case 'pong:opponent_disconnected':
-      if (state.activeDuelId !== msg.payload.duelId) return state;
-      // Store the wire payload verbatim — the countdown start instant is captured
-      // in the view (PongDisconnectBanner), keeping this reducer pure.
-      return { ...state, pongOpponentDisconnect: msg.payload };
     case 'pong:opponent_reconnected':
-      if (state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pongOpponentDisconnect: null };
     case 'pong:game_over':
-      // Only clear pong UI state — matchPhase advances via duel:resolved.
-      if (state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pendingPongGameStart: null, pongOpponentDisconnect: null };
+      return handlePongMessage(state, msg);
     default:
       return state;
   }
