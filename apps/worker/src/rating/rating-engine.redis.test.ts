@@ -13,13 +13,20 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type RatingSettleHook, RedisRatingStore, ratingKey } from './rating-engine.js';
+import {
+  RATING_APPLIED_TTL_SECONDS,
+  type RatingSettleHook,
+  RedisRatingStore,
+  ratingAppliedKey,
+  ratingKey,
+} from './rating-engine.js';
 
 function makeRedisStore(): {
   redis: Redis;
   hset: ReturnType<typeof vi.fn>;
   expire: ReturnType<typeof vi.fn>;
   pipeline: ReturnType<typeof vi.fn>;
+  set: ReturnType<typeof vi.fn>;
 } {
   const hset = vi.fn(async () => 1);
   const expire = vi.fn(async () => 1);
@@ -31,8 +38,15 @@ function makeRedisStore(): {
       [null, 1],
     ],
   }));
-  const redis = { hset, expire, pipeline } as unknown as Redis;
-  return { redis, hset, expire, pipeline };
+  // NX-claim semantics for the per-duel idempotency key (rating:applied:{duelId}).
+  const claims = new Set<string>();
+  const set = vi.fn(async (key: string, ...args: (string | number)[]) => {
+    if (args.includes('NX') && claims.has(key)) return null;
+    claims.add(key);
+    return 'OK';
+  });
+  const redis = { hset, expire, pipeline, set } as unknown as Redis;
+  return { redis, hset, expire, pipeline, set };
 }
 
 describe('RedisRatingStore', () => {
@@ -102,6 +116,7 @@ describe('RedisRatingStore', () => {
       const store = new RedisRatingStore(redis);
 
       await store.updateAfterSettle(
+        'duel-1',
         '0x00000000000000000000000000000000000000aa',
         '0x00000000000000000000000000000000000000bb',
         '0x00000000000000000000000000000000000000aa',
@@ -125,6 +140,7 @@ describe('RedisRatingStore', () => {
       const store = new RedisRatingStore(redis);
 
       await store.updateAfterSettle(
+        'duel-1',
         '0x00000000000000000000000000000000000000cc',
         '0x00000000000000000000000000000000000000dd',
         '0x00000000000000000000000000000000000000cc',
@@ -148,6 +164,7 @@ describe('RedisRatingStore', () => {
       const store = new RedisRatingStore(redis);
 
       await store.updateAfterSettle(
+        'duel-1',
         '0x00000000000000000000000000000000000000aa',
         '0x00000000000000000000000000000000000000bb',
         '0x0000000000000000000000000000000000000000', // reconcile's zero-address placeholder
@@ -172,6 +189,7 @@ describe('RedisRatingStore', () => {
 
       await expect(
         store.updateAfterSettle(
+          'duel-1',
           '0x00000000000000000000000000000000000000aa',
           '0x00000000000000000000000000000000000000bb',
           '0x00000000000000000000000000000000000000aa',
@@ -192,6 +210,7 @@ describe('RedisRatingStore', () => {
       // unknown, so writing 1516 would permanently overwrite it on recovery.
       await expect(
         store.updateAfterSettle(
+          'duel-1',
           '0x00000000000000000000000000000000000000aa',
           '0x00000000000000000000000000000000000000bb',
           '0x00000000000000000000000000000000000000aa',
@@ -208,6 +227,7 @@ describe('RedisRatingStore', () => {
       const store = new RedisRatingStore(redis);
 
       await store.updateAfterSettle(
+        'duel-1',
         '0x00000000000000000000000000000000000000aa',
         '0x00000000000000000000000000000000000000bb',
         '0x00000000000000000000000000000000000000aa',
@@ -221,6 +241,7 @@ describe('RedisRatingStore', () => {
       const store = new RedisRatingStore(redis);
 
       await store.updateAfterSettle(
+        'duel-1',
         '0x00000000000000000000000000000000000000aa',
         '0x00000000000000000000000000000000000000bb',
         '0x00000000000000000000000000000000000000aa',
@@ -245,6 +266,7 @@ describe('RedisRatingStore', () => {
       const store = new RedisRatingStore(redis, log);
 
       await store.updateAfterSettle(
+        'duel-1',
         '0x00000000000000000000000000000000000000aa',
         '0x00000000000000000000000000000000000000bb',
         '0x00000000000000000000000000000000000000aa',
@@ -259,14 +281,70 @@ describe('RedisRatingStore', () => {
   });
 
   describe('RatingSettleHook shape', () => {
-    it('is exactly the (a, b, winner, opts?) => Promise<void> contract the handlers call', () => {
+    it('the bootstrap adapter contract: (a, b, winner, opts{isSkill, duelId}) delegates to updateAfterSettle(duelId, a, b, winner)', () => {
       const hook: RatingSettleHook = async () => undefined;
       const { redis } = makeRedisStore();
       const store = new RedisRatingStore(redis);
-      // The store must be assignable to the hook type.
-      const assignable: RatingSettleHook = store.updateAfterSettle.bind(store);
+      // The duel-state hook opts (duelId + isSkill) feed the store's
+      // per-duel idempotent update — the adapter is what bootstrap wires.
+      const adapter: RatingSettleHook = (a, b, winner, { isSkill, duelId }) => {
+        if (isSkill) return store.updateAfterSettle(duelId, a, b, winner);
+        return Promise.resolve();
+      };
       expect(typeof hook).toBe('function');
-      expect(typeof assignable).toBe('function');
+      expect(typeof adapter).toBe('function');
+    });
+  });
+
+  describe('per-duel idempotency (JD-K-003)', () => {
+    it('the same duelId applied twice: the delta lands ONCE; the second call claims nothing, logs already_applied and writes nothing', async () => {
+      const { redis, hset, set } = makeRedisStore();
+      (redis as unknown as { hget: ReturnType<typeof vi.fn> }).hget = vi.fn(async () => '1500');
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      const store = new RedisRatingStore(redis, log);
+
+      // First application claims the per-duel key and writes both ratings.
+      await store.updateAfterSettle(
+        'duel-42',
+        '0x00000000000000000000000000000000000000aa',
+        '0x00000000000000000000000000000000000000bb',
+        '0x00000000000000000000000000000000000000aa',
+      );
+      expect(hset).toHaveBeenCalledTimes(2);
+      expect(set).toHaveBeenCalledWith(
+        ratingAppliedKey('duel-42'),
+        '1',
+        'EX',
+        RATING_APPLIED_TTL_SECONDS,
+        'NX',
+      );
+
+      // Second application (the other worker instance replaying the same
+      // DuelResolved) must be a no-op: no hset, an info-level already_applied.
+      hset.mockClear();
+      log.info.mockClear();
+      await store.updateAfterSettle(
+        'duel-42',
+        '0x00000000000000000000000000000000000000aa',
+        '0x00000000000000000000000000000000000000bb',
+        '0x00000000000000000000000000000000000000aa',
+      );
+      expect(hset).not.toHaveBeenCalled();
+      expect(log.info).toHaveBeenCalledWith(
+        'rating:already_applied',
+        expect.objectContaining({ duelId: 'duel-42' }),
+      );
+      expect(log.warn.mock.calls.map((c) => c[0])).not.toContain('rating:updated');
+
+      // A different duelId still applies (the claim is per-duel, not global).
+      hset.mockClear();
+      await store.updateAfterSettle(
+        'duel-43',
+        '0x00000000000000000000000000000000000000aa',
+        '0x00000000000000000000000000000000000000bb',
+        '0x00000000000000000000000000000000000000aa',
+      );
+      expect(hset).toHaveBeenCalledTimes(2);
     });
   });
 });

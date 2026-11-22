@@ -43,16 +43,6 @@ import {
   verifySkillResultAttestation,
 } from './attestation-signer.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 // ── Fixture constants ──────────────────────────────────────────────────
 // Exact strings from CryptoDuelsVaultSkill.sol:39-45 (read-only).
 const DOMAIN_TYPE_STRING =
@@ -226,19 +216,19 @@ describe('createAttestationSignerIfConfigured — vrf-oracle-style optional key'
     expect(resolveAttestorEnabled(`0x${'e'.repeat(64)}`)).toBe(true);
   });
 
-  it('empty key → undefined + settle:attestor_disabled logged (deliberate, debug)', async () => {
-    const { logger } = await import('../logger.js');
-    expect(createAttestationSignerIfConfigured('')).toBeUndefined();
-    expect(logger.debug).toHaveBeenCalledWith(
+  it('empty key → undefined + settle:attestor_disabled logged (deliberate, debug)', () => {
+    const log = { debug: vi.fn(), warn: vi.fn() };
+    expect(createAttestationSignerIfConfigured('', log)).toBeUndefined();
+    expect(log.debug).toHaveBeenCalledWith(
       'settle:attestor_disabled',
       expect.objectContaining({ action: 'settle:attestor_disabled' }),
     );
   });
 
-  it('malformed key → undefined + settle:attestor_disabled logged (warn)', async () => {
-    const { logger } = await import('../logger.js');
-    expect(createAttestationSignerIfConfigured('0x1234')).toBeUndefined();
-    expect(logger.warn).toHaveBeenCalledWith(
+  it('malformed key → undefined + settle:attestor_disabled logged (warn)', () => {
+    const log = { debug: vi.fn(), warn: vi.fn() };
+    expect(createAttestationSignerIfConfigured('0x1234', log)).toBeUndefined();
+    expect(log.warn).toHaveBeenCalledWith(
       'settle:attestor_disabled',
       expect.objectContaining({ action: 'settle:attestor_disabled' }),
     );

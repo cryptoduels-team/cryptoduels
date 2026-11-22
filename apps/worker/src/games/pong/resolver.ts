@@ -147,6 +147,11 @@ export class PongResolver {
         });
         return; // No retry — invariant violation.
       }
+      // JD-K-001: persist the replay hash in the SAME record the settlement
+      // controller's getPendingDrawSeed fallback reads, so an agreed
+      // report-less consensus settles with the server hash instead of
+      // dropping on missing_replay_hash. (Draw paths persist via requestDrawSeed.)
+      await this.duelState.setPendingDrawSeed(duelIdStr, replayHash);
     }
 
     let lastError = '';

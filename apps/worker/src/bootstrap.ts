@@ -131,13 +131,13 @@ export async function main(): Promise<void> {
 
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
-  const duelState = new DuelStateManager();
+  const duelState = new DuelStateManager({ redis });
   // ELO engine: only skill duels move ratings (chance games never do); the
   // update is best-effort inside the store and never fails the settle. A
   // Redis-less local boot has no ratings — the window stays at 1500.
   if (ratingStore) {
-    duelState.onDuelResolved((a, b, winner, { isSkill }) => {
-      if (isSkill) void ratingStore.updateAfterSettle(a, b, winner);
+    duelState.onDuelResolved((a, b, winner, { isSkill, duelId }) => {
+      if (isSkill) void ratingStore.updateAfterSettle(duelId, a, b, winner);
     });
   }
   // Vault and randomness adapters implement the port interfaces; both share

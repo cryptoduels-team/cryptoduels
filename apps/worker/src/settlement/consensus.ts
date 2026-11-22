@@ -194,29 +194,49 @@ export function settleConsensusKey(duelId: bigint): string {
 }
 
 /**
- * Optimistic compare-and-swap for the consensus hash.
+ * Optimistic compare-and-swap for the consensus record — full-record ABA-safe.
  *
- * KEYS[1] = hash key. ARGV[1] = expected `v` ('' = key must be absent).
- * ARGV[2] = '__DEL__' to delete, otherwise field/value pairs; the LAST ARGV is
- * always the TTL seconds. Returns 1 on success, 0 on version conflict.
+ * KEYS[1] = hash key. ARGV[1..5] = the FULL expected record (state,
+ * proposedBy, winner, replayHash, v); ARGV[1] = '__EXPECTED_NULL__' when the
+ * caller expects the key to be absent. ARGV[6] = '__DEL__' to delete,
+ * otherwise field/value pairs; the LAST ARGV is always the TTL seconds.
+ * Returns 1 on success, 0 on any expected-record mismatch — including same-
+ * version-different-content (the ABA case: v restarts at 1 after a
+ * reset+re-proposal, so a v-only compare would let a stale transition
+ * computed from a discarded record win the CAS).
  *
  * The state machine itself lives in TS (above) — this script is a thin CAS so
  * two workers handling the same duel concurrently cannot interleave stale
  * writes (concurrency-patterns skill: atomic check-and-set).
  */
 export const CONSENSUS_CAS_LUA = `
-local current = redis.call('HGET', KEYS[1], 'v')
-if (current or '') ~= ARGV[1] then
-  return 0
+local EXPECTED_NULL = '__EXPECTED_NULL__'
+local DEL = '__DEL__'
+
+if ARGV[1] == EXPECTED_NULL then
+  -- expected-null create-CAS: the key must be absent.
+  if redis.call('EXISTS', KEYS[1]) == 1 then
+    return 0
+  end
+else
+  -- Full-record compare: ANY field mismatch (same v, different content)
+  -- fails closed. HGET returns Lua false for a missing key/field, which
+  -- never equals a string ARGV — absent key or corrupt record → conflict.
+  for i, field in ipairs({'state', 'proposedBy', 'winner', 'replayHash', 'v'}) do
+    if redis.call('HGET', KEYS[1], field) ~= ARGV[i] then
+      return 0
+    end
+  end
 end
-if ARGV[2] == '__DEL__' then
+
+if ARGV[6] == DEL then
   redis.call('DEL', KEYS[1])
   return 1
 end
--- unpack(ARGV, 2, #ARGV-1): explicit bounds — ARGV[1] is the expected version
--- and ARGV[#ARGV] is the TTL; the pairs in between are the hash fields.
+-- unpack(ARGV, 6, #ARGV-1): explicit bounds — ARGV[1..5] are the expected
+-- record and ARGV[#ARGV] is the TTL; the pairs in between are the hash fields.
 redis.call('DEL', KEYS[1])
-redis.call('HSET', KEYS[1], unpack(ARGV, 2, #ARGV - 1))
+redis.call('HSET', KEYS[1], unpack(ARGV, 6, #ARGV - 1))
 redis.call('EXPIRE', KEYS[1], ARGV[#ARGV])
 return 1
 `;
@@ -232,8 +252,9 @@ export interface ConsensusStorePort {
   /**
    * CAS-write the transition result. `expected` is the record the transition
    * was computed from (`null` = key must be absent); `next` is the new record,
-   * or `null` to delete (reset). Returns `false` on a version conflict — the
-   * caller re-reads and retries.
+   * or `null` to delete (reset). Returns `false` on ANY expected-record
+   * mismatch (full-record compare — same v with different content is a
+   * conflict, ABA-safe) — the caller re-reads and retries.
    */
   save(
     duelId: bigint,
@@ -262,7 +283,6 @@ export class ConsensusStore implements ConsensusStorePort {
     this.redis = deps.redis;
     this.ttlSeconds = deps.ttlSeconds;
   }
-
   async load(duelId: bigint): Promise<ConsensusRecord | null> {
     const raw = await this.redis.hgetall(settleConsensusKey(duelId));
     if (raw.state === undefined || raw.v === undefined) return null;
@@ -300,7 +320,9 @@ export class ConsensusStore implements ConsensusStorePort {
   /**
    * CAS-write the transition result. `expected` is the record the transition
    * was computed from (`null` = key must be absent); `next` is the new record,
-   * or `null` to delete (reset).
+   * or `null` to delete (reset). The CAS compares the FULL expected record
+   * (ABA-safe — same v with different content is a conflict); returns
+   * `false` on any mismatch — the caller re-reads and retries.
    */
   async save(
     duelId: bigint,
@@ -308,13 +330,22 @@ export class ConsensusStore implements ConsensusStorePort {
     next: ConsensusRecord | null,
   ): Promise<boolean> {
     const key = settleConsensusKey(duelId);
-    const expectedV = expected === null ? '' : expected.v.toString();
+    const expectedArgs =
+      expected === null
+        ? ['__EXPECTED_NULL__', '', '', '', '']
+        : [
+            expected.state,
+            expected.proposedBy,
+            expected.winner,
+            expected.replayHash ?? '',
+            expected.v.toString(),
+          ];
     if (next === null) {
       const result = await this.redis.eval(
         CONSENSUS_CAS_LUA,
         1,
         key,
-        expectedV,
+        ...expectedArgs,
         '__DEL__',
         this.ttlSeconds,
       );
@@ -324,7 +355,7 @@ export class ConsensusStore implements ConsensusStorePort {
       CONSENSUS_CAS_LUA,
       1,
       key,
-      expectedV,
+      ...expectedArgs,
       'state',
       next.state,
       'proposedBy',

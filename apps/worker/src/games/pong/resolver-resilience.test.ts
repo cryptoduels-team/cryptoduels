@@ -43,7 +43,10 @@ function mockDuelState(opts?: { status?: string; missing?: boolean }) {
         player2: PLAYER_B,
         status: opts?.status ?? 'ACTIVE',
       };
-  return { getDuel: vi.fn().mockReturnValue(duel) };
+  return {
+    getDuel: vi.fn().mockReturnValue(duel),
+    setPendingDrawSeed: vi.fn().mockResolvedValue(undefined),
+  };
 }
 
 function makeDrawSeedService() {

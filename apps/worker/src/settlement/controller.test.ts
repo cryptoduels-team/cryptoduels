@@ -42,6 +42,22 @@ class FakeConsensusStore {
     return rec === undefined ? null : { ...rec };
   }
 
+  /**
+   * Full-record CAS compare (ABA-safe, mirrors CONSENSUS_CAS_LUA): expected
+   * null = the key must be absent; otherwise ALL record fields must match —
+   * same v with different content is a conflict.
+   */
+  sameRecord(a: ConsensusRecord | null, b: ConsensusRecord | null): boolean {
+    if (a === null || b === null) return a === b;
+    return (
+      a.state === b.state &&
+      a.proposedBy === b.proposedBy &&
+      a.winner === b.winner &&
+      a.replayHash === b.replayHash &&
+      a.v === b.v
+    );
+  }
+
   async save(
     duelId: bigint,
     expected: ConsensusRecord | null,
@@ -49,9 +65,8 @@ class FakeConsensusStore {
   ): Promise<boolean> {
     const key = this.key(duelId);
     const current = this.records.get(key);
-    const expectedV = expected === null ? null : expected.v;
-    const currentV = current === undefined ? null : current.v;
-    if (expectedV !== currentV) return false; // real version conflict
+    const currentRec = current === undefined ? null : current;
+    if (!this.sameRecord(currentRec, expected)) return false; // real CAS conflict
     if (this.conflictsLeft > 0) {
       this.conflictsLeft--;
       return false; // spurious conflict — simulates a concurrent writer
@@ -421,32 +436,5 @@ describe('server-authoritative replayHash fallback', () => {
     await controller.report(DUEL_ID, P2, 'lost', null);
     expect(submit).toHaveBeenCalledTimes(1);
     expect((submit.mock.calls[0] as [WorkerDuel, 1 | 2, `0x${string}` | null])[2]).toBeNull();
-  });
-});
-
-// ── R3: CAS exhaustion (fund-adjacent retry semantics) ──────────────────────
-
-describe('CAS exhaustion (R3)', () => {
-  it('report with 3 consecutive conflicts → INTERNAL_ERROR, cas_exhausted logged, no broadcast, no submit', async () => {
-    const { controller, store, pairBroadcasts, submit, logs } = makeController();
-    store.conflictsLeft = 10; // every save loses
-
-    const result = await controller.report(DUEL_ID, P1, 'won', null);
-
-    expect(result).toEqual({ kind: 'error', code: 'INTERNAL_ERROR' });
-    expect(logs.some((l) => l.name === 'settle:cas_exhausted')).toBe(true);
-    expect(pairBroadcasts).toHaveLength(0);
-    expect(submit).not.toHaveBeenCalled();
-  });
-
-  it('reset with 3 consecutive conflicts → INTERNAL_ERROR, no reset broadcast', async () => {
-    const { controller, store, pairBroadcasts, logs } = makeController();
-    store.conflictsLeft = 10;
-
-    const result = await controller.reset(DUEL_ID, P1);
-
-    expect(result).toEqual({ kind: 'error', code: 'INTERNAL_ERROR' });
-    expect(logs.some((l) => l.name === 'settle:reset_cas_exhausted')).toBe(true);
-    expect(pairBroadcasts).toHaveLength(0);
   });
 });

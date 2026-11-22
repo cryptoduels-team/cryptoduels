@@ -192,16 +192,17 @@ export function resolveAttestorEnabled(attestorKey: string): boolean {
  */
 export function createAttestationSignerIfConfigured(
   attestorKey: string,
+  log: Pick<typeof logger, 'debug' | 'warn'> = logger,
 ): AttestationSigner | undefined {
   const key = attestorKey.trim();
   if (!resolveAttestorEnabled(key)) {
     if (key === '') {
-      logger.debug('settle:attestor_disabled', {
+      log.debug('settle:attestor_disabled', {
         action: 'settle:attestor_disabled',
         hint: 'Set ATTESTOR_PRIVATE_KEY to enable EIP-712 skill-result attestations (settleSkillDuel).',
       });
     } else {
-      logger.warn('settle:attestor_disabled', {
+      log.warn('settle:attestor_disabled', {
         action: 'settle:attestor_disabled',
         reason: 'ATTESTOR_PRIVATE_KEY is malformed (expected 0x + 64 hex chars)',
       });

@@ -107,12 +107,6 @@ vi.mock('@/shared/ui/ErrorBoundary', () => ({
   ),
 }));
 
-vi.mock('@/duels/ui/SettleReportPanel', () => ({
-  SettleReportPanel: ({ duelId }: { duelId: string }) => (
-    <div data-testid="settle-panel-stub" data-duel-id={duelId} />
-  ),
-}));
-
 import type { ReactNode } from 'react';
 import type { SkillDuelContent as SkillDuelContentType } from '@/duels/ui/SkillDuelContent';
 import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
@@ -196,6 +190,7 @@ const baseProps = {
   gamePlugin,
   gameId: 4,
   tierId: 1,
+  settlePanel: (duelId: string) => <div data-testid="settle-panel-stub" data-duel-id={duelId} />,
 };
 
 beforeEach(async () => {
