@@ -77,7 +77,12 @@ export function createSettlementController(deps: SettlementBootstrapDeps): Settl
           nonceQueue,
           chainId: config.chainId,
           vaultAddress: config.vaultAddress as `0x${string}`,
-          account: clients.operatorAccount.address,
+          // The signing OBJECT (not the address string): viem's writeContract
+          // signs locally only with an account object — an address string
+          // makes it emit wallet_sendTransaction, which public RPCs reject
+          // with HTTP 400 (T5-B e2e finding, 2026-11-22: the attested
+          // settlement path failed at the RPC on its first live run).
+          account: clients.operatorAccount,
           attestor,
           operatorResolveSkillDuel: (duelId, w, r) => duelCreator.resolveSkillDuel(duelId, w, r),
         },

@@ -14,6 +14,7 @@
  * no retry loop (the nonce queue is entered at most once).
  */
 
+import type { WalletClient } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 import { createAttestationSignerIfConfigured } from './attestation-signer.js';
 import { type SettleSubmitDeps, submitSettledSkillDuel } from './submission.js';
@@ -42,7 +43,18 @@ function makeDeps(overrides: Partial<SettleSubmitDeps> = {}): SettleSubmitDeps &
     nonceQueue: { enqueue },
     chainId: 2020,
     vaultAddress: VAULT,
-    account: OPERATOR,
+    // Signing account OBJECT (PrivateKeyAccount shape) — the type now requires
+    // an object account (bare address → wallet_sendTransaction → RPC 400).
+    account: {
+      address: OPERATOR,
+      type: 'local',
+      publicKey: '0x',
+      sign: vi.fn(),
+      signMessage: vi.fn(),
+      signTypedData: vi.fn(),
+      signTransaction: vi.fn(),
+      signAuthorization: vi.fn(),
+    } as unknown as NonNullable<WalletClient['account']>,
     attestor: createAttestationSignerIfConfigured(''),
     operatorResolveSkillDuel: operatorResolve,
     simulate,
@@ -87,7 +99,7 @@ describe('attested submission (TDD b)', () => {
     const simArgs = deps.simulate.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(simArgs.functionName).toBe('settleSkillDuel');
     expect(simArgs.address).toBe(VAULT);
-    expect(simArgs.account).toBe(OPERATOR);
+    expect(simArgs.account).toMatchObject({ address: OPERATOR }); // account OBJECT, not a bare address (T5-B fix)
     expect(simArgs.nonce).toBe(7);
     const args = simArgs.args as [bigint, number, string, string];
     expect(args[0]).toBe(DUEL_ID);
