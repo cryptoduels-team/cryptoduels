@@ -117,7 +117,11 @@ export const ratingKey = (address: string): string =>
  * updateAfterSettle for the settlement hook).
  */
 export class RedisRatingStore {
-  constructor(private readonly redis: Redis) {}
+  constructor(
+    private readonly redis: Redis,
+    /** Injectable for tests (house pattern, SettlementControllerDeps.logger). */
+    private readonly log: Pick<typeof logger, 'info' | 'warn' | 'error'> = logger,
+  ) {}
 
   /**
    * Rating source for the queue: the stored integer rating, or undefined for
@@ -132,12 +136,12 @@ export class RedisRatingStore {
       if (raw === null) return undefined;
       const rating = Number(raw);
       if (!Number.isFinite(rating)) {
-        logger.warn('rating:corrupt_value', { address: addr, raw });
+        this.log.warn('rating:corrupt_value', { address: addr, raw });
         return undefined;
       }
       return Math.round(rating);
     } catch (err) {
-      logger.warn('rating:read_failed', {
+      this.log.warn('rating:read_failed', {
         address: addr,
         error: err instanceof Error ? err.message : String(err),
       });
@@ -176,7 +180,7 @@ export class RedisRatingStore {
       const [ra, raFresh] = await this.readRatingTracked(a);
       const [rb, rbFresh] = await this.readRatingTracked(b);
       if (!raFresh || !rbFresh) {
-        logger.warn('rating:update_skipped', {
+        this.log.warn('rating:update_skipped', {
           action: 'rating_update',
           playerA: a,
           playerB: b,
@@ -197,7 +201,7 @@ export class RedisRatingStore {
       // success that breaks the zero-sum invariant.
       const failed = (results ?? []).filter(([err]) => err !== null).length;
       if (failed > 0) {
-        logger.warn('rating:partial_update', {
+        this.log.warn('rating:partial_update', {
           action: 'rating_update',
           playerA: a,
           playerB: b,
@@ -208,7 +212,7 @@ export class RedisRatingStore {
         return;
       }
 
-      logger.info('rating:updated', {
+      this.log.info('rating:updated', {
         action: 'rating_update',
         playerA: a,
         playerB: b,
@@ -220,7 +224,7 @@ export class RedisRatingStore {
         score,
       });
     } catch (err) {
-      logger.warn('rating:update_failed', {
+      this.log.warn('rating:update_failed', {
         action: 'rating_update',
         playerA: a,
         playerB: b,
@@ -243,12 +247,12 @@ export class RedisRatingStore {
       if (raw === null) return [DEFAULT_RATING, true]; // new player: no history to destroy
       const rating = Number(raw);
       if (!Number.isFinite(rating)) {
-        logger.warn('rating:corrupt_value', { address: addr, raw });
+        this.log.warn('rating:corrupt_value', { address: addr, raw });
         return [DEFAULT_RATING, false]; // unknown true rating
       }
       return [Math.round(rating), true];
     } catch (err) {
-      logger.warn('rating:read_failed', {
+      this.log.warn('rating:read_failed', {
         address: addr,
         error: err instanceof Error ? err.message : String(err),
         note: 'Read failed — the write path skips rather than baseline the durable rating on the fallback',

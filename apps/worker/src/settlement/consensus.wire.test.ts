@@ -79,7 +79,10 @@ describeIfRedis(`Wire-level — consensus CAS Lua (run ${runId})`, () => {
       state: 'proposed',
       proposedBy: 'p1',
       winner: 'p1',
-      replayHash: '0xabc',
+      // A real 32-byte hash: load() re-validates the rehydrated value with
+      // the wire shape (HGETALL is not a trusted boundary) — a malformed
+      // stored hash degrades to null instead of riding a cast.
+      replayHash: `0x${'ab'.repeat(32)}`,
       v: 1,
     };
     const ok = await store.save(duelId, null, record);
@@ -89,6 +92,35 @@ describeIfRedis(`Wire-level — consensus CAS Lua (run ${runId})`, () => {
     const ttl = await redis.ttl(settleConsensusKey(duelId));
     expect(ttl).toBeGreaterThan(0);
     expect(ttl).toBeLessThanOrEqual(60);
+  });
+
+  it('a corrupt stored replayHash degrades to null with the record otherwise intact', async () => {
+    // Plant a record whose hash field was corrupted out-of-band (R1 fix pin:
+    // the load path re-validates; the submission later drops honestly).
+    await redis.hset(settleConsensusKey(duelId), {
+      state: 'proposed',
+      proposedBy: 'p1',
+      winner: 'p1',
+      replayHash: 'not-a-hash',
+      v: '2',
+    });
+    const loaded = await store.load(duelId);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.replayHash).toBeNull();
+    expect(loaded?.state).toBe('proposed');
+    expect(loaded?.v).toBe(2);
+  });
+
+  it('a non-numeric v degrades the whole record to null (CAS cannot proceed)', async () => {
+    await redis.hset(settleConsensusKey(duelId), {
+      state: 'proposed',
+      proposedBy: 'p1',
+      winner: 'p1',
+      replayHash: `0x${'ab'.repeat(32)}`,
+      v: 'garbage',
+    });
+    const loaded = await store.load(duelId);
+    expect(loaded).toBeNull();
   });
 
   it('accepts a write when the expected version matches', async () => {

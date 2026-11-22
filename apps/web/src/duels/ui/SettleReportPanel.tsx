@@ -50,12 +50,14 @@ export function SettleReportPanel({ duelId }: SettleReportPanelProps) {
         });
         return;
       }
-      if (
-        msg.type === 'error' &&
-        (msg.payload.code === WsErrorCode.SETTLE_PROPOSAL_LOCKED ||
-          msg.payload.code === WsErrorCode.SETTLE_CONSENSUS_FINAL ||
-          msg.payload.code === WsErrorCode.SETTLE_NOT_SKILL_DUEL)
-      ) {
+      if (msg.type === 'error') {
+        // Any error while this panel is open is settle-related: the panel is
+        // the only sender of settle:report/settle:reset on this connection and
+        // the reducer + errorText own the classification (settle-gate codes
+        // keep the claim; unknown codes like DUEL_NOT_FOUND/INTERNAL_ERROR
+        // surface with the retry message and un-claim the report). Filtering
+        // to the three settle codes here would swallow 4040/4500 — the exact
+        // silent-dead-buttons failure R1 fixed in the reducer.
         dispatch({ type: 'error', code: msg.payload.code });
       }
     });

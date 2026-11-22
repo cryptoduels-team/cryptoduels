@@ -13,6 +13,7 @@
  * settle:report (gated) and settle:reset (deliberately not gated).
  */
 
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { describe, expect, it, vi } from 'vitest';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { findSent, makeWs } from '../../__tests__/factories/mock-ws.js';
@@ -42,12 +43,25 @@ class FakeConsensusStore {
     return this.records.get(this.key(duelId)) ?? null;
   }
 
-  async save(duelId: bigint, record: ConsensusRecord): Promise<boolean> {
+  async save(
+    duelId: bigint,
+    expected: ConsensusRecord | null,
+    next: ConsensusRecord | null,
+  ): Promise<boolean> {
     if (this.conflictsLeft > 0) {
       this.conflictsLeft--;
       return false;
     }
-    this.records.set(this.key(duelId), record);
+    if (next === null) {
+      this.records.delete(this.key(duelId));
+      return true;
+    }
+    // Real CAS semantics: only persist when the version matches the record
+    // the transition was computed from (null expected = key must be absent).
+    const current = this.records.get(this.key(duelId)) ?? null;
+    if ((expected === null) !== (current === null)) return false;
+    if (current !== null && expected !== null && current.v !== expected.v) return false;
+    this.records.set(this.key(duelId), next);
     return true;
   }
 }
@@ -56,6 +70,7 @@ function makeSettlement(overrides: Partial<SettlementControllerDeps> = {}): {
   controller: SettlementController;
   store: FakeConsensusStore;
   duelState: DuelStateManager;
+  sessions: { notifyPlayer: ReturnType<typeof vi.fn>; notifyPlayers: ReturnType<typeof vi.fn> };
 } {
   const duelState = new DuelStateManager();
   duelState.addDuel({
@@ -72,21 +87,22 @@ function makeSettlement(overrides: Partial<SettlementControllerDeps> = {}): {
     resolvedAt: null,
   });
   const store = new FakeConsensusStore();
+  const sessions = {
+    notifyPlayer: vi.fn().mockReturnValue(true),
+    notifyPlayers: vi.fn(),
+  };
   const controller = new SettlementController({
     duelState,
     store,
     matchmaking: { clearDuel: vi.fn().mockResolvedValue(undefined) },
-    sessions: {
-      notifyPlayer: vi.fn().mockReturnValue(true),
-      notifyPlayers: vi.fn(),
-    },
+    sessions,
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
     submit: vi
       .fn()
       .mockResolvedValue({ kind: 'submitted', via: 'attested', txHash: `0x${'ab'.repeat(32)}` }),
     ...overrides,
   } as unknown as SettlementControllerDeps);
-  return { controller, store, duelState };
+  return { controller, store, duelState, sessions };
 }
 
 const P1 = `0x${'11'.repeat(20)}` as `0x${string}`;
@@ -94,17 +110,39 @@ const P1 = `0x${'11'.repeat(20)}` as `0x${string}`;
 // ── Command layer ────────────────────────────────────────────────────
 
 describe('settle command layer (ws/commands/settle.ts)', () => {
-  it('SCL.1 — report routes to the controller and success sends no correlated error', async () => {
-    const { controller, duelState } = makeSettlement();
+  it('SCL.1 — report routes to the controller: proposed record stored, consensus broadcast, no correlated error', async () => {
+    const { controller, store, sessions } = makeSettlement();
     const deps = makeHandlerDeps({ settlement: controller });
     const ws = makeWs(P1);
 
     await handleSettleReport(ws, { duelId: '77', outcome: 'won' }, deps);
 
+    // The wire effect of success: NO correlated error (the consensus
+    // broadcast is the response), the proposal persisted via the CAS store,
+    // and both players received the settle:consensus broadcast.
     expect(findSent(ws, 'error')).toBeUndefined();
-    // The consensus broadcast to both players is the response (checked via
-    // the sessions mock receiving settle:consensus).
-    expect(duelState.getDuel('77')?.status).toBe('ACTIVE');
+    expect((await store.load(77n))?.state).toBe('proposed');
+    expect(sessions.notifyPlayers).toHaveBeenCalledTimes(1);
+  });
+
+  it('SCL.1b — reset routes to the controller: broadcast sent, no correlated error', async () => {
+    const { controller, store, sessions } = makeSettlement();
+    // Seed an existing proposal so the reset has something to clear.
+    await store.save(77n, null, {
+      state: 'proposed',
+      proposedBy: 'p1',
+      outcome: 'won',
+      winner: 'p1',
+      replayHash: null,
+      v: 1,
+    } as unknown as ConsensusRecord);
+    const deps = makeHandlerDeps({ settlement: controller });
+    const ws = makeWs(P1);
+
+    await handleSettleReset(ws, { duelId: '77' }, deps);
+
+    expect(findSent(ws, 'error')).toBeUndefined();
+    expect(sessions.notifyPlayers).toHaveBeenCalledTimes(1); // reset broadcast
   });
 
   it('SCL.2 — unparseable duelId → INVALID_MESSAGE, controller never called', async () => {
@@ -116,7 +154,7 @@ describe('settle command layer (ws/commands/settle.ts)', () => {
 
     const err = findSent(ws, 'error');
     expect(err).toBeDefined();
-    expect(err?.payload).toMatchObject({ code: expect.any(Number) });
+    expect(err?.payload).toMatchObject({ code: WsErrorCode.INVALID_MESSAGE });
   });
 
   it('SCL.3 — controller error code maps to the correlated error envelope', async () => {
@@ -129,18 +167,17 @@ describe('settle command layer (ws/commands/settle.ts)', () => {
       outcome: 'won',
       winner: 'p1',
       replayHash: null,
-      proposedAt: Date.now(),
-      updatedAt: Date.now(),
-      at: Date.now(),
     } as unknown as ConsensusRecord;
-    await store.save(77n, record);
+    await store.save(77n, null, record);
     const deps = makeHandlerDeps({ settlement: controller });
     const ws = makeWs(P1);
+    (ws as unknown as { lastAuthValidation: number }).lastAuthValidation = Date.now();
 
     await handleSettleReport(ws, { duelId: '77', outcome: 'lost' }, deps);
 
     const err = findSent(ws, 'error');
     expect(err).toBeDefined();
+    expect(err?.payload).toMatchObject({ code: WsErrorCode.SETTLE_CONSENSUS_FINAL });
   });
 
   it('SCL.4 — deps.settlement undefined → INTERNAL_ERROR (wiring hole surface)', async () => {
@@ -149,7 +186,7 @@ describe('settle command layer (ws/commands/settle.ts)', () => {
 
     await handleSettleReport(ws, { duelId: '77', outcome: 'won' }, deps);
 
-    expect(findSent(ws, 'error')).toBeDefined();
+    expect(findSent(ws, 'error')?.payload).toMatchObject({ code: WsErrorCode.INTERNAL_ERROR });
   });
 
   it('SCL.5 — controller throw → settle:report_failed log + INTERNAL_ERROR', async () => {
@@ -162,7 +199,7 @@ describe('settle command layer (ws/commands/settle.ts)', () => {
 
     await handleSettleReport(ws, { duelId: '77', outcome: 'won' }, deps);
 
-    expect(findSent(ws, 'error')).toBeDefined();
+    expect(findSent(ws, 'error')?.payload).toMatchObject({ code: WsErrorCode.INTERNAL_ERROR });
   });
 
   it('SCL.6 — reset routes through the same error mapping', async () => {
@@ -171,7 +208,7 @@ describe('settle command layer (ws/commands/settle.ts)', () => {
     const ws = makeWs(P1);
 
     await handleSettleReset(ws, { duelId: '0xzz' }, deps);
-    expect(findSent(ws, 'error')).toBeDefined();
+    expect(findSent(ws, 'error')?.payload).toMatchObject({ code: WsErrorCode.INVALID_MESSAGE });
   });
 });
 
@@ -219,6 +256,7 @@ describe('settle:report fund-critical revalidation gate (handlers.ts)', () => {
 
     const err = findSent(ws, 'error');
     expect(err).toBeDefined();
+    expect(err?.payload).toMatchObject({ code: WsErrorCode.AUTH_EXPIRED });
     const close = (ws as unknown as { close: { mock: { calls: unknown[][] } } }).close;
     expect(close).toBeDefined();
     expect(close.mock.calls).toEqual(
@@ -229,6 +267,7 @@ describe('settle:report fund-critical revalidation gate (handlers.ts)', () => {
 
   it('FCG.2 — settle:reset is NOT fund-critical: stale session still reaches the controller', async () => {
     const { controller } = makeSettlement();
+    const resetSpy = vi.spyOn(controller, 'reset');
     const deps = gateDeps(controller);
     const ws = makeWs(P1);
     (ws as unknown as { lastAuthValidation: number }).lastAuthValidation = 0;
@@ -251,5 +290,7 @@ describe('settle:report fund-critical revalidation gate (handlers.ts)', () => {
     const closeCalls = close?.mock?.calls ?? [];
 
     expect(closeCalls.every((c) => c[0] !== CLOSE_CODES.AUTH_EXPIRED)).toBe(true);
+    // The routing claim: the stale session reached the controller.
+    expect(resetSpy).toHaveBeenCalledWith(77n, P1);
   });
 });

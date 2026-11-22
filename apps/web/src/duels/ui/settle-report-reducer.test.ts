@@ -88,27 +88,27 @@ describe('settleReportReducer', () => {
 // ── R1 fixes: unknown settle errors surface and un-claim the report ──────
 
 describe('unknown settle error codes (R1 fix)', () => {
-  it('SRR.9 — DUEL_NOT_FOUND surfaces as an error and un-claims the report (retryable)', () => {
-    const reported = settleReportReducer(INITIAL_SETTLE_REPORT_STATE, { type: 'reported' });
-    const errored = settleReportReducer(reported, {
-      type: 'error',
-      code: 4040, // DUEL_NOT_FOUND — not a settle-gate code
-    });
-    expect(errored.errorCode).toBe(4040);
-    expect(errored.hasReported).toBe(false);
-  });
+  it.each([WsErrorCode.DUEL_NOT_FOUND, WsErrorCode.INTERNAL_ERROR])(
+    'SRR.9/10 — code %i surfaces as an error and un-claims the report (retryable)',
+    (code) => {
+      const reported = settleReportReducer(INITIAL_SETTLE_REPORT_STATE, { type: 'reported' });
+      const errored = settleReportReducer(reported, { type: 'error', code });
+      expect(errored.errorCode).toBe(code);
+      expect(errored.hasReported).toBe(false);
+    },
+  );
 
-  it('SRR.10 — INTERNAL_ERROR surfaces the same way', () => {
-    const reported = settleReportReducer(INITIAL_SETTLE_REPORT_STATE, { type: 'reported' });
-    const errored = settleReportReducer(reported, { type: 'error', code: 4500 });
-    expect(errored.errorCode).toBe(4500);
-    expect(errored.hasReported).toBe(false);
-  });
-
-  it('SRR.11 — settle-gate codes keep the local claim (first-tap-locks is real)', () => {
-    const reported = settleReportReducer(INITIAL_SETTLE_REPORT_STATE, { type: 'reported' });
-    const errored = settleReportReducer(reported, { type: 'error', code: 4045 });
-    expect(errored.errorCode).toBe(4045);
-    expect(errored.hasReported).toBe(true);
-  });
+  it.each([
+    WsErrorCode.SETTLE_PROPOSAL_LOCKED,
+    WsErrorCode.SETTLE_CONSENSUS_FINAL,
+    WsErrorCode.SETTLE_NOT_SKILL_DUEL,
+  ] as const)(
+    'SRR.11 — settle-gate code %i keeps the local claim (first-tap-locks is real)',
+    (code) => {
+      const reported = settleReportReducer(INITIAL_SETTLE_REPORT_STATE, { type: 'reported' });
+      const errored = settleReportReducer(reported, { type: 'error', code });
+      expect(errored.errorCode).toBe(code);
+      expect(errored.hasReported).toBe(true);
+    },
+  );
 });

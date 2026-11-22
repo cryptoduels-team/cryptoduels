@@ -273,20 +273,25 @@ export class ConsensusStore implements ConsensusStorePort {
     if (proposedBy === null || winner === null) return null;
     // Re-validate the rehydrated replayHash with the wire schema's shape: the
     // hash feeds the EIP-712 attestation and the settleSkillDuel bytes32, and
-    // HGETALL is not a trusted boundary. A corrupt value degrades the record
-    // to null (submission drops honestly) instead of riding an unchecked cast.
+    // HGETALL is not a trusted boundary. A corrupt value degrades the hash to
+    // null (the submission drops honestly) instead of riding an unchecked cast.
     const replayHash =
       raw.replayHash !== undefined &&
       /^0x[0-9a-fA-F]{64}$/.test(raw.replayHash) &&
       raw.replayHash !== `0x${'0'.repeat(64)}`
         ? raw.replayHash
         : null;
+    // v is the CAS version — a non-integer poisons every future CAS compare
+    // into a guaranteed conflict (NaN never equals anything), burning the
+    // controller's retries forever. Degrade the whole record instead.
+    const v = Number.parseInt(raw.v, 10);
+    if (!Number.isInteger(v) || v <= 0) return null;
     return {
       state,
       proposedBy,
       winner,
       replayHash,
-      v: Number.parseInt(raw.v, 10),
+      v,
     };
   }
 

@@ -106,13 +106,17 @@ export async function submitSettledSkillDuel(
   // The contract reverts with InvalidReplayHash on a zero/missing hash —
   // there is no attestation to build and no operator call to make. Log + drop.
   if (replayHash === null) {
+    // Same alertable signal as a failed submission: players saw 'agreed' but
+    // the on-chain leg will not follow — an operator must be able to see
+    // silent settlement stalls on /metricsz, not only in logs.
+    metrics.settleSubmissionsDropped.increment({ via: 'missing_replay_hash' });
     logger.warn('settle:submission_dropped', {
       action: 'settle:submission_dropped',
       reason: 'missing_replay_hash',
       duelId: duelId.toString(),
       note:
-        'Neither report carried a replay hash; the contract requires a non-zero one. ' +
-        'The on-chain ladder (cancel/expire) backstops the duel.',
+        'Neither report carried a replay hash and no persisted draw-seed hash exists; ' +
+        'the contract requires a non-zero one. The on-chain ladder (cancel/expire) backstops the duel.',
     });
     return { kind: 'dropped', reason: 'missing_replay_hash' };
   }

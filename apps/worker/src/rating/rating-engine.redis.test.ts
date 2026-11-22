@@ -229,6 +229,7 @@ describe('RedisRatingStore', () => {
 
     it('a partial pipeline failure logs rating:partial_update instead of a false success', async () => {
       const { redis, hset } = makeRedisStore();
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
       // Prime the hget mocks so the read path sees fresh ratings.
       (redis as unknown as { hget: unknown }).hget = vi.fn(async () => '1500');
       // exec() resolves with per-command [err, result] tuples — simulate the
@@ -240,15 +241,19 @@ describe('RedisRatingStore', () => {
           [new Error('OOM'), null],
         ],
       }));
-      const store = new RedisRatingStore(redis);
+      const store = new RedisRatingStore(redis, log);
 
       await store.updateAfterSettle(
         '0x00000000000000000000000000000000000000aa',
         '0x00000000000000000000000000000000000000bb',
         '0x00000000000000000000000000000000000000aa',
       );
-      // Both HSETs were issued; the guard only changes what is LOGGED.
+      // The guard's outcome: the partial-failure warn REPLACES the false
+      // success — deleting the guard (or swapping its log level) fails here.
       expect(hset).toHaveBeenCalledTimes(2);
+      const warnCodes = log.warn.mock.calls.map((c) => c[0]);
+      expect(warnCodes).toContain('rating:partial_update');
+      expect(log.info.mock.calls.map((c) => c[0])).not.toContain('rating:updated');
     });
   });
 
