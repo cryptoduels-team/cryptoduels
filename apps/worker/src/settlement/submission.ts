@@ -37,8 +37,15 @@ export interface SettleSubmitDeps {
   readonly nonceQueue: Pick<NonceQueue, 'enqueue'>;
   readonly chainId: number;
   readonly vaultAddress: `0x${string}`;
-  /** Operator account (attested submissions are operator-funded gas). */
-  readonly account: `0x${string}`;
+  /**
+   * Operator account — the signing OBJECT (PrivateKeyAccount), not the bare
+   * address. viem keys the signing transport off the account type: a bare
+   * address string makes writeContract emit `wallet_sendTransaction` (the RPC
+   * is asked to sign — public nodes reject it with HTTP 400), while an account
+   * object signs locally and sends `eth_sendRawTransaction`. The operator path
+   * (duel-operator.ts) passes the object; this path must too.
+   */
+  readonly account: NonNullable<WalletClient['account']>;
   /** T1 signer. `undefined` when ATTESTOR_PRIVATE_KEY is empty (TDD e). */
   readonly attestor: AttestationSigner | undefined;
   /** Existing operator path — the fallback when the attestor is disabled. */
