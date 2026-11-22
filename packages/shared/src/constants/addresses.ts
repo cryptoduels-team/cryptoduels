@@ -50,7 +50,9 @@ export const ADDRESSES = Object.freeze({
     // ADR-0034: our own ECVRF coordinator, not Ronin's testnet one. Ronin's
     // oracle network stopped serving Saigon (0 fulfilments in 4.6 days) and
     // randomness is now served by our keeper. Mainnet still points at Ronin's.
-    vrf: '0x997021d723f3d91fa6491e34c1f980c6352d144b',
+    // Redeployed 2026-11-21 with current source (ZeroRefundAddress guard);
+    // vault rebound via UUPS v12 (impl 0x03ba…1d54, block 58012042).
+    vrf: '0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776',
     vault: '0x7779d43095d3eee830b77aee9914e340d4253f20',
     gameResolver: '0xced36bca3fcd83e8ac518726721f22a028a9e8d7',
     rnsResolver: '0x803c459dcb8771e5354d1fc567ecc6885a9fd5e6',

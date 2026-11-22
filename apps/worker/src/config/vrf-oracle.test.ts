@@ -13,7 +13,7 @@ import type { VrfOracleFactory } from './vrf-oracle.js';
 
 const { resolveVrfOracleEnabled, startVrfOracleIfConfigured } = await import('./vrf-oracle.js');
 
-const COORDINATOR = '0x997021d723f3d91fa6491e34c1f980c6352d144b';
+const COORDINATOR = '0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776';
 const KEY = `0x${'ab'.repeat(32)}`;
 
 /** A stub queue for the factory wiring: identity, never used by the fake factory. */

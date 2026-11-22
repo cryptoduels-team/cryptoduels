@@ -161,12 +161,19 @@ Recalibra cuando cambie el precio del gas o el coste del verificador.
 
 ## Paso 7 — Encender el keeper
 
-En el worker (Railway), dos variables y reinicio:
+En el worker (Railway), **tres** variables y reinicio:
 
 ```
 VRF_ORACLE_KEY=<la clave privada del paso 1>
 VRF_COORDINATOR_ADDRESS=$COORD
+VRF_ADDRESS=$COORD
 ```
+
+> ⚠️ `VRF_ADDRESS` no es opcional: el guard de arranque `vrf:coordinator_guard`
+> compara el coordinator del vault contra `VRF_ADDRESS` (la fuente legacy), no
+> contra `VRF_COORDINATOR_ADDRESS`. Dejarla apuntando al coordinator viejo tras
+> un rebind pone el worker en crash-loop fail-closed (incidente 2026-11-22:
+> tres deploys fallidos de healthcheck hasta alinearla).
 
 Sin ellas el servicio arranca inerte y lo dice en una línea de log
 (`vrf_oracle_disabled`). Con ellas debe aparecer `vrf_oracle_starting` seguido de
