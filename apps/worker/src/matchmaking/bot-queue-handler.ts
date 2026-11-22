@@ -10,7 +10,7 @@ import type { DuelCreator } from '../duels/creator.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
-import { BOT_RETRY_DELAY_MS, MAX_BOT_RETRIES, MAX_DESYNC_RECOVERIES } from './bot-constants.js';
+import { MAX_BOT_RETRIES, MAX_DESYNC_RECOVERIES } from './bot-constants.js';
 import { buildBotSagaDeps } from './bot-saga-deps.js';
 import { queueKey } from './queue-keys.js';
 
@@ -106,47 +106,6 @@ export async function handleBotAlreadyInQueue(
   } else {
     logger.debug('bot:skip_busy', { tierId, gameType });
     return;
-  }
-}
-
-/**
- * Handle "bot in duel" retry path.
- * When the bot's in-memory inDuel state is stale, schedules a retry.
- */
-export function handleBotInDuelRetry(
-  tierId: number,
-  gameType: GameType | undefined,
-  retryCounters: Map<string, number>,
-  pendingTimers: Map<string, ReturnType<typeof setTimeout>>,
-  executeBotMatch: (
-    tierId: number,
-    gameType: GameType | undefined,
-    deps: BotMatchDeps,
-  ) => Promise<void>,
-  deps: BotMatchDeps,
-): void {
-  const retryKey = queueKey(tierId, gameType);
-  if (
-    isRetryExhausted(
-      retryCounters,
-      retryKey,
-      tierId,
-      gameType,
-      'bot:stale_induel_retries_exhausted',
-      deps.bus,
-    )
-  ) {
-    return;
-  }
-  retryCounters.set(retryKey, (retryCounters.get(retryKey) ?? 0) + 1);
-  if (!pendingTimers.has(retryKey)) {
-    logger.debug('bot:retry_stale_induel', { tierId, gameType, retryMs: BOT_RETRY_DELAY_MS });
-    const retryTimer = setTimeout(() => {
-      pendingTimers.delete(retryKey);
-      void executeBotMatch(tierId, gameType, deps);
-    }, BOT_RETRY_DELAY_MS);
-    retryTimer.unref();
-    pendingTimers.set(retryKey, retryTimer);
   }
 }
 
