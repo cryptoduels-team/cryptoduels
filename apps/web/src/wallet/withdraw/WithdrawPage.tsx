@@ -22,7 +22,7 @@ import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
 import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
-import { WithdrawFeeTable } from './WithdrawFeeTable.js';
+import { WithdrawFeeTable } from './WithdrawFeeTable';
 
 export function WithdrawPage() {
   const errorId = useId();
