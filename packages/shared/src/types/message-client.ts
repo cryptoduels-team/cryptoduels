@@ -90,5 +90,27 @@ export type ClientMessage =
       readonly type: 'reveal:submit';
       readonly payload: { readonly duelId: string; readonly txHash: string };
     }
+  | {
+      /**
+       * Result report for the settlement consensus (permissionless skill-duel
+       * settlement, T2). `outcome` is RELATIVE to the reporting player — the
+       * worker resolves the winner slot server-side from the authenticated
+       * session. `dispute` is a void request (full refund, no fee). The
+       * worker gate is `SettleReportSchema` (apps/worker/src/ws/schemas.ts).
+       */
+      readonly type: 'settle:report';
+      readonly payload: {
+        /** Decimal string representation of the uint256 duelId. */
+        readonly duelId: string;
+        readonly outcome: 'won' | 'lost' | 'dispute';
+        /** Optional 32-byte replay hash (the on-chain settlement requires a non-zero one). */
+        readonly replayHash?: string;
+      };
+    }
+  | {
+      /** EWIO consensus reset — either player clears a stale proposal. */
+      readonly type: 'settle:reset';
+      readonly payload: { readonly duelId: string };
+    }
   | { readonly type: 'ack'; readonly correlationId: string }
   | { readonly type: 'ping' };
