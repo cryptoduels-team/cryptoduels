@@ -48,6 +48,7 @@ import {
   toHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { assertFreshProductionArtifact } from './lib/assert-fresh-artifact.js';
 import { saigon } from './lib/saigon.js';
 import {
   type LoadedArtifact,
@@ -289,6 +290,7 @@ async function main() {
     import.meta.dirname ?? '.',
     '../artifacts/contracts/CryptoDuelsVault.sol/CryptoDuelsVault.json',
   );
+  assertFreshProductionArtifact(artifactPath);
   const artifact = loadArtifact(artifactPath);
   console.log(`Artifact loaded. Bytecode length: ${artifact.bytecode.length} chars`);
 

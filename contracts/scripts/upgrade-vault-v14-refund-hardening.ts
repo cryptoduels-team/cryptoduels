@@ -40,6 +40,7 @@ import {
   toHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { assertFreshProductionArtifact } from './lib/assert-fresh-artifact.js';
 import { saigon } from './lib/saigon.js';
 import {
   type LoadedArtifact,
@@ -233,6 +234,7 @@ async function main() {
     import.meta.dirname ?? '.',
     '../artifacts/contracts/CryptoDuelsVault.sol/CryptoDuelsVault.json',
   );
+  assertFreshProductionArtifact(artifactPath);
   const artifact = loadArtifact(artifactPath);
   const deployedBytes = (artifact.deployedBytecode.length - 2) / 2;
   if (deployedBytes > EIP170_LIMIT) {
