@@ -86,3 +86,11 @@ L3 (2026-11-22, T4 ejecutado): MM_WIDEN_CAP restaurado a 300 en Railway
 worker (variables --set + redeploy d6d40115 SUCCESS 21:25Z, healthz ok /
 readyz {rpc:true,redis:true}). El kill switch queda documentado en
 qa-saigon-railway-setup.md con la vía de rollback (CAP=0 sin deploy).
+
+L4 (2026-11-22, cierre): T1-T3 implementados + U1/U2 de commit-ux en la misma
+rama (feat/bot-liveness-and-commit-ux, 11 commits hasta e18a3f59a). Gates:
+ci:local 18/18 PASS (slither SKIP), worker coverage 74.05% >= 74, tsc 0,
+biome 0. T4 ejecutado (CAP=300 en Railway). Tareas T1-T4: DONE. Pendiente:
+push + PR + merge (decisión del director) — hasta entonces Railway corre el
+código viejo de main con CAP=300, así que el defecto de interceptación está
+vivo en QA; el rollback inmediato es CAP=0 (kill switch documentado).
