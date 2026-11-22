@@ -10,13 +10,16 @@ export type DuelPhase = 'resolving' | 'verifying' | 'animating' | 'result' | 'ca
  *  `expired` (ADR-0021): the on-chain expiration deadline passed and anyone
  *  triggered the permissionless refund — semantically distinct from an
  *  operator emergency-cancel.
+ *  `dispute` (odd/tasks/permissionless-settlement.md, T4): the players
+ *  disagreed on the skill-duel result — the duel is voided and both stakes
+ *  return in full, no fee (ChainEsport dispute machine: disagreement ⇒ void).
  *
  *  NOTE: A rolling deploy may still deliver `'timeout'` from a not-yet-updated
  *  worker. The web's game-reducer tolerates unknown tokens (falls back to
  *  `'emergency'`) so the UI never crashes — but this type no longer produces
  *  `'timeout'` on purpose.
  *  */
-export type DuelCancelReason = 'emergency' | 'expired';
+export type DuelCancelReason = 'emergency' | 'expired' | 'dispute';
 export type DuelOutcome = 'win' | 'lose' | 'draw';
 
 export interface DuelResult {

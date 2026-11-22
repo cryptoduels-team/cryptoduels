@@ -241,6 +241,9 @@ export const metrics = {
   /** Rate-limit gateway: requests served during Redis degradation (fail-open). */
   ratelimitDegraded: new Counter(`${METRIC_PREFIX}ratelimit_degraded_total`),
 
+  /** Settlement submissions dropped by the ADR-0033 ladder (players saw "agreed" but the on-chain leg did not follow). Labels: `via` (attested|operator). */
+  settleSubmissionsDropped: new Counter(`${METRIC_PREFIX}settle_submissions_dropped_total`),
+
   /** Snapshot all metrics as JSON — served at /metricsz */
   snapshot(): object {
     return {
@@ -264,6 +267,9 @@ export const metrics = {
       },
       redis: {
         commands: metrics.redisCommands.toJSON(),
+      },
+      settlement: {
+        submissionsDropped: metrics.settleSubmissionsDropped.toJSON(),
       },
       engineAnalysis: {
         pending: metrics.engineAnalysisPending.toJSON(),

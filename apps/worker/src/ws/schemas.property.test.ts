@@ -23,6 +23,8 @@ const KNOWN_TYPES = [
   'chess:draw_accept',
   'pong:paddle_input',
   'pong:resign',
+  'settle:report',
+  'settle:reset',
   'commit:submit',
   'reveal:submit',
 ] as const;
@@ -125,6 +127,29 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
             .integer({ min: 0, max: Number.MAX_SAFE_INTEGER })
             .map((n) => `0x${n.toString(16).padStart(64, '0')}` as `0x${string}`),
         }),
+      });
+    case 'settle:report':
+      // Three branches: replayHash present / absent / dispute outcome.
+      return fc.oneof(
+        fc.record({
+          type: fc.constant('settle:report'),
+          payload: fc.record({
+            duelId: duelIdArb,
+            outcome: fc.constant('won'),
+            replayHash: fc
+              .integer({ min: 0, max: Number.MAX_SAFE_INTEGER })
+              .map((n) => `0x${n.toString(16).padStart(64, '0')}` as string),
+          }),
+        }),
+        fc.record({
+          type: fc.constant('settle:report'),
+          payload: fc.record({ duelId: duelIdArb, outcome: fc.constant('dispute') }),
+        }),
+      );
+    case 'settle:reset':
+      return fc.record({
+        type: fc.constant('settle:reset'),
+        payload: fc.record({ duelId: duelIdArb }),
       });
     case 'pong:paddle_input':
       return fc.record({

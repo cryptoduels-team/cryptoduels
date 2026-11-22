@@ -146,6 +146,12 @@ export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<WsErrorNumber, string>>
   [WsErrorCode.DUEL_NOT_FOUND]: 'Duelo no encontrado.',
   [WsErrorCode.CHESS_GAME_NOT_FOUND]: 'Partida de ajedrez no encontrada.',
   [WsErrorCode.PONG_GAME_NOT_FOUND]: 'Partida de ping-pong no encontrada.',
+  [WsErrorCode.SETTLE_PROPOSAL_LOCKED]:
+    'Ya marcaste un resultado y no puedes cambiarlo sin disputar.',
+  [WsErrorCode.SETTLE_CONSENSUS_FINAL]:
+    'Este consenso ya terminó: el duelo está liquidándose o se ha anulado.',
+  [WsErrorCode.SETTLE_NOT_SKILL_DUEL]:
+    'Este tipo de duelo no admite reportes manuales: se liquida automáticamente en cadena.',
 } as const);
 
 export type Action =

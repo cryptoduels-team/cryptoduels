@@ -9,6 +9,7 @@ import { buildSkillDuelResult } from '@/duels/ui/build-skill-duel-result';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResultState } from '@/duels/ui/ResultState';
+import { SettleReportPanel } from '@/duels/ui/SettleReportPanel';
 import {
   initialSkillDuelState,
   type SkillPhase,
@@ -281,6 +282,15 @@ export function SkillDuelContent({
                 opponentAddress={opponentAddr}
                 onPlayAgain={handlePlayAgain}
               />
+              {/* T4 — Won/Lost/Dispute report UI: only for a production skill
+                  duel that is still unresolved on-chain (ACTIVE). The panel
+                  hides itself once `duel:resolved` or a non-dispute
+                  `duel:force_cancelled` arrives for this duel. */}
+              {!IS_MOCK_MODE && activeDuelId !== '' && ws.duelResult?.duelId !== activeDuelId && (
+                <div className="mt-8 flex w-full justify-center">
+                  <SettleReportPanel duelId={activeDuelId} />
+                </div>
+              )}
             </m.div>
           )}
         </AnimatePresence>

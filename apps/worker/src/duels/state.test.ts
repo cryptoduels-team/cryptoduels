@@ -3,7 +3,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { captureWideEvents } from '../__tests__/factories/wide-event-capture.js';
 import { drawSeedKey } from './duel-draw-seed-key.js';
 import { DuelStateManager, WorkerDuelStatus } from './state.js';
@@ -272,6 +272,91 @@ describe('DuelStateManager', () => {
       // Resolved duel preserved — only ACTIVE entries are stale-eligible
       expect(manager.trackedCount).toBe(1);
       expect(manager.getDuel('4')!.status).toBe(WorkerDuelStatus.RESOLVED);
+    });
+  });
+
+  describe('onDuelResolved (rating settle hook)', () => {
+    const ADDR_A = '0x00000000000000000000000000000000000000aa' as `0x${string}`;
+    const ADDR_B = '0x00000000000000000000000000000000000000bb' as `0x${string}`;
+
+    it('calls the hook with the duel players, the on-chain winner and skill=true', () => {
+      const hook = vi.fn(async () => undefined);
+      manager.onDuelResolved(hook);
+      manager.addDuel(makeDuel({ player1: ADDR_A, player2: ADDR_B, gameType: 3 }));
+
+      manager.resolveDuel('1', ADDR_A, 0n);
+
+      expect(hook).toHaveBeenCalledTimes(1);
+      expect(hook).toHaveBeenCalledWith(ADDR_A, ADDR_B, ADDR_A, { isSkill: true });
+    });
+
+    it('reports the loser as winner for the second player', () => {
+      const hook = vi.fn(async () => undefined);
+      manager.onDuelResolved(hook);
+      manager.addDuel(makeDuel({ player1: ADDR_A, player2: ADDR_B, gameType: 3 }));
+
+      manager.resolveDuel('1', ADDR_B, 0n);
+
+      expect(hook).toHaveBeenCalledWith(ADDR_A, ADDR_B, ADDR_B, { isSkill: true });
+    });
+
+    it('marks instant games isSkill=false — the hook owner skips them', () => {
+      const hook = vi.fn(async () => undefined);
+      manager.onDuelResolved(hook);
+      manager.addDuel(makeDuel({ player1: ADDR_A, player2: ADDR_B, gameType: 0 }));
+
+      manager.resolveDuel('1', ADDR_A, 0n);
+
+      expect(hook).toHaveBeenCalledWith(ADDR_A, ADDR_B, ADDR_A, { isSkill: false });
+    });
+
+    it('double-resolve does not double-count (idempotent resolve ⇒ one hook call)', () => {
+      const hook = vi.fn(async () => undefined);
+      manager.onDuelResolved(hook);
+      manager.addDuel(makeDuel({ player1: ADDR_A, player2: ADDR_B }));
+
+      manager.resolveDuel('1', ADDR_A, 0n);
+      manager.resolveDuel('1', ADDR_B, 0n); // already RESOLVED → no-op
+
+      expect(hook).toHaveBeenCalledTimes(1);
+    });
+
+    it('no hook registered → resolveDuel behaves exactly as before', () => {
+      manager.addDuel(makeDuel());
+      manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
+
+      const duel = manager.getDuel('1')!;
+      expect(duel.status).toBe(WorkerDuelStatus.RESOLVED);
+      expect(duel.winner).toBe('0xaaa');
+    });
+
+    it('never fires for a resolve the hook cannot attribute: unknown duel or a winner that is neither player', () => {
+      const hook = vi.fn(async () => undefined);
+      manager.onDuelResolved(hook);
+      manager.addDuel(makeDuel({ player1: ADDR_A, player2: ADDR_B }));
+
+      // Unknown duel: no players to attribute the win to.
+      manager.resolveDuel('999', ADDR_A, 0n);
+      // Tracked duel, placeholder winner (reconcile resolves with zeroAddress
+      // when the on-chain tuple has no winner) — must not update ratings.
+      manager.addDuel(makeDuel({ duelId: 2n, player1: ADDR_A, player2: ADDR_B }));
+      manager.resolveDuel('2', '0x0000000000000000000000000000000000000000', 0n);
+
+      expect(hook).not.toHaveBeenCalled();
+    });
+
+    it('a throwing hook never fails the settlement (best-effort contract)', () => {
+      const hook = vi.fn(() => {
+        throw new Error('redis down');
+      });
+      manager.onDuelResolved(hook);
+      manager.addDuel(makeDuel({ player1: ADDR_A, player2: ADDR_B }));
+
+      expect(() => manager.resolveDuel('1', ADDR_A, 0n)).not.toThrow();
+
+      const duel = manager.getDuel('1')!;
+      expect(duel.status).toBe(WorkerDuelStatus.RESOLVED);
+      expect(duel.winner).toBe(ADDR_A);
     });
   });
 });

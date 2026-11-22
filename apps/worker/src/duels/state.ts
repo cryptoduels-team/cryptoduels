@@ -11,7 +11,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import { DuelStatus } from '@cryptoduels/shared/types/duel';
+import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { withJitter } from '../infra/jitter.js';
 import { metrics } from '../infra/metrics.js';
@@ -77,8 +77,29 @@ export interface DuelStateManagerDeps {
   redis?: Redis;
 }
 
+/**
+ * Best-effort hook fired when a duel transitions to RESOLVED. The rating
+ * engine registers its settle handler here (odd/tasks/elo-rating-engine.md
+ * T3): a failing hook must NEVER fail the settlement, so the manager catches
+ * both sync throws and async rejections and only logs.
+ */
+export type DuelResolvedHook = (
+  playerA: `0x${string}`,
+  playerB: `0x${string}`,
+  winner: `0x${string}`,
+  opts: { readonly isSkill: boolean },
+) => Promise<void> | void;
+
+const SKILL_TYPES_SET: ReadonlySet<number> = new Set(SKILL_GAME_TYPES as readonly number[]);
+
+function gameTypeIsSkill(gameType: number): boolean {
+  return SKILL_TYPES_SET.has(gameType);
+}
+
 export class DuelStateManager {
   private readonly duels = new Map<string, WorkerDuel>();
+  /** Rating settle hook (odd/tasks/elo-rating-engine.md) — best-effort by contract. */
+  private resolvedHooks: DuelResolvedHook[] = [];
   /** Pending VRF: maps VRF requestId hex to duelId string */
   private readonly pendingVrf = new Map<string, string>();
   /** Pending draw-seed resolution: duelId → { replayHash, requestedAt }. */
@@ -157,7 +178,56 @@ export class DuelStateManager {
         note: 'Late VRF callback overriding timeout cancellation — on-chain resolution is authoritative',
       });
     }
+    // The rating engine settles here (best-effort; a failure never fails the
+    // resolution). Only fires when the winner is one of the duel's players —
+    // reconcile's placeholder zero-address resolve must not move ratings.
+    if (winner === duel.player1 || winner === duel.player2) {
+      this.fireResolvedHooks(duel.player1, duel.player2, winner, duel.gameType);
+    }
     logger.info('duel:resolved', { duelId, winner, gameType: duel.gameType });
+  }
+
+  /**
+   * Register a best-effort hook for RESOLVED transitions (e.g. the rating
+   * engine's settle update). Multiple hooks are allowed; each runs
+   * independently and a failure in one never affects the others or the
+   * settlement.
+   */
+  onDuelResolved(hook: DuelResolvedHook): void {
+    this.resolvedHooks.push(hook);
+  }
+
+  private fireResolvedHooks(
+    playerA: `0x${string}`,
+    playerB: `0x${string}`,
+    winner: `0x${string}`,
+    gameType: number,
+  ): void {
+    const isSkill = gameTypeIsSkill(gameType);
+    for (const hook of this.resolvedHooks) {
+      try {
+        const result = hook(playerA, playerB, winner, { isSkill });
+        if (result instanceof Promise) {
+          result.catch((err) => {
+            logger.warn('duel:resolved_hook_failed', {
+              playerA,
+              playerB,
+              winner,
+              error: err instanceof Error ? err.message : String(err),
+              note: 'Best-effort hook — settlement is already complete',
+            });
+          });
+        }
+      } catch (err) {
+        logger.warn('duel:resolved_hook_failed', {
+          playerA,
+          playerB,
+          winner,
+          error: err instanceof Error ? err.message : String(err),
+          note: 'Best-effort hook — settlement is already complete',
+        });
+      }
+    }
   }
 
   /** Mark a duel as cancelled */

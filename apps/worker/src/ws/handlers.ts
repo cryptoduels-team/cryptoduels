@@ -23,6 +23,7 @@ import { handleJoinQueue } from './commands/join-queue.js';
 import { handleLeaveQueue } from './commands/leave-queue.js';
 import { handlePongPaddleInput } from './commands/pong-input.js';
 import { handlePongResign } from './commands/pong-resign.js';
+import { handleSettleReport, handleSettleReset } from './commands/settle.js';
 import { isDuplicateWsMessage } from './dedup.js';
 import { logHandlerFailureAndRethrow } from './handler-error.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
@@ -66,6 +67,11 @@ const FUND_CRITICAL_TYPES: ReadonlySet<FundCriticalType> = new Set([
   'queue:join',
   'chess:resign',
   'pong:resign',
+  // Settlement consensus: `settle:report` triggers on-chain settlement (agreement)
+  // or the void path (disagreement) — both move funds, so a fresh SIWE is
+  // required. `settle:reset` only clears a stale proposal and is intentionally
+  // NOT fund-critical (EWIO: any depositor may reset at low cost).
+  'settle:report',
   // Commit-reveal reports a txHash for an on-chain commitChoice/revealChoice, so
   // the request is fund-adjacent by nature. No handler consumes them yet, which
   // is exactly why they belong here now: if one is wired without a fresh SIWE
@@ -321,6 +327,14 @@ async function _handleMessageBody(
         break;
       case 'pong:resign':
         await handlePongResign(ws, msg.payload as { duelId: string }, deps);
+        break;
+
+      // --- Settlement consensus commands (skill duels) ---
+      case 'settle:report':
+        await handleSettleReport(ws, msg.payload, deps);
+        break;
+      case 'settle:reset':
+        await handleSettleReset(ws, msg.payload as { duelId: string }, deps);
         break;
 
       // --- Protocol messages ---

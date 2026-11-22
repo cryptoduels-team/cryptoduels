@@ -267,7 +267,32 @@ export type ServerMessage =
          *  worker; the web's game-reducer tolerates unknown tokens (falls back
          *  to 'emergency') so the UI never crashes.
          *  */
-        readonly reason: 'emergency' | 'expired';
+        readonly reason: 'emergency' | 'expired' | 'dispute';
+      };
+    }
+  | {
+      /**
+       * Settlement consensus state broadcast to both players of a skill duel
+       * (odd/tasks/permissionless-settlement.md, T2). No correlationId —
+       * fire-and-forget (same pattern as duel:choice_made); the authoritative
+       * terminal outcome arrives via the existing `duel:resolved` /
+       * `duel:force_cancelled` messages.
+       *
+       * `disagreed` is the user-visible void request (ChainEsport dispute
+       * machine): the duel is voided — both stakes return, no fee — via the
+       * existing cancelDuel/expire ladder; no new on-chain state.
+       */
+      readonly type: 'settle:consensus';
+      readonly payload: {
+        /** Decimal string representation of bigint for JSON-safe wire format. */
+        readonly duelId: string;
+        /** `proposed` (first tap locked the proposal) | `agreed` (settlement
+         *  submitting) | `disagreed` (voided) | `reset` (stale proposal cleared). */
+        readonly state: 'proposed' | 'agreed' | 'disagreed' | 'reset';
+        /** Slot of the player that locked the proposal (absent on `reset`). */
+        readonly proposedBy?: 'p1' | 'p2';
+        /** Server-resolved winner slot (absent on `reset`). */
+        readonly winner?: 'p1' | 'p2';
       };
     }
   | {

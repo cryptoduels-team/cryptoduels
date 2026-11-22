@@ -63,3 +63,31 @@ CryptoDuelsVaultSkill.sol:39-45 and verified contract-equivalent by manual
 keccak256 recomputation. ATTESTOR_PRIVATE_KEY optional in env (empty =
 settle:attestor_disabled, vrf-oracle convention). T2-T5 remain (consensus,
 preference/submission, web UI, e2e).
+
+L3 (2026-11-22, execution): T2+T3 done by worker mwrtrvxn-8. Shared schemas
+settle-messages.ts (settle:report/settle:reset in, settle:consensus out,
+duel:force_cancelled gains 'dispute', errors 4045-4047, BigInt-as-string).
+Consensus state machine in settlement/consensus.ts (first-tap-locks,
+dispute-voids, terminal-final, Redis CAS via Lua — wire test caught and
+fixed a real unpack/nil-hole bug). Controller settlement/controller.ts
+(participant guard, bounded CAS retry, broadcasts; void path REUSES cancel
+semantics — CANCELLED + clearVrfTracking + clearMatchmaking, no 5th on-chain
+state per chainesport-dispute-machine conclusion). Submission
+settlement/submission.ts (attestor path via T1 signer + NonceQueue
+settleSkill:<duelId>, attestor-disabled fallback to operator
+resolveSkillDuel, ADR-0033 drop-once). Bootstrap wiring via
+config/settlement.ts factory (env-audits precedent). Gates: shared 496/496,
+worker settlement+ws 615/615, full unit 3034, wire 6/6, abi-parity OK.
+T4 (web UI) dispatched; T5 (Saigon e2e) pending.
+
+L4 (2026-11-22, T4 + replayHash): web UI shipped (SettleReportPanel +
+reducer, dispute CancelledState, 4045-4047 toasts) by worker mwrvq43t;
+director-flagged replayHash gap closed server-side (controller falls back
+to the resolver-persisted draw-seed hash — 3 RED→GREEN tests; the client
+never needed to carry the hash, server-authoritative). Branch
+feat/settlement-t2-t5 pushed. T5 (Saigon e2e) BLOCKED on merge+deploy:
+steps = merge branch → Railway auto-deploys → confirm settle:consensus
+logs + ATTESTOR key loaded (settle:attestor_disabled absent) → run
+contracts/scripts/e2e/keeper-saigon.ts (or a chess duel) → verify
+SkillDuelResolved emitted via settleSkillDuel (attested path) → record
+tx hash here.

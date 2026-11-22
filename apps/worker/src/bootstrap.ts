@@ -1,11 +1,7 @@
 import { createWorkerRuntime } from './infra/bootstrap-runtime.js';
 import { shutdownTelemetry } from './infra/otel.js';
 import { connectRedis } from './infra/redis-bootstrap.js';
-import {
-  configureSlowlog,
-  createSlowlogReporter,
-  resolveSlowlogConfig,
-} from './infra/redis-slowlog.js';
+import { bootstrapSlowlog } from './infra/slowlog-bootstrap.js';
 /**
  * CryptoDuels Worker — Bootstrap / Composition Root
  *
@@ -24,6 +20,7 @@ import { bootstrapChess } from './chess/bootstrap-chess.js';
 import type { DrawSeedService } from './chess/resolver.js';
 import { ChessResolver } from './chess/resolver.js';
 import { startRpcGuards } from './config/rpc-guards.js';
+import { createSettlementController } from './config/settlement.js';
 import { verifyAndWatchVaultTimeoutAlignment } from './config/vault-timeout-alignment.js';
 import { startVrfOracleIfConfigured } from './config/vrf-oracle.js';
 import { config } from './config.js';
@@ -114,6 +111,7 @@ export async function main(): Promise<void> {
     bus,
     checkpointStore,
     matchmaking,
+    ratingStore,
     playerMutex,
     compensationMonitor,
     stopDlqMonitor,
@@ -129,44 +127,30 @@ export async function main(): Promise<void> {
   }
   const nonceManager = new NonceManager(redis);
 
-  // ── Redis slow-command log ────────────────────────────────────────
-  // The datastore's own "slow query log": configured at boot (best effort) and
-  // read every interval, emitting one event per new slow command. See
-  // infra/redis-slowlog.ts for why a managed Redis may refuse CONFIG and why that
-  // must not stop the worker.
-  const slowlogConfig = resolveSlowlogConfig(process.env);
-  const slowlogLog = (payload: Record<string, unknown>): void => {
-    const { action, level, ...rest } = payload;
-    const name = typeof action === 'string' ? action : 'redis:slowlog';
-    if (level === 'warn') logger.warn(name, rest);
-    else logger.info(name, rest);
-  };
-  const slowlogReporter =
-    slowlogConfig === undefined
-      ? undefined
-      : createSlowlogReporter({ redis, config: slowlogConfig, log: slowlogLog });
-  if (slowlogConfig !== undefined) {
-    await configureSlowlog(redis, slowlogConfig, slowlogLog);
-    slowlogReporter?.start();
-  }
+  const slowlogReporter = await bootstrapSlowlog(redis);
+
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
   const duelState = new DuelStateManager();
-  // Vault and randomness adapters implement the port interfaces.
-  const vaultAdapter = new ViemVaultAdapter({
+  // ELO engine: only skill duels move ratings (chance games never do); the
+  // update is best-effort inside the store and never fails the settle. A
+  // Redis-less local boot has no ratings — the window stays at 1500.
+  if (ratingStore) {
+    duelState.onDuelResolved((a, b, winner, { isSkill }) => {
+      if (isSkill) void ratingStore.updateAfterSettle(a, b, winner);
+    });
+  }
+  // Vault and randomness adapters implement the port interfaces; both share
+  // the same viem client set + operator identity (D2 fail-closed above).
+  const adapterClients = {
     publicClient: clients.publicClient,
     walletClient: clients.walletClient,
     nonceQueue,
     cfg: config,
     account: clients.operatorAccount,
-  });
-  const randomnessAdapter = new ViemRandomnessAdapter({
-    publicClient: clients.publicClient,
-    walletClient: clients.walletClient,
-    nonceQueue,
-    cfg: config,
-    account: clients.operatorAccount,
-  });
+  };
+  const vaultAdapter = new ViemVaultAdapter(adapterClients);
+  const randomnessAdapter = new ViemRandomnessAdapter(adapterClients);
   const clock = systemClock;
 
   const duelCreator = new DuelCreator(vaultAdapter, randomnessAdapter, clock, config);
@@ -267,6 +251,19 @@ export async function main(): Promise<void> {
   const chessResolver = new ChessResolver(duelCreator, duelState, drawSeedService);
   chessResolver.start(bus);
 
+  // @security Settlement consensus (permissionless skill-duel settlement, T2/T3): wiring lives in
+  // config/settlement.ts (env-audits precedent) — bootstrap only makes the call.
+  const settlement = createSettlementController({
+    clients,
+    nonceQueue,
+    config,
+    redis,
+    duelState,
+    matchmaking,
+    sessions,
+    duelCreator,
+  });
+
   // @security The pong resolver settles duels on-chain via DuelCreator. Starting BEFORE
   // replay would cause the same nonce desync as chess.
   pong.resolver.start(bus);
@@ -290,6 +287,7 @@ export async function main(): Promise<void> {
     chessManager,
     chessBot,
     pongManager: pong.manager,
+    settlement,
     pauseController,
     fencingToken,
     onAuthenticated,
