@@ -22,6 +22,7 @@ import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
 import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
+import { WithdrawFeeTable } from './WithdrawFeeTable.js';
 
 export function WithdrawPage() {
   const errorId = useId();
@@ -74,10 +75,15 @@ export function WithdrawPage() {
   // Amount validated by isPositiveUSDC and compared against on-chain vault balance.
   // Excess-balance check prevents submitting invalid withdrawal amounts.
   async function handleWithdraw() {
-    if (step === 'done' || step === 'error') {
+    if (step === 'done') {
       reset();
       return;
     }
+    // step === 'error' → fall through: "Reintentar" re-triggers the same
+    // mutation with the same amount (cashier C3). The machine's WITHDRAW event
+    // clears the stale error, and no tx left the wallet in the error state
+    // (a receipt-wait timeout stays in 'confirming' — verifiable on-chain, no
+    // retry), so retrying cannot double-pay.
     // Defense-in-depth against double-submit: the CTA is also disabled when
     // isBusy, but a future refactor (or a stray pointer event during the
     // transition window) could still fire onClick. Block at the handler level
@@ -210,6 +216,8 @@ export function WithdrawPage() {
               selected={amount}
               onSelect={setAmount}
             />
+
+            <WithdrawFeeTable />
 
             {/* Destination */}
             <div
