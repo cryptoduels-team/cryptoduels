@@ -70,12 +70,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => ({ get: mockSearchParamGet }),
 }));
 
-// Deterministic random key (must be exactly 16 lowercase hex chars)
-vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
-  const real = (await orig()) as Record<string, unknown>;
-  return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234abcd1234') };
-});
-
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
 import { makeWsValue } from '@/test/ws-context';
