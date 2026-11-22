@@ -79,3 +79,15 @@ resolveSkillDuel, ADR-0033 drop-once). Bootstrap wiring via
 config/settlement.ts factory (env-audits precedent). Gates: shared 496/496,
 worker settlement+ws 615/615, full unit 3034, wire 6/6, abi-parity OK.
 T4 (web UI) dispatched; T5 (Saigon e2e) pending.
+
+L4 (2026-11-22, T4 + replayHash): web UI shipped (SettleReportPanel +
+reducer, dispute CancelledState, 4045-4047 toasts) by worker mwrvq43t;
+director-flagged replayHash gap closed server-side (controller falls back
+to the resolver-persisted draw-seed hash — 3 RED→GREEN tests; the client
+never needed to carry the hash, server-authoritative). Branch
+feat/settlement-t2-t5 pushed. T5 (Saigon e2e) BLOCKED on merge+deploy:
+steps = merge branch → Railway auto-deploys → confirm settle:consensus
+logs + ATTESTOR key loaded (settle:attestor_disabled absent) → run
+contracts/scripts/e2e/keeper-saigon.ts (or a chess duel) → verify
+SkillDuelResolved emitted via settleSkillDuel (attested path) → record
+tx hash here.
