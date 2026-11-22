@@ -67,11 +67,6 @@ export function consumeBotOffer(address: string): BotOfferRecord | null {
   return entry.offer;
 }
 
-/** Drop any pending offer (player left, disconnect, new pairing). */
-export function clearBotOffer(address: string): void {
-  pendingOffers.delete(address.toLowerCase());
-}
-
 /** Test helper: drop all offers. */
 export function resetBotOffers(): void {
   pendingOffers.clear();
