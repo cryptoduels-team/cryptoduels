@@ -59,6 +59,8 @@ full queue:bot_offered → queue:bot_accepted/queue:leave flow per S2).
   offer and choose (accept keeps waiting for a bot duel; leave exits the
   queue with their escrow intact — leaveQueue is never pausable).
 
+Slice note (T1): commit 1 of this branch = 580 lines (worker bot gate + test migrations + the two ODD docs). The ~400-line slice rule was exceeded because the T1 sweep touched 11 legacy test files mechanically; T2 (consent) lands as its own commit.
+
 ## Tasks
 
 | ID | Spec | Route | Commit |
