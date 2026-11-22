@@ -399,22 +399,26 @@ describe('WS Game Reducer', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Property #9: Bot consent removed — no offered phase
+  // Property #9 (REVERSED by T2): bot consent is BACK — queue:bot_offered is
+  // a real message again, but it must NOT change matchPhase. The old
+  // "no consent phase" contract survives as: the offer never disturbs the
+  // visible waiting state; the decision lives in `botOffer` (bot-offer.test.ts).
   // ---------------------------------------------------------------------------
 
-  describe('Property #9: No bot consent phase (queue:bot_offered removed)', () => {
-    it('BOT.1 — unknown message type is absorbed, matchPhase stays searching', () => {
-      // After consent removal, any unknown message should be absorbed by the
-      // reducer — the player state must never change unexpectedly.
+  describe('Property #9: bot offer never disturbs matchPhase (consent restored, T2)', () => {
+    it('BOT.1 — queue:bot_offered updates botOffer only, matchPhase stays searching', () => {
       const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
       const next = gameReducer(
         prev,
-        wsMsg({ type: 'queue:bot_offered' } as unknown as ServerMessage),
+        wsMsg({
+          type: 'queue:bot_offered',
+          payload: { tier: 1, gameType: 0, expiresInMs: 30_000 },
+        } as unknown as ServerMessage),
       );
 
-      // Unknown messages fall through to default → return same state ref (absorbed).
-      expect(next).toBe(prev);
       expect(next.matchPhase).toBe('searching');
+      expect(next.botOffer).not.toBeNull();
+      expect(next.botOffer?.tier).toBe(1);
     });
 
     it('BOT.2 — matchPhase is never "offered" after consent removal', () => {

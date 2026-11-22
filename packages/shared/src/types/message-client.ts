@@ -30,6 +30,15 @@ export type ClientMessage =
       readonly payload: { readonly tier: number; readonly gameType?: GameType };
     }
   | { readonly type: 'queue:leave' }
+  | {
+      /**
+       * Constitution #8 (consentimiento del bot): the client ACCEPTS a bot
+       * offer previously sent as `queue:bot_offered`. Exactly once per offer
+       * (the worker consumes it — a second accept is a no-op error). Without
+       * a live offer the worker answers `ws:error` BOT_NO_PENDING_OFFER.
+       */
+      readonly type: 'queue:bot_accepted';
+    }
   // @security RATE LIMIT: Server MUST rate-limit duel:choose to 1 per duelId per player.
   // Reject duplicates with CHOICE_INVALID error. See blockchain-game-security skill §6f.
   | {

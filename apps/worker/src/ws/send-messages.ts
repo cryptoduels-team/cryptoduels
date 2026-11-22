@@ -55,6 +55,8 @@ export const ERROR_CODE_MAP: Record<ErrorCode, WsErrorCodeValue> = {
   SETTLE_NOT_SKILL_DUEL: WsErrorCode.SETTLE_NOT_SKILL_DUEL,
   // Generic duel-not-found (settlement guard) — maps to the existing 4040 wire code.
   DUEL_NOT_FOUND: WsErrorCode.DUEL_NOT_FOUND,
+  // Constitution #8 — single-use bot consent; a replayed accept is an error, never an injection.
+  BOT_NO_PENDING_OFFER: WsErrorCode.BOT_NO_PENDING_OFFER,
 };
 
 /** Send an error message to a WebSocket — maps internal codes to wire-format WsErrorCodeValue. */

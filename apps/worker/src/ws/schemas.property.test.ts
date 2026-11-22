@@ -14,6 +14,7 @@ const KNOWN_TYPES = [
   'auth:siwe',
   'queue:join',
   'queue:leave',
+  'queue:bot_accepted',
   'duel:choose',
   'ack',
   'ping',
@@ -50,7 +51,11 @@ const duelIdArb = fc
   .integer({ min: 0, max: 10 })
   .chain((n) => fc.constant(String(n)))
   .map((s) => s);
-const correlationIdArb = fc.string({ minLength: 1, maxLength: 64 });
+// CorrelationId accepts a UUID (hyphens optional) or a ULID — generate valid
+// hex UUIDs without hyphens (32 hex chars), always in-contract.
+const correlationIdArb = fc
+  .array(fc.constantFrom(...'0123456789abcdef'.split('')), { minLength: 32, maxLength: 32 })
+  .map((arr) => arr.join(''));
 
 function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
   switch (type) {
@@ -86,6 +91,12 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
       );
     case 'queue:leave':
       return fc.record({ type: fc.constant('queue:leave') });
+    case 'queue:bot_accepted':
+      // Optional correlationId only — payload-less consent decision.
+      return fc.record({
+        type: fc.constant('queue:bot_accepted'),
+        correlationId: correlationIdArb,
+      });
     case 'duel:choose':
       return fc.record({
         type: fc.constant('duel:choose'),

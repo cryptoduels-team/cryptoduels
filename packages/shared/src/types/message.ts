@@ -43,7 +43,9 @@ export type ErrorCode =
   /** Settlement consensus already terminal (agreed or voided). */
   | 'SETTLE_CONSENSUS_FINAL'
   /** settle:report on a non-skill duel. */
-  | 'SETTLE_NOT_SKILL_DUEL';
+  | 'SETTLE_NOT_SKILL_DUEL'
+  /** queue:bot_accepted without a live offer (constitution #8 — single-use consent). */
+  | 'BOT_NO_PENDING_OFFER';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Re-exports — all existing imports keep working

@@ -47,6 +47,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
       pendingPongGameStart: null,
       pongOpponentDisconnect: null,
       commitRequired: null,
+      // A stale bot offer must never survive an explicit start-over (#8).
+      botOffer: null,
       // Clear lastError: derivePhase() freezes UI on stale errors (RESET_MATCH = explicit start-over).
       lastError: null,
       // NOTE: lastDuelId is intentionally NOT cleared here. It persists through
@@ -91,6 +93,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
         duelResult: null,
         lastError: null,
         commitRequired: null,
+        // A new search invalidates any pending bot offer (#8): the player is
+        // in the queue again, not deciding on a bot.
+        botOffer: null,
       };
     }
     case 'queue:left':
@@ -122,6 +127,23 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // the queue. No state change needed — just silence unexpected messages.
       if (state.matchPhase !== 'searching') return state;
       return state;
+    case 'queue:bot_offered': {
+      // Constitution #8: the worker offered a bot after the player's max-wait
+      // expired. Store the offer for the UI (accept/decline); matchPhase stays
+      // 'searching' — the player is visibly still waiting, now with a choice.
+      // The deadline is client-derived (CM.9-11 semantics: relative window
+      // wins; 0 stays the honest floor).
+      const nowSec = Math.floor(Date.now() / 1000);
+      const expiresAt = nowSec + Math.max(0, Math.floor(msg.payload.expiresInMs / 1000));
+      return {
+        ...state,
+        botOffer: {
+          tier: msg.payload.tier,
+          gameType: msg.payload.gameType,
+          expiresAt,
+        },
+      };
+    }
     case 'match:pending':
       // guard: valid from 'searching' (human match arriving).
       // All phase transitions clear lastError (P4.4: stale errors freeze UI).
