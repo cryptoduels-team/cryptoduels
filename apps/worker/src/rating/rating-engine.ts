@@ -100,7 +100,7 @@ export type RatingSettleHook = (
   playerA: `0x${string}`,
   playerB: `0x${string}`,
   winner: `0x${string}`,
-  opts: { readonly isSkill: boolean },
+  opts: { readonly isSkill: boolean; readonly duelId: string },
 ) => Promise<void>;
 
 /** The read-side shape the matchmaking queue's ratingSource hook expects. */
@@ -110,6 +110,19 @@ export type RatingSource = (address: string) => Promise<number | undefined>;
 export const RATING_KEY_PREFIX = 'cryptoduels:rating:';
 export const ratingKey = (address: string): string =>
   `${RATING_KEY_PREFIX}${normalizeAddress(address as `0x${string}`)}`;
+
+/**
+ * Per-duel applied marker (JD-K-003, ADR-0019 multi-instance): a DuelResolved
+ * event can be processed by more than one worker instance — the per-process
+ * dedup is not enough. The first instance to claim `rating:applied:{duelId}`
+ * (NX) applies the delta; the rest log and skip. 30-day TTL — any replay or
+ * restart settling this duel lands long inside it, and a lost rating update
+ * self-heals on the next duel while a doubled one never does.
+ */
+export const RATING_APPLIED_KEY_PREFIX = 'cryptoduels:rating:applied:';
+export const ratingAppliedKey = (duelId: string): string => `${RATING_APPLIED_KEY_PREFIX}${duelId}`;
+/** 30 days. */
+export const RATING_APPLIED_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /**
  * Redis-backed rating store: the durable rating hash + the two adapters the
@@ -155,8 +168,13 @@ export class RedisRatingStore {
    * triggered it. Draws pass score 0.5; instant games are skipped by the
    * hook owner (isSkill) but the store also treats winner===loser as a no-op
    * in case one slips through with an unattributed winner.
+   *
+   * `duelId` provides per-duel idempotency across worker instances (ADR-0019):
+   * the applied marker is claimed atomically before the write; a second
+   * instance processing the same DuelResolved finds it claimed and skips.
    */
   async updateAfterSettle(
+    duelId: string,
     playerA: `0x${string}`,
     playerB: `0x${string}`,
     winner: `0x${string}`,
@@ -182,11 +200,34 @@ export class RedisRatingStore {
       if (!raFresh || !rbFresh) {
         this.log.warn('rating:update_skipped', {
           action: 'rating_update',
+          duelId,
           playerA: a,
           playerB: b,
           winner: w,
           reason: 'stale_read_baseline',
           note: 'A rating read fell back to the default; skipping the write so the fallback never becomes a durable rating',
+        });
+        return;
+      }
+      // Per-duel idempotency claim (JD-K-003): atomic NX — the loser of the
+      // race (another worker instance) applies nothing. Claimed AFTER the
+      // read guards so a transient read failure does not burn the marker and
+      // silently drop the duel's rating forever.
+      const claimed = await this.redis.set(
+        ratingAppliedKey(duelId),
+        '1',
+        'EX',
+        RATING_APPLIED_TTL_SECONDS,
+        'NX',
+      );
+      if (claimed === null) {
+        this.log.info('rating:already_applied', {
+          action: 'rating_update',
+          duelId,
+          playerA: a,
+          playerB: b,
+          winner: w,
+          note: 'Another instance already applied this duel\u2019s rating — per-duel idempotency marker was set',
         });
         return;
       }
@@ -203,6 +244,7 @@ export class RedisRatingStore {
       if (failed > 0) {
         this.log.warn('rating:partial_update', {
           action: 'rating_update',
+          duelId,
           playerA: a,
           playerB: b,
           winner: w,
@@ -214,6 +256,7 @@ export class RedisRatingStore {
 
       this.log.info('rating:updated', {
         action: 'rating_update',
+        duelId,
         playerA: a,
         playerB: b,
         winner: w,
@@ -226,6 +269,7 @@ export class RedisRatingStore {
     } catch (err) {
       this.log.warn('rating:update_failed', {
         action: 'rating_update',
+        duelId,
         playerA: a,
         playerB: b,
         winner: w,

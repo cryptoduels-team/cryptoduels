@@ -13,12 +13,16 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
-import { withJitter } from '../infra/jitter.js';
 import { metrics } from '../infra/metrics.js';
 import { logger } from '../logger.js';
 import { canTransition, transition } from './domain/duel-state-machine.js';
-import { drawSeedKey, PENDING_DRAW_TTL_SECONDS } from './duel-draw-seed-key.js';
 import { scanRedisPendingDrawSeeds as _scanRedisPendingDrawSeeds } from './duel-draw-seed-recovery.js';
+import {
+  clearPendingDrawSeedRecord,
+  PENDING_DRAW_TTL_MS,
+  persistPendingDrawSeed,
+  readPendingDrawSeed,
+} from './duel-draw-seed-store.js';
 
 /** Convert WorkerDuelStatus string to its on-chain numeric value. */
 function statusToNumber(status: WorkerDuelStatus): DuelStatus {
@@ -87,7 +91,7 @@ export type DuelResolvedHook = (
   playerA: `0x${string}`,
   playerB: `0x${string}`,
   winner: `0x${string}`,
-  opts: { readonly isSkill: boolean },
+  opts: { readonly isSkill: boolean; readonly duelId: string },
 ) => Promise<void> | void;
 
 const SKILL_TYPES_SET: ReadonlySet<number> = new Set(SKILL_GAME_TYPES as readonly number[]);
@@ -182,7 +186,7 @@ export class DuelStateManager {
     // resolution). Only fires when the winner is one of the duel's players —
     // reconcile's placeholder zero-address resolve must not move ratings.
     if (winner === duel.player1 || winner === duel.player2) {
-      this.fireResolvedHooks(duel.player1, duel.player2, winner, duel.gameType);
+      this.fireResolvedHooks(duel.player1, duel.player2, winner, duel.gameType, duelId);
     }
     logger.info('duel:resolved', { duelId, winner, gameType: duel.gameType });
   }
@@ -202,11 +206,12 @@ export class DuelStateManager {
     playerB: `0x${string}`,
     winner: `0x${string}`,
     gameType: number,
+    duelId: string,
   ): void {
     const isSkill = gameTypeIsSkill(gameType);
     for (const hook of this.resolvedHooks) {
       try {
-        const result = hook(playerA, playerB, winner, { isSkill });
+        const result = hook(playerA, playerB, winner, { isSkill, duelId });
         if (result instanceof Promise) {
           result.catch((err) => {
             logger.warn('duel:resolved_hook_failed', {
@@ -282,106 +287,21 @@ export class DuelStateManager {
     this.pendingVrf.set(requestId, duelId);
   }
 
-  /**
-   * Persist a pending draw-seed resolution (request sent, awaiting DuelSeedStored).
-   *
-   * Stores in Redis (when available) for durability across restarts, and keeps
-   * the in-memory Map for fast local reads. On expiry in Redis the record
-   * remains in-memory until TTL check in getPendingDrawSeed, preventing silent
-   * loss of an in-flight draw resolution on worker restart.
-   */
   async setPendingDrawSeed(duelId: string, replayHash: `0x${string}`): Promise<void> {
-    this.pendingDrawSeed.set(duelId, { replayHash, requestedAt: Date.now() });
-
-    // Also persist to Redis for durability across restarts.
-    const { redis } = this.deps ?? {};
-    if (!redis) return;
-
-    try {
-      await redis.hset(drawSeedKey(duelId), 'replayHash', replayHash);
-      await redis.expire(drawSeedKey(duelId), withJitter(PENDING_DRAW_TTL_SECONDS));
-    } catch (err) {
-      logger.warn('duel:state:redis_draw_seed_set_failed', {
-        duelId,
-        error: err instanceof Error ? err.message : String(err),
-        note: 'Pending draw-seed persisted in memory only',
-      });
-    }
+    await persistPendingDrawSeed(this.deps?.redis, this.pendingDrawSeed, duelId, replayHash);
   }
 
   /**
-   * Retrieve a pending draw-seed record. Checks Redis first when available,
-   * falls back to in-memory. Returns undefined if absent, expired, or stale.
-   *
-   * When a record is found only in Redis but missing from memory, it is loaded
-   * from Redis. When a record is found in both, the TTL check still applies.
+   * Retrieve a pending draw-seed record (Redis first, then in-memory).
+   * Returns undefined if absent, expired, or stale.
    */
   async getPendingDrawSeed(duelId: string): Promise<PendingDrawSeed | undefined> {
-    // Try Redis first if available
-    const { redis } = this.deps ?? {};
-    if (redis) {
-      try {
-        const data = await redis.hgetall(drawSeedKey(duelId));
-        if (data) {
-          const replayHash = data.replayHash as `0x${string}` | undefined;
-          const requestedAtStr = data.requestedAt;
-          if (replayHash && requestedAtStr) {
-            const requestedAt = Number(requestedAtStr);
-            // TTL check — alert if near expiry to prevent silent loss
-            if (Date.now() - requestedAt > DuelStateManager.PENDING_DRAW_TTL_MS) {
-              logger.warn('duel:state:draw_seed_expired', {
-                duelId,
-                ageMs: Date.now() - requestedAt,
-                ttlMs: DuelStateManager.PENDING_DRAW_TTL_MS,
-                note: 'Pending draw-seed expired — alert monitoring',
-              });
-              // Clean up both stores
-              this.pendingDrawSeed.delete(duelId);
-              redis.del(drawSeedKey(duelId)).catch(() => {});
-              return undefined;
-            }
-            // Populate in-memory for faster subsequent reads
-            this.pendingDrawSeed.set(duelId, { replayHash, requestedAt });
-            return { replayHash, requestedAt };
-          }
-        }
-      } catch (err) {
-        logger.warn('duel:state:redis_draw_seed_read_failed', {
-          duelId,
-          error: err instanceof Error ? err.message : String(err),
-          note: 'Falling back to in-memory',
-        });
-      }
-    }
-
-    // Fallback to in-memory
-    const rec = this.pendingDrawSeed.get(duelId);
-    if (!rec) return undefined;
-    if (Date.now() - rec.requestedAt > DuelStateManager.PENDING_DRAW_TTL_MS) {
-      this.pendingDrawSeed.delete(duelId);
-      return undefined;
-    }
-    return rec;
+    return readPendingDrawSeed(this.deps?.redis, this.pendingDrawSeed, duelId);
   }
 
-  /**
-   * Clear a pending draw-seed record (after successful resolveSkillDraw).
-   * Removes from both in-memory and Redis.
-   */
+  /** Clear a pending draw-seed record (after successful resolve or settle). */
   async clearPendingDrawSeed(duelId: string): Promise<void> {
-    this.pendingDrawSeed.delete(duelId);
-
-    const { redis } = this.deps ?? {};
-    if (!redis) return;
-
-    try {
-      await redis.del(drawSeedKey(duelId));
-    } catch (err) {
-      logger.warn('duel:state:redis_draw_seed_clear_failed', {
-        duelId,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
+    await clearPendingDrawSeedRecord(this.deps?.redis, this.pendingDrawSeed, duelId);
   }
 
   /** Get all pending draw-seed entries for recovery scanning. */
@@ -391,21 +311,14 @@ export class DuelStateManager {
 
   /**
    * Scan Redis for pending draw-seed records that survived a restart.
-   *
-   * Returns an array of { duelId, replayHash, requestedAt } entries. This is
-   * used by the bootstrap to resume pending draw resolutions after a restart.
+   * Used by the bootstrap to resume pending draw resolutions.
    */
   async scanRedisPendingDrawSeeds(): Promise<
     Array<{ duelId: string; replayHash: `0x${string}`; requestedAt: number }>
   > {
     const { redis } = this.deps ?? {};
     if (!redis) return [];
-
-    return _scanRedisPendingDrawSeeds(
-      redis,
-      DuelStateManager.PENDING_DRAW_TTL_MS,
-      this.pendingDrawSeed,
-    );
+    return _scanRedisPendingDrawSeeds(redis, PENDING_DRAW_TTL_MS, this.pendingDrawSeed);
   }
 
   /** Get the number of pending draw-seed records (for monitoring). */

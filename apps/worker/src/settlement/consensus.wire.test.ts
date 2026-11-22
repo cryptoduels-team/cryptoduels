@@ -194,6 +194,41 @@ describeIfRedis(`Wire-level — consensus CAS Lua (run ${runId})`, () => {
     expect(ok).toBe(false);
   });
 
+  // JD-K-002 (ABA): the CAS must compare the FULL expected record, not just
+  // v. After a reset+re-proposal the version restarts at 1 — a stale
+  // transition computed from the DISCARDED record (same v, different content)
+  // must lose, or it would attest a settlement nobody confirmed.
+  it('ABA: a stale CAS with the same v but a different record content fails', async () => {
+    const recordA: ConsensusRecord = {
+      state: 'proposed',
+      proposedBy: 'p1',
+      winner: 'p1',
+      replayHash: `0x${'ab'.repeat(32)}`,
+      v: 1,
+    };
+    await redis.del(settleConsensusKey(duelId));
+    expect(await store.save(duelId, null, recordA)).toBe(true);
+
+    // Reset discards A (DEL); a new proposal B starts at v 1 again.
+    expect(await store.save(duelId, recordA, null)).toBe(true);
+    const recordB: ConsensusRecord = {
+      state: 'proposed',
+      proposedBy: 'p2',
+      winner: 'p2',
+      replayHash: `0x${'cd'.repeat(32)}`,
+      v: 1,
+    };
+    expect(await store.save(duelId, null, recordB)).toBe(true);
+
+    // Stale transition computed from A — same v1, different content. Must FAIL.
+    const stale: ConsensusRecord = { ...recordA, state: 'agreed', v: 2 };
+    expect(await store.save(duelId, recordA, stale)).toBe(false);
+    // ...while B's own transition still succeeds.
+    const bNext: ConsensusRecord = { ...recordB, state: 'agreed', v: 2 };
+    expect(await store.save(duelId, recordB, bNext)).toBe(true);
+    expect(await store.load(duelId)).toEqual(bNext);
+  });
+
   it('deletes on a reset CAS and rejects a stale delete', async () => {
     const current = (await store.load(duelId))!;
     expect(await store.save(duelId, current, null)).toBe(true);
@@ -203,25 +238,80 @@ describeIfRedis(`Wire-level — consensus CAS Lua (run ${runId})`, () => {
     expect(await store.save(duelId, stale, null)).toBe(false);
   });
 
-  it('the raw script returns 0 (conflict) for a version mismatch', async () => {
-    // Direct script check: proves the ARGV contract (expectedV first, __DEL__ sentinel).
+  it('the raw script returns 0 (conflict) for an expected-record mismatch', async () => {
+    // Direct script check: proves the ARGV contract (expected state,
+    // proposedBy, winner, replayHash, v first, then __DEL__ sentinel).
     const key = settleConsensusKey(duelId);
-    await redis.hset(key, 'v', '1', 'state', 'proposed');
-    const conflict = await redis.eval(CONSENSUS_CAS_LUA, 1, key, '999', '__DEL__', '60');
-    expect(conflict).toBe(0);
-    const ok = await redis.eval(CONSENSUS_CAS_LUA, 1, key, '1', '__DEL__', '60');
+    await redis.del(key);
+    await redis.hset(key, {
+      state: 'proposed',
+      proposedBy: 'p1',
+      winner: 'p1',
+      replayHash: '',
+      v: '1',
+    });
+    // Same v, different expected content (ABA shape) → conflict.
+    const stale = await redis.eval(
+      CONSENSUS_CAS_LUA,
+      1,
+      key,
+      'proposed',
+      'p2',
+      'p2',
+      '',
+      '1',
+      '__DEL__',
+      '60',
+    );
+    expect(stale).toBe(0);
+    // Wrong version → conflict.
+    const wrongV = await redis.eval(
+      CONSENSUS_CAS_LUA,
+      1,
+      key,
+      'proposed',
+      'p1',
+      'p1',
+      '',
+      '999',
+      '__DEL__',
+      '60',
+    );
+    expect(wrongV).toBe(0);
+    const ok = await redis.eval(
+      CONSENSUS_CAS_LUA,
+      1,
+      key,
+      'proposed',
+      'p1',
+      'p1',
+      '',
+      '1',
+      '__DEL__',
+      '60',
+    );
     expect(ok).toBe(1);
     expect(await redis.exists(key)).toBe(0);
   });
 
   it('re-issues EXPIRE on every save (re-report race protection)', async () => {
     const key = settleConsensusKey(duelId);
-    await redis.hset(key, { state: 'proposed', proposedBy: 'p1', winner: 'p1', v: '1' });
+    await redis.hset(key, {
+      state: 'proposed',
+      proposedBy: 'p1',
+      winner: 'p1',
+      replayHash: '',
+      v: '1',
+    });
     await redis.persist(key); // strip any TTL so the assertion measures the script
     await redis.eval(
       CONSENSUS_CAS_LUA,
       1,
       key,
+      'proposed',
+      'p1',
+      'p1',
+      '',
       '1',
       'state',
       'agreed',

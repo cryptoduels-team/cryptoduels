@@ -40,6 +40,7 @@ import {
   type ConsensusStorePort,
   type SettleOutcome,
 } from './consensus.js';
+import type { SettleSubmissionOutcome } from './submission.js';
 
 // ── Result shapes (the WS command maps these to sendError codes) ────────────
 
@@ -87,7 +88,7 @@ export interface SettlementControllerDeps {
     duel: WorkerDuel,
     winner: 1 | 2,
     replayHash: `0x${string}` | null,
-  ) => Promise<unknown>;
+  ) => Promise<SettleSubmissionOutcome>;
   readonly logger: SettleLogger;
 }
 
@@ -164,13 +165,31 @@ export class SettlementController {
           const pending = await this.deps.duelState.getPendingDrawSeed(duelIdStr);
           replayHash = pending?.replayHash ?? null;
         }
-        void this.deps.submit(duel, winner, replayHash).catch((err) => {
-          this.deps.logger.error('settle:submission_unhandled', {
-            action: 'settle:submission_unhandled',
-            duelId: duelIdStr,
-            error: err instanceof Error ? err.message : String(err),
+        void this.deps
+          .submit(duel, winner, replayHash)
+          .then((outcome) => {
+            // Compensating clear (JD-K-001): only a submitted settle owns the
+            // record from here — a dropped submission leaves it for the
+            // on-chain ladder / other attesters. Best-effort: the manager
+            // logs failures and the TTL is the backstop, so the clear itself
+            // never needs its own error handling beyond a rejection guard.
+            if (outcome.kind !== 'submitted') return;
+            this.deps.duelState.clearPendingDrawSeed(duelIdStr).catch((err) => {
+              this.deps.logger.warn('settle:draw_seed_clear_failed', {
+                action: 'settle:draw_seed_clear_failed',
+                duelId: duelIdStr,
+                error: err instanceof Error ? err.message : String(err),
+                note: 'Best-effort compensation clear — the pending record expires by TTL',
+              });
+            });
+          })
+          .catch((err) => {
+            this.deps.logger.error('settle:submission_unhandled', {
+              action: 'settle:submission_unhandled',
+              duelId: duelIdStr,
+              error: err instanceof Error ? err.message : String(err),
+            });
           });
-        });
         return { kind: 'agreed' };
       }
 

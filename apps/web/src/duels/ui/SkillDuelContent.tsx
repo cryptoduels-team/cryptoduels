@@ -2,6 +2,7 @@
 
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { useReducer, useRef } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { phaseVariants } from '@/duels/lib/phase-variants';
@@ -46,6 +47,8 @@ interface SkillDuelContentProps {
   /** Production-mode props from WS context */
   wsDuelId?: string;
   wsOpponent?: `0x${string}`;
+  /** Render seam for the T4 settle report panel (tests inject a stub; prod default). */
+  settlePanel?: (duelId: string) => ReactNode;
 }
 
 /**
@@ -63,6 +66,7 @@ export function SkillDuelContent({
   tierId,
   wsDuelId,
   wsOpponent,
+  settlePanel = (duelId: string) => <SettleReportPanel duelId={duelId} />,
 }: SkillDuelContentProps) {
   const { push } = useRouter();
   const { address, balance } = useWallet();
@@ -287,9 +291,7 @@ export function SkillDuelContent({
                   hides itself once `duel:resolved` or a non-dispute
                   `duel:force_cancelled` arrives for this duel. */}
               {!IS_MOCK_MODE && activeDuelId !== '' && ws.duelResult?.duelId !== activeDuelId && (
-                <div className="mt-8 flex w-full justify-center">
-                  <SettleReportPanel duelId={activeDuelId} />
-                </div>
+                <div className="mt-8 flex w-full justify-center">{settlePanel(activeDuelId)}</div>
               )}
             </m.div>
           )}
