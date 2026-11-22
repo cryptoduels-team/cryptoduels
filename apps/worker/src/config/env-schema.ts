@@ -136,6 +136,12 @@ export const envSchema = z.object({
   MAX_QUEUE_WAIT_MS: intField(60_000),
   MAX_CONNECTIONS_PER_IP: intFieldMin({ fallback: 3, min: 1 }),
 
+  // Dynamic rating window (matchmaking, lichess-pool-study §5.4)
+  /** Rating points the pairing window widens per second of anchor wait (default: 2). */
+  MM_WIDEN_RATE: intFieldMin({ fallback: 2, min: 0 }),
+  /** Max window widening in rating points (default: 300). 0 = kill switch → pure FIFO. */
+  MM_WIDEN_CAP: intFieldMin({ fallback: 300, min: 0 }),
+
   // Redis
   REDIS_URL: stripOptionalQuotes.default(''),
 
@@ -156,6 +162,10 @@ export const envSchema = z.object({
   VRF_ORACLE_KEY: stripOptionalQuotes.default(''),
   /** VRFCoordinator contract address for the oracle keeper to watch. Empty = oracle keeper disabled. */
   VRF_COORDINATOR_ADDRESS: stripOptionalQuotes.default(''),
+
+  // Settlement (permissionless settleSkillDuel, odd/tasks/permissionless-settlement.md T1)
+  /** EIP-712 attestation private key (secp256k1) for `settleSkillDuel` — 64 hex chars with 0x prefix. Empty = attestation signer module disabled. */
+  ATTESTOR_PRIVATE_KEY: stripOptionalQuotes.default(''),
 
   // Internal rate-limit gateway (HMAC-SHA256 authenticated)
   /** Secret for HMAC-SHA256 signature verification of `/internal/rate-limit`. Empty = gateway disabled (404). */

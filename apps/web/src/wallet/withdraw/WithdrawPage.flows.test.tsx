@@ -8,7 +8,8 @@
  * Coverage targets (this file):
  *  - getButtonLabel ternary chain (idle / hasAmount / exceedsBalance / done /
  *    error / withdrawing / confirming).
- *  - reset() called when CTA clicked at step=done or step=error.
+ *  - reset() when the CTA is clicked at step=done; withdraw() re-triggered
+ *    at step=error (C3 retry, not just a reset).
  *  - withdrawError → role=alert; status live region (WCAG 2.2).
  *  - error-throw defensive boundary (Error + non-Error branches).
  *  - IS_MOCK_MODE=true short-circuits withdraw() — production-leak contract.
@@ -176,14 +177,18 @@ describe('WithdrawPage — getButtonLabel state machine', () => {
     expect(flow.withdraw).not.toHaveBeenCalled();
   });
 
-  it('WP.15 — step=error: label "Reintentar", clicking CTA invokes reset()', async () => {
+  it('WP.15 — step=error: label "Reintentar", clicking CTA re-triggers the SAME mutation withdraw(amount) (C3)', async () => {
+    // Cashier C3: the error CTA must retry, not just clear state. A retry that
+    // only reset() would force the user to re-tap the original CTA with no
+    // feedback that the previous attempt is what is being repeated.
     const user = userEvent.setup();
     const flow = makeFlow({ step: 'error', error: 'rpc timeout' });
     mockUseWithdrawFlow.mockReturnValue(flow);
     render(<Page />, { wrapper });
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
-    expect(flow.reset).toHaveBeenCalledTimes(1);
-    expect(flow.withdraw).not.toHaveBeenCalled();
+    expect(flow.withdraw).toHaveBeenCalledTimes(1);
+    expect(flow.withdraw).toHaveBeenCalledWith('50.00');
+    expect(flow.reset).not.toHaveBeenCalled();
   });
 });
 

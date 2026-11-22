@@ -60,3 +60,93 @@ export function runSecurityAudits(config: Config): void {
     }
   }
 }
+
+/**
+ * Run the operational startup audits (bot network gate, proxy CIDR checks,
+ * SIWE verbose, TESTNET_VRF_ADDRESS footgun). Moved from env-validator.ts
+ * to keep it under the 400-line gate; same module moment, no behaviour change.
+ * The structured logs are the contract.
+ */
+export function runOperationalAudits(config: Config): void {
+  /**
+   * Startup audit -- if BOT_ENABLED=true reached a non-allowlisted network (mainnet
+   * 2020, or any chain outside the testnet allowlist), the gate overrides it to
+   * false to protect real funds and real players. Emit a prominent structured warn
+   * so operators see the misconfiguration in boot logs. `chainId` is a discrete
+   * field so the offending network is always identifiable, whatever it is.
+   */
+  if (optional('BOT_ENABLED', 'false') === 'true' && !config.botEnabled) {
+    logger.warn('bot:disabled_by_network_gate', {
+      action: 'bot:disabled_by_network_gate',
+      chainId: config.chainId,
+      reason: 'bot is testnet-QA-only',
+    });
+  }
+
+  /**
+   * Operational warning -- TRUST_PROXY=true without any CIDR in TRUSTED_PROXY_CIDRS
+   * is a misconfiguration: the helper safely falls back to `socket.remoteAddress`
+   * but the operator clearly intended to trust XFF. Logging this at startup
+   * surfaces the gap before traffic arrives, mirroring the `bot:disabled_by_network_gate`
+   * audit pattern above. No behaviour change -- the WARN is the contract.
+   */
+  if (config.trustProxy && config.trustedProxyCidrs.length === 0) {
+    logger.warn('ws:trust_proxy_no_cidrs_configured', {
+      hint: 'Set TRUSTED_PROXY_CIDRS=<csv> (e.g. 10.0.0.0/8,127.0.0.1/32) or unset TRUST_PROXY.',
+    });
+  }
+
+  /**
+   * Operator footgun -- `0.0.0.0/0` or `::/0` in the trusted-proxy allowlist trusts
+   * every IP on the public internet, which means any attacker can pick the
+   * rate-limit key by forging X-Forwarded-For. Loud startup WARN so misconfig is
+   * visible before traffic arrives. The helper itself does not block these
+   * entries (they may be intentional for closed test networks), but in
+   * production the operator needs to know.
+   */
+  {
+    const zeroCidrs = config.trustedProxyCidrs.filter((c) => c === '0.0.0.0/0' || c === '::/0');
+    if (zeroCidrs.length > 0) {
+      logger.warn('ws:trust_proxy_zero_cidr', {
+        cidrs: zeroCidrs,
+        hint: 'TRUSTED_PROXY_CIDRS includes 0.0.0.0/0 or ::/0 -- every IP on the internet is treated as a trusted proxy, allowing XFF spoofing. Restrict to your real proxy ranges.',
+      });
+    }
+  }
+
+  /**
+   * Operational warning -- if `SIWE_VERBOSE_AUTH_LOG=true` reaches production
+   * somehow (env injection, misconfig, accidental copy of `.env.integration`),
+   * the `SiweVerifier` already refuses to emit verbose details because of its
+   * `nodeEnv !== 'production'` guard. This audit log makes that refusal visible
+   * at startup so operators see the misconfig in the boot logs and can fix the
+   * upstream env before a real incident. Cheap defense-in-depth, no behaviour change
+   * (defaults to false, so the production happy path is silent).
+   */
+  if (config.nodeEnv === 'production' && config.siweVerboseAuthLog) {
+    logger.warn('config:siwe_verbose_in_prod_ignored', {
+      reason: 'flag_ignored_in_production',
+    });
+  }
+
+  /**
+   * Operational warning -- `TESTNET_VRF_ADDRESS` in production is a footgun: the
+   * canonical Saigon coordinator has no `fulfillPending()`, so any operator who
+   * copied a testnet `.env` into prod would previously leave every VRF duel stuck
+   * in `pending` (no winner, no prize). The fail-closed QA flag
+   * (`vrfAutoFulfillQa`, default false) already prevents the broken call,
+   * but the worker should say so at startup instead of silently skipping it.
+   * Mirrors the `bot:disabled_by_network_gate` and `config:siwe_verbose_in_prod_ignored`
+   * audit pattern -- the WARN is the contract, no behaviour change.
+   */
+  if (config.testnetVrfAddress) {
+    logger.warn('config:testnet_vrf_address_set', {
+      action: 'config:testnet_vrf_address_set',
+      reason: 'testnetVrfAddress configured',
+      autoFulfill: config.vrfAutoFulfillQa,
+      hint: config.vrfAutoFulfillQa
+        ? 'VRF_AUTO_FULFILL_QA=true and a non-canonical coordinator -- fulfillPending() will run after createDuel.'
+        : 'auto-fulfil is off: either VRF_AUTO_FULFILL_QA is not true, or TESTNET_VRF_ADDRESS is a canonical Ronin coordinator that has no fulfillPending(). On-chain async VRF resolves duels.',
+    });
+  }
+}

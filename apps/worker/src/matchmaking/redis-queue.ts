@@ -13,10 +13,11 @@
  *                                     the pair invariant: releasing one side releases both.
  *   mm:grace:{address}            → String (JSON) with TTL — grace period after disconnect
  *
- * Matching uses a Lua script (atomic-pair.lua) that atomically:
- *   1. ZPOPMIN x2 from the queue
- *   2. SADD both addresses to mm:induel
- * This prevents two worker instances from matching the same players.
+ * Matching uses atomic-pair.lua: window-bounded selection (anchor ZPOPMIN 1,
+ * window widens with the anchor's wait, bounded candidate batch filtered by
+ * rating distance; WIDEN_CAP=0 = kill switch = pure-FIFO ZPOPMIN-2), SADD to
+ * mm:induel, duel hashes, pending proposal — one script execution, so two
+ * worker instances can never match the same players.
  *
  * Pair cleanup (clearDuel) uses a dedicated Lua script so releasing one
  * side of a matched pair atomically releases the partner too — we must
@@ -34,6 +35,10 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ErrorCode } from '@cryptoduels/shared/types/message';
 import { normalizeAddress } from '@cryptoduels/shared/validation/normalize-address';
 import type { Redis } from 'ioredis';
+import {
+  MM_CANDIDATE_BATCH_DEFAULT,
+  readMatchmakingWindowEnv,
+} from '../config/matchmaking-window.js';
 import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import {
@@ -41,9 +46,9 @@ import {
   pickRandomInstantGame,
   queueGameSuffix,
 } from './instant-game-picker.js';
+import { expireStaleBestEffort, logMatchedTelemetry } from './match-telemetry.js';
 import { PENDING_KEY_PREFIX, PENDING_MATCH_TTL_MS } from './pending-match.js';
 import { PENDING_SWEEP_KEY } from './pending-sweep.js';
-import { expireStaleQueueEntries } from './queue-timeout.js';
 import {
   ensureCommandsRegistered,
   type RedisWithMatchmakingCommands,
@@ -60,6 +65,7 @@ import {
   PLAYER_KEY_TTL_SECONDS,
   PREFIX,
   QUEUE_KEY,
+  TIMEOUT_COUNTER_KEY_PREFIX,
 } from './redis-queue-keys.js';
 
 /** Maximum number of players per tier+gameType queue bucket. */
@@ -68,15 +74,32 @@ export const MAX_QUEUE_SIZE = 100;
 export interface RedisMatchmakingQueueConfig {
   /** Max players per queue bucket. Default: 100 */
   maxQueueSize?: number;
+  /** Rating points the pairing window widens per second of anchor wait. Default: env MM_WIDEN_RATE (2). */
+  widenRate?: number;
+  /** Max widening in rating points. Default: env MM_WIDEN_CAP (300). `0` = kill switch (pure FIFO). */
+  widenCap?: number;
+  /** Max candidates scanned per pairing attempt. Default: 32. */
+  candidateBatchK?: number;
+  /** Optional rating source (lichess-pool-study §5.2): writes the player hash `rating` field on join. Absent in v1 (no ELO engine yet) — the window then falls back to 1500 for everyone. Best-effort: a failing source must never block the join. */
+  ratingSource?: (address: string) => Promise<number | undefined>;
 }
 
 export class RedisMatchmakingQueue implements IMatchmakingQueue {
   private readonly redis: RedisWithMatchmakingCommands;
   private readonly maxQueueSize: number;
+  private readonly widenRate: number;
+  private readonly widenCap: number;
+  private readonly candidateBatchK: number;
+  private readonly ratingSource: ((address: string) => Promise<number | undefined>) | null;
 
   constructor(redis: Redis, config?: RedisMatchmakingQueueConfig) {
     this.redis = ensureCommandsRegistered(redis);
     this.maxQueueSize = config?.maxQueueSize ?? MAX_QUEUE_SIZE;
+    const windowEnv = readMatchmakingWindowEnv();
+    this.widenRate = config?.widenRate ?? windowEnv.widenRate;
+    this.widenCap = config?.widenCap ?? windowEnv.widenCap;
+    this.candidateBatchK = config?.candidateBatchK ?? MM_CANDIDATE_BATCH_DEFAULT;
+    this.ratingSource = config?.ratingSource ?? null;
   }
 
   async addPlayer(
@@ -131,6 +154,23 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     //
     // gameType is stored as `queueGameSuffix` ('instant' for undefined, otherwise
     // the numeric string) — `parseStoredGameType` reverses this on read.
+    //
+    // Rating (lichess-pool-study §5.2): the window's input lives in this hash,
+    // never in the queue score. Best-effort — a failing rating source must not
+    // block the join (the window then falls back to 1500 in the Lua).
+    let rating = '';
+    if (this.ratingSource) {
+      try {
+        const r = await this.ratingSource(addr);
+        if (r !== undefined) rating = String(r);
+      } catch (err) {
+        logger.warn('mm:rating_source_failed', {
+          address: addr,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
     const result = await this.redis.atomicAddPlayer(
       PLAYER_KEY(addr),
       INDUEL_KEY,
@@ -140,6 +180,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       queueGameSuffix(gameType),
       addr,
       String(PLAYER_KEY_TTL_SECONDS),
+      rating,
     );
 
     const [ok, value] = result;
@@ -201,18 +242,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   async tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null> {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
-    // Expire stale queue entries before attempting to match — prevents
-    // players from being stuck in the sorted set after worker restarts.
-    // Best-effort: a Redis error here must NOT block the match attempt.
-    try {
-      await expireStaleQueueEntries(this.redis, gameType, tierId);
-    } catch (err) {
-      logger.warn('queue:expire_stale_failed', {
-        tierId,
-        gameType,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
+    await expireStaleBestEffort(this.redis, tierId, gameType);
 
     // Resolve a concrete GameType for the pair BEFORE the atomic call so the
     // resolved value is persisted by the Lua into both DUEL_KEY hashes
@@ -220,12 +250,11 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     // from the instant pool.
     const resolvedGameType: GameType = gameType ?? pickRandomInstantGame();
 
-    // Single atomic Lua: ZPOPMIN x2 + SADD induel + DEL PLAYER_KEY x2 +
-    // HSET DUEL_KEY x2. Replaces the previous Lua-then-JS-pipeline split
-    // (bugfix/atomic-pair-atomicity) — that split could leave PLAYER_KEY
-    // surviving a popped sorted set entry if the JS pipeline exec failed
-    // partially, producing the production desync where `isInQueue` lied
-    // and `tryMatch` returned null forever.
+    // Single atomic Lua: window-bounded selection + SADD induel + DEL
+    // PLAYER_KEY x2 + HSET DUEL_KEY x2 + commit proposal (all in one script
+    // execution — bugfix/atomic-pair-atomicity). The window widens with the
+    // anchor's wait (lichess-pool-study §5); widenCap 0 = kill switch =
+    // today's pure FIFO.
     const result = await this.redis.atomicPair(
       queueKey,
       INDUEL_KEY,
@@ -237,24 +266,27 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       String(PENDING_MATCH_TTL_MS),
       PENDING_SWEEP_KEY,
       String(Date.now()),
+      String(this.widenRate),
+      String(this.widenCap),
+      String(this.candidateBatchK),
+      TIMEOUT_COUNTER_KEY_PREFIX,
     );
 
     if (!result || result.length < 4) return null;
 
-    const [addr1, score1, addr2, score2] = result;
-    const now = Date.now();
-
-    // Stryker disable BlockStatement,CallExpression,ConditionalExpression,EqualityOperator,ArithmeticOperator,LogicalOperator: mm:matched payload is telemetry; removal or arithmetic flips there alter no return value
-    logger.info('mm:matched', {
-      player1: addr1,
-      player2: addr2,
+    const [addr1, score1, addr2, score2, widenPts, anchorRating, mateRating] = result;
+    logMatchedTelemetry({
+      addr1,
+      addr2,
+      score1,
+      score2,
       tierId,
       gameType: resolvedGameType,
       instantResolved: gameType === undefined,
-      p1WaitMs: now - Number(score1),
-      p2WaitMs: now - Number(score2),
+      widenPts,
+      anchorRating,
+      mateRating,
     });
-    // Stryker restore BlockStatement,CallExpression,ConditionalExpression,EqualityOperator,ArithmeticOperator,LogicalOperator
 
     return {
       player1: addr1 as `0x${string}`,

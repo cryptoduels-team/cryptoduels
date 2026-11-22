@@ -83,7 +83,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | Clase | Documentos |
 |---|---|
 | **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`REDIS-KEYSPACE`](product/REDIS-KEYSPACE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md), [`MOTION`](product/MOTION.md), [`security/code-freeze`](security/code-freeze.md), [`runbooks/ci-runners`](runbooks/ci-runners.md), y las 17 constituciones de [`constitutions/`](constitutions/) (clase derivada de la ruta) |
-| **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md), [`HOOKS-INVENTORY`](HOOKS-INVENTORY.md), [`compliance`](compliance.md), [`dependencies`](dependencies.md), [`security/threat-model`](security/threat-model.md) |
+| **F — Ficha técnica** | [`SKILL-VS-GAMBLING-MEMO`](product/SKILL-VS-GAMBLING-MEMO.md), [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md), [`HOOKS-INVENTORY`](HOOKS-INVENTORY.md), [`compliance`](compliance.md), [`dependencies`](dependencies.md), [`security/threat-model`](security/threat-model.md) |
 | **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md), y los 15 runbooks de incidente de [`runbooks/`](runbooks/) |
 | **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables, clase derivada de la ruta |
 | **X — Registro** | [`security/slither-triage`](security/slither-triage.md), [`security/static-analysis-2026-10-20`](security/static-analysis-2026-10-20.md), [`verify-resolution-2026-09-30`](verify-resolution-2026-09-30.md), [`dead-code-backlog`](dead-code-backlog.md), [`escaped-defects`](escaped-defects.md), [`runbooks/ci-exit-code-channel`](runbooks/ci-exit-code-channel.md), [`runbooks/wsl-setup`](runbooks/wsl-setup.md) (retirado), [`NOTICE-alfred-dev`](NOTICE-alfred-dev.md) |
@@ -141,6 +141,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [product/GAMES.md](product/GAMES.md) | **N** — reglas de juego, animaciones, plugin system, anti-cheat | 2026-11-18 |
 | [product/RONIN.md](product/RONIN.md) | **F** — ecosistema Ronin (post-L2), SDKs, gas, account abstraction, direcciones | 2026-10-26 |
 | [product/SECURITY.md](product/SECURITY.md) | **N** — invariantes, edge cases, colusión, checklist auditoría | 2026-11-18 |
+| [product/SKILL-VS-GAMBLING-MEMO.md](product/SKILL-VS-GAMBLING-MEMO.md) | **F** — memo de decisión: clasificación skill-vs-azar por juego, opciones A/B/C, requisito de decisión pre-mainnet | 2026-11-22 |
 | [product/ENVIRONMENTS.md](product/ENVIRONMENTS.md) | **F** — direcciones canónicas de Saigon, configuración leída de cadena, clasificación de juegos, vaults retirados. Mainnet no existe | 2026-10-26 |
 | [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-11-18 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | **N** — convenciones de desarrollo: ejecutable, documento y decisión | 2026-11-15 |
@@ -258,7 +259,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa corregida a la escalera de ADR-0033) | 2026-11-16 |
 | [runbooks/vrf-coordinator-mismatch.md](runbooks/vrf-coordinator-mismatch.md) | **R** — Coordinador VRF desalineado: arranque rechazado o firma pausada | 2026-11-09 |
 | [runbooks/vrf-forensics.md](runbooks/vrf-forensics.md) | **R** — Forense de un duelo de azar: qué coordinador usa el vault (immutable, no storage), los dos relojes del respaldo, y si el VRF se pidió y se cumplió | 2026-11-14 |
-| [runbooks/vrf-coordinator-deploy.md](runbooks/vrf-coordinator-deploy.md) | **R** — Poner en marcha el coordinador VRF propio: clave del oráculo, deploy, upgrade del vault, calibración del coste y comprobación de punta a punta | 2026-11-13 |
+| [runbooks/vrf-coordinator-deploy.md](runbooks/vrf-coordinator-deploy.md) | **R** — Poner en marcha el coordinador VRF propio: clave del oráculo, deploy, upgrade del vault, calibración del coste y comprobación de punta a punta | 2026-11-22 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-27 |
 | [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | **R** — Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-27 |
 | [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | **R** — Consent flip de bots | 2026-10-27 |

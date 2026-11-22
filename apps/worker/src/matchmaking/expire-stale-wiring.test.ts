@@ -14,7 +14,10 @@ import { expireStaleQueueEntries } from './queue-timeout.js';
 
 it('exp.1 — queue maintenance invokes expireStaleQueueEntries', async () => {
   const fs = await import('node:fs');
+  // The pairing path reaches expireStaleQueueEntries via the best-effort
+  // helper split into match-telemetry.ts (400-line gate on redis-queue.ts).
   const redisQueueSource = fs.readFileSync(new URL('./redis-queue.ts', import.meta.url), 'utf8');
+  const telemetrySource = fs.readFileSync(new URL('./match-telemetry.ts', import.meta.url), 'utf8');
 
   // The function itself exists — verify it's exported from queue-timeout
   const queueTimeoutSource = fs.readFileSync(
@@ -23,8 +26,9 @@ it('exp.1 — queue maintenance invokes expireStaleQueueEntries', async () => {
   );
   expect(queueTimeoutSource.includes('export async function expireStaleQueueEntries')).toBe(true);
 
-  // Post-fix: redis-queue.ts should import and call expireStaleQueueEntries
-  expect(redisQueueSource).toContain('expireStaleQueueEntries');
+  // Post-split: redis-queue.ts calls the helper; the helper calls the expirer
+  expect(redisQueueSource).toContain('expireStaleBestEffort');
+  expect(telemetrySource).toContain('expireStaleQueueEntries');
 });
 
 // ── exp.2 — stale entries removed from sorted set ──────────────────────
@@ -40,6 +44,8 @@ it('exp.2 — entries older than tier timeout are removed from sorted set', asyn
     pipeline: vi.fn().mockReturnValue({
       zrem: vi.fn().mockReturnThis(),
       del: vi.fn().mockReturnThis(),
+      incr: vi.fn().mockReturnThis(),
+      pexpire: vi.fn().mockReturnThis(),
       exec: vi.fn().mockResolvedValue([
         [null, [1, 1]],
         [null, [1, 1]],
