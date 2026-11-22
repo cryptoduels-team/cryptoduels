@@ -106,9 +106,31 @@ Por tanto, en Saigon debes:
 |----------|-------|-------|
 | `BOT_ENABLED` | `true` | Se ignora en mainnet por el gate anti-mainnet |
 | `BOT_PRIVATE_KEY` | 0x + 64 hex | **Se deriva `BOT_ADDRESS` de ella al arrancar si no se setea** (`botAddress` derived). Genérala con `setup-bot-wallet.ts` (abajo) |
-| `BOT_MATCH_DELAY_MS` | `5000` | default; pausa antes de que el bot se una a la cola |
-| `BOT_CONSENT_ENABLED` | `true` | **Recomendado 2026**: emite `queue:bot_offered` y espera tu aceptación (constitución Property #8). `false` = auto-inject legacy (no recomendado) |
-| `BOT_CONSENT_TIMEOUT_MS` | `10000` | ventana para aceptar |
+| `BOT_CONSENT_ENABLED` | `true` | Constitución Property #8: el worker OFRECE (`queue:bot_offered`) tras el `queue:timeout` y el jugador ACEPTA (`queue:bot_accepted`) o declina (`queue:leave`/silencio 30s). **El bot solo se inyecta con consentimiento** (restaurado 2026-11-22; el auto-inject de #1066 fue retirado). Nota 2026-11-22: la variable no se lee hoy — el consent es el ÚNICO camino (no hay flag de apagado); la conservamos para el flip documentado en `bot-consent-flip.md` |
+
+### Liveness del bot (T1, 2026-11-22)
+
+El bot ya NO se auto-inyecta a los 5 s (`scheduleBotMatch` es un no-op registrado,
+`bot:schedule_retired`). Es el **plan C** del estudio lichess (`odd/rea-intelligence/
+matchmaking/lichess-pool-study.md` §5.4): se ofrece solo cuando el `queue:timeout`
+del jugador humano dispara (`MAX_QUEUE_WAIT_MS`, default 60 s). Sin oferta aceptada,
+nunca hay emparejamiento contra bot — la ventana ELO dinámica ya no puede ser
+interceptada por el bot (defecto de los duelos 28-31 en Saigon).
+
+### Ventana dinámica (MM_WIDEN_*)
+
+| Variable | Valor | Notas |
+|----------|-------|-------|
+| `MM_WIDEN_RATE` | `2` (default) | puntos ELO por segundo de espera del ancla |
+| `MM_WIDEN_CAP` | `300` (default) | techo del ensanche; anclas <1000 ELO top 100; ≥2 timeouts/24h top 150. **Kill switch: `0` = FIFO puro** |
+
+**Incidente 2026-11-22 (duelos 28-31)**: el bot (1500) interceptaba a dos humanos
+con brecha 32 porque su timer de 5 s + reintentos corría DENTRO de la carrera de la
+ventana (widen 16 < 32). Mitigación inmediata: `MM_WIDEN_CAP=0`. Raíz arreglada el
+mismo día (bot gated a liveness + consent #8) y **CAP restaurado a 300** — la A/B
+de la ventana vuelve a medir el comportamiento diseñado. Si volviera el defecto:
+`railway variables --set MM_WIDEN_CAP=0 --service worker` (kill switch inmediato,
+sin deploy) y reportar en `odd/tasks/bot-fallback-liveness.md`.
 
 ### Importante
 - **`BOT_ENABLED=true` en mainnet es bloqueado por el gate** (`resolveBotEnabled` solo permite `chainId === 202601`): si algo está corregido, ver boot logs `bot:disabled_by_network_gate`.
