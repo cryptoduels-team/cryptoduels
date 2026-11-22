@@ -393,7 +393,7 @@ describe('server-authoritative replayHash fallback', () => {
   it('falls back to the persisted draw-seed hash when no report carries one', async () => {
     const { controller, duelState, submit } = makeController();
     const persisted = `0x${'cd'.repeat(32)}`;
-    duelState.setPendingDrawSeed(DUEL_ID.toString(), persisted);
+    duelState.setPendingDrawSeed(DUEL_ID.toString(), persisted as `0x${string}`);
 
     await controller.report(DUEL_ID, P1, 'won', null);
     const second = await controller.report(DUEL_ID, P2, 'lost', null);

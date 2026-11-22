@@ -134,9 +134,12 @@ export async function main(): Promise<void> {
   const duelState = new DuelStateManager();
   // ELO engine: only skill duels move ratings (instant games are chance);
   // the update is best-effort inside the store and never fails the settle.
-  duelState.onDuelResolved((a, b, winner, { isSkill }) => {
-    if (isSkill) void ratingStore.updateAfterSettle(a, b, winner);
-  });
+  // Redis-less local boot has no ratings — the window stays at 1500.
+  if (ratingStore) {
+    duelState.onDuelResolved((a, b, winner, { isSkill }) => {
+      if (isSkill) void ratingStore.updateAfterSettle(a, b, winner);
+    });
+  }
   // Vault and randomness adapters implement the port interfaces.
   const vaultAdapter = new ViemVaultAdapter({
     publicClient: clients.publicClient,

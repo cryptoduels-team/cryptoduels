@@ -12,7 +12,7 @@ import { configureSlowlog, createSlowlogReporter, resolveSlowlogConfig } from '.
 
 export async function bootstrapSlowlog(
   redis: Redis,
-): Promise<ReturnType<typeof createSlowlogReporter>> {
+): Promise<ReturnType<typeof createSlowlogReporter> | undefined> {
   const slowlogConfig = resolveSlowlogConfig(process.env);
   const slowlogLog = (payload: Record<string, unknown>): void => {
     const { action, level, ...rest } = payload;
