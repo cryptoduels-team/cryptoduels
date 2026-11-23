@@ -10,6 +10,7 @@ import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
 import { LazyCommandPalette } from '@/shared/ui/LazyCommandPalette';
+import { WalletShell } from '@/wallet/WalletShell';
 import { WsShell } from '@/ws/WsShell';
 
 /**
@@ -49,13 +50,20 @@ export default function InteractiveLayout({ children }: { children: ReactNode })
     <TrustedTypesProvider>
       <MotionFeaturesProvider>
         <QueryProvider>
-          {/* Commit UX (queue-entry-payments follow-up): ONE WS session above the
-              route groups. The old per-group WsShell mounts ((app) AND
-              (matchmaking) each wrapped their children) remounted the socket on
-              every lobby↔matchmaking navigation, dropping commitRequired and
-              killing the pairing mid-window. Route groups do not change URLs;
-              the shell above them does not remount when only the group swaps. */}
-          <WsShell>{children}</WsShell>
+          {/* E2E-defect fix (2026-11-23, PR #1752 post-merge e2e): WalletShell MUST be
+              the ANCESTOR of WsShell — WebSocketProvider requires wagmi hooks
+              (useAccount/useConnectorClient in useWebSocket), which only exist under
+              Web3Provider (the docblock contract at ws/WebSocketProvider.tsx:106).
+              With WsShell outside WalletShell, useAccount() threw
+              WagmiProviderNotFoundError on every (interactive) page and the
+              global-error boundary replaced the whole app.
+              Single-shell invariant preserved (commit UX U2): WalletShell is
+              route-agnostic (both route groups mounted it identically), so lifting
+              it HERE keeps ONE wallet+WS session above both groups — no remount
+              on lobby↔matchmaking navigation. */}
+          <WalletShell>
+            <WsShell>{children}</WsShell>
+          </WalletShell>
           <LazyCommandPalette />
         </QueryProvider>
       </MotionFeaturesProvider>

@@ -86,6 +86,11 @@ const env = {
   // E2E_WORKER_WS_URL to drive the UI against a deployed worker instead — same UI,
   // same chain, but the socket goes where production players' sockets go.
   NEXT_PUBLIC_WS_URL: process.env.E2E_WORKER_WS_URL ?? 'ws://localhost:8080',
+  // Disables the PWA service worker in this harness: the turbopack production
+  // build never emits public/sw.js (@serwist/next webpack plugin unavailable —
+  // same root cause as the Vercel skip in next.config.mjs), and registering a
+  // 404 script crashed the entire layout (Saigon e2e, 2026-11-23).
+  NEXT_PUBLIC_E2E: 'true',
 };
 
 const isWin = process.platform === 'win32';
@@ -115,6 +120,7 @@ const envProdLocalContents =
     `NEXT_PUBLIC_USDC_ADDRESS=${env.NEXT_PUBLIC_USDC_ADDRESS}`,
     `NEXT_PUBLIC_VAULT_ADDRESS=${env.NEXT_PUBLIC_VAULT_ADDRESS}`,
     `NEXT_PUBLIC_WS_URL=${env.NEXT_PUBLIC_WS_URL}`,
+    `NEXT_PUBLIC_E2E=${env.NEXT_PUBLIC_E2E}`,
     `ALLOW_INTEGRATION_MODE=${env.ALLOW_INTEGRATION_MODE}`,
   ].join('\n') + '\n';
 writeFileSync(envProdLocal, envProdLocalContents, 'utf8');
