@@ -1,0 +1,210 @@
+/**
+ * bot-enter-queue — the B1 settlement pre-flight (bot-consent-settlement-fix).
+ *
+ * Branch coverage for the fail-closed paths: no wallet, no gas, mismatched
+ * live entry (blocks the announcement), AlreadyQueued idempotency with the
+ * post-revert on-chain re-read (same pairing = pass, other pairing = block,
+ * re-read failure = fail closed), and the happy sign path in ordering.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BOT, COIN_FLIP, VAULT } from '../__tests__/factories/constants.js';
+import { type BotEnterQueueDeps, botEnterQueue } from './bot-enter-queue.js';
+
+const ENTRY = (
+  over?: Partial<{ amount: bigint; expiresAt: bigint; tier: number; gameType: number }>,
+) => ({
+  amount: over?.amount ?? 1_000_000n,
+  expiresAt: over?.expiresAt ?? 9_999_999_999n,
+  tier: over?.tier ?? 1,
+  gameType: over?.gameType ?? COIN_FLIP,
+});
+
+interface Mocks {
+  readContract: ReturnType<typeof vi.fn>;
+  simulateContract: ReturnType<typeof vi.fn>;
+  waitForTransactionReceipt: ReturnType<typeof vi.fn>;
+  getBalance: ReturnType<typeof vi.fn>;
+  writeContract: ReturnType<typeof vi.fn>;
+}
+
+function makeDeps(over?: {
+  entry?: ReturnType<typeof ENTRY> | null;
+  receiptStatus?: string;
+  simulateError?: Error;
+  simulateMessage?: string;
+  botPrivateKey?: string;
+  ronBalance?: bigint;
+}): { deps: BotEnterQueueDeps; mocks: Mocks } {
+  const entry = over?.entry === null ? null : (over?.entry ?? ENTRY());
+  const mocks: Mocks = {
+    readContract: vi.fn().mockImplementation(() => Promise.resolve(entry)),
+    simulateContract:
+      over?.simulateError !== undefined
+        ? vi.fn().mockRejectedValue(over.simulateError)
+        : over?.simulateMessage !== undefined
+          ? vi.fn().mockRejectedValue(new Error(over.simulateMessage))
+          : vi.fn().mockResolvedValue({ request: { functionName: 'enterQueue' } }),
+    waitForTransactionReceipt: vi.fn().mockResolvedValue({
+      status: over?.receiptStatus ?? 'success',
+      blockNumber: 1n,
+      gasUsed: 1n,
+    }),
+    getBalance: vi.fn().mockResolvedValue(over?.ronBalance ?? 10n ** 18n),
+    writeContract: vi.fn().mockResolvedValue(`0x${'aa'.repeat(32)}`),
+  };
+  return {
+    deps: {
+      publicClient: mocks as unknown as BotEnterQueueDeps['publicClient'],
+      config: {
+        vaultAddress: VAULT,
+        botPrivateKey: over?.botPrivateKey ?? `0x${'ab'.repeat(32)}`,
+        botAddress: BOT,
+        chainId: 202601,
+        roninRpcUrl: 'http://localhost',
+      },
+      walletClient: {
+        client: { writeContract: mocks.writeContract } as never,
+        account: { address: BOT } as never,
+      },
+    },
+    mocks,
+  };
+}
+
+describe('botEnterQueue — B1 settlement pre-flight', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-23T12:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('BE.1 — live matching entry is an idempotent pass (no tx)', async () => {
+    const { deps, mocks } = makeDeps({ entry: ENTRY() });
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: true });
+    expect(mocks.writeContract).not.toHaveBeenCalled();
+  });
+
+  it('BE.2 — live MISMATCHED entry blocks the announcement (never announces a doomed pairing)', async () => {
+    const { deps, mocks } = makeDeps({ entry: ENTRY({ tier: 2, gameType: COIN_FLIP }) });
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: false, reason: 'preflight_failed' });
+    expect(mocks.writeContract).not.toHaveBeenCalled();
+  });
+
+  it('BE.3 — no wallet (no key, no injected client) blocks without a tx', async () => {
+    const { deps, mocks } = makeDeps({ entry: null, botPrivateKey: '' });
+    (deps as { walletClient?: unknown }).walletClient = undefined;
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: false, reason: 'no_wallet' });
+    expect(mocks.writeContract).not.toHaveBeenCalled();
+  });
+
+  it('BE.4 — insufficient RON for gas blocks before signing', async () => {
+    const { deps, mocks } = makeDeps({ entry: null, ronBalance: 1n });
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: false, reason: 'insufficient_gas' });
+    expect(mocks.writeContract).not.toHaveBeenCalled();
+  });
+
+  it('BE.5 — no live entry signs enterQueue for the announced (game, tier)', async () => {
+    const { deps, mocks } = makeDeps({ entry: null });
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: true });
+    const sim = mocks.simulateContract.mock.calls[0][0] as { args?: unknown[] };
+    expect(sim.args).toEqual([COIN_FLIP, 1]);
+    expect(mocks.writeContract).toHaveBeenCalledTimes(1);
+  });
+
+  it('BE.6 — reverted receipt blocks (fail closed)', async () => {
+    const { deps } = makeDeps({ entry: null, receiptStatus: 'reverted' });
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: false, reason: 'tx_failed' });
+  });
+
+  it('BE.7 — AlreadyQueued + on-chain re-read shows the SAME pairing → idempotent pass', async () => {
+    // The pre-flight saw NO entry (concurrent worker committed between the
+    // read and our tx) and our write reverted AlreadyQueued. The re-read must
+    // decide: the CURRENT entry covers this exact pairing → pass.
+    const { deps, mocks } = makeDeps({
+      entry: null,
+      simulateMessage: 'AlreadyQueued(0x...)',
+    });
+    mocks.readContract
+      .mockImplementationOnce(() => Promise.resolve(null))
+      .mockImplementationOnce(() => Promise.resolve(ENTRY()));
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: true });
+    // Two reads: the pre-flight and the post-revert re-check.
+    expect(mocks.readContract).toHaveBeenCalledTimes(2);
+  });
+
+  it('BE.8 — AlreadyQueued + re-read shows a DIFFERENT pairing → blocked (fail closed)', async () => {
+    // The GGA BLOCKER: a partial key match would have announced a pairing the
+    // bot cannot settle. The re-read covers gameType AND tier.
+    const { deps, mocks } = makeDeps({
+      entry: null,
+      simulateMessage: 'AlreadyQueued(0x...)',
+    });
+    mocks.readContract.mockImplementation(() =>
+      Promise.resolve(ENTRY({ tier: 2, gameType: COIN_FLIP })),
+    );
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: false, reason: 'preflight_failed' });
+  });
+
+  it('BE.9 — AlreadyQueued + re-read failure → blocked (announcing on an unverifiable commitment is forbidden)', async () => {
+    const { deps, mocks } = makeDeps({
+      entry: null,
+      simulateMessage: 'AlreadyQueued(0x...)',
+    });
+    mocks.readContract.mockRejectedValue(new Error('rpc down'));
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: false, reason: 'preflight_failed' });
+  });
+
+  it('BE.10 — expired entry (expiresAt <= now) is treated as no entry and re-signed', async () => {
+    // Fake-timer `now` = 2026-11-23T12:00:00Z. A stale entry is not a live
+    // commitment: the contract settles it on re-enter.
+    const { deps, mocks } = makeDeps({
+      entry: ENTRY({ expiresAt: 1n }),
+    });
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: true });
+    expect(mocks.writeContract).toHaveBeenCalledTimes(1);
+  });
+
+  it('BE.11 — preflight read failure blocks (RPC down = no announcement)', async () => {
+    const { deps, mocks } = makeDeps();
+    mocks.readContract.mockRejectedValue(new Error('rpc down'));
+
+    const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
+
+    expect(result).toEqual({ ok: false, reason: 'preflight_failed' });
+  });
+});
