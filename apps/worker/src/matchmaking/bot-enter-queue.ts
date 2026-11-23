@@ -21,7 +21,7 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { formatEther, type PrivateKeyAccount, type WalletClient } from 'viem';
 import { logger } from '../logger.js';
-import { vaultAbi, vaultQueueAbi } from '../operator/abi.js';
+import { vaultQueueAbi } from '../operator/abi.js';
 import { getBotWalletClient } from './bot-recovery-wallet.js';
 
 /** Minimum RON for gas on the bot wallet (mirrors bot-recovery MIN_BOT_GAS_WEI). */
@@ -272,26 +272,5 @@ export async function botEnterQueue(
       cause: err instanceof Error && err.cause ? String(err.cause) : undefined,
     });
     return { ok: false, reason: 'tx_failed' };
-  }
-}
-
-/** True when the vault reports the bot's queue entry covers this pairing. */
-export async function botIsReadyFor(
-  tierId: number,
-  gameType: GameType,
-  deps: BotEnterQueueDeps,
-): Promise<boolean> {
-  const cfgAddress = deps.config.botAddress?.toLowerCase();
-  if (!cfgAddress?.startsWith('0x')) return false;
-  try {
-    const ready = (await deps.publicClient.readContract({
-      address: deps.config.vaultAddress,
-      abi: vaultAbi,
-      functionName: 'isReadyFor',
-      args: [cfgAddress as `0x${string}`, tierId, gameType],
-    })) as boolean;
-    return Boolean(ready);
-  } catch {
-    return false;
   }
 }
