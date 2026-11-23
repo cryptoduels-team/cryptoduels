@@ -8,11 +8,32 @@
  * must never pair on an unverifiable consent.
  */
 
+import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
 import { executeBotMatch } from '../../matchmaking/bot.js';
 import { consumeBotOffer } from '../../matchmaking/bot-offer.js';
+import type { BotMatchDeps } from '../../matchmaking/bot-queue-handler.js';
 import { sendError } from '../send-messages.js';
 import type { AuthenticatedWebSocket, HandlerDeps } from '../types.js';
+
+/**
+ * S5a (bot-consent-settlement-fix): explicit, typed adapter — the fields
+ * executeBotMatch and its saga (buildBotSagaDeps) actually read. The old
+ * `deps as never` erased the HandlerDeps/BotMatchDeps check entirely, so a
+ * wiring drift (a renamed field, a missed dep) type-checked silently.
+ */
+function toBotMatchDeps(deps: HandlerDeps): BotMatchDeps {
+  return {
+    matchmaking: deps.matchmaking,
+    duelCreator: deps.duelCreator,
+    sessions: deps.sessions,
+    publicClient: deps.publicClient,
+    config: deps.config,
+    bus: deps.bus,
+    onChainQueueEntry: deps.onChainQueueEntry,
+    botWalletClient: deps.botWalletClient,
+  };
+}
 
 export async function handleBotAccepted(
   ws: AuthenticatedWebSocket,
@@ -48,5 +69,23 @@ export async function handleBotAccepted(
     return;
   }
 
-  await executeBotMatch(offer.tier, offer.gameType, deps as never);
+  // S5b (bot-consent-settlement-fix): the accept path does real on-chain work
+  // (B1 entry tx, balance/inDuel reads) after the consent was consumed — an
+  // unbounded await let one slow RPC hold the WS message loop. The client's
+  // budget is CLIENT_REQUEST_TIMEOUT_MS (10s); the cap lives server-side too,
+  // mirroring join-queue's 3s balance-read cap. A timeout logs and returns —
+  // the human is re-queued by the H1 timer compensation on the next fire.
+  try {
+    await withAbortTimeout(
+      executeBotMatch(offer.tier, offer.gameType, toBotMatchDeps(deps)),
+      deps.config.maxQueueWaitMs,
+    );
+  } catch (err) {
+    logger.error('bot_consent:accept_timeout', {
+      playerId: ws.address,
+      tierId: offer.tier,
+      gameType: offer.gameType,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }

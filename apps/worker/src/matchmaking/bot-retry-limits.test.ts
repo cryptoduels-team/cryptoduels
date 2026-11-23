@@ -15,14 +15,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import { BOT, COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../__tests__/factories/constants.js';
-
 import {
   cancelAllBotTimers,
   executeBotMatch,
   resetBotRecoveryState,
-  resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
+
 import { MAX_BOT_RETRIES } from './bot-constants.js';
 import { commitCount } from './bot-test-helpers.js';
 import { MatchmakingQueue } from './queue.js';
@@ -52,7 +51,6 @@ describe('Bot Matchmaking — retry limits', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetBotRecoveryState();
-    resetBotRetryCounters();
   });
 
   afterEach(() => {

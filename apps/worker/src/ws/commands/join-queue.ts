@@ -17,8 +17,8 @@ import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
-import { cancelBotMatch } from '../../matchmaking/bot.js';
 import { offerBot } from '../../matchmaking/bot-offer.js';
+import { isBotDisabledByRecovery } from '../../matchmaking/bot-recovery.js';
 import { hasLivePairing } from '../../matchmaking/pending-match.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
@@ -281,9 +281,6 @@ async function doJoinQueue(
   // queue:leave, WS reconnect losing the leave message, rapid navigation.
   if (!result.success && result.errorCode === 'ALREADY_IN_QUEUE') {
     const queueInfo = await deps.matchmaking.getPlayerQueueInfo(ws.address);
-    if (queueInfo) {
-      cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
-    }
     await deps.matchmaking.removePlayer(ws.address);
 
     // Emit MatchmakingUpdated for the OLD queue so lobby clients update depth
@@ -346,9 +343,6 @@ async function doJoinQueue(
   // Try immediate match
   const matched = await deps.matchmaking.tryMatch(tierId, gameType);
   if (matched) {
-    // Use the queue's gameType (may be undefined for instant) to cancel the
-    // matching bot timer; use matched.gameType (concrete) for downstream saga.
-    cancelBotMatch(tierId, gameType);
     cancelQueueTimeout(matched.player1);
     cancelQueueTimeout(matched.player2);
     // ADR-0026: the pairing no longer signs. Each player is told which side of
@@ -378,11 +372,17 @@ async function doJoinQueue(
         const info = await deps.matchmaking.getPlayerQueueInfo(address);
         if (!info) return; // already matched or left — no-op
         await deps.matchmaking.removePlayer(address);
-        cancelBotMatch(info.tierId, info.gameType);
         sendMessage(ws, {
           type: 'queue:timeout',
           payload: { tier: info.tierId, gameType: info.gameType },
         });
+        // H3 (bot-consent-settlement-fix): offer ONLY when the bot can pair —
+        // an unconditional offer on a bot-disabled deployment (mainnet via
+        // bot-network-gate, or bot disabled by recovery self-healing) created
+        // a phantom offer: accept → re-queue → executeBotMatch no-op →
+        // infinite silent loop. No bot = plain timeout, player re-searches.
+        const botAvailable = deps.config.botEnabled && !isBotDisabledByRecovery();
+        if (!botAvailable) return;
         // Constitution #8: OFFER, never inject. The accept handler
         // (bot-accepted.ts) re-adds the player for the offered tier/game and
         // runs executeBotMatch. A stale offer is replaced on the next timeout.

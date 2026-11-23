@@ -122,6 +122,14 @@ export interface SagaDeps {
     tierId: number,
     gameType: GameType,
   ) => Promise<void>;
+  /**
+   * H4 (bot-consent-settlement-fix): the bot's address, when this saga runs
+   * on the bot path. Compensation NEVER re-queues the bot — its Redis entry
+   * would let the atomic Lua pair it with a fresh human without consent
+   * (constitution #8). The human path leaves it unset (undefined = no
+   * exclusion, no behavior change).
+   */
+  readonly botAddress?: string;
   readonly redis?: Redis;
 }
 

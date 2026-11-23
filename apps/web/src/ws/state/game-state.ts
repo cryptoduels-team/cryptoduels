@@ -172,6 +172,12 @@ export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<WsErrorNumber, string>>
     'Este consenso ya terminó: el duelo está liquidándose o se ha anulado.',
   [WsErrorCode.SETTLE_NOT_SKILL_DUEL]:
     'Este tipo de duelo no admite reportes manuales: se liquida automáticamente en cadena.',
+  // S5c (bot-consent-settlement-fix): the replay/expiry path of the bot offer.
+  // Before this entry the user who accepted a stale offer saw the generic
+  // "Error del servidor" — an uninterpretable response to their explicit
+  // consent action.
+  [WsErrorCode.BOT_NO_PENDING_OFFER]:
+    'La oferta del bot ya no está activa. Pulsa "Buscar oponente" de nuevo.',
 } as const);
 
 export type Action =
@@ -180,4 +186,5 @@ export type Action =
   | { type: 'RESET_MATCH' }
   | { type: 'CLEAR_PENDING_GAME_START' }
   | { type: 'CLEAR_FORCE_CANCELLED' }
+  | { type: 'CLEAR_BOT_OFFER' }
   | { type: 'CLEAR_PENDING_PONG_GAME_START' };

@@ -27,12 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import { BOT, COIN_FLIP, PLAYER_1, TIER_1 } from '../__tests__/factories/constants.js';
 import { resetProcessedEventKeys } from '../ws/saga/create-duel-saga.js';
-import {
-  cancelAllBotTimers,
-  executeBotMatch,
-  resetBotRecoveryState,
-  resetBotRetryCounters,
-} from './bot.js';
+import { cancelAllBotTimers, executeBotMatch, resetBotRecoveryState } from './bot.js';
 import { resetBotOffers } from './bot-offer.js';
 import { commitCount } from './bot-test-helpers.js';
 
@@ -41,7 +36,6 @@ describe('T3 — expired bot proposal recovery', () => {
     vi.useFakeTimers();
     resetProcessedEventKeys();
     resetBotRecoveryState();
-    resetBotRetryCounters();
     resetBotOffers();
   });
 

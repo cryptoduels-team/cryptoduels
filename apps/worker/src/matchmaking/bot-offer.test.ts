@@ -16,12 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import { BOT, COIN_FLIP, PLAYER_1, TIER_1 } from '../__tests__/factories/constants.js';
 import { resetProcessedEventKeys } from '../ws/saga/create-duel-saga.js';
-import {
-  cancelAllBotTimers,
-  executeBotMatch,
-  resetBotRecoveryState,
-  resetBotRetryCounters,
-} from './bot.js';
+import { cancelAllBotTimers, executeBotMatch, resetBotRecoveryState } from './bot.js';
 import { BOT_OFFER_TTL_MS, type BotOfferRecord, consumeBotOffer, offerBot } from './bot-offer.js';
 import { commitCount } from './bot-test-helpers.js';
 
@@ -30,7 +25,6 @@ describe('T2 — constitution #8: bot offer/accept flow (in-memory offer state)'
     vi.useFakeTimers();
     resetProcessedEventKeys();
     resetBotRecoveryState();
-    resetBotRetryCounters();
   });
 
   afterEach(() => {

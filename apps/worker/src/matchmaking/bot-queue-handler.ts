@@ -50,7 +50,6 @@ export async function handleBotAlreadyInQueue(
   gameType: GameType | undefined,
   depth: number,
   cancelQueueTimeout: (playerAddress: `0x${string}`) => void,
-  retryCounters: Map<string, number>,
   desyncRecoveryCounters: Map<string, number>,
   botDeps: BotMatchDeps,
   scheduleBotMatch: (
@@ -62,60 +61,61 @@ export async function handleBotAlreadyInQueue(
 ): Promise<void> {
   const { matchmaking } = botDeps;
   const key = queueKey(tierId, gameType);
-  const currentRetries = retryCounters.get(key) ?? 0;
 
-  if (currentRetries === 0) {
-    logger.info('bot:already_in_queue_trying_match', { tierId, gameType });
-    const match = await matchmaking.tryMatch(tierId, gameType);
-    if (match) {
-      desyncRecoveryCounters.delete(key);
-      cancelQueueTimeout(match.player1);
-      cancelQueueTimeout(match.player2);
-      logger.info('bot:match_found', {
-        action: 'bot_match',
-        player1: match.player1,
-        player2: match.player2,
-        tierId,
-        gameType,
-      });
-      // Single saga-wiring owner (buildBotSagaDeps) — receipt-check trust-chain (Decision #3).
-      const sagaDeps = buildBotSagaDeps(botDeps, retryCounters, scheduleBotMatch);
+  // S4c (bot-consent-settlement-fix): the retryCounters / skip_busy gate is
+  // DELETED. With the scheduled-inject retired (scheduleBotMatch is a logged
+  // no-op), an incremented counter never unlocked — one compensation
+  // permanently disarmed the bot for the queue key while it kept consuming
+  // human consents at debug level (the R2-1 livelock, confirmed by three
+  // independent agents). The bot is always retried here: the only re-entry
+  // is the next queue:timeout fire, and the desync branch below stays
+  // bounded by MAX_DESYNC_RECOVERIES.
+  logger.info('bot:already_in_queue_trying_match', { tierId, gameType });
+  const match = await matchmaking.tryMatch(tierId, gameType);
+  if (match) {
+    desyncRecoveryCounters.delete(key);
+    cancelQueueTimeout(match.player1);
+    cancelQueueTimeout(match.player2);
+    logger.info('bot:match_found', {
+      action: 'bot_match',
+      player1: match.player1,
+      player2: match.player2,
+      tierId,
+      gameType,
+    });
+    // Single saga-wiring owner (buildBotSagaDeps) — receipt-check trust-chain (Decision #3).
+    const sagaDeps = buildBotSagaDeps(botDeps, scheduleBotMatch);
 
-      const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
-      await createDuelSaga(match, match.gameType, tierId, sagaDeps, { eventKey });
-      return;
-    } else {
-      // `isInQueue` and `getPlayerQueueInfo` agreed the bot was here, but
-      // `tryMatch` (ZPOPMIN x2) returned null — sorted-set desync. Clean
-      // up the stale PLAYER_KEY and reschedule so the next attempt goes
-      // through the add-to-queue path. Bounded by MAX_DESYNC_RECOVERIES to
-      // avoid an infinite loop when removePlayer also fails persistently.
-      const attempt = (desyncRecoveryCounters.get(key) ?? 0) + 1;
-      desyncRecoveryCounters.set(key, attempt);
-      logger.warn('bot:queue_state_desync', {
-        tierId,
-        gameType,
-        botAddress,
-        attempt,
-        maxAttempts: MAX_DESYNC_RECOVERIES,
-        queueDepth: depth,
-      });
-      if (attempt >= MAX_DESYNC_RECOVERIES) {
-        logger.error('bot:queue_state_desync_exhausted', {
-          tierId,
-          gameType,
-          botAddress,
-          attempts: attempt,
-        });
-        desyncRecoveryCounters.delete(key);
-        return;
-      }
-      await matchmaking.removePlayer(botAddress);
-      scheduleBotMatch(tierId, gameType, botDeps);
-      return;
-    }
-  } else {
-    logger.debug('bot:skip_busy', { tierId, gameType });
+    const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
+    await createDuelSaga(match, match.gameType, tierId, sagaDeps, { eventKey });
     return;
   }
+
+  // `isInQueue` and `getPlayerQueueInfo` agreed the bot was here, but
+  // `tryMatch` (ZPOPMIN x2) returned null — sorted-set desync. Clean
+  // up the stale PLAYER_KEY and reschedule so the next attempt goes
+  // through the add-to-queue path. Bounded by MAX_DESYNC_RECOVERIES to
+  // avoid an infinite loop when removePlayer also fails persistently.
+  const attempt = (desyncRecoveryCounters.get(key) ?? 0) + 1;
+  desyncRecoveryCounters.set(key, attempt);
+  logger.warn('bot:queue_state_desync', {
+    tierId,
+    gameType,
+    botAddress,
+    attempt,
+    maxAttempts: MAX_DESYNC_RECOVERIES,
+    queueDepth: depth,
+  });
+  if (attempt >= MAX_DESYNC_RECOVERIES) {
+    logger.error('bot:queue_state_desync_exhausted', {
+      tierId,
+      gameType,
+      botAddress,
+      attempts: attempt,
+    });
+    desyncRecoveryCounters.delete(key);
+    return;
+  }
+  await matchmaking.removePlayer(botAddress);
+  scheduleBotMatch(tierId, gameType, botDeps);
 }

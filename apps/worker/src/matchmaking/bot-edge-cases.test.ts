@@ -21,7 +21,6 @@ import {
   cancelAllBotTimers,
   executeBotMatch,
   resetBotRecoveryState,
-  resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
 import { MatchmakingQueue } from './queue.js';
@@ -39,7 +38,6 @@ describe('Bot Matchmaking — edge cases', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetBotRecoveryState();
-    resetBotRetryCounters();
   });
 
   afterEach(() => {

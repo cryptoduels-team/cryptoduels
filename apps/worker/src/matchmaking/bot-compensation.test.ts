@@ -16,14 +16,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import { BOT, COIN_FLIP, PLAYER_1, TIER_1 } from '../__tests__/factories/constants.js';
-
 import {
   cancelAllBotTimers,
   executeBotMatch,
   resetBotRecoveryState,
-  resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
+
 import { MatchmakingQueue } from './queue.js';
 
 // ── Local aliases ──────────────────────────────────────────────────────
@@ -38,7 +37,6 @@ describe('Bot Matchmaking — compensation', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetBotRecoveryState();
-    resetBotRetryCounters();
   });
 
   afterEach(() => {

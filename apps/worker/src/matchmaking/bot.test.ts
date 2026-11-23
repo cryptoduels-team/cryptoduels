@@ -33,7 +33,6 @@ import {
   cancelBotMatch,
   executeBotMatch,
   resetBotRecoveryState,
-  resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
 import { commitCount, simulateDuelResolution, simulateFullGame } from './bot-test-helpers.js';
@@ -51,7 +50,6 @@ describe('Bot Matchmaking', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetBotRecoveryState();
-    resetBotRetryCounters();
     resetProcessedEventKeys();
   });
 

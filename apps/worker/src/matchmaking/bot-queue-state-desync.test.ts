@@ -36,7 +36,6 @@ import {
   cancelAllBotTimers,
   executeBotMatch,
   resetBotRecoveryState,
-  resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
 
@@ -49,7 +48,6 @@ describe('bot queue state desync recovery', () => {
     capture = captureWideEvents();
     vi.useFakeTimers();
     deps = makeBotDeps();
-    resetBotRetryCounters();
     resetBotRecoveryState();
     cancelAllBotTimers();
   });

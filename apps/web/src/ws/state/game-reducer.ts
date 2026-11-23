@@ -60,6 +60,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
   }
   if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
   if (action.type === 'CLEAR_FORCE_CANCELLED') return { ...state, forceCancelledDuel: null };
+  // S5d: the offer countdown expired — the server has already consumed or
+  // expired the offer; a dead card must not linger in the UI.
+  if (action.type === 'CLEAR_BOT_OFFER') return { ...state, botOffer: null };
   if (action.type === 'CLEAR_PENDING_PONG_GAME_START')
     return { ...state, pendingPongGameStart: null };
   if (action.type !== 'WS_MESSAGE') return state;

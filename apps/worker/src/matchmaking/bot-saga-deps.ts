@@ -2,7 +2,6 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import type { BotMatchDeps } from './bot-queue-handler.js';
-import { queueKey } from './queue-keys.js';
 import { restartQueueTimeout } from './queue-timeout.js';
 
 /**
@@ -20,7 +19,6 @@ import { restartQueueTimeout } from './queue-timeout.js';
  */
 export function buildBotSagaDeps(
   botDeps: BotMatchDeps,
-  retryCounters: Map<string, number>,
   scheduleBotMatch: (tierId: number, gameType: GameType | undefined, deps: BotMatchDeps) => void,
 ): SagaDeps {
   return {
@@ -44,8 +42,10 @@ export function buildBotSagaDeps(
         return Boolean(inDuel);
       }),
     onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
-      const rk = queueKey(tid, gt);
-      retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
+      // S4c: retryCounters deleted — the counter never unlocked (the scheduler
+      // is a no-op), so incrementing it armed the R2-1 livelock. Compensation
+      // re-entry is the next queue:timeout fire; this hook only re-queues the
+      // HUMAN via the saga (the bot is excluded by botAddress, H4).
       scheduleBotMatch(tid, gt, botDeps);
     },
     onRequeuedTimeout: async (player) => {
@@ -69,5 +69,7 @@ export function buildBotSagaDeps(
         botDeps.config.maxQueueWaitMs,
       );
     },
+    // H4: compensation must never re-queue the bot (consent bypass).
+    botAddress: botDeps.config.botAddress,
   };
 }

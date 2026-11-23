@@ -31,11 +31,16 @@ const FADE_PROPS = {
 export function BotOfferCard() {
   const ws = useWsContext();
   const offer = ws.botOffer;
-  const remaining = useCountdown(
-    offer !== null,
-    Math.max(1, Math.floor((offer?.expiresAt ?? 0) - Date.now() / 1000)),
-    () => {},
-  );
+  // S5d (bot-consent-settlement-fix): the countdown is the RELATIVE window
+  // (expiresInMs-derived `expiresAt` minus now, client clock, same as the
+  // deadline derivation in the reducer) — the old `Math.max(1, …)` frozen the
+  // display at 1s for the whole 30s offer TTL and the empty onComplete never
+  // cleared the card, leaving a dead offer UI the server no longer honors.
+  const fromSeconds = offer ? Math.max(1, Math.floor(offer.expiresAt - Date.now() / 1000)) : 1;
+  const remaining = useCountdown(offer !== null, fromSeconds, () => {
+    if (!ws.botOffer) return;
+    ws.dispatch({ type: 'CLEAR_BOT_OFFER' });
+  });
 
   if (!offer) return null;
 
