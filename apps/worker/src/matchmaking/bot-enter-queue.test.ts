@@ -30,6 +30,8 @@ interface Mocks {
 
 function makeDeps(over?: {
   entry?: ReturnType<typeof ENTRY> | null;
+  /** isReadyFor answer (R2 M1: liveness comes from the contract, not clocks). */
+  isReady?: boolean;
   receiptStatus?: string;
   simulateError?: Error;
   simulateMessage?: string;
@@ -37,8 +39,12 @@ function makeDeps(over?: {
   ronBalance?: bigint;
 }): { deps: BotEnterQueueDeps; mocks: Mocks } {
   const entry = over?.entry === null ? null : (over?.entry ?? ENTRY());
+  const isReady = over?.isReady ?? false;
   const mocks: Mocks = {
-    readContract: vi.fn().mockImplementation(() => Promise.resolve(entry)),
+    readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
+      if (functionName === 'isReadyFor') return Promise.resolve(isReady);
+      return Promise.resolve(entry);
+    }),
     simulateContract:
       over?.simulateError !== undefined
         ? vi.fn().mockRejectedValue(over.simulateError)
@@ -84,7 +90,7 @@ describe('botEnterQueue — B1 settlement pre-flight', () => {
   });
 
   it('BE.1 — live matching entry is an idempotent pass (no tx)', async () => {
-    const { deps, mocks } = makeDeps({ entry: ENTRY() });
+    const { deps, mocks } = makeDeps({ entry: ENTRY(), isReady: true });
 
     const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
 
@@ -93,7 +99,10 @@ describe('botEnterQueue — B1 settlement pre-flight', () => {
   });
 
   it('BE.2 — live MISMATCHED entry blocks the announcement (never announces a doomed pairing)', async () => {
-    const { deps, mocks } = makeDeps({ entry: ENTRY({ tier: 2, gameType: COIN_FLIP }) });
+    const { deps, mocks } = makeDeps({
+      entry: ENTRY({ tier: 2, gameType: COIN_FLIP }),
+      isReady: false,
+    });
 
     const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
 
@@ -149,13 +158,13 @@ describe('botEnterQueue — B1 settlement pre-flight', () => {
     });
     mocks.readContract
       .mockImplementationOnce(() => Promise.resolve(null))
-      .mockImplementationOnce(() => Promise.resolve(ENTRY()));
+      .mockImplementationOnce(() => Promise.resolve(ENTRY()))
+      .mockImplementationOnce(() => Promise.resolve(true));
 
     const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
 
     expect(result).toEqual({ ok: true });
-    // Two reads: the pre-flight and the post-revert re-check.
-    expect(mocks.readContract).toHaveBeenCalledTimes(2);
+    expect(mocks.writeContract).not.toHaveBeenCalled();
   });
 
   it('BE.8 — AlreadyQueued + re-read shows a DIFFERENT pairing → blocked (fail closed)', async () => {
@@ -186,11 +195,13 @@ describe('botEnterQueue — B1 settlement pre-flight', () => {
     expect(result).toEqual({ ok: false, reason: 'preflight_failed' });
   });
 
-  it('BE.10 — expired entry (expiresAt <= now) is treated as no entry and re-signed', async () => {
-    // Fake-timer `now` = 2026-11-23T12:00:00Z. A stale entry is not a live
-    // commitment: the contract settles it on re-enter.
+  it('BE.10 — a stale (expired) entry re-signs: isReadyFor(stale)=false with dead entry is re-escrow-able', async () => {
+    // A stale entry is not a live commitment: the contract settles it on
+    // re-enter (vault _settleEntry before slot reuse), so liveness comes from
+    // isReadyFor (chain time), not from comparing TTLs against the wall clock.
     const { deps, mocks } = makeDeps({
       entry: ENTRY({ expiresAt: 1n }),
+      isReady: false,
     });
 
     const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);

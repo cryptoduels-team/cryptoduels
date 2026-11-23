@@ -49,6 +49,7 @@ import {
 import { expireStaleBestEffort, logMatchedTelemetry } from './match-telemetry.js';
 import { PENDING_KEY_PREFIX, PENDING_MATCH_TTL_MS } from './pending-match.js';
 import { PENDING_SWEEP_KEY } from './pending-sweep.js';
+import { clearAllMatchmakingKeys } from './redis-queue-clear.js';
 import {
   ensureCommandsRegistered,
   type RedisWithMatchmakingCommands,
@@ -67,6 +68,8 @@ import {
   QUEUE_KEY,
   TIMEOUT_COUNTER_KEY_PREFIX,
 } from './redis-queue-keys.js';
+import type { SweepNotifier } from './sweep-notifier.js';
+import { SweepNotifierHolder } from './sweep-notifier.js';
 
 /** Maximum number of players per tier+gameType queue bucket. */
 export const MAX_QUEUE_SIZE = 100;
@@ -82,8 +85,9 @@ export interface RedisMatchmakingQueueConfig {
   candidateBatchK?: number;
   /** Optional rating source (lichess-pool-study §5.2): writes the player hash `rating` field on join. Absent in v1 (no ELO engine yet) — the window then falls back to 1500 for everyone. Best-effort: a failing source must never block the join. */
   ratingSource?: (address: string) => Promise<number | undefined>;
+  /** Liveness cap per swept entry (R2 M2 fix): the sweep notifier; see sweep-notifier.ts. */
+  notifyPlayer?: SweepNotifier;
 }
-
 export class RedisMatchmakingQueue implements IMatchmakingQueue {
   private readonly redis: RedisWithMatchmakingCommands;
   private readonly maxQueueSize: number;
@@ -91,6 +95,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   private readonly widenCap: number;
   private readonly candidateBatchK: number;
   private readonly ratingSource: ((address: string) => Promise<number | undefined>) | null;
+  private readonly sweepNotifier: SweepNotifierHolder;
 
   constructor(redis: Redis, config?: RedisMatchmakingQueueConfig) {
     this.redis = ensureCommandsRegistered(redis);
@@ -100,6 +105,12 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     this.widenCap = config?.widenCap ?? windowEnv.widenCap;
     this.candidateBatchK = config?.candidateBatchK ?? MM_CANDIDATE_BATCH_DEFAULT;
     this.ratingSource = config?.ratingSource ?? null;
+    this.sweepNotifier = new SweepNotifierHolder(config?.notifyPlayer);
+  }
+
+  /** Late wiring seam: sessions are created after the runtime (bootstrap.ts). */
+  setSweepNotifier(notifyPlayer: SweepNotifier): void {
+    this.sweepNotifier.setSweepNotifier(notifyPlayer);
   }
 
   async addPlayer(
@@ -242,7 +253,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   async tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null> {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
-    await expireStaleBestEffort(this.redis, tierId, gameType);
+    await expireStaleBestEffort(this.redis, tierId, gameType, this.sweepNotifier.get());
 
     // Resolve a concrete GameType for the pair BEFORE the atomic call so the
     // resolved value is persisted by the Lua into both DUEL_KEY hashes
@@ -362,36 +373,8 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   }
 
   async clear(): Promise<void> {
-    // Delete all matchmaking keys (including grace keys).
-    //
-    // Batched through a pipeline: a full queue is thousands of keys, and one
-    // DEL per key is one round trip per key. This runs at startup and on
-    // shutdown, where the latency is paid by every deploy.
-    //
-    // A per-command failure is raised, not dropped. ioredis resolves exec() with
-    // `[err, result]` pairs, so a rejected DEL would otherwise leave the key in
-    // place while the caller believes the queue is empty — the exact stale-state
-    // class of bug this file exists to prevent.
-    let cursor = '0';
-    // Stryker disable ConditionalExpression: equivalent — multi-page cursor is
-    // exercised by the wire suite against a real server.
-    do {
-      const [nextCursor, keys] = await this.redis.scan(
-        cursor,
-        'MATCH',
-        `${PREFIX}:*`,
-        'COUNT',
-        100,
-      );
-      cursor = nextCursor;
-      if (keys.length > 0) {
-        const pipeline = this.redis.pipeline();
-        for (const key of keys) pipeline.del(key);
-        const results = await pipeline.exec();
-        const failure = results?.find(([err]) => err);
-        if (failure?.[0]) throw failure[0];
-      }
-    } while (cursor !== '0');
-    // Stryker restore ConditionalExpression
+    // Delete all matchmaking keys (including grace keys). Implementation in
+    // redis-queue-clear.ts (400-line-cap split, F3-G7).
+    await clearAllMatchmakingKeys(this.redis);
   }
 }

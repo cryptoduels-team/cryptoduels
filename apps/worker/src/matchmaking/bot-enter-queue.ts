@@ -128,23 +128,56 @@ export async function botEnterQueue(
     return { ok: false, reason: 'preflight_failed' };
   }
 
-  const now = BigInt(Math.floor(Date.now() / 1000));
-  if (entry && entry.expiresAt > now) {
-    if (entry.tier === tierId && entry.gameType === gameType) {
-      // Already committed for exactly this pairing — idempotent pass.
-      return { ok: true };
-    }
-    // Live entry for a DIFFERENT pairing: the contract would revert
-    // AlreadyQueued, and overwriting the matcher's commitment is forbidden.
-    logger.warn('bot:entry_mismatch', {
+  // Liveness authority is the CONTRACT (isReadyFor uses block.timestamp —
+  // R2 M1 fix, enterprise-review #1752): comparing the entry TTL against the
+  // worker's wall clock gated idempotency on client/worker clock skew — a
+  // lagging clock read an expired entry as live (announcing a pairing the
+  // human commit would revert NotReady(bot)) and a leading one refused a
+  // healthy pairing. isReadyFor(bot, tierId, gameType) answers the exact
+  // question the createDuelFromQueue guard will ask, on chain time.
+  let ready: boolean;
+  try {
+    ready =
+      entry !== null &&
+      (await deps.publicClient.readContract({
+        address: deps.config.vaultAddress,
+        abi: vaultQueueAbi,
+        functionName: 'isReadyFor',
+        args: [botAddress, tierId, gameType],
+      })) === true;
+  } catch (err) {
+    logger.error('bot:entry_readiness_failed', {
       action: 'bot_enter_queue',
       tierId,
       gameType,
-      entryTier: entry.tier,
-      entryGameType: entry.gameType,
-      entryExpiresAt: entry.expiresAt.toString(),
+      error: err instanceof Error ? err.message : String(err),
     });
     return { ok: false, reason: 'preflight_failed' };
+  }
+  if (ready) {
+    // The contract itself confirms a live matching entry — idempotent pass.
+    return { ok: true };
+  }
+  if (entry !== null) {
+    // An existing entry that is NOT ready for this pairing splits two cases:
+    // - SAME (tier, game): a stale/consumed entry — the vault settles it on
+    //   re-enter (botEnterQueue's _settleEntry path), so re-signing is safe;
+    //   this is the normal re-entry after a deadline expiry.
+    // - DIFFERENT (tier, game): the matcher holds a commitment for another
+    //   pairing — signing would revert AlreadyQueued. Fail closed: never
+    //   announce a pairing the bot cannot settle.
+    if (entry.tier === tierId && entry.gameType === gameType) {
+      // stale same-pairing entry → proceed to re-sign below.
+    } else {
+      logger.warn('bot:entry_mismatch', {
+        action: 'bot_enter_queue',
+        tierId,
+        gameType,
+        entryTier: entry.tier,
+        entryGameType: entry.gameType,
+      });
+      return { ok: false, reason: 'preflight_failed' };
+    }
   }
 
   // Gas gate before signing (RON for gas is separate from the USDC stake).

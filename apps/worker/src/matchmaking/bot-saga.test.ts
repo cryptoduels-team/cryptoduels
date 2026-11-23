@@ -345,7 +345,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
       gasUsed: 60_000n,
     });
 
-    const writeContract = vi.fn().mockResolvedValue('0x' + 'aa'.repeat(32));
+    const writeContract = vi.fn().mockResolvedValue(`0x${'aa'.repeat(32)}`);
     (deps as { botWalletClient?: unknown }).botWalletClient = {
       client: { writeContract } as never,
       account: { address: BOT_ADDRESS } as never,

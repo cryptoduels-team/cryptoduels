@@ -137,13 +137,16 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // clears the matching UI on this message — the case never existed and
       // the eviction was invisible: the player sat on a dead searching UI).
       // Reset the search the way queue:left does — the server has removed
-      // the player from the queue.
+      // the player from the queue. R2 (enterprise-review #1752 M): clear
+      // botOffer too — the server consumed or expired the offer before this
+      // timeout; a dead card here invites a 4048 on the next accept click.
       if (state.matchPhase !== 'searching') return state;
       return {
         ...state,
         matchPhase: 'idle',
         queuePosition: null,
         lastError: null,
+        botOffer: null,
       };
     case 'queue:bot_offered': {
       // Constitution #8: the worker offered a bot after the player's max-wait

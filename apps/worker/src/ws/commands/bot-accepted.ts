@@ -8,19 +8,28 @@
  * must never pair on an unverifiable consent.
  */
 
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
 import { executeBotMatch } from '../../matchmaking/bot.js';
-import { consumeBotOffer } from '../../matchmaking/bot-offer.js';
+import { consumeBotOffer, offerBot } from '../../matchmaking/bot-offer.js';
 import type { BotMatchDeps } from '../../matchmaking/bot-queue-handler.js';
-import { sendError } from '../send-messages.js';
+import { isBotDisabledByRecovery } from '../../matchmaking/bot-recovery.js';
+import { restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
+import { sendError, sendMessage } from '../send-messages.js';
 import type { AuthenticatedWebSocket, HandlerDeps } from '../types.js';
+
+/** Accept-flow on-chain budget (R2 M3): just past the client's 10s request
+ * budget so a late success can still land; see the call-site rationale. */
+const BOT_ACCEPT_ONCHAIN_BUDGET_MS = 12_000;
 
 /**
  * S5a (bot-consent-settlement-fix): explicit, typed adapter — the fields
  * executeBotMatch and its saga (buildBotSagaDeps) actually read. The old
  * `deps as never` erased the HandlerDeps/BotMatchDeps check entirely, so a
  * wiring drift (a renamed field, a missed dep) type-checked silently.
+ * onChainDuelCheck intentionally omitted — HandlerDeps has no seam; the saga
+ * wires the production vault.inDuel read (buildBotSagaDeps fallback).
  */
 function toBotMatchDeps(deps: HandlerDeps): BotMatchDeps {
   return {
@@ -69,16 +78,57 @@ export async function handleBotAccepted(
     return;
   }
 
-  // S5b (bot-consent-settlement-fix): the accept path does real on-chain work
-  // (B1 entry tx, balance/inDuel reads) after the consent was consumed — an
-  // unbounded await let one slow RPC hold the WS message loop. The client's
-  // budget is CLIENT_REQUEST_TIMEOUT_MS (10s); the cap lives server-side too,
-  // mirroring join-queue's 3s balance-read cap. A timeout logs and returns —
-  // the human is re-queued by the H1 timer compensation on the next fire.
+  // R2 BLOCKER-2 fix (enterprise-review #1752): echo the re-queue to the
+  // client and RE-ARM the liveness timer. Without the echo the client stays
+  // in 'idle' (the original timeout handler sent queue:timeout) and the
+  // reducer drops the arriving match:commit_required — the consented bot
+  // duel never starts and the pending sweeper cycles the pair silently.
+  // Without the timer, every executeBotMatch failure path strands the human
+  // in a queue with no exit (the H3 finding; the instant bucket is never
+  // swept by the background tick — the timer callback is the only exit).
+  // Same contract as the join path: removePlayer → queue:timeout → bot offer
+  // (gated on bot availability).
+  sendMessage(ws, {
+    type: 'queue:joined',
+    payload: {
+      tier: offer.tier,
+      position: addResult.position ?? 1,
+      gameType: offer.gameType,
+    },
+  } as ServerMessage);
+  const playerAddress = ws.address;
+  restartQueueTimeout(
+    playerAddress,
+    async () => {
+      const info = await deps.matchmaking.getPlayerQueueInfo(playerAddress);
+      if (!info) return; // matched or left while pairing ran — no-op
+      await deps.matchmaking.removePlayer(playerAddress);
+      sendMessage(ws, {
+        type: 'queue:timeout',
+        payload: { tier: info.tierId, gameType: info.gameType },
+      });
+      const botAvailable = deps.config.botEnabled && !isBotDisabledByRecovery();
+      if (!botAvailable) return;
+      const offerMessage = offerBot(playerAddress, info.tierId, info.gameType);
+      sendMessage(ws, offerMessage);
+    },
+    deps.config.maxQueueWaitMs,
+  );
+
+  // S5b (bot-consent-settlement-fix, R2 M3-correction from enterprise-review
+  // #1752): the on-chain work after the consent must not hold the WS message
+  // loop unbounded. The budget is the ACCEPT-FLOW cap (12s, just past the
+  // client's 10s request budget so a late success can still land), NOT
+  // maxQueueWaitMs (that is the liveness timer budget — reusing it coupled two
+  // unrelated constants). The bound is UI-response only: the signal does not
+  // thread into viem, so a timed-out executeBotMatch keeps running detached.
+  // That is safe by construction — the B1 pre-flight is idempotent (a live
+  // matching entry passes without a second tx) and the pending sweeper
+  // restores the pair if nobody commits.
   try {
     await withAbortTimeout(
       executeBotMatch(offer.tier, offer.gameType, toBotMatchDeps(deps)),
-      deps.config.maxQueueWaitMs,
+      BOT_ACCEPT_ONCHAIN_BUDGET_MS,
     );
   } catch (err) {
     logger.error('bot_consent:accept_timeout', {

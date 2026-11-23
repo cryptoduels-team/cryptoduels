@@ -83,10 +83,8 @@ export function resetBotRecoveryState(): void {
   resetRecoveryState();
 }
 
-// @security Reads vault balance and triggers duel creation (escrow). Pre-checks: vault balance >= tier entry,
-// bot not inDuel on-chain. Failure triggers compensation (clear inDuel + requeue human).
 /**
- * Execute a bot match attempt: pre-checks, join queue, tryMatch, run createDuelSaga.
+ * Execute a bot match attempt: pre-checks, on-chain entry (B1), join queue, tryMatch, run createDuelSaga.
  * S4c (bot-consent-settlement-fix): the retryCounters map is DELETED. With
  * the scheduler retired, an incremented counter never unlocked — one
  * compensation permanently disarmed the bot per queue key while it kept
@@ -118,10 +116,9 @@ export async function executeBotMatch(
 
   // Check: bot is already in a queue.
   // In multi-instance setups, another worker may have added the bot to the
-  // shared queue. When retry counter is 0 (no prior compensation on this
-  // instance), attempt tryMatch directly — a human may be stuck waiting.
-  // When counter > 0, this is a compensation retry that will be handled by
-  // the scheduled timer from onCompensationRequeue.
+  // shared queue. Every re-entry here attempts tryMatch directly — a human
+  // may be stuck waiting; the desync branch below is bounded by
+  // MAX_DESYNC_RECOVERIES and re-entry otherwise rides the next queue:timeout.
   if (await deps.matchmaking.isInQueue(botAddress)) {
     // Verify the bot's stored queue info matches THIS pairing. The Redis
     // backend can desync: `isInQueue` checks PLAYER_KEY (a hash with TTL)
@@ -242,15 +239,20 @@ export async function executeBotMatch(
     botAddress,
   });
 
-  // B1 (bot-consent-settlement-fix S1): the bot signs its own enterQueue for
-  // the announced (gameType, tier) BEFORE any pairing announcement. The
-  // pairing invariant: a pairing may be announced only when both participants
-  // can settle it on-chain. gameType here is the queue's concrete game (the
-  // instant bucket resolves the concrete game BEFORE joining — join-queue
-  // passes the resolved game to addPlayer), so the entry always covers the
-  // game the saga will announce; the queueEntryOf pre-flight is the guard
-  // (live entry for a different game/tier → no announcement).
-  const resolvedGameType = gameType as GameType;
+  // B1 (bot-consent-settlement-fix S1; R2 hardcore guard from enterprise
+  // review #1752): the bot escrows for the SAME concrete (gameType, tier) the
+  // saga will announce. An offerless/undefined gameType must never reach the
+  // on-chain entry (viem cannot encode undefined for a uint8 — the old `as
+  // GameType` cast made the type lie). Callers pass offer.gameType, which
+  // offerBot resolves to a concrete game at offer time.
+  if (gameType === undefined) {
+    logger.error('bot:skip_undefined_game_type', {
+      action: 'bot_skip_undefined_game_type',
+      tierId,
+    });
+    return;
+  }
+  const resolvedGameType: GameType = gameType;
   const entryResult = await botEnterQueue(tierId, resolvedGameType, tier.entryAmount, {
     publicClient:
       deps.publicClient as unknown as import('./bot-enter-queue.js').BotEnterQueueDeps['publicClient'],

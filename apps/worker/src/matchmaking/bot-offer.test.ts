@@ -46,6 +46,19 @@ describe('T2 — constitution #8: bot offer/accept flow (in-memory offer state)'
     });
   });
 
+  it('L2.1b — an instant-bucket offer (gameType=undefined) resolves a CONCRETE game (R2 BLOCKER-1)', () => {
+    // The offer is the only point where the instant bucket's undefined game
+    // can be resolved BEFORE the bot's on-chain entry (B1 commits to exactly
+    // one (game, tier)); resolving later made every instant accept a phantom.
+    const message = offerBot(PLAYER_1, TIER_1, undefined);
+    expect(message.type).toBe('queue:bot_offered');
+    expect(message.payload.gameType).toBeDefined();
+    expect(typeof message.payload.gameType).toBe('number');
+    // The stored offer carries the SAME concrete game the accept path will
+    // re-queue and escrow for (pairing invariant entry.game === match.game).
+    expect(consumeBotOffer(PLAYER_1)?.gameType).toBe(message.payload.gameType);
+  });
+
   it('L2.2 — consumeBotOffer only accepts a live offer, exactly once (single-use)', () => {
     const now = Date.now();
     vi.setSystemTime(now);

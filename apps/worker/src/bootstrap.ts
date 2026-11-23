@@ -40,6 +40,7 @@ import { disconnectRedis } from './infra/redis.js';
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
+import { wireSweepNotifier } from './matchmaking/sweep-notifier.js';
 import { createClients, createReaperChainClient } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { createShutdownHandler } from './shutdown.js';
@@ -131,6 +132,7 @@ export async function main(): Promise<void> {
 
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
+  wireSweepNotifier(matchmaking, sessions); // H2: sweep → queue:timeout (sweep-notifier.ts); in-memory queue skipped
   const duelState = new DuelStateManager({ redis });
   // ELO engine: only skill duels move ratings (chance games never do); the
   // update is best-effort inside the store and never fails the settle. A
