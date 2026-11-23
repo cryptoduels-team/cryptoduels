@@ -6,7 +6,7 @@
     "node": "24.x"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
+    "@biomejs/biome": "2.6.8",
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@cucumber/cucumber": "^13.3.0",
@@ -15,15 +15,15 @@
     "@typescript/typescript6": "6.0.2",
     "commander": "15.1.0",
     "jscpd": "5.4.3",
-    "knip": "6.44.1",
+    "knip": "6.46.1",
     "nanoid": "^6.0.2",
-    "railway": "^3.16.0",
+    "railway": "^3.17.0",
     "simple-git-hooks": "^2.14.0",
     "tsx": "^4.23.15",
-    "turbo": "^2.11.10",
+    "turbo": "^2.11.13",
     "typescript": "7.0.2",
-    "viem": "2.57.16",
-    "vite": "8.3.6",
+    "viem": "2.58.2",
+    "vite": "8.3.8",
     "yaml": "^2.9.1"
   },
   "scripts": {
