@@ -15,10 +15,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
-import { BOT, BOT_DELAY, COIN_FLIP, PLAYER_1, TIER_1 } from '../__tests__/factories/constants.js';
+import { BOT, COIN_FLIP, PLAYER_1, TIER_1 } from '../__tests__/factories/constants.js';
 
 import {
   cancelAllBotTimers,
+  executeBotMatch,
   resetBotRecoveryState,
   resetBotRetryCounters,
   scheduleBotMatch,
@@ -29,7 +30,6 @@ import { MatchmakingQueue } from './queue.js';
 
 const BOT_ADDRESS = BOT;
 const PLAYER1 = PLAYER_1;
-const BOT_DELAY_MS = BOT_DELAY;
 const createMockDeps = makeBotDeps;
 
 // ── Test suite ─────────────────────────────────────────────────────────
@@ -194,11 +194,12 @@ describe('Bot Matchmaking — compensation', () => {
       const { isBotDisabledByRecovery: isDisabled } = await import('./bot-recovery.js');
       expect(isDisabled()).toBe(true);
 
-      // Schedule bot — should be a no-op because bot is disabled
+      // Schedule bot — now a logged no-op regardless of recovery state (T1).
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
-      // Advance timers — no notifications should be sent
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      // The liveness path (executeBotMatch) is disabled by recovery too:
+      // no notifications should be sent.
+      await executeBotMatch(TIER_1, COIN_FLIP, deps);
       expect(
         vi
           .mocked(deps.sessions.notifyPlayer)

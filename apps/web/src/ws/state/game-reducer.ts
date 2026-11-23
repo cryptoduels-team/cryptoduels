@@ -24,8 +24,9 @@
  * (AGENTS.md 400-line compliance split).
  */
 
-import { wsLog } from '@/ws/lib/ws-log';
+import { handleForceCancelled } from '@/ws/state/force-cancelled-reducer';
 import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
+import { handlePongMessage } from '@/ws/state/pong-reducer';
 
 /** Bot address from env — used to detect bot opponents on the client side */
 const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
@@ -47,6 +48,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
       pendingPongGameStart: null,
       pongOpponentDisconnect: null,
       commitRequired: null,
+      // A stale bot offer must never survive an explicit start-over (#8).
+      botOffer: null,
       // Clear lastError: derivePhase() freezes UI on stale errors (RESET_MATCH = explicit start-over).
       lastError: null,
       // NOTE: lastDuelId is intentionally NOT cleared here. It persists through
@@ -91,6 +94,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
         duelResult: null,
         lastError: null,
         commitRequired: null,
+        // A new search invalidates any pending bot offer (#8): the player is
+        // in the queue again, not deciding on a bot.
+        botOffer: null,
       };
     }
     case 'queue:left':
@@ -122,6 +128,23 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // the queue. No state change needed — just silence unexpected messages.
       if (state.matchPhase !== 'searching') return state;
       return state;
+    case 'queue:bot_offered': {
+      // Constitution #8: the worker offered a bot after the player's max-wait
+      // expired. Store the offer for the UI (accept/decline); matchPhase stays
+      // 'searching' — the player is visibly still waiting, now with a choice.
+      // The deadline is client-derived (CM.9-11 semantics: relative window
+      // wins; 0 stays the honest floor).
+      const nowSec = Math.floor(Date.now() / 1000);
+      const expiresAt = nowSec + Math.max(0, Math.floor(msg.payload.expiresInMs / 1000));
+      return {
+        ...state,
+        botOffer: {
+          tier: msg.payload.tier,
+          gameType: msg.payload.gameType,
+          expiresAt,
+        },
+      };
+    }
     case 'match:pending':
       // guard: valid from 'searching' (human match arriving).
       // All phase transitions clear lastError (P4.4: stale errors freeze UI).
@@ -303,54 +326,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         pongOpponentDisconnect: null,
         commitRequired: null,
       };
-    case 'duel:force_cancelled': {
-      const { duelId, reason } = msg.payload ?? {};
-      // Computed up front so BOTH log paths report the same field set — a
-      // malformed payload can then be triaged from a single log line.
-      // `rawReason` is captured as `unknown` first: inside the `!reasonValid`
-      // branch the declared union is already narrowed to `never`, which would
-      // make the diagnostic read below unreachable to the type checker.
-      const rawReason: unknown = reason;
-      // `timeout` was removed as a productive token — the worker now resolves
-      // fallback correctly. A rolling deploy may still send it from an
-      // outdated worker; the web tolerates unknown tokens (falls back to
-      // 'emergency') so the UI never crashes.
-      const reasonValid = reason === 'emergency' || reason === 'expired' || reason === 'dispute';
-      if (!duelId) {
-        // Structured log — discrete fields only, no payload spread
-        // (project rule: "Never log WS payloads or auth tokens").
-        wsLog('ws:invalid_force_cancelled_payload', { duelIdPresent: false, reasonValid });
-        return state;
-      }
-      // Forward compatibility during rolling deploys: a NEWER worker may send
-      // a reason token this build does not know. Dropping the message would
-      // leave the player stuck on the duel screen — degrade to 'emergency'
-      // and log the unknown token for observability.
-      const effectiveReason = reasonValid
-        ? (reason as 'emergency' | 'expired' | 'dispute')
-        : 'emergency';
-      if (!reasonValid) {
-        wsLog('ws:unknown_force_cancelled_reason', {
-          duelIdPresent: true,
-          // Truncated and type-narrowed: the token is server-supplied, but a
-          // bounded field keeps a rogue emitter from inflating log lines.
-          reasonToken: typeof rawReason === 'string' ? rawReason.slice(0, 32) : typeof rawReason,
-        });
-      }
-      return {
-        ...state,
-        activeDuelId: null,
-        opponent: null,
-        isOpponentBot: false,
-        matchPhase: 'idle',
-        duelResult: null,
-        pendingGameStart: null,
-        pendingPongGameStart: null,
-        pongOpponentDisconnect: null,
-        forceCancelledDuel: { duelId, reason: effectiveReason },
-        commitRequired: null,
-      };
-    }
+    case 'duel:force_cancelled':
+      return handleForceCancelled(state, msg);
     case 'chess:game_start':
       // Phase + duelId guard (P4.4 R2, Sonnet R2-5): without this, a stale
       // chess:game_start from a previous duel could pre-populate the chess
@@ -368,21 +345,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
         },
       };
     case 'pong:game_start':
-      // Dual guard: same pattern as chess:game_start (P4.4 R2, Sonnet R2-5).
-      if (state.matchPhase !== 'matched' || state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pendingPongGameStart: msg.payload };
     case 'pong:opponent_disconnected':
-      if (state.activeDuelId !== msg.payload.duelId) return state;
-      // Store the wire payload verbatim — the countdown start instant is captured
-      // in the view (PongDisconnectBanner), keeping this reducer pure.
-      return { ...state, pongOpponentDisconnect: msg.payload };
     case 'pong:opponent_reconnected':
-      if (state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pongOpponentDisconnect: null };
     case 'pong:game_over':
-      // Only clear pong UI state — matchPhase advances via duel:resolved.
-      if (state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pendingPongGameStart: null, pongOpponentDisconnect: null };
+      return handlePongMessage(state, msg);
     default:
       return state;
   }

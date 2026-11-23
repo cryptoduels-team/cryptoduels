@@ -17,7 +17,8 @@ import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
-import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
+import { cancelBotMatch } from '../../matchmaking/bot.js';
+import { offerBot } from '../../matchmaking/bot-offer.js';
 import { hasLivePairing } from '../../matchmaking/pending-match.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
@@ -344,21 +345,6 @@ async function doJoinQueue(
 
   // Try immediate match
   const matched = await deps.matchmaking.tryMatch(tierId, gameType);
-  // Bot deps = same handler deps minus the WS bits. duelState + deliveryManager
-  // + vaultAddress are REQUIRED so buildOnReceiptSuccess can materialize the
-  // duel on receipt success in the bot path (match:found <2s, no EventProcessor
-  // ~3.5 min lag). Omitting them compiles because BotDeps marks them optional,
-  // but silently kills the fast-path and strands the escrow until the reaper.
-  const sharedDeps = {
-    matchmaking: deps.matchmaking,
-    duelCreator: deps.duelCreator,
-    sessions: deps.sessions,
-    publicClient: deps.publicClient,
-    config: deps.config,
-    duelState: deps.duelState,
-    deliveryManager: deps.deliveryManager,
-    vaultAddress: deps.config.vaultAddress,
-  };
   if (matched) {
     // Use the queue's gameType (may be undefined for instant) to cancel the
     // matching bot timer; use matched.gameType (concrete) for downstream saga.
@@ -375,11 +361,16 @@ async function doJoinQueue(
     // Push position updates to all remaining players in the queue.
     pushPositionUpdatesToQueue(tierId, gameType, deps);
   } else {
-    scheduleBotMatch(tierId, gameType, sharedDeps);
+    // Bot = plan C (odd/tasks/bot-fallback-liveness.md T1/T2, study §5.4): NO
+    // scheduled injection on join — the timer used to intercept the dynamic
+    // rating window before two humans could pair (live defect, duels 28-31).
+    // The bot fires ONLY when this human's max-wait expires (below), and only
+    // with the player's explicit consent (constitution #8, T2).
 
-    // Start max-wait timeout — fires if no match found within maxQueueWaitMs.
-    // Capture address into a local so the async closure preserves narrowing
-    // (ws.address is `0x${string} | undefined` on the WS type itself).
+    // Max-wait timeout — the liveness guarantee (constitution #6): when it
+    // fires, remove the player, tell them (`queue:timeout`), and OFFER the bot
+    // (`queue:bot_offered`). The bot joins only on `queue:bot_accepted` (T2) —
+    // silence or leave declines, and the bot never pairs without consent.
     const address = ws.address;
     restartQueueTimeout(
       address,
@@ -392,6 +383,11 @@ async function doJoinQueue(
           type: 'queue:timeout',
           payload: { tier: info.tierId, gameType: info.gameType },
         });
+        // Constitution #8: OFFER, never inject. The accept handler
+        // (bot-accepted.ts) re-adds the player for the offered tier/game and
+        // runs executeBotMatch. A stale offer is replaced on the next timeout.
+        const offerMessage = offerBot(address, info.tierId, info.gameType);
+        sendMessage(ws, offerMessage);
       },
       deps.config.maxQueueWaitMs,
     );

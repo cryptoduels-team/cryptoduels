@@ -14,14 +14,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
-import {
-  BOT,
-  BOT_DELAY,
-  COIN_FLIP,
-  PLAYER_1,
-  PLAYER_2,
-  TIER_1,
-} from '../__tests__/factories/constants.js';
+import { BOT, COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../__tests__/factories/constants.js';
 
 import type { BotDeps } from './bot.js';
 import {
@@ -38,7 +31,6 @@ import { MatchmakingQueue } from './queue.js';
 const BOT_ADDRESS = BOT;
 const PLAYER1 = PLAYER_1;
 const PLAYER2 = PLAYER_2;
-const BOT_DELAY_MS = BOT_DELAY;
 const createMockDeps = makeBotDeps;
 
 // ── Test suite ─────────────────────────────────────────────────────────
@@ -66,7 +58,7 @@ describe('Bot Matchmaking — edge cases', () => {
       await deps.matchmaking.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
       expect(
         vi
           .mocked(deps.sessions.notifyPlayer)
@@ -120,7 +112,7 @@ describe('Bot Matchmaking — edge cases', () => {
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
       // Bot timer fires but bot is already in queue → handleBotAlreadyInQueue path
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // The bot was already in queue, tryMatch pairs them, saga sends notifications
       // Either way, no error — depth is correct
@@ -162,7 +154,7 @@ describe('Bot Matchmaking — edge cases', () => {
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
       // Fire bot timer — bot joins, matches, starts saga → 2 notifications
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // Bot should have matched (2 commit notifications)
       expect(
@@ -200,7 +192,7 @@ describe('Bot Matchmaking — edge cases', () => {
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
       // Fire bot timer
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // Advance to 60s total (past the queue timeout threshold)
       // Contract: bot.ts cancelled the human timeout at match time,
@@ -299,7 +291,7 @@ describe('Bot Matchmaking — edge cases', () => {
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
       // Advance enough time for bot delay + extra
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 5_000);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // DESIRED: No notifications because bot is disabled by recovery
       expect(
@@ -351,7 +343,7 @@ describe('Bot Matchmaking — edge cases', () => {
       expect(callsAfter).toBe(callsBefore);
 
       // Also verify no timer fires and no notifications are sent
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 1_000);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
       expect(
         vi
           .mocked(deps.sessions.notifyPlayer)

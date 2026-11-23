@@ -87,6 +87,25 @@ export interface GameState {
    * `RESET_MATCH` / `RESET`.
    */
   readonly commitRequired: CommitRequired | null;
+  /**
+   * Constitution #8 (bot consent): a live `queue:bot_offered` proposal. The
+   * UI renders accept/decline; a fresh queue:joined, RESET and RESET_MATCH
+   * clear it (a stale offer must never survive a new pairing). The deadline
+   * is client-derived at receipt (CM.9-11 semantics) from the relative
+   * `expiresInMs` so a skewed clock never shows a dead window.
+   */
+  readonly botOffer: BotOffer | null;
+}
+
+/**
+ * Payload of the `queue:bot_offered` WS message, with the client-derived
+ * deadline (unix seconds) for the countdown.
+ */
+export interface BotOffer {
+  readonly tier: number;
+  readonly gameType: GameType | undefined;
+  /** Unix seconds when the offer window expires (client clock). */
+  readonly expiresAt: number;
 }
 
 /**
@@ -125,6 +144,7 @@ export const INITIAL_GAME_STATE: GameState = Object.freeze({
   pongOpponentDisconnect: null,
   lastDuelId: null,
   commitRequired: null,
+  botOffer: null,
 });
 
 /** Human-readable descriptions for server error codes. */

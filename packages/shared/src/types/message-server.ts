@@ -1,5 +1,5 @@
-import type { PongStateSnapshot } from '../games/pong/types.js';
 import type { CoinSide, GameType } from './duel.js';
+import type { PongServerMessages } from './pong-messages.js';
 import type { WsErrorCode } from './ws-error-codes.js';
 
 /** Numeric wire format for WS error codes. */
@@ -79,6 +79,23 @@ export type ServerMessage =
        *  `gameType` is optional — `undefined` means the player was in the instant
        *  bucket (random pool, game assigned at pair time). See engram #1681. */
       readonly payload: { readonly tier: number; readonly gameType?: GameType };
+    }
+  | {
+      /**
+       * Constitution #8 (consentimiento del bot): the worker OFFERS a bot
+       * opponent — never injects one. Sent together with `queue:timeout` when
+       * the player's max-wait expires. The client DECIDES:
+       * `queue:bot_accepted` proceeds (the bot joins the offered tier/game),
+       * `queue:leave` or silence declines (silence after `expiresInMs` is a
+       * decline server-side). The offer is single-use.
+       */
+      readonly type: 'queue:bot_offered';
+      readonly payload: {
+        readonly tier: number;
+        readonly gameType?: GameType;
+        /** Offer decision window (ms). Silence past it is a decline. */
+        readonly expiresInMs: number;
+      };
     }
   | {
       readonly type: 'match:pending';
@@ -301,88 +318,7 @@ export type ServerMessage =
        *  Client uses WsErrorNumber (numeric wire format) to determine which flow failed. */
       readonly payload: { readonly code: WsErrorNumber; readonly message?: string };
     }
-  | {
-      /** Initial Pong duel setup. Ack'd; server retries 3× at 5 s. Includes seed for mulberry32 (public — authoritative server makes prediction useless). */
-      readonly type: 'pong:game_start';
-      readonly correlationId: string;
-      readonly payload: {
-        readonly duelId: string;
-        readonly side: 'left' | 'right';
-        readonly opponentAddress: `0x${string}`;
-        readonly seed: number;
-        readonly fieldDimensions: { readonly width: 800; readonly height: 500 };
-        readonly paddleConfig: {
-          readonly width: number;
-          readonly height: number;
-          readonly margin: number;
-          readonly maxSpeed: number;
-        };
-        readonly ballConfig: {
-          readonly size: number;
-          readonly initialSpeed: number;
-          readonly maxSpeed: number;
-          readonly speedIncrement: number;
-        };
-        readonly pointsToWin: 5;
-        readonly gameDurationMs: 60_000;
-        readonly snapshotRateHz: 30;
-        /** `Date.now()` at game-start emission — clients align their tick base. */
-        readonly serverTimeMs: number;
-      };
-    }
-  | {
-      /**
-       * Authoritative tick broadcast at 30 Hz. NO correlationId — fire-and-forget.
-       * Losing a snapshot is benign; the next one arrives in ~33 ms and the
-       * client reconciler replays unacked inputs on top. Backpressure on this
-       * stream is what `ws:broadcast_skipped` surfaces (P0).
-       */
-      readonly type: 'pong:state_snapshot';
-      readonly payload: PongStateSnapshot;
-    }
-  | {
-      /**
-       * Discrete point event. Ack'd so the UI animation/sound fires exactly
-       * once even if the scored→serving snapshot is dropped. Includes a
-       * `keyframe` snapshot to anchor the client mid-transition.
-       */
-      readonly type: 'pong:score_update';
-      readonly correlationId: string;
-      readonly payload: {
-        readonly duelId: string;
-        readonly scorer: 'p1' | 'p2';
-        readonly newScore: { readonly p1: number; readonly p2: number };
-        readonly nextServeTowards: 'left' | 'right';
-        readonly keyframe: PongStateSnapshot;
-      };
-    }
-  | {
-      /** Opponent socket entered the 5 s grace window. Ack'd because this starts a forfeit timer with fund implications. */
-      readonly type: 'pong:opponent_disconnected';
-      readonly correlationId: string;
-      readonly payload: { readonly duelId: string; readonly graceMs: 5000 };
-    }
-  | {
-      /** Opponent reconnected within grace; banner dismisses. Ack'd to cancel the matching countdown reliably. */
-      readonly type: 'pong:opponent_reconnected';
-      readonly correlationId: string;
-      readonly payload: { readonly duelId: string };
-    }
-  | {
-      readonly type: 'pong:game_over';
-      readonly correlationId: string;
-      readonly payload: {
-        readonly duelId: string;
-        readonly winner: 'p1' | 'p2' | null;
-        readonly reason: 'points' | 'time' | 'forfeit' | 'sudden_death' | 'golden_goal' | 'draw';
-        /** 0x-prefixed 32-byte hex of `keccak256(JSON.stringify(replayLog))`. */
-        readonly replayHash: `0x${string}`;
-        readonly finalScore: { readonly p1: number; readonly p2: number };
-        /** Human-readable, Spanish RAE — for the result modal. */
-        readonly finalReason: string;
-      };
-    }
-  | { readonly type: 'pong' }
+  | PongServerMessages
   | {
       readonly type: 'matchmaking:stats';
       readonly payload: {

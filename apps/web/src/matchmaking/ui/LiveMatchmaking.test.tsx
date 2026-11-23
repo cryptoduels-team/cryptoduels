@@ -46,22 +46,29 @@ const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
     opponent: null as string | null,
     isOpponentBot: false,
     lastError: null as WsErrorNumber | null,
+    commitRequired: null as import('@/ws/state/game-state').CommitRequired | null,
+    botOffer: null as { tier: number; gameType: number | undefined; expiresAt: number } | null,
     forceCancelledDuel: null as { duelId: string; reason: string } | null,
     send: vi.fn(),
     dispatch: vi.fn(),
   },
 }));
 
+vi.mock('@/queue/useCreateDuelFromQueue', () => ({
+  useCreateDuelFromQueue: () => ({
+    step: 'idle',
+    error: null,
+    txHash: null,
+    canRetry: true,
+    create: vi.fn(),
+    reset: vi.fn(),
+  }),
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),
 }));
-
-// Deterministic random key (must be exactly 16 lowercase hex chars)
-vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
-  const real = (await orig()) as Record<string, unknown>;
-  return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234abcd1234') };
-});
 
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
@@ -554,5 +561,38 @@ describe('ADR-0033, S4 — forceCancelledDuel renders CancelledState on /matchma
     expect(
       screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('LiveMatchmaking — commit CTA follows the player (commit-ux U1)', () => {
+  it('renders the Create-duel card when commitRequired arrives on /matchmaking', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.commitRequired = {
+      opponent: '0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29',
+      gameType: 3,
+      tier: 1,
+      expiresAt: Math.floor(Date.now() / 1000) + 30,
+    };
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+
+    // The same commit card the lobby renders (aria-label shared by design).
+    expect(screen.getByLabelText('Emparejamiento encontrado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Crear duelo' })).toBeEnabled();
+  });
+
+  it('the searching state wins over a stale commit when a match is found', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.commitRequired = {
+      opponent: '0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29',
+      gameType: 3,
+      tier: 1,
+      expiresAt: Math.floor(Date.now() / 1000) + 30,
+    };
+    mockWs.activeDuelId = 'duel-77';
+    mockWs.matchPhase = 'matched';
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+
+    // Found → countdown to /duel; the commit card must NOT render over it.
+    expect(screen.queryByLabelText('Emparejamiento encontrado')).toBeNull();
   });
 });

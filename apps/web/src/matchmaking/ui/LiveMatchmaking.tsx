@@ -16,11 +16,13 @@ import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { derivePhase, PENDING_TIMEOUT_CODE } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
+import { BotOfferCard } from '@/matchmaking/ui/BotOfferCard';
 import { ConfirmingState } from '@/matchmaking/ui/ConfirmingState';
 import { FoundState } from '@/matchmaking/ui/FoundState';
 import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
+import { CommitRequiredCard } from '@/queue/ui/CommitRequiredCard';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { trackEvent } from '@/shared/lib/analytics';
 import { cn } from '@/shared/lib/cn';
@@ -256,6 +258,13 @@ function LiveMatchmakingInner() {
   const isConfirming = phase === 'confirming';
   const isMatching = phase === 'matching';
   const isCancelled = phase === 'cancelled';
+  // Constitution #8: the bot offer replaces the searching state while live.
+  const isOffering = ws.botOffer !== null && !isFound && !isError && !isConfirming && !isCancelled;
+  // Commit UX (queue-entry-payments follow-up): the pairing CTA follows the
+  // player — a commit_required arriving while the player is on /matchmaking
+  // renders the same create-duel card the lobby shows.
+  const isCommitting =
+    ws.commitRequired !== null && !isFound && !isError && !isConfirming && !isCancelled;
 
   // Show connection warning when WS is not connected
   const isWsReady = ws.state === 'connected';
@@ -324,6 +333,14 @@ function LiveMatchmakingInner() {
                 }
                 onBackToLobby={() => push('/lobby')}
               />
+            </m.div>
+          ) : isCommitting && ws.commitRequired !== null ? (
+            <m.div key="commit" {...FADE_PROPS} className="flex justify-center">
+              <CommitRequiredCard commitRequired={ws.commitRequired} />
+            </m.div>
+          ) : isOffering ? (
+            <m.div key="bot-offer" {...FADE_PROPS} className="flex justify-center">
+              <BotOfferCard />
             </m.div>
           ) : (
             <m.div key="searching" {...FADE_PROPS}>

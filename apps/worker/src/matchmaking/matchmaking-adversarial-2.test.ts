@@ -16,7 +16,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import {
   BOT,
-  BOT_DELAY,
   COIN_FLIP,
   DICE,
   PLAYER_A,
@@ -28,6 +27,7 @@ import type { BotDeps } from './bot.js';
 import {
   cancelAllBotTimers,
   cancelBotMatch,
+  executeBotMatch,
   resetBotRecoveryState,
   scheduleBotMatch,
 } from './bot.js';
@@ -49,7 +49,7 @@ async function fullGame(
 ): Promise<void> {
   await deps.matchmaking.addPlayer(player, tierId, gameType);
   scheduleBotMatch(tierId, gameType, deps);
-  await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+  await executeBotMatch(tierId, gameType, deps); // liveness gate: direct invocation (was timer+delay)
 }
 
 async function resolve(deps: BotDeps, p1: `0x${string}`, p2: `0x${string}`): Promise<void> {
@@ -115,7 +115,9 @@ describe('Adversarial Matchmaking (Part 2)', () => {
       const info = await queue.getPlayerQueueInfo(PLAYER);
       expect(info?.gameType).toBe(DICE);
 
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      // T1: the liveness fire targets the queue the player waits in (DICE —
+      // the COIN entry was auto-left above).
+      await executeBotMatch(T1, DICE, deps);
       expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
       // Verify gameType is DICE (the one after auto-leave)
       const calls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
@@ -139,7 +141,8 @@ describe('Adversarial Matchmaking (Part 2)', () => {
       const result = await simulateJoinQueue(queue, PLAYER, T1, DICE, deps);
       expect(result).toBe('success');
 
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      // T1: the timeout fires on the queue the player waits in.
+      await executeBotMatch(T1, DICE, deps);
       expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
     });
   });
@@ -258,7 +261,7 @@ describe('Adversarial Matchmaking (Part 2)', () => {
       await queue.addPlayer(PLAYER, T1, COIN);
       scheduleBotMatch(T1, COIN, deps);
       // Player "disconnects" — no cleanup
-      await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+      await executeBotMatch(T1, COIN, deps); // liveness gate: direct invocation (was timer+delay)
 
       expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
     });

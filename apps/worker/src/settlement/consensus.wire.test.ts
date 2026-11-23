@@ -63,7 +63,7 @@ describeIfRedis(`Wire-level — consensus CAS Lua (run ${runId})`, () => {
   beforeAll(() => {
     redis = new Redis(REDIS_URL);
     store = new ConsensusStore({ redis, ttlSeconds: 60 });
-    duelId = 900_000n + (BigInt('0x' + randomUUID().slice(0, 4)) % 1000n);
+    duelId = 900_000n + (BigInt(`0x${randomUUID().slice(0, 4)}`) % 1000n);
     initialized = true;
   });
 

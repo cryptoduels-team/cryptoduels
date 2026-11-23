@@ -14,14 +14,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
-import {
-  BOT,
-  BOT_DELAY,
-  COIN_FLIP,
-  PLAYER_1,
-  PLAYER_2,
-  TIER_1,
-} from '../__tests__/factories/constants.js';
+import { BOT, COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../__tests__/factories/constants.js';
 
 import {
   cancelAllBotTimers,
@@ -39,7 +32,6 @@ import { MatchmakingQueue } from './queue.js';
 const BOT_ADDRESS = BOT;
 const PLAYER1 = PLAYER_1;
 const PLAYER2 = PLAYER_2;
-const BOT_DELAY_MS = BOT_DELAY;
 const createMockDeps = makeBotDeps;
 
 /**
@@ -51,7 +43,7 @@ async function _runBotMatch(
   deps: ReturnType<typeof createMockDeps>,
 ): Promise<void> {
   scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-  await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+  await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 }
 
 // ── Test suite ─────────────────────────────────────────────────────────
@@ -94,7 +86,7 @@ describe('Bot Matchmaking — retry limits', () => {
 
       // Schedule bot — will see isInDuel=true, start retrying
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // Each retry is 3s apart. Advance through MAX_BOT_RETRIES retries
       for (let i = 0; i < MAX_BOT_RETRIES + 2; i++) {
@@ -106,7 +98,7 @@ describe('Bot Matchmaking — retry limits', () => {
 
       // After MAX_BOT_RETRIES, scheduling another bot match should be a no-op
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 3_500);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
       expect(commitCount(deps)).toBe(0);
     });
 
@@ -175,7 +167,7 @@ describe('Bot Matchmaking — retry limits', () => {
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // Successful match should have been created
       expect(commitCount(deps)).toBe(2);

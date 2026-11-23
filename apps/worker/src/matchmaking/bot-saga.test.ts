@@ -29,7 +29,7 @@ import {
 } from '../__tests__/factories/constants.js';
 
 import type { BotDeps } from './bot.js';
-import { cancelAllBotTimers, resetBotRecoveryState, scheduleBotMatch } from './bot.js';
+import { cancelAllBotTimers, executeBotMatch, resetBotRecoveryState } from './bot.js';
 import { MatchmakingQueue } from './queue.js';
 
 // Mock logger + wideLogger to capture log calls
@@ -130,10 +130,6 @@ function makeSagaBotDeps(
 /**
  * Advance timers to trigger bot join, then flush microtasks.
  */
-async function triggerBotJoin(): Promise<void> {
-  await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
-}
-
 // -- Tests ---------------------------------------------------------------
 
 describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
@@ -159,8 +155,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     // Pre-populate: human in queue waiting for match
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
-    scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    await triggerBotJoin();
+    await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
     // Verify notifications were sent: 1x match:pending + 2x match:commit_required
     const notifyPlayersCalls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
@@ -187,8 +182,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     // Pre-populate: human in queue
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
-    scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    await triggerBotJoin();
+    await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
     // Saga sent match:commit_required to both players
     const notifyCalls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
@@ -208,8 +202,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     // Pre-populate: human in queue
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
-    scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    await triggerBotJoin();
+    await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
     // The observable of "completed without throwing": the pair was notified to
     // commit. A test that only waits and asserts nothing cannot fail.
@@ -230,8 +223,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     // Pre-populate: human in queue
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
-    scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    await triggerBotJoin();
+    await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
     // The saga uses sessions.notifyPlayer, not duelCreator.createDuel
     // After ADR-0036, the worker does not submit any transactions
@@ -250,17 +242,16 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
     // Schedule and trigger bot join
-    scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    await triggerBotJoin();
+    await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
     // After compensation, the saga calls onCompensationRequeue -> scheduleBotMatch.
-    // This should schedule a NEW bot timer. Verify by checking logger.debug was called
-    // with bot:scheduled AFTER the initial one.
-    const scheduledCalls = vi
+    // T1: that scheduler is a logged no-op ('bot:schedule_retired') — the saga's
+    // requeue path re-queues the HUMAN; the bot returns only via the next
+    // queue:timeout fire. The requeue callback must still run without a timer.
+    const retiredCalls = vi
       .mocked(logger.debug)
-      .mock.calls.filter((c) => c[0] === 'bot:scheduled');
-    // Should have been called at least twice: initial schedule + compensation reschedule
-    expect(scheduledCalls.length).toBeGreaterThanOrEqual(2);
+      .mock.calls.filter((c) => c[0] === 'bot:schedule_retired');
+    expect(retiredCalls.length).toBeGreaterThanOrEqual(1);
   });
 
   it('C1.6 -- Bot saga sends match:commit_required with correct opponent for each player', async () => {
@@ -273,8 +264,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     // Pre-populate: human in queue
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
-    scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    await triggerBotJoin();
+    await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
     // Verify both players receive match:commit_required with the OTHER as opponent
     const notifyCalls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
