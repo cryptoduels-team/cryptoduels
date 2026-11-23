@@ -3,6 +3,7 @@ import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import pLimit from 'p-limit';
 import { timeOp } from '../infra/telemetry.js';
 import { logger } from '../logger.js';
+import { proposeCommit } from '../ws/commands/propose-commit.js';
 import { checkCongestion } from './congestion.js';
 import { QUEUE_KEY } from './redis-queue-keys.js';
 
@@ -12,9 +13,9 @@ export interface TickQueue {
   readonly tierUsdc: number;
   readonly maxWaitMs?: number;
   /** Return value is discarded by the tick; `unknown` keeps this port decoupled from MatchResult. */
-  tryMatch(gameType: number, tierUsdc: number): Promise<unknown>;
-  updateStats(gameType: number, tierUsdc: number): Promise<void>;
-}
+  tryMatch(gameType: number | undefined, tierUsdc: number): Promise<unknown>;
+  updateStats(gameType: number | undefined, tierUsdc: number): Promise<void>;
+} /** Stub sentinels live in bootstrap-background (NaN encodes the undefined bucket). */
 
 /** The instant bucket's sentinel gameType in a TickQueue (NaN encodes undefined). */
 export const TICK_INSTANT_SENTINEL = Number.NaN;
@@ -78,11 +79,32 @@ export function createMatchmakingTick({
 
             // Expire-then-match order is preserved inside tryMatch (redis-queue.ts
             // calls expireStaleQueueEntries as its first step, swallowing errors).
-            await timeOp(
+            const matched = (await timeOp(
               'matchmaking.try_match',
-              () => queue.tryMatch(queue.gameType, queue.tierUsdc),
+              // The instant bucket's NaN sentinel becomes undefined here; the
+              // queue resolves the concrete game inside tryMatch.
+              () =>
+                queue.tryMatch(
+                  Number.isNaN(queue.gameType) ? undefined : queue.gameType,
+                  queue.tierUsdc,
+                ),
               { tierId: queue.tierUsdc },
-            );
+            )) as Parameters<typeof proposeCommit>[0] | null;
+
+            // E2E-defect fix (2026-11-23, Saigon e2e on #1752): the pairing result
+            // was discarded here — join-time tryMatch only catches pairs whose
+            // window already fits (widen 0); every widen-grown pair matched in the
+            // TICK and was silently dropped: mm:matched logged, no commit_required
+            // sent (ADR-0026 flow), no duel. State flushed on the next sweep — an
+            // invisible pairing. Notify exactly like join-queue does.
+            if (matched && sessions) {
+              proposeCommit(matched, {
+                notifyPlayer: (address, message) => {
+                  sessions.notifyPlayer(address, message);
+                  return true;
+                },
+              });
+            }
 
             await queue.updateStats(queue.gameType, queue.tierUsdc);
 
