@@ -22,7 +22,6 @@ import {
   cancelAllBotTimers,
   executeBotMatch,
   resetBotRecoveryState,
-  resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
 import { commitCount } from './bot-test-helpers.js';
@@ -34,7 +33,6 @@ describe('T1 — bot fires only on the liveness path', () => {
     vi.useFakeTimers();
     resetProcessedEventKeys();
     resetBotRecoveryState();
-    resetBotRetryCounters();
   });
 
   afterEach(() => {

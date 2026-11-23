@@ -35,6 +35,14 @@ const EXEMPT: Readonly<Record<string, string>> = {
   messageSerializer:
     'never instantiated in production; outbound sends go through deliveryManager or sessions.notifyPlayer',
   onCompensationRequeue: 'declared for bot recovery; no production caller invokes it yet',
+  // bot-consent-settlement-fix B1: production resolves both INSIDE
+  // executeBotMatch (bot-enter-queue.ts) — the entry pre-flight reads
+  // queueEntryOf through the public client it already holds, and the bot
+  // wallet client is built from BOT_PRIVATE_KEY by getBotWalletClient. The
+  // HandlerDeps fields are test seams only (never read outside tests).
+  onChainQueueEntry: 'test seam; production reads queueEntryOf via publicClient in bot-enter-queue',
+  botWalletClient:
+    'test seam; production builds the wallet from BOT_PRIVATE_KEY in bot-enter-queue',
 };
 
 /** Optional members of `HandlerDeps`, read from the interface itself. */

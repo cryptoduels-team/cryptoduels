@@ -21,6 +21,7 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { logger } from '../logger.js';
+import { pickRandomInstantGame } from './instant-game-picker.js';
 
 /** The bot offer lives this long; silence after that is a decline. */
 export const BOT_OFFER_TTL_MS = 30_000;
@@ -43,11 +44,23 @@ export function offerBot(
   gameType: GameType | undefined,
 ): Extract<ServerMessage, { type: 'queue:bot_offered' }> {
   const key = address.toLowerCase();
-  pendingOffers.set(key, { offer: { tier, gameType }, expiresAt: Date.now() + BOT_OFFER_TTL_MS });
-  logger.info('bot_consent:offered', { playerId: key, tierId: tier, gameType });
+  // R2 BLOCKER-1 fix (enterprise-review #1752): resolve the instant bucket's
+  // random game NOW, at offer time. The wire contract says undefined means
+  // "the player joined the instant bucket", but the client-facing offer for a
+  // bot duel must name a CONCRETE game: the bot's on-chain queue entry (B1)
+  // commits to exactly one (gameType, tierId) — enterQueue(uint8, uint8) —
+  // and the pairing invariant requires entry.gameType === match.gameType.
+  // Resolving inside tryMatch (after the bot already escrowed for a guessed
+  // game) produced entry/announcement mismatches.
+  const concreteGameType = gameType ?? pickRandomInstantGame();
+  pendingOffers.set(key, {
+    offer: { tier, gameType: concreteGameType },
+    expiresAt: Date.now() + BOT_OFFER_TTL_MS,
+  });
+  logger.info('bot_consent:offered', { playerId: key, tierId: tier, gameType: concreteGameType });
   return {
     type: 'queue:bot_offered',
-    payload: { tier, gameType, expiresInMs: BOT_OFFER_TTL_MS },
+    payload: { tier, gameType: concreteGameType, expiresInMs: BOT_OFFER_TTL_MS },
   };
 }
 

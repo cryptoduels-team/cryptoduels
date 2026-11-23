@@ -11,8 +11,9 @@
  *   INV-Atomicity        — both players end in pre-match state on any failure
  *   INV-Compensation     — every failure executes the full compensation pipeline
  *   INV-NoCrash          — the saga always resolves, never rejects
- *   INV-NotifyOrdering   — match:pending precedes match:commit; duel:cancelled
- *                          only on failure, after match:pending
+ *   INV-NotifyOrdering   — commit_required is the only pairing announcement;
+ *                          duel:cancelled only on failure (the pending step
+ *                          was removed — bot-consent-settlement-fix S2)
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
@@ -114,7 +115,7 @@ describe('INV-Atomicity — both players end in pre-match state on any failure',
 // Constitution §1.2 — every failure runs the full compensation pipeline.
 
 describe('INV-Compensation — every failure executes the full compensation pipeline', () => {
-  it('failure → notifyPlayers receives match:pending AND duel:cancelled exactly', async () => {
+  it('failure → notifyPlayers receives duel:cancelled (no match:pending step)', async () => {
     const notifyPlayers = vi.fn();
     const deps = makeDeps({
       failCheck: true,
@@ -124,7 +125,9 @@ describe('INV-Compensation — every failure executes the full compensation pipe
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
     const types = notifyPlayers.mock.calls.map((c) => (c[1] as { type: string }).type);
-    expect(types.filter((t) => t === 'match:pending')).toHaveLength(1);
+    // bot-consent-settlement-fix S2: the pending step is gone; the failure
+    // path announces the cancellation, never a pending pairing.
+    expect(types.filter((t) => t === 'match:pending')).toHaveLength(0);
     expect(types.filter((t) => t === 'duel:cancelled')).toHaveLength(1);
   });
 
@@ -149,10 +152,12 @@ describe('INV-Compensation — every failure executes the full compensation pipe
 // Constitution §1.3 — saga NEVER propagates exceptions, even when ALL
 // dependencies throw. The bot.ts caller never sees a rejection.
 //
-// REGRESSION P1.4 — earlier the `match:pending` SYNC notify was outside
-// the try block. A throwing notify (closed sockets, OOM in JSON.stringify)
-// crashed the saga before any later step ran. Fix: try/catch around the
-// pre-await notify with `saga:notify:pending_failed` warn log.
+// REGRESSION P1.4 — a SYNC notify inside a step (match:pending, retired in
+// bot-consent-settlement-fix S2) used to run outside the engine's try block;
+// a throwing notify (closed sockets, OOM in JSON.stringify) crashed the saga
+// before any later step ran. The engine now owns every notify inside a step.
+// This property keeps the crash-free guarantee pinned against future sync
+// notifies added OUTSIDE steps.
 
 describe('INV-NoCrash — saga always resolves, never rejects', () => {
   // numRuns deliberately low: each run triggers real linear backoff
@@ -190,15 +195,15 @@ describe('INV-NoCrash — saga always resolves, never rejects', () => {
 
     await expect(createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
 
-    // Pin the regression: a future `catch {}` that drops the warn log
-    // must fail this assertion. Without it, the property "always
-    // resolves" can be satisfied by silent swallow.
-    const pendingFailed = wideEvents.find((e) => e.action === 'saga:notify:pending_failed');
-    expect(pendingFailed).toBeDefined();
-    expect(pendingFailed!.fields).toMatchObject({
-      player1: PLAYER1,
-      player2: PLAYER2,
-      error: expect.any(String),
+    // Pin the regression: the broken notify must surface somewhere in the
+    // wide events (compensation/step error), never as a silent swallow that
+    // would let "always resolves" hide a data loss.
+    const sagaFailed = wideEvents.find(
+      (e) => e.action === 'saga:duel:create' && e.level === 'error',
+    );
+    expect(sagaFailed).toBeDefined();
+    expect(sagaFailed!.fields).toMatchObject({
+      outcome: 'error',
     });
   });
 });
@@ -207,8 +212,8 @@ describe('INV-NoCrash — saga always resolves, never rejects', () => {
 // Constitution §1.4 — match:pending precedes match:commit; duel:cancelled
 // only emitted on the failure path, always AFTER match:pending in time.
 
-describe('INV-NotifyOrdering — match:pending pre-commit, duel:cancelled only on failure', () => {
-  it('SUCCESS path: match:pending fires, then commit_required to each player', async () => {
+describe('INV-NotifyOrdering — commit_required is the only pairing announcement; duel:cancelled only on failure', () => {
+  it('SUCCESS path: commit_required to each player, no pending announcement', async () => {
     const notifyPlayers = vi.fn();
     const notifyPlayer = vi.fn();
     const deps = makeDeps({
@@ -219,7 +224,7 @@ describe('INV-NotifyOrdering — match:pending pre-commit, duel:cancelled only o
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
     const pendingTypes = notifyPlayers.mock.calls.map((c) => (c[1] as { type: string }).type);
-    expect(pendingTypes).toContain('match:pending');
+    expect(pendingTypes).not.toContain('match:pending');
     expect(pendingTypes).not.toContain('duel:cancelled');
 
     // Each player gets commit_required with the OTHER address as opponent.
@@ -232,15 +237,9 @@ describe('INV-NotifyOrdering — match:pending pre-commit, duel:cancelled only o
     expect((first[1] as { payload: { opponent: string } }).payload.opponent).toBe(PLAYER2);
     expect(second[0]).toBe(PLAYER2);
     expect((second[1] as { payload: { opponent: string } }).payload.opponent).toBe(PLAYER1);
-
-    // invocationCallOrder is a globally-monotonic counter across all mocks:
-    // the pair must be told to wait before being told to commit.
-    const pendingOrder = notifyPlayers.mock.invocationCallOrder[0];
-    const commitOrder = notifyPlayer.mock.invocationCallOrder[0];
-    expect(pendingOrder).toBeLessThan(commitOrder);
   });
 
-  it('FAILURE path: match:pending precedes duel:cancelled in time', async () => {
+  it('FAILURE path: duel:cancelled arrives, no pending announcement preceded it', async () => {
     const notifyPlayers = vi.fn();
     const deps = makeDeps({
       failCheck: true,
@@ -255,8 +254,7 @@ describe('INV-NotifyOrdering — match:pending pre-commit, duel:cancelled only o
       (c) => (c[1] as { type: string }).type === 'duel:cancelled',
     );
 
-    expect(pendingIdx).toBeGreaterThanOrEqual(0);
+    expect(pendingIdx).toBe(-1); // no pending announcement exists anymore
     expect(cancelledIdx).toBeGreaterThanOrEqual(0);
-    expect(pendingIdx).toBeLessThan(cancelledIdx);
   });
 });

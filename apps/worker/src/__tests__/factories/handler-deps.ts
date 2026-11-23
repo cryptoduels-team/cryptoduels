@@ -51,7 +51,10 @@ export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
       botMatchDelayMs: BOT_DELAY,
       maxQueueWaitMs: 60_000,
       vaultAddress: VAULT,
-      botPrivateKey: '',
+      // B1: the bot signs its own enterQueue before announcing the pairing —
+      // pairing tests need a usable bot wallet. Tests for the no-wallet case
+      // override botPrivateKey: '' AND botWalletClient: undefined.
+      botPrivateKey: `0x${'ab'.repeat(32)}`,
       chainId: CHAIN_ID,
       roninRpcUrl: RPC_URL,
       ...overrides?.config,
@@ -60,9 +63,27 @@ export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
       readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
         if (functionName === 'balances') return Promise.resolve(DEFAULT_BALANCE);
         if (functionName === 'inDuel') return Promise.resolve(false);
+        // No live entry (amount 0): pairing tests exercise the full sign flow.
+        if (functionName === 'queueEntryOf')
+          return Promise.resolve({ amount: 0n, expiresAt: 0n, tier: 0, gameType: 0 });
         return Promise.resolve(0n);
       }),
+      // B1: funded gas wallet + successful simulate/wait so the bot signs.
+      getBalance: vi.fn().mockResolvedValue(10n ** 18n),
+      simulateContract: vi.fn().mockResolvedValue({ request: { functionName: 'enterQueue' } }),
+      waitForTransactionReceipt: vi
+        .fn()
+        .mockResolvedValue({ status: 'success', blockNumber: 100n, gasUsed: 60_000n }),
     } as unknown as HandlerDeps['publicClient'],
+    // B1: mock bot wallet — never build the real viem HTTP client in unit
+    // tests. Production passes nothing; getBotWalletClient builds it from the
+    // key.
+    botWalletClient: {
+      client: {
+        writeContract: vi.fn().mockResolvedValue(`0x${'aa'.repeat(32)}`),
+      } as never,
+      account: { address: BOT } as never,
+    },
     bus: { emit: vi.fn() } as unknown as HandlerDeps['bus'],
     playerMutex: undefined,
     ...overrides,

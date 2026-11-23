@@ -4,6 +4,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { logger } from '../logger.js';
 import { expireStaleQueueEntries } from './queue-timeout.js';
 import type { RedisWithMatchmakingCommands } from './redis-queue-commands.js';
@@ -12,14 +13,19 @@ import type { RedisWithMatchmakingCommands } from './redis-queue-commands.js';
  * Expire stale queue entries before a match attempt — prevents players from
  * being stuck in the sorted set after worker restarts. Best-effort: a Redis
  * error here must NOT block the match attempt.
+ *
+ * H2 (bot-consent-settlement-fix): the notifier is forwarded so an eviction
+ * reaches the client as `queue:timeout` — the tier-1 sweep (30s) used to
+ * remove players silently, before the 60s bot-offer timer could ever fire.
  */
 export async function expireStaleBestEffort(
   redis: RedisWithMatchmakingCommands,
   tierId: number,
   gameType: GameType | undefined,
+  notifyPlayer?: (address: string, message: ServerMessage) => void,
 ): Promise<void> {
   try {
-    await expireStaleQueueEntries(redis, gameType, tierId);
+    await expireStaleQueueEntries(redis, gameType, tierId, notifyPlayer);
   } catch (err) {
     logger.warn('queue:expire_stale_failed', {
       tierId,

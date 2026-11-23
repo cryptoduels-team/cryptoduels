@@ -24,7 +24,7 @@ function makeDeps(overrides: Partial<BotMatchDeps> = {}): BotMatchDeps {
 }
 
 function build(deps: BotMatchDeps) {
-  return buildBotSagaDeps(deps, new Map(), () => {});
+  return buildBotSagaDeps(deps, () => {});
 }
 
 describe('bot-saga-deps — ADR-0036 (notification-only saga)', () => {

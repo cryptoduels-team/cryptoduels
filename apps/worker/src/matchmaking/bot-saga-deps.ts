@@ -2,7 +2,8 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import type { BotMatchDeps } from './bot-queue-handler.js';
-import { queueKey } from './queue-keys.js';
+import { makeMaxWaitCallback } from './max-wait-callback.js';
+import { restartQueueTimeout } from './queue-timeout.js';
 
 /**
  * Build the SagaDeps shared by both bot matchmaking paths (fresh match and
@@ -10,10 +11,15 @@ import { queueKey } from './queue-keys.js';
  *
  * After ADR-0036: no duelCreator, no receipt-check, no fencing token.
  * The worker only notifies both players to commit the duel themselves.
+ *
+ * H1 (bot-consent-settlement-fix): onRequeuedTimeout re-arms the liveness
+ * timer for players the compensation re-queues — without it a re-queued
+ * player waited with NO timer, NO re-offer, and only the (H2) silent sweep
+ * as an exit. The timer mirrors the join path (join-queue.ts): fire the
+ * max-wait handler, notify queue:timeout + the bot offer.
  */
 export function buildBotSagaDeps(
   botDeps: BotMatchDeps,
-  retryCounters: Map<string, number>,
   scheduleBotMatch: (tierId: number, gameType: GameType | undefined, deps: BotMatchDeps) => void,
 ): SagaDeps {
   return {
@@ -37,9 +43,32 @@ export function buildBotSagaDeps(
         return Boolean(inDuel);
       }),
     onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
-      const rk = queueKey(tid, gt);
-      retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
+      // S4c: retryCounters deleted — the counter never unlocked (the scheduler
+      // is a no-op), so incrementing it armed the R2-1 livelock. Compensation
+      // re-entry is the next queue:timeout fire; this hook only re-queues the
+      // HUMAN via the saga (the bot is excluded by botAddress, H4).
       scheduleBotMatch(tid, gt, botDeps);
     },
+    onRequeuedTimeout: async (player) => {
+      // H1: a compensation re-queue must re-arm the liveness timer, or the
+      // player waits forever (no timer, no re-offer, no exit). The callback
+      // is the shared factory (R3 polish): remove → queue:timeout → gated
+      // bot offer (constitution #8), same as the join and accept paths.
+      restartQueueTimeout(
+        player,
+        makeMaxWaitCallback(
+          player,
+          (addr, message) => botDeps.sessions.notifyPlayer(addr as `0x${string}`, message),
+          {
+            getPlayer: (addr) => botDeps.matchmaking.getPlayerQueueInfo(addr as `0x${string}`),
+            removePlayer: (addr) => botDeps.matchmaking.removePlayer(addr as `0x${string}`),
+            config: botDeps.config,
+          },
+        ),
+        botDeps.config.maxQueueWaitMs,
+      );
+    },
+    // H4: compensation must never re-queue the bot (consent bypass).
+    botAddress: botDeps.config.botAddress,
   };
 }

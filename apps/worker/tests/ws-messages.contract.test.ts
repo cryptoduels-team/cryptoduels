@@ -249,6 +249,9 @@ describe('client → server — inbound messages validate against worker schemas
         },
         { type: 'queue:join', payload: { tier: 3 } },
         { type: 'queue:leave' },
+        // S5f: the consent decision must parse with its production gate shape
+        // (correlationId optional ULID/UUID, no v field — apps/worker/schemas).
+        { type: 'queue:bot_accepted', correlationId: '01JGXYZ0000000000000000000' },
         {
           type: 'duel:choose',
           requestId: 'r1',

@@ -27,7 +27,6 @@ import {
   type WsHarness,
 } from '../__tests__/factories/ws-test-harness.js';
 import { logger } from '../logger.js';
-import { cancelBotMatch } from '../matchmaking/bot.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -40,7 +39,7 @@ vi.mock('../logger.js', () => ({
 
 vi.mock('../matchmaking/bot.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../matchmaking/bot.js')>();
-  return { ...actual, cancelBotMatch: vi.fn() };
+  return { ...actual };
 });
 
 const ADDR = '0x1234567890123456789012345678901234567890' as `0x${string}`;
@@ -60,7 +59,6 @@ describe('WsServer mutation coverage', () => {
     vi.mocked(logger.info).mockClear();
     vi.mocked(logger.warn).mockClear();
     vi.mocked(logger.error).mockClear();
-    vi.mocked(cancelBotMatch).mockClear();
   });
 
   afterEach(async () => {
@@ -250,37 +248,34 @@ describe('WsServer mutation coverage', () => {
     });
 
     /**
-     * MK-W-12 — L248/L251/L252: a disconnect while queued must cancel the
-     * pending bot match for that exact tier+game (kills the if-block and the
-     * removed||queueInfo shapes that skip the call).
+     * S4c (bot-consent-settlement-fix): the pending-scheduler map is gone —
+     * the close handler no longer touches the bot matcher. What survives is
+     * the ordering: removePlayer ran with the grace flag for a queued player.
      */
-    it('disconnect while queued cancels the bot match for the queue tier+game', async () => {
+    it('disconnect while queued removes the player with the grace flag', async () => {
       const { client, serverSide } = await connectAndAuth(harness, ADDR);
+      const removePlayerSpy = vi.spyOn(harness.deps.matchmaking, 'removePlayer');
       await harness.deps.matchmaking.addPlayer(ADDR, 1, 0);
 
       await closeAndAwaitServerSide(client, serverSide);
 
-      expect(cancelBotMatch).toHaveBeenCalledWith(1, 0);
-      expect(logCalls('ws:close_cancel_bot_error', 'error')).toHaveLength(0);
+      expect(removePlayerSpy).toHaveBeenCalledWith(ADDR, true);
+      expect(logCalls('ws:close_remove_player_error', 'error')).toHaveLength(0);
     });
 
     /**
-     * MK-W-13 — L248 → "true": disconnect while NOT queued must not touch the
-     * bot matcher nor fabricate an error log from a null queueInfo.
+     * S4c: disconnect without a queue entry never fabricates cleanup errors.
      */
-    it('disconnect without a queue entry never calls the bot matcher', async () => {
+    it('disconnect without a queue entry logs no cleanup error', async () => {
       const { client, serverSide } = await connectAndAuth(harness, ADDR2);
       await closeAndAwaitServerSide(client, serverSide);
-      expect(cancelBotMatch).not.toHaveBeenCalled();
-      expect(logCalls('ws:close_cancel_bot_error', 'error')).toHaveLength(0);
+      expect(logCalls('ws:close_remove_player_error', 'error')).toHaveLength(0);
     });
 
     /**
-     * MK-W-14 — L248 LogicalOperator → "||": with removePlayer true but a
-     * null queueInfo the real && guard skips cancelBotMatch; the mutant
-     * enters and crashes into the error log.
+     * S4c: null queueInfo must not fabricate cleanup errors.
      */
-    it('queued-true with null queue info still skips the bot cancel', async () => {
+    it('queued-true with null queue info logs no cleanup error', async () => {
       Object.assign(harness.deps, {
         matchmaking: {
           getPlayerQueueInfo: async () => null,
@@ -290,22 +285,7 @@ describe('WsServer mutation coverage', () => {
       });
       const { client, serverSide } = await connectAndAuth(harness, ADDR);
       await closeAndAwaitServerSide(client, serverSide);
-      expect(cancelBotMatch).not.toHaveBeenCalled();
-      expect(logCalls('ws:close_cancel_bot_error', 'error')).toHaveLength(0);
-    });
-
-    /**
-     * MK-W-15 — L252: a throwing cancelBotMatch must be caught and logged,
-     * never crash the close chain.
-     */
-    it('a throwing bot cancel is caught and logged', async () => {
-      vi.mocked(cancelBotMatch).mockImplementationOnce(() => {
-        throw new Error('bot boom');
-      });
-      const { client, serverSide } = await connectAndAuth(harness, ADDR);
-      await harness.deps.matchmaking.addPlayer(ADDR, 1, 0);
-      await closeAndAwaitServerSide(client, serverSide);
-      expect(logCalls('ws:close_cancel_bot_error', 'error')).toHaveLength(1);
+      expect(logCalls('ws:close_remove_player_error', 'error')).toHaveLength(0);
     });
 
     /**

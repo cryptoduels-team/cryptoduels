@@ -7,9 +7,14 @@
  * stakes already escrowed by enterQueue).
  *
  * Steps:
- *   1. notifyPlayers (match:pending) — best-effort
- *   2. on-chain inDuel pre-flight check — best-effort guard
- *   3. notify both players (match:commit_required) — best-effort
+ *   1. on-chain inDuel pre-flight check — best-effort guard
+ *   2. notify both players (match:commit_required) — best-effort
+ *
+ * No match:pending step (bot-consent-settlement-fix S2, enterprise-review
+ * B1/B2): the client reducer accepts match:commit_required only in pre-commit
+ * phases and INV-MonotonicMatchPhase forbids pending→searching, so a pending
+ * announcement before the commit DROPPED the commit message and the CTA never
+ * rendered. The pairing announcement IS the commit request.
  *
  * On failure: requeue both players (clearDuel + requeue + notify + log).
  * The duel announcement does NOT depend on the worker — apps/worker/src/events/commands/created.ts
@@ -31,7 +36,7 @@ import {
   removeProcessedSafe,
   runDedupGate,
 } from './create-duel-saga-idempotency.js';
-import { createNotifyCommitStep, createNotifyPendingStep } from './create-duel-saga-steps.js';
+import { createNotifyCommitStep } from './create-duel-saga-steps.js';
 
 import {
   createRedisSagaEngine,
@@ -117,6 +122,14 @@ export interface SagaDeps {
     tierId: number,
     gameType: GameType,
   ) => Promise<void>;
+  /**
+   * H4 (bot-consent-settlement-fix): the bot's address, when this saga runs
+   * on the bot path. Compensation NEVER re-queues the bot — its Redis entry
+   * would let the atomic Lua pair it with a fresh human without consent
+   * (constitution #8). The human path leaves it unset (undefined = no
+   * exclusion, no behavior change).
+   */
+  readonly botAddress?: string;
   readonly redis?: Redis;
 }
 
@@ -152,7 +165,6 @@ export async function createDuelSaga(
   logger.info('saga:duel:start', { player1, player2, gameType, tierId });
 
   const steps: SagaStep<DuelSagaContext>[] = [
-    createNotifyPendingStep(deps),
     createOnChainInDuelCheckStep(deps),
     createNotifyCommitStep(deps),
   ];

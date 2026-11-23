@@ -7,6 +7,7 @@ import { checkCongestion } from './congestion.js';
 import { QUEUE_KEY } from './redis-queue-keys.js';
 
 export interface TickQueue {
+  /** Concrete game type, or NaN for the instant bucket (undefined internally). */
   readonly gameType: number;
   readonly tierUsdc: number;
   readonly maxWaitMs?: number;
@@ -14,6 +15,9 @@ export interface TickQueue {
   tryMatch(gameType: number, tierUsdc: number): Promise<unknown>;
   updateStats(gameType: number, tierUsdc: number): Promise<void>;
 }
+
+/** The instant bucket's sentinel gameType in a TickQueue (NaN encodes undefined). */
+export const TICK_INSTANT_SENTINEL = Number.NaN;
 
 export interface TickRedis {
   readonly zcard: (key: string) => Promise<number>;
@@ -83,7 +87,10 @@ export function createMatchmakingTick({
             await queue.updateStats(queue.gameType, queue.tierUsdc);
 
             // Congestion alert — 80 % SLO breach on the current queue
-            const key = QUEUE_KEY(queue.tierUsdc, queue.gameType as GameType | undefined);
+            const key = QUEUE_KEY(
+              queue.tierUsdc,
+              Number.isNaN(queue.gameType) ? undefined : (queue.gameType as GameType),
+            );
             checkCongestion(key, queue.maxWaitMs ?? 0, queue.tierUsdc);
           } catch (err) {
             logger.error('matchmaking:tick_error', {
@@ -101,7 +108,10 @@ export function createMatchmakingTick({
   const heartbeat = async () => {
     if (!redis || !sessions) return;
     for (const q of queues) {
-      const key = QUEUE_KEY(q.tierUsdc, q.gameType as GameType | undefined);
+      const key = QUEUE_KEY(
+        q.tierUsdc,
+        Number.isNaN(q.gameType) ? undefined : (q.gameType as GameType),
+      );
       const depth = await redis.zcard(key);
       if (depth === 0) continue;
       const players = await redis.zrange(key, 0, -1);

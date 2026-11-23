@@ -86,6 +86,13 @@ export interface HandlerDeps {
   readonly resumeTokenStore?: ResumeTokenStore;
   /** Called after saga compensation re-queues players — used to reschedule bot matches */
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
+  /**
+   * B1 (bot-consent-settlement-fix) seams — executeBotMatch's on-chain entry.
+   * Production leaves both unset: the entry pre-flight reads queueEntryOf via
+   * the public client and the bot wallet client is built from BOT_PRIVATE_KEY.
+   */
+  readonly onChainQueueEntry?: import('../matchmaking/bot-enter-queue.js').BotEnterQueueDeps['onChainQueueEntry'];
+  readonly botWalletClient?: import('../matchmaking/bot-enter-queue.js').BotEnterQueueDeps['walletClient'];
   /** Optional matchmaking pause controller for autonomous queue pause/resume */
   readonly pauseController?: import('../matchmaking/pause-controller.js').MatchmakingPauseController;
   /** Fencing token for SIWE re-validation deduplication. */

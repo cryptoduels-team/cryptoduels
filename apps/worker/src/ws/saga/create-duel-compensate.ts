@@ -134,12 +134,24 @@ export async function compensate(
   }
 
   // 2. Re-add to the queue (they get fresh timestamps — fair, since the match failed)
+  // H4 (bot-consent-settlement-fix): the BOT is NEVER re-queued by
+  // compensation. The bot's Redis entry would let the atomic Lua pair it with
+  // a fresh human — a pairing nobody consented to (constitution #8). The bot
+  // re-enters only via the liveness path: a human's queue timeout fires, the
+  // player accepts a bot offer, and executeBotMatch re-runs (re-signing
+  // enterQueue — the B1 pre-flight re-checks the on-chain entry). The human
+  // keeps their fresh timestamp and the H1 timer re-arm.
   let r1 = { success: false };
   let r2 = { success: false };
-  try {
-    r1 = await deps.matchmaking.addPlayer(player1, tierId, gameType);
-  } catch (err) {
-    errors.push({ step: 'requeue:p1', error: errorMsg(err) });
+  const botAddress = deps.botAddress?.toLowerCase();
+  const requeueP1 = !botAddress || player1.toLowerCase() !== botAddress;
+  const requeueP2 = !botAddress || player2.toLowerCase() !== botAddress;
+  if (requeueP1) {
+    try {
+      r1 = await deps.matchmaking.addPlayer(player1, tierId, gameType);
+    } catch (err) {
+      errors.push({ step: 'requeue:p1', error: errorMsg(err) });
+    }
   }
   if (r1.success) {
     // Stryker disable next-line BlockStatement,CallExpression: defensive — onRequeuedTimeout is best-effort; failure must not block compensation
@@ -149,10 +161,12 @@ export async function compensate(
       errors.push({ step: 'requeue:timeout:p1', error: errorMsg(err) });
     }
   }
-  try {
-    r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
-  } catch (err) {
-    errors.push({ step: 'requeue:p2', error: errorMsg(err) });
+  if (requeueP2) {
+    try {
+      r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
+    } catch (err) {
+      errors.push({ step: 'requeue:p2', error: errorMsg(err) });
+    }
   }
   if (r2.success) {
     // Stryker disable next-line BlockStatement,CallExpression: defensive — onRequeuedTimeout is best-effort; failure must not block compensation

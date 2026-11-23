@@ -60,6 +60,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
   }
   if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
   if (action.type === 'CLEAR_FORCE_CANCELLED') return { ...state, forceCancelledDuel: null };
+  // S5d: the offer countdown expired — the server has already consumed or
+  // expired the offer; a dead card must not linger in the UI.
+  if (action.type === 'CLEAR_BOT_OFFER') return { ...state, botOffer: null };
   if (action.type === 'CLEAR_PENDING_PONG_GAME_START')
     return { ...state, pendingPongGameStart: null };
   if (action.type !== 'WS_MESSAGE') return state;
@@ -128,6 +131,23 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // the queue. No state change needed — just silence unexpected messages.
       if (state.matchPhase !== 'searching') return state;
       return state;
+    case 'queue:timeout':
+      // H2 (bot-consent-settlement-fix): the sweeper evicts stale entries and
+      // now NOTIFIES (the contract's docblock always promised the client
+      // clears the matching UI on this message — the case never existed and
+      // the eviction was invisible: the player sat on a dead searching UI).
+      // Reset the search the way queue:left does — the server has removed
+      // the player from the queue. R2 (enterprise-review #1752 M): clear
+      // botOffer too — the server consumed or expired the offer before this
+      // timeout; a dead card here invites a 4048 on the next accept click.
+      if (state.matchPhase !== 'searching') return state;
+      return {
+        ...state,
+        matchPhase: 'idle',
+        queuePosition: null,
+        lastError: null,
+        botOffer: null,
+      };
     case 'queue:bot_offered': {
       // Constitution #8: the worker offered a bot after the player's max-wait
       // expired. Store the offer for the UI (accept/decline); matchPhase stays
@@ -201,10 +221,18 @@ export function gameReducer(state: GameState, action: Action): GameState {
       };
     }
     case 'match:commit_required': {
-      // Guard: only process from 'searching' — the server only sends this
-      // after pairing a player who is actively waiting. A stale commit
-      // required from a previous session must not resurrect the state.
-      if (state.matchPhase !== 'searching') return state;
+      // Guard: accept from every PRE-MATCH phase ('searching', 'pending').
+      // The pairing announcement IS the commit request (the saga no longer
+      // sends match:pending — bot-consent-settlement-fix S2), so any
+      // pre-match announcement must not swallow the commit that follows it:
+      // the B2 defect (enterprise-review #1749) dropped the commit after
+      // match:pending moved the phase, and the CTA never rendered.
+      // INV-MonotonicMatchPhase is preserved: setting phase back to
+      // 'searching' here only happens while commitRequired is set — the UI is
+      // in a commit flow, not a regression to idle browsing. A commit from a
+      // POST-match phase (matched/resolving/resolved) is stale and stays
+      // absorbed.
+      if (state.matchPhase !== 'searching' && state.matchPhase !== 'pending') return state;
       // Hygiene: clear stale errors so the commit-required CTA is visible.
       //
       // The LOCAL deadline is derived ONCE at message receipt, not the wire's

@@ -1,6 +1,8 @@
 /**
  * Minimal Vault ABI — only the events and functions the worker needs.
  * Extracted from CryptoDuelsVault artifact to avoid importing the full ABI.
+ * The queue-entry fragments (enterQueue/queueEntryOf) live in
+ * operator/abi/vault-queue.ts — this file stays under the 400-line cap.
  */
 import { VAULT_DUELS_FRAGMENT } from '@cryptoduels/shared/constants/vault-abi';
 /**

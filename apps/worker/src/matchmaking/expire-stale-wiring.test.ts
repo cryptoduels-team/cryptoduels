@@ -9,6 +9,7 @@
 import type { Redis } from 'ioredis';
 import { expect, it, vi } from 'vitest';
 import { expireStaleQueueEntries } from './queue-timeout.js';
+import { RedisMatchmakingQueue } from './redis-queue.js';
 
 // ── exp.1 — queue maintenance calls expireStaleQueueEntries ────────────
 
@@ -82,4 +83,64 @@ it('exp.3 — entries within timeout are NOT removed', async () => {
   // Post-fix: pipeline should NOT have been called when no stale entries
   expect(redis.pipeline).not.toHaveBeenCalled();
   expect(notifyPlayer).not.toHaveBeenCalled();
+});
+
+// ── exp.4 — the sweep notifies through the wiring (H2) ──────────────
+
+it('exp.4 — a sweep-evicted player receives queue:timeout via the queue notifier', async () => {
+  // H2 (enterprise-review #1752): behavioral replacement of the old exp.4,
+  // which asserted source text ('notifyPlayer' appears in match-telemetry.ts)
+  // and could NEVER fail — the wiring it claimed to protect was not delivered
+  // (redis-queue.ts tryMatch dropped the 4th arg). Now: a RedisMatchmakingQueue
+  // with a notifier seam; a stale entry in the tier bucket; tryMatch must
+  // deliver queue:timeout for the evicted address.
+  const stale = `0x${'aa'.repeat(20)}`;
+
+  const notifier = vi.fn();
+  const redis = {
+    defineCommand: vi.fn().mockReturnThis(),
+    // The sweep reads the tier bucket: only the stale address is past cutoff.
+    zrangebyscore: vi.fn().mockResolvedValue([stale]),
+    pipeline: vi.fn().mockReturnValue({
+      zrem: vi.fn().mockReturnThis(),
+      del: vi.fn().mockReturnThis(),
+      incr: vi.fn().mockReturnThis(),
+      pexpire: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue([[null, 1]]),
+    }),
+    // tryMatch continues past the sweep into the atomic Lua pairing call.
+    atomicPair: vi.fn().mockResolvedValue(null),
+  } as unknown as Redis;
+
+  const queue = new RedisMatchmakingQueue(redis as never, {
+    notifyPlayer: notifier,
+  });
+  await queue.tryMatch(1, 0);
+
+  expect(notifier).toHaveBeenCalledTimes(1);
+  const [addr, message] = notifier.mock.calls[0] as [
+    string,
+    { type: string; payload: { tier: number; gameType: number } },
+  ];
+  expect(addr).toBe(stale);
+  expect(message.type).toBe('queue:timeout');
+  expect(message.payload.tier).toBe(1);
+});
+
+it('exp.5 — a queue constructed WITHOUT a notifier still sweeps (no crash)', async () => {
+  const redis = {
+    defineCommand: vi.fn().mockReturnThis(),
+    zrangebyscore: vi.fn().mockResolvedValue([`0x${'dd'.repeat(20)}`]),
+    pipeline: vi.fn().mockReturnValue({
+      zrem: vi.fn().mockReturnThis(),
+      del: vi.fn().mockReturnThis(),
+      incr: vi.fn().mockReturnThis(),
+      pexpire: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue([[null, 1]]),
+    }),
+    atomicPair: vi.fn().mockResolvedValue(null),
+  } as unknown as Redis;
+
+  const queue = new RedisMatchmakingQueue(redis as never);
+  await expect(queue.tryMatch(1, 0)).resolves.not.toThrow();
 });
