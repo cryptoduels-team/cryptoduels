@@ -24,6 +24,18 @@ export function makeMatchmakingHarness(
 ): MatchmakingHarness {
   const entryReverted = { reverted: false };
   const h = harness({
+    // queueEntryOf(player): the default read — live 1-USDC entry within ttl.
+    eth_call: () => {
+      // queueEntryOf returns (amount, expiresAt, tier, gameType); live entry:
+      // After a scripted revert the entry read must come back empty — the
+      // revert placed nothing on-chain.
+      const amount = entryReverted.reverted ? 0n : BigInt(1_000_000);
+      const expiresAt = BigInt(Math.floor(Date.now() / 1000) + 600);
+      const tier = 1;
+      const gameType = 0;
+      const enc = (n: bigint, w = 64) => ('0'.repeat(w) + n.toString(16)).slice(-w);
+      return '0x' + enc(amount) + enc(expiresAt) + enc(BigInt(tier)) + enc(BigInt(gameType));
+    },
     eth_sendTransaction: () => {
       if (entryReverted.reverted) {
         throw new Error('execution reverted: InsufficientBalance');

@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useEnterQueue } from '@/queue/useEnterQueue';
+import { useQueueEntry } from '@/queue/useQueueEntry';
 
 /**
  * Entry signing for the matchmaking route (ADR-0036, T5 follow-up).
@@ -34,6 +35,14 @@ export function useMatchmakingEntry(gameType: number, tierId: number, writer?: E
   const entryQueue = writer ?? realQueue;
   const [phase, setPhase] = useState<MatchmakingEntryPhase>('idle');
   const entryReadyRef = useRef(false);
+
+  // An already-live entry reuses its escrow (renewEntry semantics): the vault
+  // reverts a second enterQueue for the same player, so the sign step must be
+  // skipped when a previous search left an unexpired entry behind.
+  const { entry } = useQueueEntry();
+  if (entry?.active && !entryReadyRef.current) {
+    entryReadyRef.current = true;
+  }
 
   const signEntry = useCallback(async (): Promise<boolean> => {
     if (entryReadyRef.current) return true;

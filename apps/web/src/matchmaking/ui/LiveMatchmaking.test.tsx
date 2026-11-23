@@ -78,16 +78,16 @@ vi.mock('next/navigation', () => ({
 // EnterQueueWriter whose enter() confirms by default. LM.ENTRYNEG flips
 // entryReverted to script a transport-level revert and pin the case-contrary:
 // the route never announces to Redis with an unconfirmed entry.
-const entryReverted = vi.hoisted(() => ({ reverted: false }));
 const entryWriter = {
   enter: vi.fn(),
   reset: vi.fn(),
 };
 
 function scriptedEntryWriter() {
-  entryWriter.enter.mockImplementation(async () => {
-    return !entryReverted.reverted;
-  });
+  // Reverts are owned by the shared harness (mmHarness.entryReverted); the
+  // writer mirrors that flag so a scripted transport revert also fails the
+  // injected write.
+  entryWriter.enter.mockImplementation(async () => !mmHarness?.entryReverted.reverted);
   return {
     step: 'idle' as const,
     error: null,
@@ -99,7 +99,7 @@ function scriptedEntryWriter() {
 
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
-import { makeMatchmakingHarness } from '@/test/matchmaking-harness';
+import { type MatchmakingHarness, makeMatchmakingHarness } from '@/test/matchmaking-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
 import { WsContext } from '@/ws/WebSocketProvider';
@@ -116,6 +116,7 @@ function WsWrapper({ children }: { children: ReactNode }) {
 
 // Pages need both contexts; nesting keeps each provider independent.
 let harnessStack: ((p: { children: ReactNode }) => ReactNode) | null = null;
+let mmHarness: MatchmakingHarness | null = null;
 function CombinedWrapper({ children }: { children: ReactNode }) {
   return harnessStack ? (
     harnessStack({ children })
@@ -137,12 +138,13 @@ function WalletWrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
-  harnessStack = makeMatchmakingHarness(
+  mmHarness = makeMatchmakingHarness(
     ({ children: kids }: { children: ReactNode }) => (
       <WalletContext.Provider value={walletValue}>{kids}</WalletContext.Provider>
     ),
     WsWrapper,
-  ).Wrapper;
+  );
+  harnessStack = mmHarness.Wrapper;
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
   // The wallet value the provider carries; fixed for the whole file.
@@ -215,7 +217,8 @@ describe('LiveMatchmaking — WS connection state', () => {
 
 describe('LiveMatchmaking — queue:join send', () => {
   beforeEach(() => {
-    entryReverted.reverted = false;
+    mmHarness!.entryReverted.reverted = false;
+    mockWs.send.mockReset();
   });
 
   // Case contrary (ADR-0036 T5 follow-up): until the entry write confirms,
@@ -223,13 +226,14 @@ describe('LiveMatchmaking — queue:join send', () => {
   // reverts in createDuelFromQueue and the pending sweeper silently recycles
   // both players.
   it('LM.ENTRYNEG — entry not confirmed: no queue:join is sent', async () => {
-    entryReverted.reverted = true;
+    mmHarness!.entryReverted.reverted = true;
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
     render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     await act(async () => {});
     await act(async () => {});
     await act(async () => {});
+    // eslint-disable-next-line no-console -- failure forensics
     expect(mockWs.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
   });
   // The join fires after the entry-signing effect resolves (ADR-0036 T5
