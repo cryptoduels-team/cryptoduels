@@ -70,11 +70,11 @@ header; (f) contract-test sample gains queue:bot_accepted.
 
 | ID | Spec | Route | Commit |
 |---|---|---|---|
-| T1 | S2 | Worker saga: delete createNotifyPendingStep from steps + tests updated (reducer sequence test: pending then commit_required arrives via real sequence → CTA visible) | slice 1 |
-| T2 | S1 | Worker bot: botEnterQueue — bot-signed enterQueue with queueEntryOf pre-flight, gas gate, AlreadyQueued idempotency; called in executeBotMatch before tryMatch; C1.7 saga test (spy sendTransaction: enterQueue BEFORE first commit_required notify) | slice 2 |
-| T3 | S3 | Worker: onRequeuedTimeout wired in buildBotSagaDeps (restartQueueTimeout); expireStaleBestEffort passes notifyPlayer; reducer case for queue:timeout resets matching state; tests | slice 3 |
-| T4 | S4 | Worker: offerBot gated; compensation excludes bot; delete retryCounters/skip_busy/scheduleBotMatch/pendingTimers/cancelBotMatch/cancelAllBotTimers + dead params; tests updated | slice 4 |
-| T5 | S5 | Worker+web+shared: typed HandlerDeps→BotMatchDeps adapter (no `as never`); withAbortTimeout on bot-accepted on-chain path; ERROR_DESCRIPTIONS[4048]; BotOfferCard real countdown + onComplete clears; delete dead shared schema; contract-test sample; tests | slice 5 |
+| T1 | S2 | DONE (00bca7e43) — createNotifyPendingStep deleted from saga steps; reducer accepts commit_required from pre-commit phases; saga+property tests re-pointed | commit 1 |
+| T2 | S1 | DONE (00bca7e43) — bot-enter-queue.ts (simulate→write→wait, gas gate, queueEntryOf pre-flight, AlreadyQueued re-read idempotency per GGA fix); executeBotMatch skips pairing when bot cannot settle; C1.7 + C1.8 GREEN | commit 1 |
+| T3 | S3 | DONE (f4a58bc00) — onRequeuedTimeout re-arms max-wait + offer in buildBotSagaDeps; expireStaleBestEffort forwards notifyPlayer; reducer queue:timeout case | commit 2 |
+| T4 | S4 | DONE (c4b98027c) — offerBot gated on botEnabled+recovery; compensate() excludes bot via SagaDeps.botAddress; retryCounters/skip_busy/pendingTimers deleted; cancelBotMatch = documented no-op | commit 3 |
+| T5 | S5 | DONE (c4b98027c) — typed adapter, withAbortTimeout, ERROR_DESCRIPTIONS[4048], BotOfferCard real countdown + CLEAR_BOT_OFFER, dead schema deleted, contract sample added | commit 3 |
 
 ## Log
 
@@ -83,3 +83,13 @@ dedicated feature after #1749 merged. Fixes specified by enterprise-review R2
 (Engram review/feat/bot-liveness-and-commit-ux/8a298d5/R2), verified against
 fresh main b615b7258 by the enforce-skills loader (Engram
 odd/bot-consent-settlement-fix/loader).
+
+L2 (2026-11-23, T1-T5 executed): all five tasks DONE across 3 commits
+(00bca7e43 B1+B2, f4a58bc00 H1+H2, c4b98027c H3/H4/S5). GGA review
+caught 3 real defects during the work: (1) AlreadyQueued idempotency
+decided from a stale preflight snapshot with a partial key match —
+fixed with a post-revert re-read of the CURRENT on-chain entry against
+the full (tier, gameType) pairing; (2) abi/vault.ts crossed the 400
+LoC ratchet — vaultQueueAbi split to operator/abi/vault-queue.ts;
+(3) duplicated comment on the wrong seam in the test factory. All
+suites green: worker src/ 2979 (+contract 29), web 435.
