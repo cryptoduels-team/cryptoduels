@@ -6,9 +6,7 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
-> **Verificado 2026-11-17**: `@tanstack/react-query` latest **5.108.0** (2026-11-17); proyecto `^5.107.1` [verified] https://registry.npmjs.org/@tanstack/react-query. 5.103.1→5.108.0 es **patch-only, sin breaking changes nuevos**. Deprecaciones que sí siguen abiertas y caducan en el próximo major: `fetchQuery`, `prefetchQuery`, `fetchInfiniteQuery`, `prefetchInfiniteQuery` y `ensureQueryData` → `queryClient.query()` / `queryClient.infiniteQuery()` (verificado en los `.d.ts` publicados de `query-core@5.108.0`) https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.108.0.tgz. Breaking desde 5.102.0: se elimino la propiedad experimental `promise` de los query results y los hooks `experimental_beforeQuery`/`experimental_afterQuery`, y se quito `NoInfer` de los tipos de retorno de `useQuery` [verified] CHANGELOG #11221 #11233 #11245 en https://github.com/TanStack/query. 5.105.0-5.105.3 corrige que los static queries sin data se quedaran huerfanos tras invalidate/reset (relevante para queries de config con staleTime 0) [verified] #12497; 5.105.2 excluye `status` de los filtros de `isMutating`/`useIsMutating` (solo cuenta `pending`) y `shallowEqualObjects` compara solo own keys [verified] #12480 #10777; 5.105.1 excluye `fetchStatus` de `isFetching`/`useIsFetching` [verified] #12390; 5.107.0 fija timestamp estable en errores de `select` para evitar infinite render loops con React 19/React Compiler [verified] #12540.
-
-> **Verificado 2026-11-17**: `@tanstack/react-query` latest **5.108.0**; proyecto `^5.107.1` [verified] https://registry.npmjs.org/@tanstack/react-query. 5.103.1→5.108.0 es **patch-only, sin breaking changes nuevos**.
+> **Verificado 2026-11-23**: `@tanstack/react-query` latest **5.108.4** (release 2026-11-23); proyecto `^5.107.1` [verified] https://registry.npmjs.org/-/package/@tanstack/react-query/dist-tags + https://github.com/TanStack/query/releases. 5.108.1→5.108.4 es **patch-only, sin breaking changes nuevos** (la única novedad de tipos: `queryClient.infiniteQuery` ya exige `getNextPageParam` — ver Pagination).
 >
 > **Deprecaciones vigentes** (caducan en el próximo major): `fetchQuery`, `prefetchQuery`, `fetchInfiniteQuery`, `prefetchInfiniteQuery` y `ensureQueryData` → `queryClient.query()` / `queryClient.infiniteQuery()` (verificado en los `.d.ts` publicados de `query-core@5.108.0`) https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.108.0.tgz. `ensureQueryData` tiene reemplazo de semántica exacta: `queryClient.query({ ...options, staleTime: "static" })`.
 >
@@ -16,7 +14,7 @@ auto_invoke:
 >
 > **Fixes que sí importan en este repo**: 5.104.1 los optimistic fetches respetan las options del query (staleTime corto en withdraw/deposit) #12131; 5.105.0-5.105.3 los static queries sin data ya no quedan huérfanos tras `invalidate`/`reset` (queries de config con `staleTime: 0`) #12497; 5.107.0 fija timestamp estable en errores de `select` y corta los infinite render loops con React 19 + React Compiler #12540.
 >
-> `@tanstack/react-query-devtools` sigue anclado en `^5.103.1` — desalineado con el core, sin impacto (no entra en el bundle de producción). Peer deps: `react ^18 || ^19`. **No hay v6 para React**: `@tanstack/solid-query` v6 (pre-release) es exclusivo de Solid. Changelog detallado 5.100→5.108: `references/version-history.md`.
+> `@tanstack/react-query-devtools` sigue anclado en `^5.103.1` — el caret resuelve a 5.108.4, no hay desalineación real (no entra en el bundle de producción). **Novedad 5.108.2** [verified] https://github.com/TanStack/query/blob/main/packages/query-devtools/CHANGELOG.md: devtools abandona goober por una hoja de estilos estática (funciona con CSP que bloquea `<style>` inline; `styleNonce` queda **deprecado**) y añade la opción `trustedTypesPolicy` para páginas con `require-trusted-types-for 'script'` (#12643). Aplica en CryptoDuels: `proxy.ts` añade directivas de Trusted Types a la CSP y `shared/providers/TrustedTypesProvider.tsx` monta la policy — si devtools deja de renderizar en desarrollo con Trusted Types activo, se pasa `trustedTypesPolicy`. Peer deps: `react ^18 || ^19`. **No hay v6 para React**: `@tanstack/solid-query` v6 (pre-release) es exclusivo de Solid. Changelog detallado 5.100→5.108: `references/version-history.md`.
 
 ## Context Economy
 
@@ -98,7 +96,10 @@ llamada, `data` cambia de referencia y arrastra re-renders (y con structural sha
 compara estructuralmente en cada refetch).
 
 > Precedente: 5.107.0 fijó un timestamp estable en errores de `select` justo para cortar infinite
-> render loops con React 19 + React Compiler (#12540). Fue un bug de la librería, no del proyecto;
+> render loops con React 19 + React Compiler (#12540). 5.108.3 amplió la familia: #12649 corta render
+> loops cuando placeholder data o un selector producen un resultado nuevo cada render, y #12575
+> mantiene el placeholder memoizado cuando `select` lo mapea a `undefined` con `keepPreviousData`
+> (el query ya no oscila entre `pending` y `success`). Fue un bug de la librería, no del proyecto;
 > el patrón de arriba sigue siendo la vía sana.
 
 ## Query Key Factory
@@ -216,6 +217,10 @@ Detalle: `references/advanced-patterns.md`
 `combine` recibe `UseQueryResult[]` y devuelve un valor derivado sin render extra — dashboard que compara al
 player con su oponente. No crear objetos nuevos sin memoizar, misma razón que `select`.
 
+> 5.108.3 (#12633) corrigió que `combine` devolviera un resultado stale calculado con las queries
+> anteriores cuando una de ellas se actualizaba antes del `setQueries` con las nuevas [verified]
+> https://github.com/TanStack/query/pull/12633
+
 ## useMutationState
 
 `useMutationState({ filters: { mutationKey, status: "pending" }, select })` lee las variables de mutaciones en
@@ -246,6 +251,11 @@ Pass `onMessage` callback to WS hook — NEVER `useEffect` + `lastMessage`. On `
 devuelve `undefined` para terminar la lista (no `null`). Cursor, no número de página: el historial es estable
 ante inserts. `maxPages` descarta páginas viejas del cache automáticamente; aplanado con
 `data.pages.flatMap(p => p.items)`.
+
+> **5.108.1 (#12636)**: `queryClient.infiniteQuery` ahora exige `getNextPageParam` en los tipos (también en los
+> métodos deprecated y `usePrefetchInfiniteQuery`): sin `pages`, una query stale puede refetchar varias páginas
+> cacheadas y necesita el callback. Reutiliza la misma `infiniteQueryOptions` que pasas a `useInfiniteQuery`
+> [verified] https://github.com/TanStack/query/pull/12636
 
 ## Error Handling
 
@@ -296,4 +306,4 @@ Detalle: `references/dependency-security.md`
 
 ---
 
-> Verificado 2026-11-17 (detalle en la cabecera): `cacheTime`→`gcTime`, `dataStatus`→`isInvalidated`, deprecados `prefetchQuery`/`fetchQuery`/`infiniteQuery` variants/`ensureQueryData` → `query()`/`infiniteQuery()` con `staleTime: "static"`.
+> Verificado 2026-11-23 (detalle en la cabecera): latest **5.108.4**; nuevo en 5.108.x: `trustedTypesPolicy` en devtools (#12643) y `getNextPageParam` obligatorio en los tipos de `queryClient.infiniteQuery` (#12636); antes: `cacheTime`→`gcTime`, `dataStatus`→`isInvalidated`, deprecados `prefetchQuery`/`fetchQuery`/`infiniteQuery` variants/`ensureQueryData` → `query()`/`infiniteQuery()` con `staleTime: "static"`.

@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "@tanstack/react-query@^5"
-    description: "CryptoDuels usa TanStack Query v5 (latest 5.108.0; v6 no existe para React)"
+    description: "CryptoDuels usa TanStack Query v5 (latest 5.108.4; v6 no existe para React)"
     severity: error
 
   - id: tanstack-query/version-tanstack-minor
