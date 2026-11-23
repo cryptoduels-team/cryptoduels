@@ -19,7 +19,6 @@
  *   Notification assertions (new under ADR-0036)
  */
 
-import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
@@ -102,20 +101,19 @@ describe('createDuelSaga', () => {
   });
 
   describe('Happy path', () => {
-    it('S.1 — sends match:pending to both players, then match:commit_required to each', async () => {
+    it('S.1 — sends match:commit_required to each player (no match:pending step)', async () => {
       const deps = makeDeps();
       const match = makeMatch();
 
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-      // match:pending sent to both players
-      expect(deps.sessions.notifyPlayers).toHaveBeenCalledWith(
-        [PLAYER_1, PLAYER_2],
-        expect.objectContaining({
-          type: 'match:pending',
-          payload: { gameType: COIN_FLIP, tier: TIER_1 },
-        }),
-      );
+      // bot-consent-settlement-fix S2: NO match:pending announcement — the
+      // pairing announcement IS the commit request (the pending step dropped
+      // the commit message on the client; see create-duel-saga.ts header).
+      const notifyPlayersCalls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
+      expect(
+        notifyPlayersCalls.filter((c) => (c[1] as { type?: string })?.type === 'match:pending'),
+      ).toHaveLength(0);
 
       // Under ADR-0036: each player receives match:commit_required with the OTHER as opponent
       expect(deps.sessions.notifyPlayer).toHaveBeenCalledWith(
@@ -142,13 +140,6 @@ describe('createDuelSaga', () => {
           }),
         }),
       );
-
-      // match:pending was sent BEFORE match:commit_required
-      const notifyPlayersOrder = (deps.sessions.notifyPlayers as unknown as Mock).mock
-        .invocationCallOrder[0];
-      const notifyPlayer1Order = (deps.sessions.notifyPlayer as unknown as Mock).mock
-        .invocationCallOrder[0];
-      expect(notifyPlayersOrder).toBeLessThan(notifyPlayer1Order);
     });
 
     it('S.2 — on success, saga returns without error (event handled by processor)', async () => {
@@ -389,7 +380,7 @@ describe('createDuelSaga', () => {
 
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-      expect(deps.sessions.notifyPlayers).toHaveBeenCalledTimes(1);
+      expect(deps.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
     });
 
     it('S.idem.2 — second call with same eventKey skips (deduped)', async () => {
@@ -400,8 +391,8 @@ describe('createDuelSaga', () => {
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-      // notifyPlayers called only once — second call was deduped
-      expect(deps.sessions.notifyPlayers).toHaveBeenCalledTimes(1);
+      // notifyPlayer (commit_required) called only once per player — second call was deduped
+      expect(deps.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
     });
 
     it('S.idem.3 — different eventKeys both execute', async () => {
@@ -411,7 +402,7 @@ describe('createDuelSaga', () => {
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey: '0xaaa:0' });
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey: '0xbbb:1' });
 
-      expect(deps.sessions.notifyPlayers).toHaveBeenCalledTimes(2);
+      expect(deps.sessions.notifyPlayer).toHaveBeenCalledTimes(4);
     });
 
     it('S.idem.4 — saga without eventKey always executes (backward compat)', async () => {
@@ -422,7 +413,7 @@ describe('createDuelSaga', () => {
       await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
       // No eventKey → no dedup → both execute
-      expect(deps.sessions.notifyPlayers).toHaveBeenCalledTimes(2);
+      expect(deps.sessions.notifyPlayer).toHaveBeenCalledTimes(4);
     });
   });
 

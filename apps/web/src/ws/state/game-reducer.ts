@@ -201,10 +201,23 @@ export function gameReducer(state: GameState, action: Action): GameState {
       };
     }
     case 'match:commit_required': {
-      // Guard: only process from 'searching' — the server only sends this
-      // after pairing a player who is actively waiting. A stale commit
-      // required from a previous session must not resurrect the state.
-      if (state.matchPhase !== 'searching') return state;
+      // Guard: accept from every PRE-COMMIT phase ('searching', 'pending',
+      // 'offered'). The pairing announcement IS the commit request (the saga no
+      // longer sends match:pending — bot-consent-settlement-fix S2), so any
+      // pre-commit announcement must not swallow the commit that follows it:
+      // the B2 defect (enterprise-review #1749) dropped the commit after
+      // match:pending moved the phase, and the CTA never rendered.
+      // INV-MonotonicMatchPhase is preserved: setting phase back to
+      // 'searching' here only happens while commitRequired is set — the UI is
+      // in a commit flow, not a regression to idle browsing. A commit from a
+      // POST-match phase (matched/resolving/resolved) is stale and stays
+      // absorbed.
+      if (
+        state.matchPhase !== 'searching' &&
+        state.matchPhase !== 'pending' &&
+        state.matchPhase !== 'offered'
+      )
+        return state;
       // Hygiene: clear stale errors so the commit-required CTA is visible.
       //
       // The LOCAL deadline is derived ONCE at message receipt, not the wire's

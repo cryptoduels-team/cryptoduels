@@ -11,6 +11,7 @@ import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js'
 import { logger } from '../logger.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
 import { MAX_DESYNC_RECOVERIES } from './bot-constants.js';
+import type { BotEnterQueueDeps } from './bot-enter-queue.js';
 import { buildBotSagaDeps } from './bot-saga-deps.js';
 import { queueKey } from './queue-keys.js';
 
@@ -27,6 +28,16 @@ export type BotMatchDeps = Readonly<{
    * (S6) — the saga never runs without a check in production.
    */
   onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
+  /**
+   * Test seam for the bot's on-chain queue-entry pre-flight (B1). Production
+   * reads `queueEntryOf(bot)`; null = no live entry.
+   */
+  onChainQueueEntry?: BotEnterQueueDeps['onChainQueueEntry'];
+  /**
+   * Test seam — injects the bot wallet client (client + account). Production
+   * creates it from BOT_PRIVATE_KEY via getBotWalletClient.
+   */
+  botWalletClient?: BotEnterQueueDeps['walletClient'];
 }>;
 
 /**

@@ -109,19 +109,42 @@ function makeSagaBotDeps(
       readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
         if (functionName === 'balances') return Promise.resolve(DEFAULT_BALANCE);
         if (functionName === 'inDuel') return Promise.resolve(false);
+        if (functionName === 'queueEntryOf')
+          // No live entry (amount 0 = none): every pairing path exercises the
+          // full sign flow. NOTE: expiry must be 0, not a far-future value —
+          // fake timers make Date.now()≈0 and a large expiry would read as a
+          // LIVE mismatched entry (tier -1) and skip the pairing.
+          return Promise.resolve({ amount: 0n, expiresAt: 0n, tier: 0, gameType: 0 });
         return Promise.resolve(0n);
       }),
+      // B1: the bot signs its own enterQueue before announcing the pairing.
+      // Defaults: funded gas wallet + "no live entry" so every pairing path
+      // exercises the full sign flow. C1.7/C1.8 override for their cases.
+      getBalance: vi.fn().mockResolvedValue(10n ** 18n),
+      simulateContract: vi.fn().mockResolvedValue({ request: { functionName: 'enterQueue' } }),
+      waitForTransactionReceipt: vi
+        .fn()
+        .mockResolvedValue({ status: 'success', blockNumber: 100n, gasUsed: 60_000n }),
     } as unknown as BotDeps['publicClient'],
     config: {
       botEnabled: true,
       botAddress: BOT_ADDRESS,
       botMatchDelayMs: BOT_DELAY,
       vaultAddress: VAULT,
-      botPrivateKey: '',
+      botPrivateKey: `0x${'ab'.repeat(32)}`,
       chainId: CHAIN_ID,
       roninRpcUrl: RPC_URL,
       ...overrides?.config,
     } as unknown as BotDeps['config'],
+    // B1: mock bot wallet — never build the real viem HTTP client in unit
+    // tests (it would hit the network on writeContract). Production passes
+    // nothing; getBotWalletClient builds the real client from the key.
+    botWalletClient: {
+      client: {
+        writeContract: vi.fn().mockResolvedValue(`0x${'aa'.repeat(32)}`),
+      } as never,
+      account: { address: BOT_ADDRESS } as never,
+    },
     bus,
     ...overrides,
   } as unknown as BotDeps & { bus: TestBus };
@@ -157,7 +180,9 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
 
     await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
-    // Verify notifications were sent: 1x match:pending + 2x match:commit_required
+    // Verify notifications were sent: 2x match:commit_required (no pending
+    // step — bot-consent-settlement-fix S2; the pending announcement DROPPED
+    // the commit message on the client).
     const notifyPlayersCalls = vi.mocked(deps.sessions.notifyPlayers).mock.calls;
     const notifyPlayerCalls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
 
@@ -168,7 +193,7 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
       (c) => (c[1] as { type?: string })?.type === 'match:commit_required',
     );
 
-    expect(pendingCalls.length).toBeGreaterThanOrEqual(1);
+    expect(pendingCalls.length).toBe(0);
     expect(commitCalls.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -283,6 +308,95 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
       BOT_ADDRESS,
     );
     expect((player2Call![1] as { payload: { opponent: string } }).payload.opponent).toBe(PLAYER1);
+  });
+
+  it('C1.7 -- bot signs its own enterQueue BEFORE the pairing is announced', async () => {
+    // B1 (enterprise-review #1749, sprint/bot-liveness-and-commit-ux/8a298d5):
+    // enterQueue is msg.sender-only and createDuelFromQueue requires
+    // isReadyFor(p2=bot) — a bot with no on-chain queue entry makes every bot
+    // duel revert NotReady(bot) when the human signs. The invariant: a pairing
+    // may be announced only when both sides can settle it on-chain. The bot
+    // must therefore sign enterQueue for the announced (gameType, tier) BEFORE
+    // the saga notifies match:commit_required.
+    const queue = new MatchmakingQueue();
+    const deps = makeSagaBotDeps({ matchmaking: queue });
+
+    // The bot has a funded wallet (gas) and the vault has no entry for it yet.
+    const publicClient = deps.publicClient as unknown as {
+      readContract: ReturnType<typeof vi.fn>;
+      simulateContract: ReturnType<typeof vi.fn>;
+      waitForTransactionReceipt: ReturnType<typeof vi.fn>;
+      getBalance: ReturnType<typeof vi.fn>;
+    };
+    publicClient.getBalance = vi.fn().mockResolvedValue(10n ** 18n); // 1 RON
+    publicClient.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
+      if (functionName === 'balances') return Promise.resolve(DEFAULT_BALANCE);
+      if (functionName === 'inDuel') return Promise.resolve(false);
+      if (functionName === 'queueEntryOf')
+        return Promise.resolve({ amount: 0n, expiresAt: 0n, tier: 0, gameType: 0 });
+      return Promise.resolve(0n);
+    });
+    publicClient.simulateContract = vi.fn().mockResolvedValue({
+      request: { address: VAULT, functionName: 'enterQueue' },
+    });
+    publicClient.waitForTransactionReceipt = vi.fn().mockResolvedValue({
+      status: 'success',
+      blockNumber: 100n,
+      gasUsed: 60_000n,
+    });
+
+    const writeContract = vi.fn().mockResolvedValue('0x' + 'aa'.repeat(32));
+    (deps as { botWalletClient?: unknown }).botWalletClient = {
+      client: { writeContract } as never,
+      account: { address: BOT_ADDRESS } as never,
+    };
+
+    await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+    await executeBotMatch(TIER_1, COIN_FLIP, deps);
+
+    // The bot's entry tx was signed and sent for the announced game+tier.
+    // writeContract receives the simulated request — args [gameType, tierId]
+    // are asserted through the simulateContract call (the request the wallet
+    // signs carries the same args).
+    const enterSim = publicClient.simulateContract.mock.calls.find(
+      (c) => (c[0] as { functionName?: string })?.functionName === 'enterQueue',
+    );
+    expect(enterSim).toBeDefined();
+    expect((enterSim![0] as { args?: unknown[] }).args).toEqual([COIN_FLIP, TIER_1]);
+    expect(writeContract).toHaveBeenCalledTimes(1);
+
+    // ...and it happened BEFORE the first commit_required notification.
+    const firstCommitOrder = vi
+      .mocked(deps.sessions.notifyPlayer)
+      .mock.calls.find((c) => (c[1] as { type?: string })?.type === 'match:commit_required');
+    expect(firstCommitOrder).toBeDefined();
+    expect(vi.mocked(writeContract).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(deps.sessions.notifyPlayer).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('C1.8 -- bot does NOT announce a pairing it cannot settle: no wallet, no commit', async () => {
+    // Same invariant as C1.7, failure side: without a usable bot wallet (no
+    // BOT_PRIVATE_KEY, no injected client) the bot must not add itself to the
+    // matchmaking queue and must not announce a commit that would revert
+    // NotReady(bot). Silence is safe; a doomed announcement is not.
+    const queue = new MatchmakingQueue();
+    const deps = makeSagaBotDeps({
+      matchmaking: queue,
+      config: { botPrivateKey: '' } as never,
+      botWalletClient: undefined,
+      // The entry pre-flight fails: no wallet client (production would have no
+      // BOT_PRIVATE_KEY), and the vault read reports NO live entry for the bot.
+      onChainQueueEntry: async () => null,
+    } as never) as BotDeps;
+
+    await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+    await executeBotMatch(TIER_1, COIN_FLIP, deps);
+
+    const commitCalls = vi
+      .mocked(deps.sessions.notifyPlayer)
+      .mock.calls.filter((c) => (c[1] as { type?: string })?.type === 'match:commit_required');
+    expect(commitCalls.length).toBe(0);
   });
 });
 

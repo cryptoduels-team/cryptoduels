@@ -3,9 +3,13 @@
  *
  * After ADR-0036 (queue-entry-payments T4): the worker no longer signs
  * createDuel. The saga is a notification flow:
- *   1. notifyPlayers (match:pending) — best-effort
- *   2. on-chain inDuel pre-flight check — best-effort guard
- *   3. notify both players to commit (match:commit_required) — best-effort
+ *   1. on-chain inDuel pre-flight check — best-effort guard
+ *   2. notify both players to commit (match:commit_required) — best-effort
+ *
+ * createNotifyPendingStep was REMOVED (bot-consent-settlement-fix S2): the
+ * pending announcement before commit_required dropped the commit message on
+ * the client (INV-MonotonicMatchPhase forbids pending→searching). No other
+ * production code emits match:pending.
  *
  * On failure (e.g. PlayerAlreadyInDuelError): compensation runs.
  *
@@ -18,32 +22,6 @@ import { PENDING_MATCH_TTL_MS } from '../../matchmaking/pending-match.js';
 import type { DuelSagaContext, SagaDeps } from './create-duel-saga.js';
 import { errorMsg } from './create-duel-saga-idempotency.js';
 import type { SagaStep } from './saga-step.js';
-
-// ── notifyPending — extracted from create-duel-saga.ts (no change) ──
-
-export function createNotifyPendingStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
-  return {
-    name: 'notifyPlayers:match:pending',
-    // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
-    canRollback: false,
-    execute: async (ctx) => {
-      try {
-        deps.sessions.notifyPlayers([ctx.player1, ctx.player2], {
-          type: 'match:pending',
-          payload: { gameType: ctx.gameType, tier: ctx.tierId },
-        });
-      } catch (err) {
-        // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-        // Stryker disable next-line CallExpression: log line; removal alters no behavior
-        logger.warn('saga:notify:pending_failed', {
-          player1: ctx.player1,
-          player2: ctx.player2,
-          error: errorMsg(err),
-        });
-      }
-    },
-  };
-}
 
 // ── notifyCommit — NEW: replaces createSubmitDuelStep ───────────────
 

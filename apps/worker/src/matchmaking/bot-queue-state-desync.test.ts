@@ -93,8 +93,9 @@ describe('bot queue state desync recovery', () => {
       expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
     );
     // After ADR-0036: the saga sends notifications, not duelCreator.createDuel
-    // at least 3 calls: 1x match:pending + 2x match:commit_required (one per player)
-    expect(vi.mocked(deps.sessions.notifyPlayers).mock.calls.length).toBeGreaterThanOrEqual(1);
+    // 2x match:commit_required (one per player). bot-consent-settlement-fix S2:
+    // the pending step is gone — commit_required is the only announcement.
+    expect(vi.mocked(deps.sessions.notifyPlayers).mock.calls.length).toBe(0);
     expect(vi.mocked(deps.sessions.notifyPlayer).mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 

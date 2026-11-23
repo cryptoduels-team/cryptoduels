@@ -73,6 +73,22 @@ function duelResolving(duelId = '100'): ServerMessage {
   };
 }
 
+function matchCommitRequired(
+  opts: { opponent?: `0x${string}`; gameType?: number; tier?: number } = {},
+): ServerMessage {
+  return {
+    type: 'match:commit_required',
+    payload: {
+      role: 'creator',
+      opponent: opts.opponent ?? '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      gameType: (opts.gameType ?? GameType.COIN_FLIP) as GameType,
+      tier: opts.tier ?? 1,
+      expiresAt: 1_970_000_000,
+      expiresInMs: 45_000,
+    },
+  } as ServerMessage;
+}
+
 function duelResolved(
   opts: { duelId?: string; seed?: string; winner?: `0x${string}`; gameType?: number } = {},
 ): ServerMessage {
@@ -310,6 +326,25 @@ describe('WS Game Reducer', () => {
       const next = gameReducer(prev, wsMsg(duelCancelled('0')));
 
       expect(next).toBe(prev); // absorbed -- strict reference, no state change
+    });
+
+    it('R.8e -- bot saga sequence: commit_required reaches the CTA even after any pre-commit message', () => {
+      // B2 (enterprise-review #1749, sprint/bot-liveness-and-commit-ux/8a298d5):
+      // the saga announces the pairing (match:pending), then sends
+      // match:commit_required. The commit guard accepted the message only from
+      // 'searching', so the bot-path commit was DROPPED and the CTA never
+      // rendered. INV-MonotonicMatchPhase forbids pending->searching, so the
+      // guard accepts commit_required from every pre-commit phase instead.
+      // The saga no longer sends match:pending (T1 removes the step), but the
+      // reducer must survive ANY pre-commit announcement (offer, pending,
+      // requeue) without dropping the commit.
+      let s: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
+      s = gameReducer(s, wsMsg(matchPending({ tier: 1 })));
+      expect(s.matchPhase).toBe('pending');
+
+      s = gameReducer(s, wsMsg(matchCommitRequired({ tier: 1 })));
+      expect(s.commitRequired).not.toBeNull();
+      expect(s.commitRequired?.opponent).toBe('0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB');
     });
   });
 

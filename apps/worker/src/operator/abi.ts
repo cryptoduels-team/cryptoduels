@@ -49,3 +49,4 @@ export const DUEL_FIELD_NAMES = {
 
 // Re-export the full vault ABI for parity gate consumers.
 export { DUEL_RESOLVED_EVENT, vaultAbi } from './abi/vault.js';
+export { vaultQueueAbi } from './abi/vault-queue.js';

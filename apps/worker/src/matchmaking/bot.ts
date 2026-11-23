@@ -17,6 +17,7 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
+import { botEnterQueue } from './bot-enter-queue.js';
 import { type BotMatchDeps, handleBotAlreadyInQueue } from './bot-queue-handler.js';
 import {
   attemptBotRecovery,
@@ -255,6 +256,34 @@ export async function executeBotMatch(
     gameType,
     botAddress,
   });
+
+  // B1 (bot-consent-settlement-fix S1): the bot signs its own enterQueue for
+  // the announced (gameType, tier) BEFORE any pairing announcement. The
+  // pairing invariant: a pairing may be announced only when both participants
+  // can settle it on-chain. gameType here is the queue's concrete game (the
+  // instant bucket resolves the concrete game BEFORE joining — join-queue
+  // passes the resolved game to addPlayer), so the entry always covers the
+  // game the saga will announce; the queueEntryOf pre-flight is the guard
+  // (live entry for a different game/tier → no announcement).
+  const resolvedGameType = gameType as GameType;
+  const entryResult = await botEnterQueue(tierId, resolvedGameType, tier.entryAmount, {
+    publicClient:
+      deps.publicClient as unknown as import('./bot-enter-queue.js').BotEnterQueueDeps['publicClient'],
+    config: deps.config,
+    walletClient: deps.botWalletClient,
+    onChainQueueEntry: deps.onChainQueueEntry,
+  });
+  if (!entryResult.ok) {
+    logger.warn('bot:skip_cannot_settle', {
+      action: 'bot_skip_cannot_settle',
+      tierId,
+      gameType,
+      reason: entryResult.reason,
+    });
+    // The bot cannot commit on-chain → do NOT announce a doomed pairing.
+    await deps.matchmaking.removePlayer(botAddress);
+    return;
+  }
 
   const match = await deps.matchmaking.tryMatch(tierId, gameType);
   if (!match) {
