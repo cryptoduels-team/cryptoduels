@@ -39,6 +39,7 @@ import { stopAllBulkheads } from './infra/bulkhead.js';
 import { disconnectRedis } from './infra/redis.js';
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
+import { wireExhaustionHandler } from './matchmaking/exhaustion-wiring.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
 import { wireSweepNotifier } from './matchmaking/sweep-notifier.js';
 import { createClients, createReaperChainClient } from './operator/clients.js';
@@ -132,18 +133,17 @@ export async function main(): Promise<void> {
 
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
-  wireSweepNotifier(matchmaking, sessions); // H2: sweep → queue:timeout (sweep-notifier.ts); in-memory queue skipped
+  // H2: sweep → queue:timeout (sweep-notifier.ts); in-memory queue skipped.
+  wireSweepNotifier(matchmaking, sessions);
+  wireExhaustionHandler(matchmaking, sessions);
   const duelState = new DuelStateManager({ redis });
-  // ELO engine: only skill duels move ratings (chance games never do); the
-  // update is best-effort inside the store and never fails the settle. A
-  // Redis-less local boot has no ratings — the window stays at 1500.
+  // ELO: skill duels only, best-effort in the store; no Redis = no ratings.
   if (ratingStore) {
     duelState.onDuelResolved((a, b, winner, { isSkill, duelId }) => {
       if (isSkill) void ratingStore.updateAfterSettle(duelId, a, b, winner);
     });
   }
-  // Vault and randomness adapters implement the port interfaces; both share
-  // the same viem client set + operator identity (D2 fail-closed above).
+  // Vaults share ONE viem client set + operator identity (D2 fail-closed above).
   const adapterClients = {
     publicClient: clients.publicClient,
     walletClient: clients.walletClient,

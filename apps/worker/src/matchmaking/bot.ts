@@ -274,7 +274,14 @@ export async function executeBotMatch(
 
   const match = await deps.matchmaking.tryMatch(tierId, gameType);
   if (!match) {
+    // Senior-gate A1 fix (enterprise-review #1752): tryMatch may pop a
+    // HUMAN-HUMAN pair (they out-prioritized us in FIFO order), leaving the
+    // bot queued WITH its live on-chain escrow. A later join/tick pairing
+    // (bot, human) would bypass the consent gate (#8) — that human never
+    // accepted. Remove the bot from the Redis queue; the unused entry
+    // expires via the vault's queue TTL (settled on the next re-enter).
     logger.warn('bot:no_match_after_join', { tierId, gameType });
+    await deps.matchmaking.removePlayer(botAddress);
     return;
   }
 
