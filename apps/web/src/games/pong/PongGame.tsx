@@ -2,7 +2,7 @@
 
 // ADR-2 (revised): selector — IS_MOCK_MODE is constant at module load. The mock
 // branch is lazy-imported so its module-scope `assertMockMode()` guard (per
-// AGENTS.md BLOCKER) cannot throw in production builds. A static import of
+// project BLOCKER convention) cannot throw in production builds. A static import of
 // PongGameMock loaded the mock module on every page that transitively touched
 // the games registry — including /wallet/deposit — and the assertMockMode throw
 // cascaded through registry → wagmi/queryClient bootstrap, leaving the deposit

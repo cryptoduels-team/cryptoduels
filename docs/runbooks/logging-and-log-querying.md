@@ -18,7 +18,7 @@ Shape — identical for the worker and the deploy scripts:
 ```
 
 `action` is a stable, greppable identifier. Required fields for fund-moving
-operations (per `AGENTS.md`): `action`, `playerId`, `amount`, `txHash`,
+operations (`rules/security-logging.md`): `action`, `playerId`, `amount`, `txHash`,
 `timestamp`.
 
 ## Where logs go

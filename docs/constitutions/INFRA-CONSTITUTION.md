@@ -364,13 +364,13 @@ sendEffect
   - CB del listener se usa en `effect-listener-resilience.ts` (polling tick, no en `resilientResubscribe`).
   - `effect-operator-resilience.ts` se integra con `NonceQueue.sync()`, `VolumeCap`, `BalanceMonitor`, y `clients.ts`.
   - `effect-rpc-layer.ts` se usa para envolver `PublicClient` en los callers que necesitan resiliencia RPC.
-- **Log structured (AGENTS.md `worker.md`)**: todo log debe ser `logger.{level}(action, payload)` con `action` como string corto (`mutex:contention`, `circuit:transition`, `effect_retry:attempt_failed`, `rpc:resilience_enabled`, `operator:retry_attempt`, `listener:reconnect`).
+- **Log structured (proyecto; `rules/security-logging.md`, antes `AGENTS.md` §worker)**: todo log debe ser `logger.{level}(action, payload)` con `action` como string corto (`mutex:contention`, `circuit:transition`, `effect_retry:attempt_failed`, `rpc:resilience_enabled`, `operator:retry_attempt`, `listener:reconnect`).
 - **`effect-logger.ts`**: `apps/worker/src/infra/effect-logger.ts` — envuelve `logger` en `Effect.sync` lazy. Construir el Effect no invoca logger; ejecutarlo sí.
 - **CB state convention**: hay dos convenios de estado coexistiendo — `effect-circuit-breaker.ts` usa minúsculas (`closed`/`open`/`half-open`) y `cb-state-machine.ts` + `effect-listener-resilience.ts` usan UPPER-CASE (`CLOSED`/`OPEN`/`HALF_OPEN`). No confundir.
 
 ## §9 Test architecture
 
-- **Framework**: Vitest 4.1 con `pool: 'forks'` (AGENTS.md `worker.md`).
+- **Framework**: Vitest 4.1 con `pool: 'forks'` (`docs/product/CONVENTIONS.md`; antes «AGENTS.md worker»).
 - **Property library**: `fast-check` 4.7 (`fc.assert(fc.asyncProperty(...))`).
 - **Timers**: `vi.useFakeTimers()` + `vi.advanceTimersByTime` / `advanceTimersByTimeAsync` para CircuitBreaker (Date.now) y withEffectRetry (fork/join con fake timers).
 - **Mocks**: módulo-level `vi.mock('../logger.js', ...)` para suprimir IO; SUTs reales sin spy.

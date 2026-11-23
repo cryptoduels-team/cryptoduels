@@ -314,6 +314,6 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
 //           No test scenario appears in both files.
 //
 // If you add a test to either file, verify it doesn't duplicate the other's
-// scenarios. Per AGENTS.md `.only/.skip/.todo policy`, this contract lives in
+// scenarios. Per the .only/.skip/.todo policy (F3-G2), this contract lives in
 // comments — not in a `describe.skip` documentation block.
 // ══════════════════════════════════════════════════════════════════════

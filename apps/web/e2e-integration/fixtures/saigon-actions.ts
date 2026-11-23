@@ -7,8 +7,8 @@
  * resolution polling loop, and the invariant assertions that close every test.
  *
  * @security The fund-safety invariant (`sum(balances) + escrows + fees ==
- *   USDC.balanceOf(vault)`) is verified after EVERY scenario. AGENTS.md marks
- *   this as the runtime gate for fund correctness — a regression that double-
+ *   USDC.balanceOf(vault)`) is verified after EVERY scenario. This is the
+ *   runtime gate for fund correctness — a regression that double-
  *   debits or skips a safeTransfer must fail here before reaching production.
  */
 
@@ -47,7 +47,7 @@ function buildSaigonWalletClient(pk: Hex) {
  * succeeded or reverted on-chain. Without this check, a reverted tx slips past
  * silently and the caller proceeds to assert state that did not change — the
  * silent failure surfaces as a downstream balance-delta mismatch with a
- * misleading error message. Per AGENTS.md / Silent Failure rules: never let a
+ * misleading error message. Per the silent-failure rules (GGA, rules/): never let a
  * reverted tx pass as success. Throw here with the tx hash and operation name
  * so the test log points at the real cause.
  */
@@ -105,7 +105,7 @@ export async function depositAsPlayerSaigon(
 /**
  * Executes `withdraw(amount)` for the given player on Saigon.
  *
- * `withdraw()` is NEVER paused (AGENTS.md / AGENTS.md). The invariant verification
+ * `withdraw()` is NEVER paused (VAULT-CONSTITUTION). The invariant verification
  * post-call catches regressions where withdraw double-debits or skips the
  * safeTransfer that hands USDC back to the player.
  */
