@@ -98,7 +98,12 @@ describe('botEnterQueue — B1 settlement pre-flight', () => {
     expect(mocks.writeContract).not.toHaveBeenCalled();
   });
 
-  it('BE.2 — live MISMATCHED entry blocks the announcement (never announces a doomed pairing)', async () => {
+  it('BE.2 — a MISMATCHED entry defers to the contract: sign attempted, AlreadyQueued re-read decides', async () => {
+    // R3 polish (enterprise-review #1752): a live mismatched entry reverts
+    // AlreadyQueued and the post-revert re-read fails closed; an expired-but-
+    // unsettled one is settled by our own re-enter. The old unconditional
+    // reject permanently stranded the bot (no worker-side release path).
+    // Pin: entry present but NOT ready for this pairing → sign attempted.
     const { deps, mocks } = makeDeps({
       entry: ENTRY({ tier: 2, gameType: COIN_FLIP }),
       isReady: false,
@@ -106,8 +111,8 @@ describe('botEnterQueue — B1 settlement pre-flight', () => {
 
     const result = await botEnterQueue(1, COIN_FLIP, 1_000_000n, deps);
 
-    expect(result).toEqual({ ok: false, reason: 'preflight_failed' });
-    expect(mocks.writeContract).not.toHaveBeenCalled();
+    expect(mocks.writeContract).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ ok: true });
   });
 
   it('BE.3 — no wallet (no key, no injected client) blocks without a tx', async () => {

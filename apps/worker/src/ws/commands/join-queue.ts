@@ -17,8 +17,7 @@ import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
-import { offerBot } from '../../matchmaking/bot-offer.js';
-import { isBotDisabledByRecovery } from '../../matchmaking/bot-recovery.js';
+import { makeMaxWaitCallback } from '../../matchmaking/max-wait-callback.js';
 import { hasLivePairing } from '../../matchmaking/pending-match.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
@@ -368,27 +367,19 @@ async function doJoinQueue(
     const address = ws.address;
     restartQueueTimeout(
       address,
-      async () => {
-        const info = await deps.matchmaking.getPlayerQueueInfo(address);
-        if (!info) return; // already matched or left — no-op
-        await deps.matchmaking.removePlayer(address);
-        sendMessage(ws, {
-          type: 'queue:timeout',
-          payload: { tier: info.tierId, gameType: info.gameType },
-        });
-        // H3 (bot-consent-settlement-fix): offer ONLY when the bot can pair —
-        // an unconditional offer on a bot-disabled deployment (mainnet via
-        // bot-network-gate, or bot disabled by recovery self-healing) created
-        // a phantom offer: accept → re-queue → executeBotMatch no-op →
-        // infinite silent loop. No bot = plain timeout, player re-searches.
-        const botAvailable = deps.config.botEnabled && !isBotDisabledByRecovery();
-        if (!botAvailable) return;
-        // Constitution #8: OFFER, never inject. The accept handler
-        // (bot-accepted.ts) re-adds the player for the offered tier/game and
-        // runs executeBotMatch. A stale offer is replaced on the next timeout.
-        const offerMessage = offerBot(address, info.tierId, info.gameType);
-        sendMessage(ws, offerMessage);
-      },
+      makeMaxWaitCallback(
+        address,
+        (addr, message) => {
+          // The join path sends directly on the requesting socket: at fire time
+          // the socket is still the one that joined (same handler instance).
+          if (addr === address) sendMessage(ws, message);
+        },
+        {
+          getPlayer: (addr) => deps.matchmaking.getPlayerQueueInfo(addr as `0x${string}`),
+          removePlayer: (addr) => deps.matchmaking.removePlayer(addr as `0x${string}`),
+          config: deps.config,
+        },
+      ),
       deps.config.maxQueueWaitMs,
     );
   }

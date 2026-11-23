@@ -12,9 +12,9 @@ import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
 import { executeBotMatch } from '../../matchmaking/bot.js';
-import { consumeBotOffer, offerBot } from '../../matchmaking/bot-offer.js';
+import { consumeBotOffer } from '../../matchmaking/bot-offer.js';
 import type { BotMatchDeps } from '../../matchmaking/bot-queue-handler.js';
-import { isBotDisabledByRecovery } from '../../matchmaking/bot-recovery.js';
+import { makeMaxWaitCallback } from '../../matchmaking/max-wait-callback.js';
 import { restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { sendError, sendMessage } from '../send-messages.js';
 import type { AuthenticatedWebSocket, HandlerDeps } from '../types.js';
@@ -86,8 +86,8 @@ export async function handleBotAccepted(
   // Without the timer, every executeBotMatch failure path strands the human
   // in a queue with no exit (the H3 finding; the instant bucket is never
   // swept by the background tick — the timer callback is the only exit).
-  // Same contract as the join path: removePlayer → queue:timeout → bot offer
-  // (gated on bot availability).
+  // The callback is the shared factory (R3): remove → queue:timeout →
+  // gated bot offer, the same contract as the join and compensation paths.
   sendMessage(ws, {
     type: 'queue:joined',
     payload: {
@@ -99,19 +99,11 @@ export async function handleBotAccepted(
   const playerAddress = ws.address;
   restartQueueTimeout(
     playerAddress,
-    async () => {
-      const info = await deps.matchmaking.getPlayerQueueInfo(playerAddress);
-      if (!info) return; // matched or left while pairing ran — no-op
-      await deps.matchmaking.removePlayer(playerAddress);
-      sendMessage(ws, {
-        type: 'queue:timeout',
-        payload: { tier: info.tierId, gameType: info.gameType },
-      });
-      const botAvailable = deps.config.botEnabled && !isBotDisabledByRecovery();
-      if (!botAvailable) return;
-      const offerMessage = offerBot(playerAddress, info.tierId, info.gameType);
-      sendMessage(ws, offerMessage);
-    },
+    makeMaxWaitCallback(playerAddress, (_, message) => sendMessage(ws, message), {
+      getPlayer: (addr) => deps.matchmaking.getPlayerQueueInfo(addr as `0x${string}`),
+      removePlayer: (addr) => deps.matchmaking.removePlayer(addr as `0x${string}`),
+      config: deps.config,
+    }),
     deps.config.maxQueueWaitMs,
   );
 

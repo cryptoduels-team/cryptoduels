@@ -163,21 +163,14 @@ export async function botEnterQueue(
     // - SAME (tier, game): a stale/consumed entry — the vault settles it on
     //   re-enter (botEnterQueue's _settleEntry path), so re-signing is safe;
     //   this is the normal re-entry after a deadline expiry.
-    // - DIFFERENT (tier, game): the matcher holds a commitment for another
-    //   pairing — signing would revert AlreadyQueued. Fail closed: never
-    //   announce a pairing the bot cannot settle.
-    if (entry.tier === tierId && entry.gameType === gameType) {
-      // stale same-pairing entry → proceed to re-sign below.
-    } else {
-      logger.warn('bot:entry_mismatch', {
-        action: 'bot_enter_queue',
-        tierId,
-        gameType,
-        entryTier: entry.tier,
-        entryGameType: entry.gameType,
-      });
-      return { ok: false, reason: 'preflight_failed' };
-    }
+    // - DIFFERENT (tier, game): R3 polish (enterprise-review #1752) — the
+    //   entry may be LIVE (signing would revert AlreadyQueued) or merely
+    //   EXPIRED-and-unsettled (the vault settles it inside our re-enter and
+    //   the new pairing escrows cleanly). We cannot tell from this side
+    //   without a second round-trip, so we attempt the sign and let the
+    //   contract decide: the AlreadyQueued catch re-reads on-chain state and
+    //   fails closed if the entry is live for another pairing. Never announce
+    //   a pairing the bot cannot settle — that is the catch's job.
   }
 
   // Gas gate before signing (RON for gas is separate from the USDC stake).

@@ -2,6 +2,7 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import type { BotMatchDeps } from './bot-queue-handler.js';
+import { makeMaxWaitCallback } from './max-wait-callback.js';
 import { restartQueueTimeout } from './queue-timeout.js';
 
 /**
@@ -50,22 +51,20 @@ export function buildBotSagaDeps(
     },
     onRequeuedTimeout: async (player) => {
       // H1: a compensation re-queue must re-arm the liveness timer, or the
-      // player waits forever (no timer, no re-offer, no exit). Same contract
-      // as the join path: notify queue:timeout + OFFER the bot (constitution
-      // #8) when the max-wait fires.
+      // player waits forever (no timer, no re-offer, no exit). The callback
+      // is the shared factory (R3 polish): remove → queue:timeout → gated
+      // bot offer (constitution #8), same as the join and accept paths.
       restartQueueTimeout(
         player,
-        async () => {
-          const info = await botDeps.matchmaking.getPlayerQueueInfo(player);
-          if (!info) return; // already matched or left — no-op
-          await botDeps.matchmaking.removePlayer(player);
-          botDeps.sessions.notifyPlayer(player, {
-            type: 'queue:timeout',
-            payload: { tier: info.tierId, gameType: info.gameType },
-          });
-          const { offerBot } = await import('./bot-offer.js');
-          botDeps.sessions.notifyPlayer(player, offerBot(player, info.tierId, info.gameType));
-        },
+        makeMaxWaitCallback(
+          player,
+          (addr, message) => botDeps.sessions.notifyPlayer(addr as `0x${string}`, message),
+          {
+            getPlayer: (addr) => botDeps.matchmaking.getPlayerQueueInfo(addr as `0x${string}`),
+            removePlayer: (addr) => botDeps.matchmaking.removePlayer(addr as `0x${string}`),
+            config: botDeps.config,
+          },
+        ),
         botDeps.config.maxQueueWaitMs,
       );
     },
