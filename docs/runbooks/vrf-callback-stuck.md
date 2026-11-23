@@ -64,7 +64,7 @@ dentro de ~5-10 min. Los bloques de Ronin L2 son de ~2s, por lo que el
 2. Spike de gas RPC: el modelo de precio de cumplimiento es
    `gasPriceToFulfill = block.basefee + vault.vrfGasPriceOffset()`
    (offset por defecto de 30 gwei — `duels/vrf-fee-estimator.ts`,
-   `AGENTS.md` invariantes de gas en Ronin). Un salto de basefee por encima
+   `docs/constitutions/INFRA-CONSTITUTION.md` invariantes de gas en Ronin). Un salto de basefee por encima
    del precio de gas financiado estanca el cumplimiento.
 3. Logs del worker: `vrf_request` sin `vrf_fulfill` coincidente tras el retraso.
    Historial (Axiom, 30 días):

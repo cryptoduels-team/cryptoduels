@@ -22,7 +22,7 @@ export interface InflightEntry {
 
 /**
  * Serialize an in-flight entry to JSON string.
- * BigInt → string per AGENTS.md rule.
+ * BigInt → string per docs/product/CONVENTIONS.md (JSON boundary rule).
  */
 function serializeEntry(entry: InflightEntry): string {
   return JSON.stringify({

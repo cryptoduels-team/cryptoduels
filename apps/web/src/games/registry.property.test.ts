@@ -31,7 +31,7 @@ describe('GameRegistry · property-based invariants', () => {
   // its frozen-ness is verified indirectly via INV-RegistryGameTypeIsPluginId
   // (a mutated registry would surface as drift in plugin.id).
   //
-  // Why it matters: AGENTS.md §Security mandates `Object.freeze` on static
+  // Why it matters: the project convention mandates `Object.freeze` on static
   // registries (gameType, tier config, fee tables) to prevent runtime
   // mutation. The property test is the runtime guard against a regression
   // that swaps `Object.freeze` for a plain object — probing BOTH registered

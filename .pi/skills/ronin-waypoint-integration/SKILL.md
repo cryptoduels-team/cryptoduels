@@ -167,7 +167,7 @@ Trial Mode limits son **silenciosos** — el usuario 201 recibe un error genéri
 1. Developer Console → tu proyecto → **Request Upgrade** → rellenar Reason
 2. Sky Mavis revisa en **1 working day** → aprobado: usuarios + gas ilimitados
 
-**Configuración OBLIGATORIA en Console (AGENTS.md: "Redirect URLs validadas contra allow-list"):**
+**Configuración OBLIGATORIA en Console (redirect URLs validadas contra allow-list — convención del proyecto):**
 - Wallet & Authentication → Initialize
 - **Redirect URI**: `https://cryptoduels.gg/auth/callback` + `http://localhost:3000/auth/callback`
 - **Origin URI**: `https://cryptoduels.gg`

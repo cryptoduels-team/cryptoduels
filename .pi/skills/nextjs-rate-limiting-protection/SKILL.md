@@ -55,7 +55,7 @@ Razones para no responder bodies desde `proxy.ts`:
 
 > **Nota arquitectural**: el patrón `proxy.ts` → header → Route Handler sigue siendo técnicamente válido como capa adicional de defensa, pero desde CVE-2025-29927 y el May 2026 security release de Next.js (12 CVEs incluyendo proxy/middleware bypass) el patrón primario es: **rate limit dentro del Route Handler o DAL, sin depender de proxy.ts**.
 
-**Migración**: codemod oficial (la doc usa el tag `canary`): `pnpm dlx @next/codemod@canary middleware-to-proxy .` — en este repo **nunca `npx`** (AGENTS.md: "`pnpm dlx`, nunca `npx`"). Renombra archivo y función, y con ello migra `skipMiddlewareUrlNormalize` → `skipProxyUrlNormalize`.
+**Migración**: codemod oficial (la doc usa el tag `canary`): `pnpm dlx @next/codemod@canary middleware-to-proxy .` — en este repo **nunca `npx`** (convención del repo: solo pnpm; la aplica `git-conventions-guard`). Renombra archivo y función, y con ello migra `skipMiddlewareUrlNormalize` → `skipProxyUrlNormalize`.
 
 ```ts
 // next.config.mjs — el flag avanzado también cambió de nombre

@@ -3,7 +3,7 @@
  *
  * Format: { action, timestamp, ...context }
  * All critical operations (deposits, withdrawals, duel creation/resolution,
- * operator tx, fee collection) MUST be logged per AGENTS.md conventions.
+ * operator tx, fee collection) MUST be logged (rules/security-logging.md).
  *
  * Optional `WORKER_LOG_FILE` env: when set, every log line is ALSO appended
  * to that file (in addition to stdout/stderr). This exists for integration

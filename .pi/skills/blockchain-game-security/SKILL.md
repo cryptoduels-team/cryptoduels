@@ -16,7 +16,7 @@ auto_invoke:
 
 # Blockchain Game Security — CryptoDuels GGA Rules
 
-> These rules extend AGENTS.md §Security. Do NOT duplicate existing rules.
+> These rules extend the project security conventions (`docs/product/SECURITY.md`, threat model). Do NOT duplicate existing rules.
 > Each rule classified: **BLOCKER** (reject PR) or **WARNING** (must justify).
 
 ---
@@ -26,7 +26,7 @@ auto_invoke:
 **RULE CSP-1 — Nonce per-request, never static** (BLOCKER)
 | CWE-693 | OWASP A02:2025 |
 CSP nonces MUST be generated in `app/proxy.ts` using `crypto.randomBytes(16)` on every request.
-Static nonce = meaningless control. `randomUUID()` gives 122 bits — OWASP minimum is 128-bit (BLOCKER per AGENTS.md).
+Static nonce = meaningless control. `randomUUID()` gives 122 bits — OWASP minimum is 128-bit (BLOCKER per this skill's rules).
 CryptoDuels `proxy.ts` already uses `crypto.randomBytes(16)` ✅.
 
 **RULE CSP-2 — No `unsafe-eval` in production** (BLOCKER)
