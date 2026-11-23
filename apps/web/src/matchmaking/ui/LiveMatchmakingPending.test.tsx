@@ -51,6 +51,18 @@ const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('@/queue/useEnterQueue', () => ({
+  useEnterQueue: () => ({
+    step: 'idle',
+    error: null,
+    txHash: undefined,
+    enter: vi.fn(async () => true),
+    reset: vi.fn(),
+    isBusy: false,
+    canRetry: true,
+  }),
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),

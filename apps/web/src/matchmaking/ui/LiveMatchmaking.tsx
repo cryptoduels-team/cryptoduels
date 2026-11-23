@@ -13,6 +13,7 @@ import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
+import { useMatchmakingEntry } from '@/matchmaking/hooks/useMatchmakingEntry';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { derivePhase, PENDING_TIMEOUT_CODE } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
@@ -136,6 +137,15 @@ function LiveMatchmakingInner() {
   // rising edge back into 'connected' (a reconnect) vs. the first connect.
   const prevWsStateRef = useRef<WsConnectionState>('disconnected');
 
+  // ADR-0036 T5 follow-up: the commit needs BOTH entries on-chain. Sign the
+  // entry here (the lobby QueueSection path signs but never announces; this
+  // route announced but never signed) and only join Redis after the receipt.
+  // gameType 3/4 are skill games selected in the URL; the instant bucket gets
+  // the game from the pairing, and the entry locks only the tier — pass 0-safe
+  // gameType for the entry call (vault keys entries by (tierId, gameType)).
+  const entryGameType = preselectedGameId ?? 0;
+  const entry = useMatchmakingEntry(entryGameType, tierId ?? 0);
+
   // Countdown drives navigation to /duel. Redirect in onComplete (not useEffect)
   // to satisfy nextjs-no-client-side-redirect (engram #1734 Layer 21).
   // Analytics: fire `duel_created` once when the client learns a duel is matched.
@@ -204,6 +214,7 @@ function LiveMatchmakingInner() {
     const prevState = prevWsStateRef.current;
     prevWsStateRef.current = ws.state;
     if (tierId === null) return;
+    if (!entry.entryReady) return;
 
     const firstJoin = ws.state === 'connected' && !joinedRef.current;
     const reJoin = shouldRejoinQueue({
@@ -222,7 +233,23 @@ function LiveMatchmakingInner() {
         ...(isSkillGame && preselectedGameId !== null ? { gameType: preselectedGameId } : {}),
       },
     });
-  }, [ws.state, ws.matchPhase, tierId, isSkillGame, preselectedGameId, ws.send]);
+  }, [ws.state, ws.matchPhase, tierId, isSkillGame, preselectedGameId, ws.send, entry.entryReady]);
+
+  // Kick the entry signing once, after mount, when the wallet is connected.
+  // A failure lands in entry.phase='failed' and the UI shows the mapped error
+  // with a retry — the search never arms without a confirmed entry.
+  useEffect(() => {
+    if (
+      tierId === null ||
+      !address ||
+      entry.entryReady ||
+      entry.phase === 'signing' ||
+      entry.phase === 'waiting'
+    )
+      return;
+    if (entry.phase === 'failed' || entry.phase === 'sent') return;
+    void entry.signEntry();
+  }, [tierId, address, entry.entryReady, entry.phase, entry.signEntry]);
 
   if (tierId === null) return null;
 

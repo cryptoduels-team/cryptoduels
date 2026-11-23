@@ -65,6 +65,31 @@ vi.mock('@/queue/useCreateDuelFromQueue', () => ({
   }),
 }));
 
+// The entry-signing hook runs a real write in production; the suite pins the
+// websocket behavior, so the entry is pre-confirmed (already signed) here.
+// The mutable flag flips per-test: LM.ENTRYNEG proves the join never sends
+// while the entry is unconfirmed (the case-contrary test of ADR-0036 T5).
+const entryState = vi.hoisted(() => ({
+  confirmed: false,
+  mode: 'confirm' as 'confirm' | 'always-fail',
+}));
+vi.mock('@/queue/useEnterQueue', () => ({
+  useEnterQueue: () => ({
+    step: 'idle',
+    error: null,
+    txHash: undefined,
+    enter: vi.fn(async () => {
+      // startConfirmed mode (default): the receipt lands immediately.
+      if (entryState.mode === 'always-fail') return false;
+      entryState.confirmed = true;
+      return entryState.confirmed;
+    }),
+    reset: vi.fn(),
+    isBusy: false,
+    canRetry: true,
+  }),
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),
@@ -176,17 +201,48 @@ describe('LiveMatchmaking — WS connection state', () => {
 });
 
 describe('LiveMatchmaking — queue:join send', () => {
-  it('LM.5 — connected + tier=1 + no game: sends queue:join with tier only', () => {
+  beforeEach(() => {
+    entryState.mode = 'confirm';
+    entryState.confirmed = false;
+  });
+
+  // Case contrary (ADR-0036 T5 follow-up): until the entry write confirms,
+  // the route must NOT announce to Redis — a pair against a missing entry
+  // reverts in createDuelFromQueue and the pending sweeper silently recycles
+  // both players.
+  it('LM.ENTRYNEG — entry not confirmed: no queue:join is sent', async () => {
+    entryState.mode = 'always-fail';
+    entryState.confirmed = false;
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    await act(async () => {});
+    await act(async () => {});
+    await act(async () => {});
+    expect(mockWs.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+  });
+  // The join fires after the entry-signing effect resolves (ADR-0036 T5
+  // follow-up): entry mock resolves immediately, so a microtask flush puts
+  // entryReady=true and the join effect sends on the next flush.
+  async function renderArmedEntry() {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    const utils = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    // Flush 1: the entry effect fires signEntry; flush 2: entryReady flips and
+    // the join effect sends. One flush is not enough for the two-step chain.
+    for (let i = 0; i < 6; i++) await act(async () => {});
+    return utils;
+  }
+
+  it('LM.5 — entry ready + connected + tier=1 + no game: sends queue:join with tier only', async () => {
+    await renderArmedEntry();
     expect(mockWs.send).toHaveBeenCalledWith({
       type: 'queue:join',
       payload: { tier: 1 },
     });
   });
 
-  it('LM.6 — connected + tier + skill game (?game=3): sends queue:join with tier AND gameType', () => {
+  it('LM.6 — entry ready + connected + tier + skill game (?game=3): sends queue:join with tier AND gameType', async () => {
     mockSearchParamGet.mockImplementation((key) => {
       if (key === 'tier') return '1';
       if (key === 'game') return '3';
@@ -194,6 +250,7 @@ describe('LiveMatchmaking — queue:join send', () => {
     });
     mockWs.state = 'connected';
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    await act(async () => {});
     expect(mockWs.send).toHaveBeenCalledWith({
       type: 'queue:join',
       payload: { tier: 1, gameType: 3 },
@@ -279,11 +336,12 @@ describe('LiveMatchmaking — handleCancel during searching', () => {
 });
 
 describe('LiveMatchmaking — unmount cleanup', () => {
-  it('LM.13 — unmount with joinedRef=true: sends queue:leave + dispatches RESET_MATCH', () => {
+  it('LM.13 — unmount with joinedRef=true: sends queue:leave + dispatches RESET_MATCH', async () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
     const { unmount } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    // queue:join was sent on mount (joinedRef=true)
+    await act(async () => {});
+    // queue:join was sent on mount after the entry confirmed (joinedRef=true)
     expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
     mockWs.send.mockReset();
     mockWs.dispatch.mockReset();
