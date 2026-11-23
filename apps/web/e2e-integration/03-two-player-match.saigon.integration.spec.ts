@@ -72,12 +72,23 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
         }
       });
 
-      await saigonUITest.step('Both receive match:found over WS', async () => {
+      // ADR-0026 commit-required UX (PR #1749, e2e-verified 2026-11-23 PR #1753):
+      // after the tick pairing, each player receives match:commit_required and the
+      // Matchmaking UI shows the '¡Emparejamiento encontrado!' card with a
+      // 'Crear duelo' CTA. match:found arrives only after the confirmed
+      // DuelCreated, which one of the two players signs by pressing the CTA.
+      await saigonUITest.step('Both see the commit-required pairing card', async () => {
         await Promise.all(
           [playerA.page, playerB.page].map((page) =>
-            expect(page.getByText(/¡oponente encontrado!/i)).toBeVisible({ timeout: 30_000 }),
+            expect(page.getByText(/¡emparejamiento encontrado!/i)).toBeVisible({
+              timeout: 30_000,
+            }),
           ),
         );
+      });
+
+      await saigonUITest.step('Player A commits: Crear duelo signs createDuelFromQueue', async () => {
+        await playerA.page.getByRole('button', { name: /crear duelo/i }).click();
       });
 
       await saigonUITest.step('Both navigate to duel page', async () => {
