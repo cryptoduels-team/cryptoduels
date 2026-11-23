@@ -8,12 +8,16 @@ import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { useAccount } from 'wagmi';
 import { CancelledState } from '@/duels/ui/CancelledState';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
-import { useMatchmakingEntry } from '@/matchmaking/hooks/useMatchmakingEntry';
+import {
+  type EnterQueueWriter,
+  useMatchmakingEntry,
+} from '@/matchmaking/hooks/useMatchmakingEntry';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { derivePhase, PENDING_TIMEOUT_CODE } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
@@ -63,20 +67,24 @@ function LiveMatchmakingFallback() {
  * Wraps inner component in Suspense for Next.js App Router useSearchParams().
  * Flow: queue:join → match:pending → match:found → countdown → /duel.
  */
-export function LiveMatchmaking() {
+export function LiveMatchmaking(props: { entryWriter?: EnterQueueWriter } = {}) {
   return (
     <Suspense fallback={<LiveMatchmakingFallback />}>
-      <LiveMatchmakingInner />
+      <LiveMatchmakingInner entryWriter={props.entryWriter} />
     </Suspense>
   );
 }
 
-function LiveMatchmakingInner() {
+function LiveMatchmakingInner({ entryWriter }: { entryWriter?: EnterQueueWriter }) {
   const { push, replace } = useRouter();
   // URLSearchParams.get must stay bound to its instance — destructuring loses
   // `this` (engram bugfix/lobby-render-crash).
   const searchParams = useSearchParams();
   const { address, balance } = useWallet();
+  // The entry write needs wagmi connected, not just the wallet context: a write
+  // issued while the connector is still connecting hangs (observed in tests and
+  // would strand a real page load racing the connection).
+  const wagmiStatus = useAccount().status;
   const ws = useWsContext();
 
   const tierId = validateTierId(searchParams.get('tier'));
@@ -144,7 +152,7 @@ function LiveMatchmakingInner() {
   // the game from the pairing, and the entry locks only the tier — pass 0-safe
   // gameType for the entry call (vault keys entries by (tierId, gameType)).
   const entryGameType = preselectedGameId ?? 0;
-  const entry = useMatchmakingEntry(entryGameType, tierId ?? 0);
+  const entry = useMatchmakingEntry(entryGameType, tierId ?? 0, entryWriter);
 
   // Countdown drives navigation to /duel. Redirect in onComplete (not useEffect)
   // to satisfy nextjs-no-client-side-redirect (engram #1734 Layer 21).
@@ -248,8 +256,12 @@ function LiveMatchmakingInner() {
     )
       return;
     if (entry.phase === 'failed' || entry.phase === 'sent') return;
+    // A write issued while the wagmi connector is still connecting hangs
+    // (writeContractAsync never resolves), and a page load can race the
+    // connection. Only sign once wagmi itself is connected.
+    if (wagmiStatus !== 'connected') return;
     void entry.signEntry();
-  }, [tierId, address, entry.entryReady, entry.phase, entry.signEntry]);
+  }, [wagmiStatus, tierId, address, entry.entryReady, entry.phase, entry.signEntry]);
 
   if (tierId === null) return null;
 

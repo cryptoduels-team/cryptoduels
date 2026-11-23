@@ -30,6 +30,19 @@ const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
   },
 }));
 
+const entryReverted = vi.hoisted(() => ({ reverted: false }));
+const entryWriter = { enter: vi.fn(), reset: vi.fn() };
+function scriptedEntryWriter() {
+  entryWriter.enter.mockImplementation(async () => !entryReverted.reverted);
+  return {
+    step: 'idle' as const,
+    error: null,
+    txHash: undefined,
+    enter: entryWriter.enter,
+    reset: entryWriter.reset,
+  };
+}
+
 vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
   useBatchRnsNames: vi.fn(({ addresses }) =>
     addresses.map((addr: string) => ({
@@ -45,18 +58,6 @@ vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
   ),
 }));
 
-vi.mock('@/queue/useEnterQueue', () => ({
-  useEnterQueue: () => ({
-    step: 'idle',
-    error: null,
-    txHash: undefined,
-    enter: vi.fn(async () => true),
-    reset: vi.fn(),
-    isBusy: false,
-    canRetry: true,
-  }),
-}));
-
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),
@@ -64,6 +65,7 @@ vi.mock('next/navigation', () => ({
 
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { makeMatchmakingHarness } from '@/test/matchmaking-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
 import { WsContext } from '@/ws/WebSocketProvider';
@@ -79,12 +81,9 @@ function WsWrapper({ children }: { children: ReactNode }) {
 }
 
 // Pages need both contexts; nesting keeps each provider independent.
+let harnessStack: ((p: { children: ReactNode }) => ReactNode) | null = null;
 function CombinedWrapper({ children }: { children: ReactNode }) {
-  return (
-    <WalletWrapper>
-      <WsWrapper>{children}</WsWrapper>
-    </WalletWrapper>
-  );
+  return harnessStack ? harnessStack({ children }) : null;
 }
 
 import { makeWalletValue } from '@/test/wallet-context';
@@ -93,7 +92,7 @@ import { WalletContext } from '@/wallet/context/WalletContext';
 
 let walletValue: WalletContextValue = makeWalletValue();
 
-function WalletWrapper({ children }: { children: ReactNode }) {
+function _WalletWrapper({ children }: { children: ReactNode }) {
   return <WalletContext.Provider value={walletValue}>{children}</WalletContext.Provider>;
 }
 
@@ -102,6 +101,12 @@ function queueJoinCalls() {
 }
 
 beforeEach(() => {
+  harnessStack = makeMatchmakingHarness(
+    ({ children: kids }: { children: ReactNode }) => (
+      <WalletContext.Provider value={walletValue}>{kids}</WalletContext.Provider>
+    ),
+    WsWrapper,
+  ).Wrapper;
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
   // The wallet value the provider carries; fixed for the whole file.
@@ -129,13 +134,15 @@ afterEach(() => {
 
 describe('LiveMatchmaking — reconnect re-join', () => {
   it('LM.RC1 — first connect sends queue:join exactly once', async () => {
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     await act(async () => {});
     expect(queueJoinCalls()).toHaveLength(1);
   });
 
   it('LM.RC2 — reconnect while searching re-sends queue:join', async () => {
-    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    const { rerender } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
+      wrapper: CombinedWrapper,
+    });
     await act(async () => {});
     expect(queueJoinCalls()).toHaveLength(1);
 
@@ -143,20 +150,22 @@ describe('LiveMatchmaking — reconnect re-join', () => {
     act(() => {
       mockWs.state = 'reconnecting';
     });
-    rerender(<LiveMatchmaking />);
+    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
     await act(async () => {});
 
     act(() => {
       mockWs.state = 'connected';
     });
-    rerender(<LiveMatchmaking />);
+    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
     await act(async () => {});
 
     expect(queueJoinCalls()).toHaveLength(2);
   });
 
   it('LM.RC3 — reconnect during pending does NOT re-send queue:join', async () => {
-    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    const { rerender } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
+      wrapper: CombinedWrapper,
+    });
     await act(async () => {});
     expect(queueJoinCalls()).toHaveLength(1);
 
@@ -165,20 +174,22 @@ describe('LiveMatchmaking — reconnect re-join', () => {
       mockWs.matchPhase = 'pending';
       mockWs.state = 'reconnecting';
     });
-    rerender(<LiveMatchmaking />);
+    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
     await act(async () => {});
 
     act(() => {
       mockWs.state = 'connected';
     });
-    rerender(<LiveMatchmaking />);
+    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
     await act(async () => {});
 
     expect(queueJoinCalls()).toHaveLength(1);
   });
 
   it('LM.RC5 — repeated drop+reconnect while searching re-sends each time', async () => {
-    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    const { rerender } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
+      wrapper: CombinedWrapper,
+    });
     await act(async () => {});
     expect(queueJoinCalls()).toHaveLength(1);
 
@@ -186,12 +197,12 @@ describe('LiveMatchmaking — reconnect re-join', () => {
       act(() => {
         mockWs.state = 'reconnecting';
       });
-      rerender(<LiveMatchmaking />);
+      rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
       await act(async () => {});
       act(() => {
         mockWs.state = 'connected';
       });
-      rerender(<LiveMatchmaking />);
+      rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
       await act(async () => {});
     }
 
@@ -200,7 +211,9 @@ describe('LiveMatchmaking — reconnect re-join', () => {
   });
 
   it('LM.RC4 — matchPhase change without a drop does NOT re-send queue:join', async () => {
-    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    const { rerender } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
+      wrapper: CombinedWrapper,
+    });
     await act(async () => {});
     expect(queueJoinCalls()).toHaveLength(1);
 
@@ -208,12 +221,12 @@ describe('LiveMatchmaking — reconnect re-join', () => {
     act(() => {
       mockWs.matchPhase = 'offered';
     });
-    rerender(<LiveMatchmaking />);
+    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
     await act(async () => {});
     act(() => {
       mockWs.matchPhase = 'searching';
     });
-    rerender(<LiveMatchmaking />);
+    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
     await act(async () => {});
 
     expect(queueJoinCalls()).toHaveLength(1);

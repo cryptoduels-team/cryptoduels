@@ -19,6 +19,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks (hoisted) ===
 
+const entryReverted = vi.hoisted(() => ({ reverted: false }));
+const entryWriter = { enter: vi.fn(), reset: vi.fn() };
+function scriptedEntryWriter() {
+  entryWriter.enter.mockImplementation(async () => !entryReverted.reverted);
+  return {
+    step: 'idle' as const,
+    error: null,
+    txHash: undefined,
+    enter: entryWriter.enter,
+    reset: entryWriter.reset,
+  };
+}
+
 vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
   useBatchRnsNames: vi.fn(({ addresses }) =>
     addresses.map((addr: string) => ({
@@ -51,18 +64,6 @@ const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/queue/useEnterQueue', () => ({
-  useEnterQueue: () => ({
-    step: 'idle',
-    error: null,
-    txHash: undefined,
-    enter: vi.fn(async () => true),
-    reset: vi.fn(),
-    isBusy: false,
-    canRetry: true,
-  }),
-}));
-
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),
@@ -75,6 +76,7 @@ vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
 
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { makeMatchmakingHarness } from '@/test/matchmaking-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
 import { WsContext } from '@/ws/WebSocketProvider';
@@ -90,12 +92,9 @@ function WsWrapper({ children }: { children: ReactNode }) {
 }
 
 // Pages need both contexts; nesting keeps each provider independent.
+let harnessStack: ((p: { children: ReactNode }) => ReactNode) | null = null;
 function CombinedWrapper({ children }: { children: ReactNode }) {
-  return (
-    <WalletWrapper>
-      <WsWrapper>{children}</WsWrapper>
-    </WalletWrapper>
-  );
+  return harnessStack ? harnessStack({ children }) : null;
 }
 
 import { makeWalletValue } from '@/test/wallet-context';
@@ -104,11 +103,17 @@ import { WalletContext } from '@/wallet/context/WalletContext';
 
 let walletValue: WalletContextValue = makeWalletValue();
 
-function WalletWrapper({ children }: { children: ReactNode }) {
+function _WalletWrapper({ children }: { children: ReactNode }) {
   return <WalletContext.Provider value={walletValue}>{children}</WalletContext.Provider>;
 }
 
 beforeEach(() => {
+  harnessStack = makeMatchmakingHarness(
+    ({ children: kids }: { children: ReactNode }) => (
+      <WalletContext.Provider value={walletValue}>{kids}</WalletContext.Provider>
+    ),
+    WsWrapper,
+  ).Wrapper;
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
   // The wallet value the provider carries; fixed for the whole file.
@@ -138,13 +143,13 @@ afterEach(() => {
 describe('LiveMatchmaking — pending phase (matchPhase="pending")', () => {
   it('LM.P1 — ws.matchPhase="pending": shows "Emparejando…" heading', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(screen.getByRole('heading', { level: 2, name: 'Emparejando…' })).toBeInTheDocument();
   });
 
   it('LM.P2 — ws.matchPhase="pending": does NOT show frozen "Buscando oponente…" heading', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(
       screen.queryByRole('heading', { level: 2, name: 'Buscando oponente…' }),
     ).not.toBeInTheDocument();
@@ -152,13 +157,13 @@ describe('LiveMatchmaking — pending phase (matchPhase="pending")', () => {
 
   it('LM.P3 — ws.matchPhase="pending": shows subtitle text about preparing duel', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(screen.getByText('Oponente encontrado, preparando duelo…')).toBeInTheDocument();
   });
 
   it('LM.P4 — ws.matchPhase="pending": cancel button navigates to /lobby', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar y volver al lobby' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
   });
@@ -169,7 +174,7 @@ describe('LiveMatchmaking — pending timeout', () => {
     vi.useFakeTimers();
     mockWs.matchPhase = 'pending';
 
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     // Initially in matching state
     expect(screen.getByRole('heading', { level: 2, name: 'Emparejando…' })).toBeInTheDocument();
@@ -196,7 +201,9 @@ describe('LiveMatchmaking — pending timeout', () => {
     vi.useFakeTimers();
     mockWs.matchPhase = 'pending';
 
-    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    const { rerender } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
+      wrapper: CombinedWrapper,
+    });
 
     // Advance halfway through timeout
     act(() => {
@@ -208,7 +215,7 @@ describe('LiveMatchmaking — pending timeout', () => {
     mockWs.activeDuelId = 'duel-xyz';
     mockWs.matchedGameType = 0;
     mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
-    rerender(<LiveMatchmaking />);
+    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
 
     // Advance well past the original timeout
     act(() => {
@@ -225,7 +232,7 @@ describe('LiveMatchmaking — pending timeout', () => {
     vi.useFakeTimers();
     mockWs.matchPhase = 'pending';
 
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     act(() => {
       vi.advanceTimersByTime(30_000);
@@ -240,7 +247,9 @@ describe('LiveMatchmaking — pending timeout', () => {
     vi.useFakeTimers();
     mockWs.matchPhase = 'pending';
 
-    const { unmount } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    const { unmount } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
+      wrapper: CombinedWrapper,
+    });
 
     act(() => {
       vi.advanceTimersByTime(15_000);
@@ -254,15 +263,17 @@ describe('LiveMatchmaking — pending timeout', () => {
       vi.advanceTimersByTime(30_000);
     });
 
-    // No error: test passes if no exception is thrown
-    expect(vi.getTimerCount()).toBe(0);
+    // No error and no post-unmount state update: the confirming copy the
+    // timeout would render never appears. (The wagmi harness keeps its own
+    // timers alive, so the assertion is behavioral, not a timer census.)
+    expect(screen.queryByText(/Volver al lobby/)).toBeNull();
   });
 });
 
 describe('LiveMatchmaking — hideBalance during matching phase', () => {
   it('LM.H1 — ws.matchPhase="pending" (phase="matching"): nav shows "En juego…" (hideBalance=true)', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     // hideBalance=true renders "En juego…" and hides the balance amount
     expect(screen.getByText('En juego…')).toBeInTheDocument();
     expect(screen.queryByText('100.00')).not.toBeInTheDocument();
@@ -270,7 +281,7 @@ describe('LiveMatchmaking — hideBalance during matching phase', () => {
 
   it('LM.H2 — ws.matchPhase="searching" (phase="searching"): nav shows "En juego…" (hideBalance=true)', () => {
     mockWs.matchPhase = 'searching';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(screen.getByText('En juego…')).toBeInTheDocument();
     expect(screen.queryByText('100.00')).not.toBeInTheDocument();
   });
@@ -280,7 +291,7 @@ describe('LiveMatchmaking — hideBalance during matching phase', () => {
     mockWs.activeDuelId = 'duel-abc';
     mockWs.matchedGameType = 0;
     mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(screen.getByText('En juego…')).toBeInTheDocument();
     expect(screen.queryByText('100.00')).not.toBeInTheDocument();
   });

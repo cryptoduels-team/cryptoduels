@@ -16,39 +16,46 @@ import { useEnterQueue } from '@/queue/useEnterQueue';
  *
  * The entry state machine is the shared `useQueueWrite` (signing → pending →
  * reset/failed with mapped reverts); this hook adds only the confirmed flag
- * the route needs to arm the search.
+ * the route needs to arm the search. The writer is injectable for the same
+ * reason QueueIdleCard takes the hook as a prop: tests assert behavior, not
+ * the call graph of our own module.
  */
 export type MatchmakingEntryPhase = 'idle' | 'signing' | 'waiting' | 'ready' | 'failed' | 'sent';
 
-export function useMatchmakingEntry(gameType: number, tierId: number) {
-  const enterQueue = useEnterQueue();
+export type EnterQueueWriter = Pick<
+  ReturnType<typeof useEnterQueue>,
+  'enter' | 'step' | 'error' | 'txHash' | 'reset'
+>;
+
+export function useMatchmakingEntry(gameType: number, tierId: number, writer?: EnterQueueWriter) {
+  // Both hook paths always run — the conditional picks which RESULT to use,
+  // never which hook to call (rules of hooks).
+  const realQueue = useEnterQueue();
+  const entryQueue = writer ?? realQueue;
   const [phase, setPhase] = useState<MatchmakingEntryPhase>('idle');
   const entryReadyRef = useRef(false);
 
   const signEntry = useCallback(async (): Promise<boolean> => {
     if (entryReadyRef.current) return true;
     setPhase('signing');
-    const confirmed = await enterQueue.enter(gameType, tierId);
+    const confirmed = await entryQueue.enter(gameType, tierId);
     if (!confirmed) {
-      // step is read at resolution time; biome's exhaustive-deps wants it here
-      // even though we only read it once — silence with the step snapshot below
-      // instead of threading a dep that changes idly every render.
-      const step: typeof enterQueue.step = enterQueue.step;
-      setPhase(step === 'idle' ? 'failed' : (step as MatchmakingEntryPhase));
+      // 'sent' means the write left the wallet unverified — not retryable here.
+      setPhase(entryQueue.step === 'idle' ? 'failed' : (entryQueue.step as MatchmakingEntryPhase));
       return false;
     }
     entryReadyRef.current = true;
     setPhase('ready');
     return true;
-  }, [enterQueue, gameType, tierId]);
+  }, [entryQueue, gameType, tierId]);
 
   const phaseFromWrite: MatchmakingEntryPhase =
-    enterQueue.step === 'signing'
+    entryQueue.step === 'signing'
       ? 'signing'
-      : enterQueue.step === 'pending'
+      : entryQueue.step === 'pending'
         ? 'waiting'
-        : (enterQueue.step as MatchmakingEntryPhase) === 'failed' || enterQueue.step === 'sent'
-          ? enterQueue.step
+        : entryQueue.step === 'failed' || entryQueue.step === 'sent'
+          ? entryQueue.step
           : phase;
 
   return {
@@ -56,9 +63,9 @@ export function useMatchmakingEntry(gameType: number, tierId: number) {
     entryReady: entryReadyRef.current,
     /** Drives the UI: signing spinner, waiting notice, mapped error. */
     phase: phaseFromWrite,
-    error: enterQueue.error,
-    txHash: enterQueue.txHash,
+    error: entryQueue.error,
+    txHash: entryQueue.txHash,
     signEntry,
-    reset: enterQueue.reset,
+    reset: entryQueue.reset,
   };
 }

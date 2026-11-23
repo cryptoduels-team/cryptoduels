@@ -19,6 +19,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks (hoisted) ===
+// The entry writer is INJECTED (no module mock): each render passes a scripted
+// EnterQueueWriter whose enter() confirms by default. LM.ENTRYNEG flips
+// entryWriter.reverted to script a transport-level revert and pin the
+// case-contrary: the route never announces to Redis with an unconfirmed entry.
 
 vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
   useBatchRnsNames: vi.fn(({ addresses }) =>
@@ -65,38 +69,37 @@ vi.mock('@/queue/useCreateDuelFromQueue', () => ({
   }),
 }));
 
-// The entry-signing hook runs a real write in production; the suite pins the
-// websocket behavior, so the entry is pre-confirmed (already signed) here.
-// The mutable flag flips per-test: LM.ENTRYNEG proves the join never sends
-// while the entry is unconfirmed (the case-contrary test of ADR-0036 T5).
-const entryState = vi.hoisted(() => ({
-  confirmed: false,
-  mode: 'confirm' as 'confirm' | 'always-fail',
-}));
-vi.mock('@/queue/useEnterQueue', () => ({
-  useEnterQueue: () => ({
-    step: 'idle',
-    error: null,
-    txHash: undefined,
-    enter: vi.fn(async () => {
-      // startConfirmed mode (default): the receipt lands immediately.
-      if (entryState.mode === 'always-fail') return false;
-      entryState.confirmed = true;
-      return entryState.confirmed;
-    }),
-    reset: vi.fn(),
-    isBusy: false,
-    canRetry: true,
-  }),
-}));
-
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),
 }));
 
+// The entry writer is INJECTED (no module mock): each render passes a scripted
+// EnterQueueWriter whose enter() confirms by default. LM.ENTRYNEG flips
+// entryReverted to script a transport-level revert and pin the case-contrary:
+// the route never announces to Redis with an unconfirmed entry.
+const entryReverted = vi.hoisted(() => ({ reverted: false }));
+const entryWriter = {
+  enter: vi.fn(),
+  reset: vi.fn(),
+};
+
+function scriptedEntryWriter() {
+  entryWriter.enter.mockImplementation(async () => {
+    return !entryReverted.reverted;
+  });
+  return {
+    step: 'idle' as const,
+    error: null,
+    txHash: undefined,
+    enter: entryWriter.enter,
+    reset: entryWriter.reset,
+  };
+}
+
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { makeMatchmakingHarness } from '@/test/matchmaking-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
 import { WsContext } from '@/ws/WebSocketProvider';
@@ -112,8 +115,11 @@ function WsWrapper({ children }: { children: ReactNode }) {
 }
 
 // Pages need both contexts; nesting keeps each provider independent.
+let harnessStack: ((p: { children: ReactNode }) => ReactNode) | null = null;
 function CombinedWrapper({ children }: { children: ReactNode }) {
-  return (
+  return harnessStack ? (
+    harnessStack({ children })
+  ) : (
     <WalletWrapper>
       <WsWrapper>{children}</WsWrapper>
     </WalletWrapper>
@@ -131,6 +137,12 @@ function WalletWrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
+  harnessStack = makeMatchmakingHarness(
+    ({ children: kids }: { children: ReactNode }) => (
+      <WalletContext.Provider value={walletValue}>{kids}</WalletContext.Provider>
+    ),
+    WsWrapper,
+  ).Wrapper;
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
   // The wallet value the provider carries; fixed for the whole file.
@@ -153,6 +165,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
   vi.useRealTimers();
 });
@@ -160,7 +173,7 @@ afterEach(() => {
 describe('LiveMatchmaking — tierId validation', () => {
   it('LM.1 — tierId=null: replace("/lobby") + DOM returns null', () => {
     mockSearchParamGet.mockReturnValue(null);
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
     expect(
       screen.queryByRole('navigation', { name: 'Navegación matchmaking' }),
@@ -177,7 +190,7 @@ describe('LiveMatchmaking — address guard', () => {
       isConnected: false,
       isConnecting: false,
     });
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(screen.getByText('Conecta tu billetera para jugar')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Volver al lobby' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
@@ -188,22 +201,21 @@ describe('LiveMatchmaking — WS connection state', () => {
   it('LM.3 — ws.state="connecting": "Conectando al servidor…" warning rendered', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connecting';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(screen.getByText('Conectando al servidor…')).toBeInTheDocument();
   });
 
   it('LM.4 — ws.state="connected": no "Conectando al servidor…" warning', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(screen.queryByText('Conectando al servidor…')).not.toBeInTheDocument();
   });
 });
 
 describe('LiveMatchmaking — queue:join send', () => {
   beforeEach(() => {
-    entryState.mode = 'confirm';
-    entryState.confirmed = false;
+    entryReverted.reverted = false;
   });
 
   // Case contrary (ADR-0036 T5 follow-up): until the entry write confirms,
@@ -211,11 +223,10 @@ describe('LiveMatchmaking — queue:join send', () => {
   // reverts in createDuelFromQueue and the pending sweeper silently recycles
   // both players.
   it('LM.ENTRYNEG — entry not confirmed: no queue:join is sent', async () => {
-    entryState.mode = 'always-fail';
-    entryState.confirmed = false;
+    entryReverted.reverted = true;
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     await act(async () => {});
     await act(async () => {});
     await act(async () => {});
@@ -227,7 +238,9 @@ describe('LiveMatchmaking — queue:join send', () => {
   async function renderArmedEntry() {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
-    const utils = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    const utils = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
+      wrapper: CombinedWrapper,
+    });
     // Flush 1: the entry effect fires signEntry; flush 2: entryReady flips and
     // the join effect sends. One flush is not enough for the two-step chain.
     for (let i = 0; i < 6; i++) await act(async () => {});
@@ -249,7 +262,7 @@ describe('LiveMatchmaking — queue:join send', () => {
       return null;
     });
     mockWs.state = 'connected';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     await act(async () => {});
     expect(mockWs.send).toHaveBeenCalledWith({
       type: 'queue:join',
@@ -261,7 +274,7 @@ describe('LiveMatchmaking — queue:join send', () => {
 describe('LiveMatchmaking — phase derivation', () => {
   it('LM.7 — default: phase=searching → SearchingState rendered', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(
       screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
     ).toBeInTheDocument();
@@ -273,7 +286,7 @@ describe('LiveMatchmaking — phase derivation', () => {
     mockWs.activeDuelId = 'duel-123';
     mockWs.matchedGameType = 0; // COIN_FLIP
     mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(
       screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
     ).toBeInTheDocument();
@@ -282,7 +295,7 @@ describe('LiveMatchmaking — phase derivation', () => {
   it('LM.9 — ws.lastError="QUEUE_FULL": phase=error → human-readable error message + "Volver al lobby"', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.lastError = WsErrorCode.QUEUE_FULL;
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(
       screen.getByText('La cola está llena. Intenta de nuevo en unos segundos.'),
     ).toBeInTheDocument();
@@ -295,7 +308,7 @@ describe('LiveMatchmaking — phase derivation', () => {
     // the same 4026 until the proposal expires.
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.lastError = WsErrorCode.PAIRING_IN_PROGRESS;
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(
       screen.getByText(
         'Tu emparejamiento sigue en curso mientras firmas el duelo. Termínalo o espera unos segundos.',
@@ -309,7 +322,7 @@ describe('LiveMatchmaking — phase derivation', () => {
   it('LM.10 — ws.lastError set BUT unknown error code: fallback generic message', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.lastError = 9999 as WsErrorNumber;
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     expect(
       screen.getByText('No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'),
     ).toBeInTheDocument();
@@ -318,7 +331,7 @@ describe('LiveMatchmaking — phase derivation', () => {
   it('LM.11 — error path: "Volver al lobby" button click → push("/lobby")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.lastError = WsErrorCode.INTERNAL_ERROR;
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Volver al lobby' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
   });
@@ -327,7 +340,7 @@ describe('LiveMatchmaking — phase derivation', () => {
 describe('LiveMatchmaking — handleCancel during searching', () => {
   it('LM.12 — cancel button: dispatch RESET_MATCH + send queue:leave + push("/lobby")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
     expect(mockWs.dispatch).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
     expect(mockWs.send).toHaveBeenCalledWith({ type: 'queue:leave' });
@@ -339,7 +352,9 @@ describe('LiveMatchmaking — unmount cleanup', () => {
   it('LM.13 — unmount with joinedRef=true: sends queue:leave + dispatches RESET_MATCH', async () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
-    const { unmount } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    const { unmount } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
+      wrapper: CombinedWrapper,
+    });
     await act(async () => {});
     // queue:join was sent on mount after the entry confirmed (joinedRef=true)
     expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
@@ -368,7 +383,7 @@ describe('Wave 6: duel_created analytics', () => {
     mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
 
     // Capture the countdown onComplete by spying on push (countdown fires push after completing)
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     // CountDown is ~3 seconds; advance to completion
     act(() => {
@@ -390,7 +405,7 @@ describe('Wave 6: duel_created analytics', () => {
     mockWs.matchedGameType = 4; // PONG (skill game)
     mockWs.opponent = '0xEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE';
 
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     act(() => {
       vi.advanceTimersByTime(3_500);
@@ -418,7 +433,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     mockWs.opponent = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
     mockWs.isOpponentBot = true;
 
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     // After consent removal, 'offered' phase is gone — the UI should NOT
     // render the BotOfferState. The player should see the found state (matching
@@ -439,7 +454,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     mockWs.opponent = '0xCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
     mockWs.isOpponentBot = true;
 
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     expect(screen.queryAllByText('Sin oponente humano disponible')).toHaveLength(0);
     expect(screen.queryByText('Aceptar oponente bot')).not.toBeInTheDocument();
@@ -455,7 +470,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     mockWs.opponent = '0xDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD';
     mockWs.isOpponentBot = false;
 
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     // FoundState heading should appear
     expect(
@@ -472,7 +487,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     mockWs.activeDuelId = 'duel-ping';
     mockWs.matchedGameType = 4; // PONG (skill game)
     mockWs.opponent = '0xEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     expect(
       screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
@@ -496,7 +511,7 @@ describe('Fix 3 — confirming state on pending timeout', () => {
     mockWs.activeDuelId = null;
     mockWs.lastError = null;
 
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     // Initially shows matching state
     expect(screen.getByText('Emparejando…')).toBeInTheDocument();
@@ -531,7 +546,7 @@ describe('Fix 3 — confirming state on pending timeout', () => {
     mockWs.activeDuelId = null;
     mockWs.lastError = WsErrorCode.RATE_LIMITED;
 
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     act(() => {
       vi.advanceTimersByTime(30_000);
@@ -551,7 +566,7 @@ describe('Fix 3 — confirming state on pending timeout', () => {
     mockWs.activeDuelId = null;
     mockWs.lastError = null;
 
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     // Fire the timeout
     act(() => {
@@ -577,7 +592,7 @@ describe('ADR-0033, S4 — forceCancelledDuel renders CancelledState on /matchma
   it('LM.S4.1 — forceCancelledDuel set: shows CancelledState heading + reason label', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.forceCancelledDuel = { duelId: 'duel-expired', reason: 'expired' };
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     expect(screen.getByRole('heading', { level: 1, name: 'Duelo cancelado' })).toBeInTheDocument();
     expect(screen.getByText('Duelo expirado')).toBeInTheDocument();
@@ -586,7 +601,7 @@ describe('ADR-0033, S4 — forceCancelledDuel renders CancelledState on /matchma
   it('LM.S4.2 — forceCancelledDuel with reason=emergency: shows correct reason', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.forceCancelledDuel = { duelId: 'duel-emergency', reason: 'emergency' };
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     expect(screen.getByText('Cancelado por seguridad')).toBeInTheDocument();
   });
@@ -596,7 +611,7 @@ describe('ADR-0033, S4 — forceCancelledDuel renders CancelledState on /matchma
       key === 'tier' ? '2' : key === 'game' ? '0' : null,
     );
     mockWs.forceCancelledDuel = { duelId: 'duel-42', reason: 'expired' };
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     fireEvent.click(screen.getByRole('button', { name: /jugar de nuevo/i }));
     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?game=0&tier=2');
@@ -605,7 +620,7 @@ describe('ADR-0033, S4 — forceCancelledDuel renders CancelledState on /matchma
   it('LM.S4.4 — forceCancelledDuel: "Volver al lobby" button fires push("/lobby")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.forceCancelledDuel = { duelId: 'duel-42', reason: 'expired' };
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     fireEvent.click(screen.getByRole('button', { name: /volver al lobby/i }));
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
@@ -614,7 +629,7 @@ describe('ADR-0033, S4 — forceCancelledDuel renders CancelledState on /matchma
   it('LM.S4.5 — without forceCancelledDuel: defaults to "searching" (no regression)', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.forceCancelledDuel = null;
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     expect(
       screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
@@ -631,7 +646,7 @@ describe('LiveMatchmaking — commit CTA follows the player (commit-ux U1)', () 
       tier: 1,
       expiresAt: Math.floor(Date.now() / 1000) + 30,
     };
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     // The same commit card the lobby renders (aria-label shared by design).
     expect(screen.getByLabelText('Emparejamiento encontrado')).toBeInTheDocument();
@@ -648,7 +663,7 @@ describe('LiveMatchmaking — commit CTA follows the player (commit-ux U1)', () 
     };
     mockWs.activeDuelId = 'duel-77';
     mockWs.matchPhase = 'matched';
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
 
     // Found → countdown to /duel; the commit card must NOT render over it.
     expect(screen.queryByLabelText('Emparejamiento encontrado')).toBeNull();
