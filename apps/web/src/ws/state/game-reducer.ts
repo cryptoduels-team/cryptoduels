@@ -128,6 +128,20 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // the queue. No state change needed — just silence unexpected messages.
       if (state.matchPhase !== 'searching') return state;
       return state;
+    case 'queue:timeout':
+      // H2 (bot-consent-settlement-fix): the sweeper evicts stale entries and
+      // now NOTIFIES (the contract's docblock always promised the client
+      // clears the matching UI on this message — the case never existed and
+      // the eviction was invisible: the player sat on a dead searching UI).
+      // Reset the search the way queue:left does — the server has removed
+      // the player from the queue.
+      if (state.matchPhase !== 'searching') return state;
+      return {
+        ...state,
+        matchPhase: 'idle',
+        queuePosition: null,
+        lastError: null,
+      };
     case 'queue:bot_offered': {
       // Constitution #8: the worker offered a bot after the player's max-wait
       // expired. Store the offer for the UI (accept/decline); matchPhase stays

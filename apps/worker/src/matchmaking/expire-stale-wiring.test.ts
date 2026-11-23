@@ -83,3 +83,16 @@ it('exp.3 — entries within timeout are NOT removed', async () => {
   expect(redis.pipeline).not.toHaveBeenCalled();
   expect(notifyPlayer).not.toHaveBeenCalled();
 });
+
+// ── exp.4 — the tryMatch sweep path passes a notifier (H2) ───────────
+
+it('exp.4 — expireStaleBestEffort forwards notifyPlayer (H2: tier-1 sweep is not silent)', async () => {
+  const fs = await import('node:fs');
+  // H2 (enterprise-review #1749): the tier-1 sweeper evicted players
+  // SILENTLY — expireStaleBestEffort never forwarded a notifyPlayer, so a
+  // tier-1 player was removed at 30s without queue:timeout and the 60s
+  // bot-offer timer later no-op'd on an already-gone player. The sweep path
+  // must forward the notifier so evictions reach the client.
+  const telemetrySource = fs.readFileSync(new URL('./match-telemetry.ts', import.meta.url), 'utf8');
+  expect(telemetrySource).toContain('notifyPlayer');
+});

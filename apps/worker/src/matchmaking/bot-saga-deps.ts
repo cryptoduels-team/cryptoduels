@@ -3,6 +3,7 @@ import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import type { BotMatchDeps } from './bot-queue-handler.js';
 import { queueKey } from './queue-keys.js';
+import { restartQueueTimeout } from './queue-timeout.js';
 
 /**
  * Build the SagaDeps shared by both bot matchmaking paths (fresh match and
@@ -10,6 +11,12 @@ import { queueKey } from './queue-keys.js';
  *
  * After ADR-0036: no duelCreator, no receipt-check, no fencing token.
  * The worker only notifies both players to commit the duel themselves.
+ *
+ * H1 (bot-consent-settlement-fix): onRequeuedTimeout re-arms the liveness
+ * timer for players the compensation re-queues — without it a re-queued
+ * player waited with NO timer, NO re-offer, and only the (H2) silent sweep
+ * as an exit. The timer mirrors the join path (join-queue.ts): fire the
+ * max-wait handler, notify queue:timeout + the bot offer.
  */
 export function buildBotSagaDeps(
   botDeps: BotMatchDeps,
@@ -40,6 +47,27 @@ export function buildBotSagaDeps(
       const rk = queueKey(tid, gt);
       retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
       scheduleBotMatch(tid, gt, botDeps);
+    },
+    onRequeuedTimeout: async (player) => {
+      // H1: a compensation re-queue must re-arm the liveness timer, or the
+      // player waits forever (no timer, no re-offer, no exit). Same contract
+      // as the join path: notify queue:timeout + OFFER the bot (constitution
+      // #8) when the max-wait fires.
+      restartQueueTimeout(
+        player,
+        async () => {
+          const info = await botDeps.matchmaking.getPlayerQueueInfo(player);
+          if (!info) return; // already matched or left — no-op
+          await botDeps.matchmaking.removePlayer(player);
+          botDeps.sessions.notifyPlayer(player, {
+            type: 'queue:timeout',
+            payload: { tier: info.tierId, gameType: info.gameType },
+          });
+          const { offerBot } = await import('./bot-offer.js');
+          botDeps.sessions.notifyPlayer(player, offerBot(player, info.tierId, info.gameType));
+        },
+        botDeps.config.maxQueueWaitMs,
+      );
     },
   };
 }
