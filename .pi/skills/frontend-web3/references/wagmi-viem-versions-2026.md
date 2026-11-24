@@ -1,6 +1,6 @@
 # Wagmi v3 & Viem v2 — Versiones y Breaking Changes (2026)
 
-> **Verificado 2026-11-17.** Referencia de versiones: un solo cuadro pin-vs-latest, los breaking que condicionan un bump y el plan de migración. Los renames de wagmi v3 con superficie real en `apps/web` y la tabla de connectors viven en [`17-wagmi-v3-migration-notes-do-not-upgra.md`](17-wagmi-v3-migration-notes-do-not-upgra.md) §17 — no se repiten aquí.
+> **Verificado 2026-11-24.** Referencia de versiones: un solo cuadro pin-vs-latest, los breaking que condicionan un bump y el plan de migración. Los renames de wagmi v3 con superficie real en `apps/web` y la tabla de connectors viven en [`17-wagmi-v3-migration-notes-do-not-upgra.md`](17-wagmi-v3-migration-notes-do-not-upgra.md) §17 — no se repiten aquí.
 > **Ronin L2 hardfork completado** 12-may-2026 en block 55,577,490. `eth_getLogs` no puede cruzar ese bloque en queries históricas.
 
 Cargar este fichero al planificar un bump de `wagmi`, `@wagmi/core`, `viem` o `@sky-mavis/tanto-*`, o al evaluar breaking changes.
@@ -10,7 +10,7 @@ Cargar este fichero al planificar un bump de `wagmi`, `@wagmi/core`, `viem` o `@
 | Paquete | Pin real (`apps/web`) | npm `latest` | Qué manda |
 |---|---|---|---|
 | `wagmi` | `^2` | **3.7.11** (2026-11-03); v2 latest **2.19.5** | tanto-widget 0.0.5 declara peer `wagmi: 2.x` **y** `viem: 2.x`: el bloqueo es de peer range, no de estabilidad de v3. v2 latest exige peer `viem: 2.x`. [fuente: npm v2.19.5](https://registry.npmjs.org/wagmi/2.19.5) |
-| `viem` | **`2.57.16` exacto** | **2.58.0** (2026-11-17); dist-tag `next` = `3.0.0-next.15` | 2.58.0 es minor sin breaking dentro de `2.x` → bump seguro cuando toque. [fuente: viem 2.58.0](https://github.com/wevm/viem/releases/tag/viem%402.58.0), [fuente: dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags) |
+| `viem` | **`2.57.16` exacto** | **2.58.4** (2026-11-21); dist-tag `next` = `3.0.0-next.15` | 2.58.4 es minor/patch sin breaking dentro de `2.x` (todos los cambios 2.57.16→2.58.4 son minor/patch) → bump seguro cuando toque. [fuente: viem releases](https://github.com/wevm/viem/releases), [fuente: dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags) |
 | `@sky-mavis/tanto-widget` | `^0.0.5` | **0.0.5** | 0.0.6 existe solo como release de GitHub (2026-02-06), **no publicado a npm**; `^0.0.5` resuelve a 0.0.5. [fuente: dist-tags npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags), [fuente: releases](https://github.com/skymavis/tanto-kit/releases) |
 | `@sky-mavis/tanto-wagmi` | — | `0.0.11` (jun 2025) | Sin releases en 2026. |
 | `@wagmi/connectors` | (vía wagmi) | `8.2.4` | Desde v3 cada connector es peer dep opcional (§17). Solo relevante al migrar. |
@@ -20,7 +20,7 @@ Cargar este fichero al planificar un bump de `wagmi`, `@wagmi/core`, `viem` o `@
 
 ## 2. Wagmi v3 — estado
 
-v3 **no** es inestable: es la línea vigente de npm. `3.7.11` es patch-only (sube `@wagmi/core` 3.6.9 + `@wagmi/connectors` 8.2.4) y no añade breaking sobre los de 3.0. El pin `^2` es forzado por el peer de tanto-widget. Docs de v2: `https://2.x.wagmi.sh/react`.
+v3 **no** es inestable: es la línea vigente de npm; v2 pasó a **legacy** (`2.x.wagmi.sh/react`). `3.7.11` es patch-only (sube `@wagmi/core` 3.6.9 + `@wagmi/connectors` 8.2.4) y no añade breaking sobre los de 3.0. El pin `^2` es forzado por el peer de tanto-widget — **deuda conocida**, coste de migración en §8. Nota: `@wagmi/core` 3.6.9 declara peer `viem: 2.x`, así que migrar a v3 **no obliga a mover viem**. [fuente: @wagmi/core 3.6.9 en npm](https://registry.npmjs.org/@wagmi/core/3.6.9) Docs de v2: `https://2.x.wagmi.sh/react`.
 
 Fixes de v3 que sí tocan patrones de este repo (y que no están en v2):
 
@@ -41,13 +41,14 @@ Fixes de v3 que sí tocan patrones de este repo (y que no están en v2):
 
 **Fixes ya dentro del pin `2.57.16`** (no requieren acción, sí justifican no bajar de ahí): base fee rounding (#4862, CRITICAL para Ronin), nonce expiring (#4967), `withRetry` hanging (#4949), EIP-1898 en `verifySiweMessage`, OP Stack `depositNonce`/`depositReceiptVersion` en receipts, batched multicall en un solo aggregate (#4865), Isthmus gas precision (#4290), y los patches 2.57.4–2.57.17.
 
-Fixes posteriores al pin — entran con el próximo bump (`>= 2.57.17` o `2.58.0`):
+Fixes posteriores al pin — entran con el próximo bump (`>= 2.57.17` o `2.58.4`):
 
 - **2.57.12:** `waitForTransactionReceipt` acepta `replacement` y detecta tx droppeada/reemplazada antes del primer poll; `onReplaced` dispara también con confirmaciones > 1. `watchEvent` pasa `strict: true` al `getLogs` de fallback, evitando logs que no coinciden en RPCs sin filtros. Ambos tocan deposit/withdraw UX. [fuente: viem 2.57.12](https://github.com/wevm/viem/releases)
 - **2.57.17:** `parseEventLogs` ya no dropea matches cuando el filtro en JS es `number` y el valor decodeado es bigint — afecta el patrón de verificación on-chain. [fuente: PR #5428](https://github.com/wevm/viem/releases)
+- **2.57.18:** `iterateLogs` + `blockRange` en `getLogs` — paginación automática de bloques y división de páginas que el RPC rechace; automatiza el split del §6 contra el límite Ronin de 200 bloques por `getLogs`. [fuente: viem 2.57.18](https://github.com/wevm/viem/releases)
 - **2.57.20:** `ox` 0.14.67 y fix de batched `http`/multicall: los requests ya no flushan antes de que expire `wait` tras un split por `batchSize`. [fuente: viem 2.57.20](https://github.com/wevm/viem/releases/tag/viem%402.57.20)
 
-**2.58.0 (2026-11-17) — minor sin breaking, próximo bump.** Perf en ABI encode/decode, event logs, RLP, hex/data utils, formatters, request batching, IPC, `multicall` y transaction preparation; `formatLog` más rápido; priority fee estimada en paralelo con la detección del tipo de tx. Caches de `withCache` y del network cache EIP-1559 de `prepareTransactionRequest` acotadas (crecían una entrada por cliente — fuga en sesiones largas de dashboard). [fuente: viem 2.58.0](https://github.com/wevm/viem/releases/tag/viem%402.58.0)
+**2.58.0 (2026-11-17) — minor sin breaking.** Perf en ABI encode/decode (incl. `parseEventLogs`/`decodeEventLog`), event logs, RLP, hex/data utils, formatters, request batching, IPC, `multicall` y transaction preparation; `formatLog` más rápido; priority fee estimada en paralelo con la detección del tipo de tx. Caches de `withCache` y del network cache EIP-1559 de `prepareTransactionRequest` acotadas (crecían una entrada por cliente — fuga en sesiones largas de dashboard). **2.58.1–2.58.4: minor/patch sin breaking; latest = 2.58.4 (2026-11-21)** — próximo bump disponible. [fuente: viem 2.58.0](https://github.com/wevm/viem/releases/tag/viem%402.58.0), [fuente: viem releases](https://github.com/wevm/viem/releases)
 
 **`viem 3.0.0-next.15`** (dist-tag `next`): major en desarrollo, no estable. wagmi v2 y tanto-widget fijan `viem: 2.x`, así que no toca el workspace hoy. Al estabilizar, la decisión de pin de wagmi podría depender también del rango viem que exija wagmi v3. [fuente: dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)
 
@@ -97,7 +98,7 @@ const [l1Logs, l2Logs] = await Promise.all([
 ]);
 ```
 
-En el frontend de CryptoDuels es raro necesitar logs históricos; relevante si se añade historial de duelos.
+En el frontend de CryptoDuels es raro necesitar logs históricos; relevante si se añade historial de duelos. Con viem `>= 2.57.18`, `iterateLogs` con `blockRange` pagina y divide automáticamente páginas que el RPC rechace; el split manual de arriba queda como patrón para el pin actual (`2.57.16`).
 
 ## 7. Skynet RPC sunset — transports externos
 
@@ -120,7 +121,7 @@ Free tiers (2026): Alchemy 300M CU/mes, Chainstack 3M req/mes, dRPC público rat
 
 ## 8. Plan de migración
 
-1. **Hecho:** pin `viem 2.57.16` exacto (incluye 2.55.x–2.57.17). Próximo bump disponible: `2.58.0`, sin breaking.
+1. **Hecho:** pin `viem 2.57.16` exacto (incluye fixes de 2.55.x–2.57.16). Próximo bump disponible: `2.58.4`, sin breaking.
 2. **Inmediato:** confirmar que nada en `apps/web` importa `viem/tempo` ni los entrypoints eliminados (`viem/abi`, `viem/contract`, `viem/public`, `viem/wallet`), y que no usa `prepareRequest`.
 3. **Inmediato:** tanto-widget `^0.0.5` — Saigon chainId ya corregido; 0.0.6 no está en npm.
 4. **Inmediato:** RPC de Alchemy/Chainstack/dRPC verificado (Skynet ya migrado).

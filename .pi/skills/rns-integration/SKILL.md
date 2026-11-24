@@ -35,13 +35,13 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-11-17"
-  verified: "2026-11-17"
+  updated: "2026-11-24"
+  verified: "2026-11-24"
 ---
 
 # RNS Integration Skill
 
-> **Consecuencia práctica (verificado 2026-11-17).** `@sky-mavis/tanto-widget` queda en `^0.0.5`, que es además la última versión **en npm**: lo exclusivo de 0.0.6 (multi-injected provider discovery) no está disponible vía paquete. `viem` está pinzado exacto en `2.57.16` **sin caret** — cada subida es un PR revisado, nunca efecto de un `pnpm install`. Waypoint → Stash: plazo vencido, asume migración hecha. Evidencia, URLs y estado de cada versión: [`references/versions.md`](references/versions.md).
+> **Consecuencia práctica (verificado 2026-11-24).** `@sky-mavis/tanto-widget` queda en `^0.0.5`, que es además la última versión **en npm**. El tag GitHub `0.0.6` (2026-02-06) **no está publicado en npm** y su único commit respecto a 0.0.5 es el fix del chainId de Saigon (PR #72) — no es una feature que falte al pin: lo que embarca el 0.0.5 publicado funciona tal cual (evidencia y URLs en `references/versions.md`). `viem` está pinzado exacto en `2.57.16` **sin caret** — cada subida es un PR revisado, nunca efecto de un `pnpm install`. Waypoint → Stash: plazo vencido, asume migración hecha.
 
 ## 1. What is RNS
 
@@ -102,24 +102,33 @@ Reusable component: show `.ron` if resolved, fall back to truncated address. Nev
 import { useRnsName } from '@sky-mavis/tanto-widget';
 import { m } from 'motion/react';
 import { truncateAddress } from '@/shared/lib/format';
-import { CHAIN_ID } from '@/contracts/addresses';
+import { motionDurationS } from '@/shared/lib/motion-tokens';
 
 export function PlayerName({ address, className }: { address: string; className?: string }) {
-  const { data: rnsName, isLoading } = useRnsName({ address: address as `0x${string}`, chainId: CHAIN_ID });
+  const { data: rnsName, isLoading } = useRnsName({
+    address: address as `0x${string}`,
+    chainId: 2020, // Ronin Mainnet (fuente única de chainIds: @cryptoduels/shared/constants/addresses)
+  });
+
+  const shortAddress = truncateAddress(address);
 
   return (
     <span className={className} title={address}>
+      {rnsName && (
+        // sr-only: nombre RNS + address truncado para screen readers (regla aria-label-rns)
+        <span className="sr-only">{`${rnsName} (${shortAddress})`}</span>
+      )}
       {isLoading && !rnsName ? (
         // Skeleton con Framer Motion, no CSS animate-pulse (GGA rule D4)
         <m.span
           className="inline-block"
           animate={{ opacity: [0.4, 0.8, 0.4] }}
-          transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+          transition={{ duration: motionDurationS.loop, repeat: Infinity, ease: 'linear' }}
         >
           {truncateAddress(address)}
         </m.span>
       ) : (
-        rnsName || truncateAddress(address)
+        rnsName || shortAddress
       )}
     </span>
   );
@@ -159,25 +168,9 @@ For lobby player lists and leaderboards where you need to resolve many addresses
 import { type Address, namehash } from 'viem';
 import { useReadContracts } from 'wagmi';
 import { truncateAddress } from '@/shared/lib/format';
-
-// RNS Public Resolver ABI — minimal subset for name() lookup.
-// Inline instead of importing from tanto-widget internals (not re-exported).
-const RNS_NAME_ABI = [
-  {
-    inputs: [{ internalType: 'bytes32', name: 'node', type: 'bytes32' }],
-    name: 'name',
-    outputs: [{ internalType: 'string', name: '', type: 'string' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-] as const;
-
-// RNS Public Resolver address per chain — MUST have code on-chain.
-// Imported from packages/shared/src/constants/addresses.ts (repo invariant) in real code.
-const RNS_RESOLVER_ADDRESSES: Record<number, Address> = {
-  2020: '0xadb077d236d9e81fb24b96ae9cb8089ab9942d48', // Ronin Mainnet
-  202601: '0x803c459dcb8771e5354d1fc567ecc6885a9fd5e6', // Saigon Testnet
-};
+// ABI y tabla de resolvers del SSOT del repo — NUNCA inline (drift silencioso si el
+// resolver se upgradea on-chain). rns.ts importa de @cryptoduels/shared/constants/addresses.
+import { RNS_NAME_ABI, RNS_RESOLVER_ADDRESSES } from '@/shared/lib/rns';
 
 interface UseBatchRnsNamesOptions {
   addresses: string[];
@@ -202,22 +195,28 @@ export function useBatchRnsNames({
   addresses,
   chainId = 2020,
 }: UseBatchRnsNamesOptions): RnsNameResult[] {
-  const resolverAddress = RNS_RESOLVER_ADDRESSES[chainId];
+  const resolverAddress = RNS_RESOLVER_ADDRESSES[chainId]; // undefined fuera de las dos chains Ronin
 
   const contracts = addresses.map((address) => ({
-    address: resolverAddress,
+    address: resolverAddress as Address, // miss nunca llega a chain: ver `enabled` abajo
     abi: RNS_NAME_ABI,
     functionName: 'name' as const,
     args: [namehash(`${address.toLowerCase().slice(2)}.addr.reverse`)] as const,
     chainId,
   }));
 
-  const { data, isLoading } = useReadContracts({ contracts });
+  const { data, isLoading } = useReadContracts({
+    contracts,
+    // chainId sin resolver → read deshabilitada, no `undefined` metiéndose en wagmi
+    query: { enabled: !!resolverAddress },
+  });
 
   return addresses.map((address, index) => {
     const result = data?.[index];
     const rnsName = result?.status === 'success' ? result.result : null;
-    const isError = result?.status === 'failure' || (data === undefined && !isLoading);
+    // Solo un fallo real de read es error; `data === undefined` también ocurre con
+    // la read deshabilitada (chainId desconocida) — es miss, no masiva failure.
+    const isError = result?.status === 'failure';
 
     return { address, name: rnsName || null, isLoading, isError };
   });
@@ -267,7 +266,7 @@ export function PlayerList({ players }: PlayerListProps) {
 
 > **Wagmi multicall #4856 (nov 2025):** `useReadContracts` puede agregar una sola llamada aunque el batching esté activo. Si ves N RPC en vez de un multicall, comprueba el fix en la versión de wagmi instalada (https://github.com/wevm/wagmi/issues/4856). tanto-widget exige `wagmi: 2.x`; latest v2 = 2.19.5.
 
-> **Public Resolver sin código — RESUELTO (2026-11-17).** `apps/web/src/shared/lib/rns.ts` exporta `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` para ambas chains y esa dirección **no tiene código** (`eth_getCode` → `0x` en Ronin y Saigon), mientras que el resolver documentado sí lo tiene (§10). Hasta corregir la tabla, `useBatchRnsNames` y `RnsAddressInput` nunca decodifican un nombre — fallback silencioso al address truncado con `isError: true` — y `useRnsName` sigue funcionando porque el widget usa su propia tabla. Se arregla la tabla, nunca los call sites: los valores van en `packages/shared/src/constants/addresses.ts` (invariante de repo; hoy sin entradas RNS) y `apps/web/src/contracts/addresses.ts` es el espejo tipado. En escala: un round-trip Multicall3 por lista de jugadores vs N fallos contra un endpoint público con rate limit (Multicall3 declarado en la chain `ronin` de viem: https://github.com/wevm/viem/blob/main/src/chains/definitions/ronin.ts).
+> **Public Resolver sin código — defecto corregido (verificado 2026-11-24).** El 17 nov 2026 `apps/web/src/shared/lib/rns.ts` hardcodeaba `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` para ambas chains y esa dirección **no tiene código** (`eth_getCode` → `0x` en Ronin y Saigon): `useBatchRnsNames` y `RnsAddressInput` caían al fallback silencioso con `isError: true`, mientras `useRnsName` seguía funcionando porque el widget usa su propia tabla. **Resuelto:** `rns.ts` ya no hardcodea nada — exporta `RNS_RESOLVER_ADDRESSES` leyendo `ADDRESSES.mainnet.rnsResolver` / `ADDRESSES.saigon.rnsResolver` del SSOT `@cryptoduels/shared/constants/addresses` (`packages/shared/src/constants/addresses.ts`), y `apps/web/src/contracts/addresses.ts` valida en carga contra ese SSOT las constantes derivadas de env. `RNS_RESOLVER_ADDRESSES` es `Record<number, Address | undefined>`: un chainId fuera de las dos Ronin es miss → `enabled: false`, nunca un address inventado. Si vuelves a ver N fallos en un multicall contra un endpoint público, comprueba que `rns.ts` siga leyendo del SSOT y que el resolver declarado tenga código. En escala: un round-trip Multicall3 por lista de jugadores vs N fallos contra un endpoint público con rate limit (Multicall3 declarado en la chain `ronin` de viem: https://github.com/wevm/viem/blob/main/src/chains/definitions/ronin.ts).
 
 ## 7. viem — pin exacto y frescura de las lecturas RNS
 

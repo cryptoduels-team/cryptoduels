@@ -2,9 +2,9 @@
 
 Bloque de evidencia movido desde `SKILL.md` (2026-11-17). El pin y su consecuencia estan en `SKILL.md` §2; aqui van las fuentes primarias y el detalle.
 
-> Verificado: 2026-11-17 — repo pin `viem 2.57.16` exacto, `jose 6.2.15` exacto, `ws 8.22.2`, `ioredis ^6`; latest: viem 2.58.0, jose 6.2.17, ws 8.22.2. Hardening SIWE de viem 2.57.18 (`#5440` nonce<8/`version != 1`, `#5468` zero address) y fix de `generateSiweNonce` en 2.58.0: el pin 2.57.16 NO los tiene. jose 6.2.16–6.2.17 exponen opciones invalidas y rechazan `maxTokenAge` negativo; `KeyImportOptions` existe desde v6.0.0 (no hay rename en 6.2.13). ERC-1271 Final, ERC-6492 **Final + `Requires: EIP-1271`**. Waypoint→Stash: deadline 2026-09-30 vencido, docs ya redirigen a Privy. SIWE standalone: `spruceid/siwe` → `signinwithethereum/siwe@4.2.1` (no nos afecta, usamos `viem/siwe`). EIP-7702 no esta en Ronin.
+> Verificado: 2026-11-24 — repo pin `viem 2.57.16` exacto, `jose 6.2.15` exacto, `ws ^8.23.0` en apps/worker (`8.22.2` en contracts), `ioredis ^6`; latest: viem 2.58.4, jose 6.2.17, ws 8.23.0. Hardening SIWE de viem 2.57.18 (`#5440` nonce<8/`version != 1`, `#5468` zero address), el fix de `generateSiweNonce` en 2.58.0 (`#5543`) y las tres hardenings SIWE de 2.58.1–3 (`#5580` requestId newline, `#5609` CR/LF/U+2028/U+2029 en statements + DoS cuadratico, `#5621` scheme https por defecto): el pin 2.57.16 NO los tiene. jose 6.2.16–6.2.17 exponen opciones invalidas y rechazan `maxTokenAge` negativo; `KeyImportOptions` existe desde v6.0.0 (no hay rename en 6.2.13). ws 8.23.0 fija el ping-flood memory-exhaustion DoS (`ace7248f`) y anade `maxPendingAutoPongs`. ERC-1271 Final, ERC-6492 **Final + `Requires: EIP-1271`**, EIP-7702 **Final** (mainnet Pectra), EIP-4361 movida a **ERC-4361** (Final; canonica en ethereum/ercs). Waypoint→Stash: deadline 2026-09-30 vencido, docs ya redirigen a Privy. SIWE standalone: `spruceid/siwe` → `signinwithethereum/siwe@4.2.1` (no nos afecta, usamos `viem/siwe`). EIP-7702 no esta en Ronin.
 
-## viem — pin exacto `2.57.16` (5 `package.json`; latest 2.58.0)
+## viem — pin exacto `2.57.16` (5 `package.json`; latest 2.58.4)
 
 El pin exacto (sin caret) es deliberado: un solo viem en el grafo y ABI en paridad. Subirlo es PR propio (el salto 2.56→2.57 ya esta hecho). Fuente de versiones: <https://github.com/wevm/viem/releases> · changelog: <https://github.com/wevm/viem/blob/main/src/CHANGELOG.md>
 
@@ -23,9 +23,21 @@ Coste en el hot path: cero. El camino SIWE corre **una vez por conexion WS** (no
 
 **2.58.0 (2026-11-17):** `generateSiweNonce` paso a `crypto.getRandomValues` porque nonces consecutivos compartian **95 de sus 96 caracteres**. Regla del repo: nunca uses `generateSiweNonce` — usa `randomBytes(16)` como `apps/worker/src/auth/nonce.ts`. <https://github.com/wevm/viem/pull/5543>
 
-## ws — `8.22.2` (pin exacto en `apps/worker`)
+**Hardenings SIWE 2.58.1–2.58.3 (2026-11-19 → 2026-11-20)** — motivo honesto para bump `>= 2.58.3` en el PR propio:
 
-8.22.1 trajo la opcion `protocols`, `websocket.close()` con args invalidos ya no salta a CLOSING (#2337), fix de truncado de path en URLs IPC y `http.websocketMask()`/`websocketUnmask()`; 8.22.2 arreglo percent-decoding de userinfo y mutacion de URL http. Todo es lado servidor Node — afecta a `apps/worker`, no al protocolo de auth. Sin breaking. <https://github.com/websockets/ws/releases/tag/8.22.1>
+- **2.58.1 `#5580`**: `createSiweMessage` ya no acepta `requestId` con salto de linea (permitia inyectar campos como `Resources` en el mensaje firmado); ahora lanza `SiweInvalidMessageFieldError`. <https://github.com/wevm/viem/pull/5580>
+- **2.58.2 `#5609`**: `parseSiweMessage`/`createSiweMessage` rechazan CR, LF, U+2028 y U+2029 en statements y anclan el sufijo parseado al inicio de linea — inputs largos ya no tardan tiempo cuadratico (DoS de CPU). Es la unica de las tres que toca el hot path del worker (parse de mensajes recibidos) hasta el bump. <https://github.com/wevm/viem/pull/5609>
+- **2.58.3 `#5621`**: `validateSiweMessage` asume `https` cuando el mensaje omite el scheme, per ERC-4361 (la ABNF actual hace el scheme opcional). <https://github.com/wevm/viem/pull/5621>
+
+**2.58.4 (2026-11-21):** patches de `viem/op-stack` y Celo — sin impacto en SIWE/auth. <https://github.com/wevm/viem/releases>
+
+**Nota estructural (sin cambio de API):** el modulo `verifySiweMessage` se movio de `src/siwe/verify.ts` a `src/actions/siwe/verifySiweMessage.ts`; su JSDoc declara compatibilidad con Smart Contract Accounts via ERC-6492 y rutea la verificacion por `verifyHash`. El export publico `viem/siwe` no cambia. <https://github.com/wevm/viem/blob/main/src/actions/siwe/verifySiweMessage.ts>
+
+**Cita canonica SIWE:** la spec es hoy **ERC-4361** (Final) en <https://github.com/ethereum/ercs/blob/master/ERCS/erc-4361.md>; el stub `EIPS/eip-4361.md` marca "Moved". EIP-7702: estado **Final** (<https://github.com/ethereum/EIPs/blob/master/EIPS/eip-7702.md>).
+
+## ws — `^8.23.0` en apps/worker (pin `8.22.2` en contracts)
+
+**8.23.0 (2026-11-12):** memory-exhaustion DoS remoto — un peer malicioso inunda con Ping frames mientras para la lectura y fuerza al server a bufferizar los Pong automaticos hasta OOM; fix `ace7248f` + nueva opcion `maxPendingAutoPongs` para acotarlos. Afecta directo a `apps/worker` (WS publico): por eso el worker ya subio a `^8.23.0`. <https://github.com/websockets/ws/releases/tag/8.23.0>
 
 Security fixes de 8.22.0 (permessage-deflate y fragment counter): `references/auth-runtime-state.md` §5.
 

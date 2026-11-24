@@ -8,7 +8,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@2.57.16"
-    description: "viem 2.57.16 EXACTO (sin caret) — latest de la linea 2.x es 2.58.0. El breaking de 2.57.0 (logIndex/transactionIndex bigint->number) ya esta aplicado. 2.58.0 solo trae rendimiento + caches acotadas, sin breaking."
+    description: "viem 2.57.16 EXACTO (sin caret) — latest de la linea 2.x es 2.58.4 (2026-11-21; sin breaking 2.57.16→2.58.4). El breaking de 2.57.0 (logIndex/transactionIndex bigint->number) ya esta aplicado. 2.58.0 trae rendimiento + caches acotadas; 2.58.1-4 son parches fuera de la ruta de verificacion (tempo/op-stack/celo/CCIP/ENS/SIWE)."
     severity: error
 
   - id: game-result-verification/wagmi-version

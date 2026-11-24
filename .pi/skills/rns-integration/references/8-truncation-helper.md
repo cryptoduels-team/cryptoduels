@@ -41,7 +41,7 @@ Verified post-L2 hardfork (May 12 2026). **No changes — same addresses as pre-
 | Name Checker | `0x486334ab27ffdc989fd6cbaf44e711ffa80a7bc2` | `0xbc07dfda8f91aae03141b98278cb2321e36ec2f3` |
 | RNS Domain Price | `0x2bdc555a87db9207e5d175f0c12b237736181675` | `0x51caf51678f469e9dd4c878a7b0cebebbd4a4ab5` |
 
-> **⚠️ Public Resolver sin código (2026-11-17).** `apps/web/src/shared/lib/rns.ts` usa `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` en ambas redes y esa dirección devuelve `0x` en `eth_getCode` (Ronin y Saigon); las correctas son las de esta tabla y coinciden con las que embarca el widget (`RNS_PUBLIC_RESOLVER_ADDRESS` del tarball 0.0.5). Mientras no se corrija, `useBatchRnsNames` y `RnsAddressInput` caen al address truncado en silencio. Consecuencias y arreglo: SKILL.md §6.
+> **✅ Public Resolver sin código — corregido (2026-11-17 detectado, 2026-11-24 verificado).** Históricamente `apps/web/src/shared/lib/rns.ts` hardcodeaba `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` en ambas redes (devolvía `0x` en `eth_getCode`); hoy importa de las columnas de esta tabla vía el SSOT `@cryptoduels/shared/constants/addresses` (`rnsResolver`), que coinciden con las que embarca el widget (`RNS_PUBLIC_RESOLVER_ADDRESS` del tarball 0.0.5). Consecuencias y detección: SKILL.md §6.
 
 For CryptoDuels MVP we only read from **RNS Unified** + **Public Resolver** (via tanto-widget hooks and the batch `useBatchRnsNames` hook). The other contracts are listed for completeness — useful if you ever need to register, auction, or query domain prices/availability programmatically.
 
@@ -143,7 +143,7 @@ For new integrations, prefer tanto-widget + Stash over Ronin Account SDK.
 | chainId on hooks | Optional in the library (`targetChainId ?? useChainId()`), **required by project rule**: with no resolver entry for the connected chain the hook returns `undefined` → silent `null`. Always pass `CHAIN_ID` from `@/contracts/addresses`. |
 | `useRnsName`/`useRnsAddress` cache forever | Both hardcode `query: { staleTime: Infinity }`. A transferred/expired name keeps rendering until invalidation. Fine for lobby, not for confirmations. |
 | `useRnsAddress` = NFT owner, not the record | It calls `ownerOf(namehash(name))` on RNS Unified. A domain listed on a marketplace (escrow holds the NFT) resolves to the escrow. Use resolver `addr(bytes32)` for forward resolution. |
-| Resolver address without code | `shared/lib/rns.ts` points at `0xa4cb3a…`, which returns `0x` from `eth_getCode` on both networks. Correct: `0xadb077…` mainnet / `0x803c45…` Saigon. Batch + input resolution fail silently until fixed (§10). |
+| Resolver address without code | **Corregido (verificado 2026-11-24).** `shared/lib/rns.ts` leía `0xa4cb3a48…` sin código y batch + input resolution fallaban en silencio. Ahora importa del SSOT `@cryptoduels/shared/constants/addresses` (`rnsResolver`, con código verificado en ambas redes, §10). No volver a hardcodear resolvers: SKILL.md §6. |
 | Resolution is async | Never block render. Show truncated address immediately, update when resolved. |
 | Saigon testnet RNS sparse | Few test accounts have .ron names — don't rely on it for testing flows. |
 | TanStack Query caches per-hook | `useRnsName` is cached. Don't re-call it in loops — render a `<PlayerName>` per list item or use the batch hook. |
@@ -152,7 +152,7 @@ For new integrations, prefer tanto-widget + Stash over Ronin Account SDK.
 | Provider setup required | Hooks need `WagmiProvider` + `QueryClientProvider` + `TantoProvider`. |
 | Not all addresses have .ron names | Most wallets won't. Always implement truncated address fallback. |
 | `blockTag: 'pending'` | Flashblocks pre-confirmations (~250 ms) are provisional and can vanish in a reorg. Resolve names on confirmed state (https://docs.roninchain.com/developers/network/flashblocks). |
-| tanto-widget 0.0.6 not on npm | npm `latest` = 0.0.5; 0.0.6 es release solo de GitHub (6 feb 2026). Multi-injected discovery ("0.0.6+") no está disponible con el pin `^0.0.5`. Pre-1.0: revisar changelog al subir. Evidencia: `references/versions.md`. |
+| tanto-widget 0.0.6 not on npm | npm `latest` = 0.0.5; 0.0.6 es release solo de GitHub (6 feb 2026) cuyo único commit es el fix del chainId de Saigon (PR #72) — el pin `^0.0.5` no pierde features. Pre-1.0: revisar changelog al subir. Evidencia: `references/versions.md`. |
 | viem pinned exact | `2.57.16` en raíz + `apps/web` (sin caret). Imports de `viem` direct; `logIndex`/`transactionIndex` son `number`; v3 sigue en prerelease, no adoptar. Detalle: SKILL.md §7. |
 | Ronin Waypoint deprecated | Reemplazado por Ronin Stash (Privy); plazo 30 sep 2026 ya vencido (§14). |
 | Reverse node casing is exact | Batch hook: `namehash("{address_no_0x_lowercase}.addr.reverse")` — uppercase causes silent null. |
@@ -202,6 +202,7 @@ Versiones y changelogs (tanto-widget, viem, TanStack Query): ver [`versions.md`]
 | Tanto Widget docs | https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget |
 | tanto-kit GitHub | https://github.com/skymavis/tanto-kit/tree/main/packages/widget |
 | RNS overview | https://docs.skymavis.com/ronin/rns |
+| RNS product docs (vigentes, actualizadas 2026-05-12; register/manage/trade/faq) | https://docs.roninchain.com/apps/rns |
 | RNS integration guide | https://docs.skymavis.com/ronin/rns/guides/integrate-rns |
 | RNS deployments (contract addresses) | https://docs.skymavis.com/ronin/rns/reference/deployments |
 | RNS frontend design guidelines | https://docs.skymavis.com/ronin/rns/reference/frontend-guidelines |

@@ -5,13 +5,14 @@ description: >-
   Backend verification with viem/siwe, nonce management with Redis (GETDEL,
   TTL, replay protection), session lifecycle (JWT + refresh tokens),
   WebSocket authentication (post-connect first-message pattern), Ronin
-  wallet signing (personal_sign via tanto-widget), Waypoint/Ronin Stash JWT
-  validation (JWKS endpoint, key rotation), and EIP-1271 smart contract
-  wallet support.
+  wallet signing (personal_sign via tanto-widget), Privy/Stash access-token
+  JWT (ES256) validation, and EIP-1271/ERC-6492 smart contract wallet
+  support (EIP-4361 = ERC-4361, spec movida a ethereum/ercs).
   CRITICAL: Ronin Waypoint migration deadline 2026-09-30 YA VENCIDO → Ronin
   Stash (Privy) es la unica via keyless; el camino EIP-1271 no es opcional.
-  Triggers on SIWE, EIP-4361, sign-in, authentication, nonce, personal_sign,
-  verify signature, JWT, session, Waypoint, Stash, JWKS, login, auth, privy.
+  Triggers on SIWE, EIP-4361, ERC-4361, sign-in, authentication, nonce,
+  personal_sign, verify signature, JWT, session, Waypoint, Stash, JWKS,
+  login, auth, privy.
 trigger: "cuando se implementa autenticación SIWE o sesiones de usuario"
 scope: backend
 auto_invoke:
@@ -36,7 +37,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-11-17. Pins del repo: `viem 2.57.16`, `jose 6.2.15`, `ws 8.22.2` (exactos), `ioredis ^6`. Fuentes primarias, PRs y deltas upstream: `references/version-evidence.md`.
+> Verificado: 2026-11-24. Pins del repo: `viem 2.57.16`, `jose 6.2.15`, `ws ^8.23.0` (apps/worker; 8.22.2 en contracts), `ioredis ^6`. Fuentes primarias, PRs y deltas upstream: `references/version-evidence.md`.
 
 ## Context Economy
 
@@ -62,13 +63,13 @@ metadata:
 |-----|-----|---------|
 | viem/siwe | Verificacion de mensajes SIWE (backend) | `2.57.16` (pin exacto) |
 | jose | JWT signing/verification (session) | `6.2.15` (pin exacto) |
-| ws | WebSocket server (WS auth flow) | `8.22.2` (pin exacto) |
+| ws | WebSocket server (WS auth flow) | `^8.23.0` en apps/worker (pin `8.22.2` en contracts) |
 | ioredis | Nonce store + resume tokens | `^6.0.0` (RESP3 por defecto) |
 | @safe-global/siwe | DEPRECATED — usar viem/siwe | N/A |
 
 `viem/siwe` es la unica lib de SIWE que usamos: cubre EIP-4361 (message), EIP-1271 (smart wallet), EIP-6492 (wallets contrapactuales) y EIP-1898 (blockHash pinning).
 
-> **⚠️ viem fija `2.57.16` exacto: el hardening de libreria llega en 2.57.18, asi que la validacion de version es explicita en codigo.**
+> **⚠️ viem fija `2.57.16` exacto: el hardening de libreria llega en 2.57.18 y el SIWE de 2.58.1–3; la validacion de version es explicita en codigo.**
 >
 > El pin sin caret es deliberado (un solo viem en el grafo, ABI en paridad); subirlo es PR propio. 2.57.18 rechaza nonce de menos de 8 alfanumericos y `version != 1` ([#5440](https://github.com/wevm/viem/pull/5440)), y devuelve `false` para zero address y firmas con recuperacion ECDSA fallida ([#5468](https://github.com/wevm/viem/pull/5468)). El pin **no** los tiene:
 >
@@ -76,12 +77,22 @@ metadata:
 > - **Zero address: ya cubierto** por `address.toLowerCase() !== ZERO_ADDRESS` (`INV-NoBypass`, `siwe.property.test.ts`). El bump lo mueve a la libreria — defense in depth.
 > - **`nonce`: irrelevante.** Lo genera el server (`randomBytes(16).toString('hex')`, 32 hex) y se compara con `safeCompare`.
 > - **Nunca `generateSiweNonce`**: hasta 2.58.0 generaba consecutivos que compartian 95 de 96 caracteres ([#5543](https://github.com/wevm/viem/pull/5543)). Usa `randomBytes(16)`, como `apps/worker/src/auth/nonce.ts`.
+>
+> **Hardening SIWE nuevo en 2.58.1–2.58.3 (latest 2.58.4, 2026-11-21) que el pin tampoco tiene** — razon honesta para bump `>= 2.58.3`:
+>
+> - **2.58.1 [#5580](https://github.com/wevm/viem/pull/5580)**: `createSiweMessage` ya no acepta `requestId` con salto de linea (antes permitia inyectar campos como `Resources` en el mensaje firmado); ahora lanza `SiweInvalidMessageFieldError`. En CryptoDuels el `requestId` lo controla el repo (no explotable hoy), y la hardening cierra la clase de bug en la libreria.
+> - **2.58.2 [#5609](https://github.com/wevm/viem/pull/5609)**: `parseSiweMessage`/`createSiweMessage` rechazan CR/LF/U+2028/U+2029 en statements y anclan el sufijo al inicio de linea — elimina un DoS de tiempo cuadratico por input largo. **Este si toca el hot path del worker** (parse de mensajes recibidos) hasta el bump.
+> - **2.58.3 [#5621](https://github.com/wevm/viem/pull/5621)**: `validateSiweMessage` asume `https` cuando el mensaje omite el scheme, como exige la ABNF de ERC-4361 (ahora opcional). Sin impacto hoy: la allowlist de `uri` en el worker hace match exacto. Detalle: `references/version-evidence.md`.
 
-**ws `8.22.2`** (pin exacto en `apps/worker`): cubre los fixes de 8.22.0–8.22.2. Si se activa permessage-deflate, configurar `clientMaxWindowBits` explicitamente — el server rechaza ofertas con `client_max_window_bits < configurado` (fix de race condition del fragment counter, DoS). **jose `6.2.15`** (pin exacto, latest 6.2.17) para JWT: AES-GCM perf + dedup de imports JWKS, sin breaking para nuestra config (no usamos valores negativos).
+**ws `^8.23.0`** (apps/worker): 8.23.0 (2026-11-12) fija un **memory-exhaustion DoS remoto** — un peer malicioso inunda con Ping frames mientras pausa la lectura y fuerza a bufferizar los Pong automaticos hasta OOM — y anade la opcion `maxPendingAutoPongs` (<https://github.com/websockets/ws/releases/tag/8.23.0>). Es exigible: el worker corre WS publico. Los fixes de permessage-deflate de 8.22.x siguen aplicando: si se activa `permessage-deflate`, configurar `clientMaxWindowBits` explicitamente.
+
+**jose `6.2.15`** (pin exacto, latest 6.2.17) para JWT: AES-GCM perf + dedup de imports JWKS, sin breaking para nuestra config (no usamos valores negativos).
 
 ---
 
 ## 3. EIP-4361 Message Format
+
+> La spec normativa es hoy **ERC-4361** (Final, <https://github.com/ethereum/ercs/blob/master/ERCS/erc-4361.md>; el stub de EIPS marca "Moved"). La ABNF hace el `scheme` OPCIONAL — "si no se especifica, se asume HTTPS" — lo que implementa viem 2.58.3. El termino "EIP-4361" sigue siendo semanticamente valido.
 
 | Field | CryptoDuels Value |
 |-------|-------------------|
@@ -109,7 +120,7 @@ Mensaje de ejemplo completo: `references/auth-runtime-state.md` §2.
    - `parseSiweMessage(messageStr)` — **gate de bien-formado primero**: el nonce SOLO se consume si todos los campos EIP-4361 estan presentes; un mensaje basura no debe quemar el nonce de la victima (DoS).
    - `safeCompare(parsed.nonce, expectedNonce)` + `redis.getdel("siwe:nonce:{expectedNonce}")` (atomic anti-replay).
    - `chainId`, domain allowlist y **URI allowlist** (`parsed.uri` ∈ `allowedOrigins`, previene replay cross-site); `expirationTime` presente y futura; `notBefore` no futura.
-   - `verifySiweMessage(publicClient, { message, signature })` — auto-detecta EOA vs EIP-1271.
+   - `verifySiweMessage(publicClient, { message, signature })` — EOA vs smart contract account via `verifyHash` (ERC-1271 si el contrato esta desplegado, ERC-6492 si es counterfactual); export publico `viem/siwe` sin cambios.
    - Fallo uniforme (`{ success: false }`) y mismo close: no filtrar que chequeo fallo, ni por timing ni por logs en produccion.
 4. **Sesion**: en el worker se registra la direccion en el session map tras el verify. La capa JWT+refresh de §6 es diseno, no codigo.
 
@@ -183,13 +194,13 @@ Implementacion con eviction + cleanup: `references/implementation-examples.md` �
 | Wallet | Firma | Verificacion en el worker |
 |--------|-------|---------------------------|
 | Ronin Wallet (extension) | `personal_sign` (EIP-191) — nunca EIP-712 para SIWE | ECDSA via `verifySiweMessage` |
-| Ronin Stash (Privy) | firma de smart wallet → **ERC-1271** | `isValidSignature` via `verifySiweMessage` (`eth_call`) |
+| Ronin Stash (Privy) | firma de smart wallet → **ERC-1271** | smart contract account via `verifySiweMessage` (`eth_call` a `isValidSignature` internamente, via `verifyHash`) |
 | Safe{Wallet} multisig | ERC-1271 | idem |
 
 **Ronin Stash (Privy) es la unica via keyless.** El deadline Waypoint→Stash (**2026-09-30**) esta vencido; los docs abren con «Ronin Waypoint is now Ronin Stash, which utilizes Privy»: <https://docs.skymavis.com/mavis/ronin-waypoint/overview>. Anuncio con la fecha: <https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash> («migrate your tokens and NFTs before September 30th»).
 
-**El camino EIP-1271 no es opcional:** Privy emite firmas ERC-1271 nativas para sus smart wallets (<https://docs.privy.io/recipes/evm/erc-1271-signatures>). Cortocircuitar el branch de contrato de `verifySiweMessage`, o sustituirlo por `recoverMessageAddress` (solo ve EOA), rompe el login de Stash. No reimplementes `isValidSignature` a mano.
+**El camino EIP-1271 no es opcional:** Privy expone el modo de firma `signatureOptions: {type:'erc1271'}` y lista "SIWE with smart contract wallets" como caso de uso — necesario cuando el wallet esta delegado por EIP-7702 o gas-sponsorship y el verificador off-chain llama `isValidSignature` (<https://docs.privy.io/recipes/evm/erc-1271-signatures>). Cortocircuitar el branch de contrato de `verifySiweMessage`, o sustituirlo por `recoverMessageAddress` (solo ve EOA), rompe el login de Stash. No reimplementes `isValidSignature` a mano en el worker: el ruteo EOA/contract/6492 lo hace `verifySiweMessage` → `verifyHash`.
 
 **Estandares:** ERC-1271 es **Final** — `isValidSignature(bytes32,bytes)` debe devolver `0x1626ba7e` (<https://eips.ethereum.org/EIPS/eip-1271>). **ERC-6492** es **Final, Standards Track: ERC, y `Requires: EIP-1271`** (<https://eips.ethereum.org/EIPS/eip-6492>): no hay flag que activar, viem ya envuelve/desenvuelve 6492 dentro de `verifySiweMessage`.
 
-Legacy: la validacion de `id_token` JWKS de Waypoint queda como referencia historica en `references/9-waypoint-jwt-validation-alternative-au.md`. No escribir codigo nuevo contra esos endpoints.
+Legacy: la validacion de `id_token` JWKS de Waypoint queda como referencia historica en `references/9-waypoint-jwt-validation-alternative-au.md`. No escribir codigo nuevo contra esos endpoints: **el esquema JWKS/issuer + rotacion de 6 semanas es solo de Waypoint** — Ronin Stash (Privy) valida por access token propio (JWT ES256, claims `sid/sub/iss/aud/iat/exp` + `app_client_id`; la cookie HTTP-only `privy-token` es alternativa), no por JWKS publico documentado: <https://docs.privy.io/authentication/user-authentication/access-tokens.md>
