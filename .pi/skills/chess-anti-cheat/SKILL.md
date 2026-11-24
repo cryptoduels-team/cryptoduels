@@ -7,7 +7,7 @@ auto_invoke:
   - "Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management"
 ---
 
-> Verificado: 2026-11-17. chess.js ^1.4.0 vigente (última versión npm, publicada 2025-06-14). Stockfish 19 (sf_19, SFNNv16, publicado 2026-09-05). Deltas SF19: validación estricta de FEN/UCI (engine termina con `info string CRITICAL ERROR`), binarios universales auto-detectan CPU features (sin selección manual), shared memory renovado para análisis batch, red secundaria retirada. **IMPORTANTE**: los repos `nickelworks/stockfish.js` y `official-stockfish/stockfish.js` fueron eliminados (HTTP 404 a partir de nov 2026) — no existen builds WASM oficiales de Stockfish para navegadores. Deltas anteriores: detección de browser extensions con engine embebido (Chess.com Jun 2026); ML+engine híbrido como nuevo estándar académico (springer, 2025); stream-safe cheating. Status pre-MVP (Phase 1 implementada), anti-cheat-engine + engine-metrics concretos, multi-game score en Redis (AntiCheatStore), keccak256 replay hash, config env vars, Lichess FP rate 1-2%, NEVER auto-ban, Chess.com 2026 stats. **Refresh 2026-08-26**: breaking changes v1.0.0 documentados, 6 features nuevas anti-cheat añadidas (Zobrist hash, null moves, attackers/attacks, skipValidation, setTurn, PGN parser Peggy). react-chessboard 5.12.1 vigente. **2026-09-29**: multi-game score migrado de Map<> a Redis (AntiCheatStore con InMemoryAntiCheatStore fallback); PostGameReviewConfig añadido campo `topN`. **2026-11-17**: stockfish.js repos eliminados (404), estadísticas Chess.com marcadas como no verificables (Cloudflare 403).
+> Verificado: 2026-11-24. chess.js 1.4.0 == última versión npm (publicada 2025-06-14). Stockfish 19 (sf_19, SFNNv16, publicado 2026-09-05) vigente — sin SF20 (GitHub solo tiene builds dev de SF19). react-chessboard 5.12.4 (2026-11-22, bug fix off-board drop flagging #238). Deltas SF19: validación estricta de FEN/UCI (engine termina con `info string CRITICAL ERROR`), binarios universales auto-detectan CPU features (sin selección manual), shared memory renovado para análisis batch, red secundaria retirada. **IMPORTANTE**: los repos `nickelworks/stockfish.js` y `official-stockfish/stockfish.js` fueron eliminados (HTTP 404 a partir de nov 2026) — no existen builds WASM oficiales de Stockfish para navegadores. Deltas anteriores: detección de browser extensions con engine embebido (Chess.com Jun 2026); ML+engine híbrido como nuevo estándar académico (springer, 2025); stream-safe cheating. Status pre-MVP (Phase 1 implementada), anti-cheat-engine + engine-metrics concretos, multi-game score en Redis (AntiCheatStore), keccak256 replay hash, config env vars, Lichess FP rate 1-2%, NEVER auto-ban, Chess.com 2026 stats. **Refresh 2026-08-26**: breaking changes v1.0.0 documentados, 6 features nuevas anti-cheat añadidas (Zobrist hash, null moves, attackers/attacks, skipValidation, setTurn, PGN parser Peggy). react-chessboard 5.12.1 vigente. **2026-09-29**: multi-game score migrado de Map<> a Redis (AntiCheatStore con InMemoryAntiCheatStore fallback); PostGameReviewConfig añadido campo `topN`. **2026-11-17**: stockfish.js repos eliminados (404), estadísticas Chess.com marcadas como no verificables (Cloudflare 403).
 # Chess Anti-Cheat — CryptoDuels
 
 > **STATUS: PRE-MVP** — Chess es un `SKILL_GAME_TYPE` (no VRF) registrado en `packages/shared/src/types/duel.ts` como `GT.CHESS = 3`. La infraestructura server-side está implementada: `ChessGameManager`, `ChessBot`, `anti-cheat-engine`, `anti-cheat-multigame`, event handlers (`chess-handlers.ts`), WS message types (`chess:*`). El resolver on-chain (`gameResolver`) no maneja chess — la resolución es server-side y el worker notifica al Vault directamente. Esta skill documenta las reglas de detección anti-cheat del sistema de chess ya implementado, no un roadmap futuro.
@@ -230,6 +230,10 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 10. ❌ Anti-collusion — no implementado.
 11. ❌ Appeal process con replay accesible — no implementado.
 12. ✅ `engineVersion` + NNUE hash — `EngineAnalyzer` retorna `getVersion()` y `getNnueHash()`.
+
+### react-chessboard 5.12.4 (apps/web — board UI)
+- **5.12.4** (publicado 2026-11-22, [release v5.12.4](https://github.com/Clariity/react-chessboard/releases/tag/v5.12.4)): bug fix "Only flag a manual drop when an off-board drop is accepted" (#238) — antes, un drop fuera del tablero se marcaba como jugada manual. Sin efecto en el servidor autoritativo (el worker valida legalidad con chess.js); es corrección de UI. No breaking, 5.12.x.
+- `apps/web` declara `^5.12.1` (resuelve a 5.12.4); el worker no depende de esta librería.
 
 ### Phase 3 — NO IMPLEMENTADO (catches ~95%)
 13. ❌ Maia-2 como segundo motor: humanness probability por movimiento.
@@ -468,6 +472,11 @@ function hybridSuspicionScore(params: {
 ---
 
 ## Deltas acumulados (historial de refreshes)
+
+### 2026-11-24 (refresh — react-chessboard 5.12.4)
+- **react-chessboard 5.12.4** (2026-11-22, [release v5.12.4](https://github.com/Clariity/react-chessboard/releases/tag/v5.12.4)): bug fix de flagging de off-board drops (#238). No breaking; `apps/web` `^5.12.1` ya resuelve a 5.12.4 — sin cambio de código. Se añadió la regla de versión `react-chessboard-version` en rules.yaml.
+- chess.js 1.4.0 == última npm (sin cambios desde el refresh 2026-11-17; sin advisories). Stockfish 19 vigente; sin SF20 (GitHub releases: solo builds dev de SF19).
+- Verificado: 2026-11-24.
 
 ### 2026-11-17 (refresh — stockfish.js repos eliminados + Chess.com stats no verificables)
 - **stockfish.js repos eliminados (HTTP 404)**: `nickelworks/stockfish.js` y `official-stockfish/stockfish.js` fueron eliminados (verificado con curl HEAD). No existen builds WASM oficiales de Stockfish. Se actualizó toda la documentación que referenciaba "builds WASM oficiales" a la realidad: stockfish se corre en el worker Node.js via `child_process` (binario nativo). Threat model de browser extension WASM se mantiene (forks de terceros), pero ya no hay build oficial.
