@@ -37,9 +37,11 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> **Refresh 2026-11-24 (incremental)** — viem latest estable pasa de 2.58.0 a **2.58.4** (2026-11-21; 2.58.1–2.58.4 patch-only, sin breaking; https://github.com/wevm/viem/releases). Documentadas las fixes de transporte de 2.58.1 relevantes para este listener (unsubscribe hang, socket al descartar cliente, lotes http por id, body vacío → `HttpRequestError`, ranking `fallback()`; https://github.com/wevm/viem/releases/tag/viem%402.58.1), la opción `poll` de `watchContractEvent` (https://viem.sh/docs/contract/watchContractEvent), `signal` en `waitForTransactionReceipt` (2.57.18, #5443) y tres typosquats maliciosos del namespace viem (GHSA-88qj-pvmg-2jvm, GHSA-rhm2-cc4p-vfxq, GHSA-pm4g-83cj-7858). El pin del repo (2.57.16) no cambia.
+>
 > **Refresh 2026-11-17 (incremental)** — Corregido drift de método contra el código real: (1) chunk de `getLogs` es **200 bloques inclusive** en ambas épocas (`CHUNK_SIZE = RONIN_MAX_BLOCK_RANGE ?? '200'`, `packages/shared/src/lib/rpc-log-range.ts` `MAX_BLOCKS_INCLUSIVE = 200n`, medido 2026-10-25 contra los dos endpoints Saigon del proyecto: 200 inclusive aceptado, 201 rechazado con `-32602`); el símbolo `GETLOGS_BATCH_SIZE` y los 2000n/10k **no existen** en el repo y desaparecen de esta skill. (2) Block time Ronin es **~2 s** (mainnet y Saigon, `https://docs.roninchain.com/developers/network/`), no 250 ms: `RON_SECONDS_PER_BLOCK = 2` en `apps/worker/src/events/listener-recovery-strategy.ts` coincide con la doc; el comentario "100-200ms" de `operator/clients.ts` es el residuo viejo. (3) El worker **no se suscribe al VRF Coordinator**: `RandomnessFulfilled` no se escucha; el resultado VRF llega como `DuelSeedStored` desde el Vault. (4) Checkpoint real = Redis `worker:lastProcessedBlock` con Lua SET-if-greater (`RedisCheckpointStore`), no fichero JSON. (5) Dedup real = `ProcessedEvents` con clave `txHash:logIndex:(a|r)` y ventana acotada de 10 000. (6) viem latest estable **2.58.0** (2026-11-17, https://github.com/wevm/viem/releases/tag/viem%402.58.0); el repo pinnea **2.57.16** en los cuatro paquetes. Sin breaking changes 2.57.16 → 2.58.0.
 >
-> Verificado: 2026-11-17. `safe` en Ronin OP Stack va 5-6 min por detrás de head (no ~12 s), por eso `getBlockNumberSafe()` barre `latest - 2` y solo lee `safe` para loggear el lag. `finalized` ≈ 12 min (doc de red). Cifras de rate limit por proveedor: no verificables como dato duro → ver `references/ronin-rate-limits.md`.
+> Verificado: 2026-11-24 (versiones y fixes de viem) y 2026-11-17 (comportamiento del listener). `safe` en Ronin OP Stack va 5-6 min por detrás de head (no ~12 s), por eso `getBlockNumberSafe()` barre `latest - 2` y solo lee `safe` para loggear el lag. `finalized` ≈ 12 min (doc de red). Cifras de rate limit por proveedor: no verificables como dato duro → ver `references/ronin-rate-limits.md`.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
@@ -138,6 +140,7 @@ export function startWsSubscription(wsClient, vaultAddress, onLogs, onSubscribeF
 Notas que importan:
 
 - **No se pasa `fromBlock`** en el repo. La suscripción empieza en `latest`; el hueco del reinicio lo cubre el replay HTTP previo (`EventListener.start()` → `replayMissedEvents`). `fromBlock` existe en la API (https://viem.sh/docs/contract/watchContractEvent) pero aquí sería redundante con el checkpoint.
+- **`poll`** (opción documentada en https://viem.sh/docs/contract/watchContractEvent): `boolean`, default `false` en clientes WebSocket y `true` en el resto; fuerza el mecanismo por polling (getLogs con rangos progresivamente menores si el RPC rechaza el rango) en vez de subscription. En el repo no se pasa: cada cliente usa su default (WS → subscription, HTTP → polling), que es exactamente el comportamiento deseado. No la uses para "forzar WS" en un cliente HTTP: con HTTP solo cambia el tamaño del rango de getLogs.
 - **`Removed` no llega por WS en un reorg**: viem no reemite el log con `removed: true` en subscription; el `removed` real se ve en las respuestas de `getContractEvents` durante el barrido. Por eso el camino de reorg vive en `processLogs`, no en el callback WS.
 - **VRF**: el seed llega en `DuelSeedStored` desde el Vault. Suscribirse al `RandomnessFulfilled` del Coordinator añadiría un segundo contrato y una segunda fuente de verdad para el mismo hecho; no lo hagas sin un ADR.
 
@@ -310,7 +313,7 @@ Arranque           → checkpoint Redis → replay acotado → subscribe
 
 | Pieza | Repo | Latest estable | Notas |
 |---|---|---|---|
-| viem | **2.57.16** | **2.58.0** (2026-11-17) | Sin breaking changes entre ambas (https://github.com/wevm/viem/releases/tag/viem%402.58.0) |
+| viem | **2.57.16** | **2.58.4** (2026-11-21) | 2.58.1–2.58.4 son patch-only, sin breaking (https://github.com/wevm/viem/releases). El repo sigue en 2.57.16 |
 | ws | 8.22.2 | 8.23.0 | `maxPendingAutoPongs` corta el DoS por flood de Ping; afecta `>=8.0.0 <8.23.0` (https://github.com/websockets/ws/releases/tag/8.23.0). Servidor WS del worker → `ws-protocol` |
 | ioredis | ^6.0.0 | — | Checkpoint store |
 
@@ -319,8 +322,10 @@ Cambios de viem relevantes para este listener, con fuente primaria:
 - **2.57.18** (`blockRange`/`iterateLogs`): `getLogs` acepta `blockRange` y pagina solo, dividiendo las páginas que el RPC rechaza; `iterateLogs` es el iterador async equivalente (https://github.com/wevm/viem/releases/tag/viem%402.57.18). **No está en la doc de getLogs de viem.sh** y **no está adoptado aquí** (el repo pinnea 2.57.16 y usa `sweepBlocks`). Presentarlo como mejora disponible, no como método oficial.
 - **2.57.18** (`decodeAbiParameters`): limita el tamaño de decodificación (32× la entrada) y lanza `AbiDecodingSizeLimitExceededError` — anti-DoS al decodificar logs de origen no confiable (misma release page). Defensa que ganamos al subir; hoy no la tenemos.
 - **2.58.0**: `withCache` y la cache EIP-1559 de `prepareTransactionRequest` quedan acotadas (antes crecían una entrada por client — fuga en procesos de larga vida, y el worker es exactamente eso). Además `waitForTransactionReceipt` ya no empieza a pollear si su timeout disparó en la primera lectura. Ambas cosas apuntan a subir el pin.
+- **2.58.1** (fixes de transporte directamente relevantes para este listener, https://github.com/wevm/viem/releases/tag/viem%402.58.1): el socket se cierra al descartar un cliente que no va a reconectar (#5597); `unsubscribe` de WS/IPC no cuelga ante fallo de socket ni respuesta ausente (#5584); los lotes del transport `http` emparejan respuesta por `id` — antes una respuesta con `id: null` daba resultados cruzados a otras peticiones del batch (#5594); respuesta HTTP con body vacío lanza `HttpRequestError` en vez de resolver `undefined` (#5578); el ranking de `fallback()` ya no ancla un transporte muerto en 0 ms (#5595). Este último importa porque `createClients()` usa `fallback()` cuando hay `RONIN_RPC_FALLBACK_URLS`. Son las mejoras que más justifican el bump de pin.
+- **2.57.18** (`signal` en `waitForTransactionReceipt`): parámetro `signal` que detiene la espera rechazando con la razón del signal (#5443, misma release page). Disponible solo tras subir el pin; hoy no lo usamos.
 - **2.57.17**: filtros de `getLogs`/`parseEventLogs` con `number` casan con args decodificados como `bigint` (https://github.com/wevm/viem/pull/5428), y el transport `http` respeta `fetchOptions.headers` (https://github.com/wevm/viem/pull/5404). El pin actual ya los tiene.
-- Sin security advisories publicados en viem (https://github.com/wevm/viem/security/advisories).
+- Sin security advisories publicados en viem core (https://github.com/wevm/viem/security/advisories). Vigilancia supply-chain del namespace: tres typosquats maliciosos activos en nov 2026 — `viem-multichain` (GHSA-88qj-pvmg-2jvm), `verify-contract-viem` (GHSA-rhm2-cc4p-vfxq), `@wrenfield/viem` (GHSA-pm4g-83cj-7858, https://github.com/advisories). Nunca instalar nada del namespace que no sea `viem` exacto.
 - Deprecaciones: `viem/public` y `viem/contract` (migrar a `viem` antes de v3, https://github.com/wevm/viem/blob/main/CHANGELOG.md). No hay deprecaciones en `watchContractEvent`, `getContractEvents` ni `getLogs`.
 
 ## Material de referencia

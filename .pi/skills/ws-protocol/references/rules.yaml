@@ -99,7 +99,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "ws@>=8.23.0"
-    description: HARD FLOOR ws >=8.23.0. ws >=8.0.0 <8.23.0 is vulnerable to a memory-exhaustion DoS via Ping floods (auto Pongs buffered while the peer pauses reads). The repo pin is the exact string "8.22.2", inside that window. Latest stable 8.23.0 (2026-11-12), no breaking changes. Source https://github.com/websockets/ws/releases/tag/8.23.0
+    description: HARD FLOOR ws >=8.23.0. ws >=8.0.0 <8.23.0 is vulnerable to a memory-exhaustion DoS via Ping floods (auto Pongs buffered while the peer pauses reads; GHSA-37g9-w4hg-h9qr, High, CVSS 7.5). The repo pin is the exact string "8.22.2", inside that window. Latest stable 8.23.0 (2026-11-12), no breaking changes. Sources https://github.com/websockets/ws/releases/tag/8.23.0 and https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr
     severity: error
 
 

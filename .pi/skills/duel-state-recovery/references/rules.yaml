@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: duel-state-recovery
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# viem: pin real apps/worker/package.json = 2.57.16; latest estable 2.58.0 (2026-11-17). Sin breaking changes.
+# viem: pin real apps/worker/package.json = 2.57.16; latest estable 2.58.4 (2026-11-21). Sin breaking changes 2.57.16→2.58.4 (2.58.1-2.58.4 patch-only; fixes de transporte 2.58.1: #5597, #5584, #5578).
 # Block time oficial Ronin: ~2s mainnet y Saigon (https://docs.roninchain.com/developers/network/).
 
 rules:
