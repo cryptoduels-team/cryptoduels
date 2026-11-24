@@ -4,21 +4,21 @@ description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion S
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
-  version: "2.9"
-  stack: "Next.js 16.4.5, React 19.3.1, Node 24, pnpm 12.5.1, Vitest 5.1 (unit), Playwright 1.65.0 pin / 1.65.1 latest (E2E), axe-core 4.14.1"
+  version: "2.10"
+  stack: "Next.js 16.4.5, React 19.3.1, Node 24, pnpm 12.5.1, Vitest 5.1 (unit), Playwright 1.65.0 pin / 1.65.1 latest (E2E), axe-core 4.14.1, agent-browser 0.43.0 (repo) / 0.44.0 latest"
   related_skills:
     - e2e-testing-patterns
     - qa-visual
     - agent-browser
     - frontend-web3
     - siwe-authentication
-  last_verified: "2026-11-17"
+  last_verified: "2026-11-24"
 scope: frontend
 auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-11-17. Playwright **1.65.1** (ultima estable, 2026-11-13 — https://github.com/microsoft/playwright/releases/tag/v1.65.1): 2 bugfixes, sin features ni breaking (clase decorada con campo `static` bajo `useDefineForClassFields: false`; columna de test location bajo Bun 1.4.4). El repo pinea **1.65.0** exacto (`apps/web/package.json`), que introduce 10 notable changes — ver "Breaking changes 1.65" abajo. **1.65 deja de testear Node 20**: usar 22, 24 o 26 (repo: `engines: node 24.x`); las imagenes Docker oficiales pasan a Node 26. axe-core **4.14.1** (2026-11-16) corrige falsos positivos de `color-contrast` y `target-size` con elementos `absolute`/`fixed`, y `meta-viewport-scale` ahora marca `user-scalable`/`maximum-scale` invalidos — https://github.com/dequelabs/axe-core/releases/tag/v4.14.1. Ultimas anteriores: 1.64.x estable, 1.64.0 → 1.64.1: sin breaking changes, sin nuevas features — solo bugfixes y mejoras menores. 1.64.0 (Oct 2026): **video `style`** (CSS in-line para personalizar point/highlight/title en videos — reemplaza `fontSize`, ahora DEPRECATO; util para grabar duel flows en CI con tipografia legible), **`fps` custom** en video config (control de framerate), **WebMCP** (`page.webmcp()` / `frame.webmcp()` — testear tools que la pagina registra via la API experimental WebMCP; Playwright MCP los expone como `webmcp_<tool>`, opt-out `--no-webmcp`; playwright-cli `webmcp-list`/`webmcp-call`); **`testProject.default`** (projects configurados sin ejecutarse por defecto — ideal para projects mobile-vs-desktop sin ejecutar mobile por error), **`video: 'on-first-failure'`** mode (video solo al primer fallo, no en retry), **`--reporter=perfetto`** ya no experimental, **`video: 'on-all-retries'`** y `retain-on-first-failure` ya estables. Todas las opciones de video disponibles en MCP y playwright-cli. 1.63.0 (Sep 2026): **test locks** (named locks previenen acceso concurrente a recursos compartidos entre workers — ideal para matchmaking queue y operator wallet compartidos), **`locator.visible()`** (reemplaza `:visible` CSS pseudo, locators que solo matchean elementos visibles), **aria y screen snapshots en traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging a11y directo desde traces), **Perfetto reporter** (Trace Event Format para Perfetto UI / `chrome://tracing`), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en lugar de YAML para snapshots), **`page.on("dialogclosed")`** event, **`opfs`** en storage state, **typed API responses** (`request.get<User>("/api/users")` con `.json()` tipado), **`--add-reporter`** CLI option. Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` packages EOL — usar `fixtures.mount()` stories model. 1.62.1 (Jul 2026): aria-snapshot fixes #41985 y #42013. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions, **WebP screenshots**, `Reporter.preprocess()`, `testConfig.retryStrategy: "isolated"`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado, `playwright-cli`, `credentials` en storage state, scroll action option (`"auto"`/`"none"`), `mergeFiles` reporter option, `init-agents --loop`, component testing con stories (`mount()`). Breaking 1.62: Debian 11 no soportado, `@playwright/experimental-ct-react/vue/svelte` REMOVED. agent-browser **0.43.0** (2026-11-12 — https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0): snapshot hints para controles con nombre accesible vacio o compartido, comando sobre pestaña ya cerrada falla con `Target closed` en vez de agotar el timeout, recordings con device scale emulado a densidad completa. Requiere Node 22+ desde 0.42.0. Detalle completo en [agent-browser](../agent-browser/). 1.61 (Jun 2026): WebAuthn passkeys, apiResponse.securityDetails(), video modes, fullConfig.argv. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-11-24. Playwright **1.65.1** (ultima estable, 2026-11-13 — https://github.com/microsoft/playwright/releases/tag/v1.65.1): 2 bugfixes, sin features ni breaking (clase decorada con campo `static` bajo `useDefineForClassFields: false`; columna de test location bajo Bun 1.4.4). El repo pinea **1.65.0** exacto (`apps/web/package.json`), que introduce 10 notable changes — ver "Breaking changes 1.65" abajo. **1.65 deja de testear Node 20**: usar 22, 24 o 26 (repo: `engines: node 24.x`); las imagenes Docker oficiales pasan a Node 26. axe-core **4.14.1** (2026-11-16) corrige falsos positivos de `color-contrast` y `target-size` con elementos `absolute`/`fixed`, y `meta-viewport-scale` ahora marca `user-scalable`/`maximum-scale` invalidos — https://github.com/dequelabs/axe-core/releases/tag/v4.14.1. Ultimas anteriores: 1.64.x estable, 1.64.0 → 1.64.1: sin breaking changes, sin nuevas features — solo bugfixes y mejoras menores. 1.64.0 (Oct 2026): **video `style`** (CSS in-line para personalizar point/highlight/title en videos — reemplaza `fontSize`, ahora DEPRECATO; util para grabar duel flows en CI con tipografia legible), **`fps` custom** en video config (control de framerate), **WebMCP** (`page.webmcp()` / `frame.webmcp()` — testear tools que la pagina registra via la API experimental WebMCP; Playwright MCP los expone como `webmcp_<tool>`, opt-out `--no-webmcp`; playwright-cli `webmcp-list`/`webmcp-call`); **`testProject.default`** (projects configurados sin ejecutarse por defecto — ideal para projects mobile-vs-desktop sin ejecutar mobile por error), **`video: 'on-first-failure'`** mode (video solo al primer fallo, no en retry), **`--reporter=perfetto`** ya no experimental, **`video: 'on-all-retries'`** y `retain-on-first-failure` ya estables. Todas las opciones de video disponibles en MCP y playwright-cli. 1.63.0 (Sep 2026): **test locks** (named locks previenen acceso concurrente a recursos compartidos entre workers — ideal para matchmaking queue y operator wallet compartidos), **`locator.visible()`** (reemplaza `:visible` CSS pseudo, locators que solo matchean elementos visibles), **aria y screen snapshots en traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging a11y directo desde traces), **Perfetto reporter** (Trace Event Format para Perfetto UI / `chrome://tracing`), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en lugar de YAML para snapshots), **`page.on("dialogclosed")`** event, **`opfs`** en storage state, **typed API responses** (`request.get<User>("/api/users")` con `.json()` tipado), **`--add-reporter`** CLI option. Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` packages EOL — usar `fixtures.mount()` stories model. 1.62.1 (Jul 2026): aria-snapshot fixes #41985 y #42013. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions, **WebP screenshots**, `Reporter.preprocess()`, `testConfig.retryStrategy: "isolated"`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado, `playwright-cli`, `credentials` en storage state, scroll action option (`"auto"`/`"none"`), `mergeFiles` reporter option, `init-agents --loop`, component testing con stories (`mount()`). Breaking 1.62: Debian 11 no soportado, `@playwright/experimental-ct-react/vue/svelte` REMOVED. agent-browser **0.44.0** (2026-11-23 — https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0): hardening de seguridad — loopback Host matches, `Origin==Host` en WS, args MCP con flag-globales (#2681), allowlist vacía fail-closed, session locks owner-only; añade `webmcp invoke` (WebMCP), provider Ladybird, rechaza flags desconocidos; las refs post-navegación fallan en vez de colgar. El repo corre **0.43.0** (2026-11-12 — https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0): snapshot hints para controles con nombre accesible vacio o compartido, comando sobre pestaña ya cerrada falla con `Target closed` en vez de agotar el timeout, recordings con device scale emulado a densidad completa. Requiere Node 22+ desde 0.42.0. Subir a 0.44.0 es una mejora de seguridad sin breaking documentado para nuestro uso. Detalle completo en [agent-browser](../agent-browser/). 1.61 (Jun 2026): WebAuthn passkeys, apiResponse.securityDetails(), video modes, fullConfig.argv. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -222,17 +222,28 @@ await page.screenshot({ path: 'page.webp', quality: 50 });
 
 Reduce el tamaño de snapshots visuales ~60% comparado con PNG. Visual regression usa lossless WebP por defecto (quality 100). Standalone screenshots permiten lossy con `quality: 50` para reducir mas tamano. Compatible con visual regression tools.
 
-### Playwright MCP + CLI — control desde CLI (v1.62+)
+### Camino agéntico — MCP, CLI, agents y trace (v1.62+)
+
+El método de control programático/agentico es hoy MCP + CLI + agents bundleados (desde 1.62), no scripts ad-hoc:
 
 ```bash
-# Playwright MCP server — controlar test suite desde MCP protocol
+# Playwright MCP server — controlar test suite / browser desde MCP protocol
 npx playwright mcp
 
 # Playwright CLI — control agentic desde CLI
 npx playwright cli
+
+# Generar agent definitions (planner/generator/healer) para el framework de IA en uso
+npx playwright init-agents --loop=claude   # también: vscode, opencode — ver references
 ```
 
-Ambos estan ahora bundleados con Playwright 1.62+. `playwright mcp` permite control via MCP protocol (usado por agent-browser y agentes). `playwright cli` es el control agentic programatico para debugging y automatizacion de test runs. Integrar con el flow de agent-browser cuando sea necesario.
+- **Test Agents** (planner/generator/healer): `init-agents` genera definitions por modelo; el agente explora la app, genera tests y repara fallos. Para CryptoDuels: adaptar los fixtures Web3 manualmente post-generación (los agents no conocen el mock `window.ethereum` del repo). Detalle en [references/playwright-1-60-1-62-novedades-y-breakin.md](references/playwright-1-60-1-62-novedades-y-breakin.md).
+- **WebMCP** (v1.64): `page.webmcp()` / `frame.webmcp()` testean los tools que la página registra; Playwright MCP los expone como `webmcp_<tool>` (opt-out `--no-webmcp`). Relevante para el Agentation toolbar y cualquier tool que el frontend registre.
+- **Trace CLI y agentic video receipts**: el trace viewer se opera desde CLI y los runs agénticos dejan video receipts como evidencia del run. Fuente: https://playwright.dev/docs/release-notes
+- **`locator.normalize()`**: normaliza el locator para comparaciones contra aria snapshots. Fuente: https://playwright.dev/docs/release-notes
+- **`toMatchAriaSnapshot` sobre `Page`**: aserta el tree accesible desde el objeto `page`. Fuente: https://playwright.dev/docs/release-notes
+
+Integrar con el flow de agent-browser cuando sea necesario: el director prefiere agent-browser para QA visual ad-hoc; este stack se usa para el control agéntico de test runs reproducibles.
 
 ### page.route vs MSW — cuándo usar cada uno
 
@@ -483,7 +494,7 @@ expect(criticalOrSerious).toHaveLength(0); // floor de severidad, no zero-violat
 
 ## Playwright 1.65.1 (Nov 2026) — Ultima estable
 
-1.65.1 (2026-11-13) es patch: 2 bugfixes, sin features ni breaking changes — clase decorada con campo `static` bajo `useDefineForClassFields: false` (#43936) y columna de test location bajo Bun 1.4.4 (#43934). El repo pinea 1.65.0 exacto; subir a 1.65.1 es seguro y no requiere cambios. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.65.1).
+1.65.1 (2026-11-13) es patch: 2 bugfixes, sin features ni breaking changes — clase decorada con campo `static` bajo `useDefineForClassFields: false` (#43936) y columna de test location bajo Bun 1.4.4 (#43934). El repo pinea 1.65.0 exacto; subir a 1.65.1 es seguro y no requiere cambios. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.65.1). Seguridad: GHSA-7mvr-c777-76hp (high) afecta a `< 1.55.1` → NO alcanza ni 1.65.0 ni 1.65.1 (https://github.com/advisories/GHSA-7mvr-c777-76hp).
 
 ## Playwright 1.65.0 (Nov 2026) — Estable con notable changes
 

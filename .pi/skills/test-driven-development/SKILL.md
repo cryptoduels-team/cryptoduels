@@ -1,7 +1,7 @@
 ---
 name: test-driven-development
 description: Use when implementing any feature or bugfix, before writing implementation code. Repo-bound TDD (RED→GREEN→break-by-hand) with Vitest 5.1 (apps/web, apps/worker), Hardhat+Foundry (contracts), Cucumber (specs/), the `pnpm ci:local` gate, mutation gate ≥75% on financial logic (GGA), fast-check 4.10 property tests, AI-assisted TDD.
-verified: 2026-11-17
+verified: 2026-11-24
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -14,7 +14,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-11-17 — Vitest 5.1.0 (2026-11-02), Stryker 10.1.1 (2026-10-23; repo `^10.1.1`), fast-check 4.10.2 (2026-09-19), Biome 2.6.8 última / repo pin 2.6.6.
+> Verificado: 2026-11-24 — Vitest 5.1.1 (17 Nov 2026; repo `^5.1.0`), Stryker 10.1.1 (2026-10-23; repo `^10.1.1`), fast-check 4.11.0 stable / repo pin `^4.10.2`, Biome 2.6.8 última / repo pin 2.6.6.
 > Método: `docs/testing/TESTING-GUIDELINES.md` (clase N, T1-T12) + `rules/testing.md` (GGA). Si esta skill y esos documentos discrepan, esos documentos ganan.
 
 # Test-Driven Development (TDD)
@@ -416,6 +416,7 @@ Vitest 5.1.0 agrega features relevantes para el workflow TDD:
 - **`testCase.attempts()`** (5.1.0): devuelve un `TestAttempt` por intento, así un test con `retry` puede comprobar qué corrida produjo cada error [docs](https://github.com/vitest-dev/vitest/blob/main/docs/api/advanced/test-case.md)
 - **`vi.waitFor` con `message`**: el mensaje prefija el error y nombra el paso en la traza — úsalo en toda espera async de VRF o evento on-chain [docs](https://github.com/vitest-dev/vitest/blob/main/docs/api/vi.md)
 - **Fake timers para `node:timers` y `node:timers/promise`**: los módulos nativos de Node 24, no solo los nombres `timers`/`timers/promise` [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+- **5.1.1 (17 Nov 2026)** es la stable actual; no hay 5.2 ni 6.0 [registry](https://registry.npmjs.org/vitest/latest). El pin del repo (`^5.1.0`) resuelve sobre ella y queda por encima del fix de [GHSA-82fw-gwwq-j7x9](https://github.com/advisories/GHSA-82fw-gwwq-j7x9) (mocker, medio 5.9, fix en 4.1.11 / 5.0.0-rc.2): no hay acción pendiente.
 
 Los fixes de 5.0.x se conservan (result.status isolation, test.fails no-retry, fsModuleCache, async-leaks, asymmetric matchers, spy stack overflow, hanging-process reporter).
 
@@ -454,6 +455,8 @@ REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
 **Stack actual**: `fast-check` **4.10.2** (2026-09-19; repo: `^4.10.2` en worker/web, `^4.10.1` en contracts), `@fast-check/vitest` **0.5.0** (Vitest 5 compatible).
+
+**4.11.0 (21 Nov 2026) — `noDefaultPlugins` / `noGlobalPlugins`** ([release v4.11.0](https://github.com/dubzzz/fast-check/releases/tag/v4.11.0)): flag para desactivar los plugins globales por defecto, pensado para facilitar la migración a v5 (en preparación). El repo se queda en `^4.10.2` (no arrastra 4.11.0); solo es relevante si se decide migrar.
 
 **4.10.0 (2026-09-11) — plugin API y deprecaciones antes de v5** ([CHANGELOG](https://github.com/dubzzz/fast-check/blob/main/packages/fast-check/CHANGELOG.md#4100)): se deprecan los métodos de ciclo de vida, `timeout` como parámetro, `reporter`/`asyncReporter` y los parámetros que ahora cubren plugins. No es breaking todavía; escribir PBT nuevo con plugins (`beforeEach`, `afterEach`, `timeout`) evita migrar dos veces.
 
@@ -498,11 +501,11 @@ REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 Setup, config, CI nightly pattern, Gambit para Solidity: ver `references/mutation-testing.md`.
 
 
-> Última sincronización (2026-11-17):
+> Última sincronización (2026-11-24):
 >
-> - **Vitest 5.1.0** (2026-11-02) — `--lastFailed`, `--sinceLastRun`, `vi.waitFor({ message })`, `testCase.attempts()`, fake timers para `node:timers`. [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+> - **Vitest 5.1.1** (17 Nov 2026) — stable; el pin del repo `^5.1.0` la resuelve. Features del ciclo 5.1.0 (`--lastFailed`, `--sinceLastRun`, `vi.waitFor({ message })`, `testCase.attempts()`, fake timers `node:timers`) — [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0); parcheado por GHSA-82fw-gwwq-j7x9.
 > - **Stryker 10.1.1** (2026-10-23) — runner de Vitest v5, duración por mutante, sidecar de timing. [CHANGELOG](https://github.com/stryker-mutator/stryker-js/blob/master/CHANGELOG.md)
-> - **fast-check 4.10.2** (2026-09-19) — 4.10.0 introduce plugin API y depreca `timeout`, `reporter`/`asyncReporter` y métodos de ciclo de vida. [CHANGELOG](https://github.com/dubzzz/fast-check/blob/main/packages/fast-check/CHANGELOG.md#4100)
+> - **fast-check 4.10.2 (repo pin) / 4.11.0 stable** — 4.10.0 introduce plugin API y depreca `timeout`, `reporter`/`asyncReporter` y métodos de ciclo de vida; 4.11.0 añade `noDefaultPlugins`/`noGlobalPlugins` para migrar a v5. [CHANGELOG](https://github.com/dubzzz/fast-check/blob/main/packages/fast-check/CHANGELOG.md#4100), [release v4.11.0](https://github.com/dubzzz/fast-check/releases/tag/v4.11.0)
 > - **Biome 2.6.8** (2026-11-15) — la última; el repo fija 2.6.6. Las reglas de test viven en el dominio `test` (no activo aquí) y varias siguen en nursery.
 > - **Playwright 1.65** — 7 breaking changes; catálogo en `references/playwright-breaking-1.65.md`. [release v1.65.0](https://github.com/microsoft/playwright/releases)
 

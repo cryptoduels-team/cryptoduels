@@ -1,7 +1,8 @@
 # Reglas verificables — Skill: contract-invariant-testing
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# verified: 2026-11-17 — Foundry 1.9.0 (CI: v1.8.3) · forge-std bf647bd6/v1.17.0 ·
+# verified: 2026-11-24 — Foundry 1.10.0 latest (CI: v1.8.3) · Solidity 0.8.39 (repo: 0.8.38) ·
+#   forge-std bf647bd6 (=v1.16.2) / v1.17.0 latest ·
 #   Hardhat 3.22.0 (instalado 3.21.2) · Echidna 2.4.0 · Medusa 1.5.1
 
 rules:
@@ -120,7 +121,7 @@ rules:
     target: ".github/workflows/*.yml"
     expect: "version:\\s*v1\\.[89]\\."
     description: "CI must declare the foundryup version explicitly next to the action pin."
-    note: "Measured 2026-11-17: foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf (# v1.9.2) with `version: v1.8.3`, so the invariant suite is validated on 1.8.3 while 1.9.0 is the latest stable. That gap is real drift, not a documentation error: a test using 1.9.0-only features passes locally and fails in CI. This rule only checks that an explicit version is declared; reconciling 1.8.3 vs 1.9.0 is infra work."
+    note: "Measured 2026-11-24: foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf (# v1.9.2) with `version: v1.8.3`, so the invariant suite is validated on 1.8.3 while 1.10.0 (2026-11-19) is the latest stable: 2 releases of drift. That gap is real drift, not a documentation error: a test using 1.9.0/1.10.0-only behavior (SolDB, snapshot fuzzing default ON, src|test|script discovery) passes locally and fails in CI. This rule only checks that an explicit version is declared; reconciling 1.8.3 vs 1.10.0 is infra work."
     severity: warn
 
   - id: contract-invariant-testing/expectemit-preserve-reverts

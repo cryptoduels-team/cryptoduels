@@ -23,7 +23,6 @@ auto_invoke:
   - "Testing heartbeat, queue timeouts, or reconnect with fake timers"
   - "Writing duel lifecycle or matchmaking tests"
 ---
-
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
@@ -32,14 +31,18 @@ auto_invoke:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-11-17. **Node 24** — pnpm 12.5.1, TypeScript 7.0.2. Versiones **activas** en el repo (no hay "pendiente de bump": el bump ya ocurrió):
+> Verificado: 2026-11-24. **Node 24** — pnpm 12.5.1, TypeScript 7.0.2. Versiones **activas** en el repo (no hay "pendiente de bump": el bump ya ocurrió). Columnas: `Repo` = pin declarado; `Lockfile` = la versión instalada hoy; `Último stable` = el que un `pnpm update`/install nuevo resolvería dentro del caret:
 >
-> | Paquete | Repo | Último stable | Fuente primaria |
-> |---|---|---|---|
-> | vitest + @vitest/coverage-v8 | ^5.1.0 (`apps/worker/package.json:65`, `:59`) | 5.1.0 | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) · [npm latest](https://registry.npmjs.org/vitest/latest) |
-> | @stryker-mutator/core + vitest-runner | ^10.1.1 (`:55`, `:56`) | 10.1.1 | [CHANGELOG 10.1.0/10.1.1](https://github.com/stryker-mutator/stryker-js/blob/master/CHANGELOG.md) |
-> | fast-check | ^4.10.2 (`:60`) | 4.10.2 | [CHANGELOG](https://github.com/dubzzz/fast-check/blob/main/packages/fast-check/CHANGELOG.md) |
-> | @biomejs/biome | 2.6.6 (root `package.json:9`) | 2.6.8 (patch) | [npm latest](https://registry.npmjs.org/@biomejs%2Fbiome/latest) |
+> | Paquete | Repo | Lockfile | Último stable | Fuente primaria |
+> |---|---|---|---|---|
+> | vitest + @vitest/coverage-v8 | ^5.1.0 (`apps/worker/package.json:65`, `:59`) | 5.1.0 (`pnpm-lock.yaml`) | 5.1.1 (2026-11-17) | [npm latest](https://registry.npmjs.org/vitest/latest) · [releases](https://github.com/vitest-dev/vitest/releases) |
+> | @stryker-mutator/core + vitest-runner | ^10.1.1 (`:55`, `:56`) | 10.1.1 | 10.1.1 | [CHANGELOG 10.1.0/10.1.1](https://github.com/stryker-mutator/stryker-js/blob/master/CHANGELOG.md) |
+> | fast-check | ^4.10.2 (`:60`) | 4.10.2 (`pnpm-lock.yaml`) | 4.11.0 (2026-11-21) | [v4.11.0](https://github.com/dubzzz/fast-check/releases/tag/v4.11.0) |
+> | @biomejs/biome | 2.6.6 (root `package.json:9`) | 2.6.6 | 2.6.8 (patch) | [npm latest](https://registry.npmjs.org/@biomejs%2Fbiome/latest) |
+>
+> **Vitest 5.1.1 (stable actual, 2026-11-17)** — no existe 5.2 ni 6.0: [npm latest](https://registry.npmjs.org/vitest/latest) · [releases](https://github.com/vitest-dev/vitest/releases). El caret `^5.1.0` lo recoge en la próxima actualización; el lockfile sigue en 5.1.0, así que nada del código cambia.
+>
+> **Seguridad — ya parcheado**: advisory [GHSA-82fw-gwwq-j7x9 / CVE-2026-84373](https://github.com/advisories/GHSA-82fw-gwwq-j7x9) (vitest/@vitest/mocker, medium 5.9): path traversal vía redirect mock en dev server; fix en 4.1.11 y 5.0.0-rc.2. El worker corre 5.1.0 → fuera de rango afectado; sin acción, solo evidencia de por qué no retroceder la versión.
 >
 > **Vitest 5.0 → 5.1 (ACTIVO, `^5.1.0` en el repo)** ([v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0), 2026-11-02): `--last-failed` (#11558), `--since-last-run` (#11516), `attempts()` — resultado por retry/repeat (#11696 y "Expose per-retry/repeat attempt result"), `message` en `vi.waitFor`/`vi.waitUntil` (#11754), fake timers para `node:timers` y `node:timers/promise` (#10899), `Temporal.Instant`/`ZonedDateTime` en `vi.setSystemTime()`, trace view solo-en-fallos.
 >
@@ -429,7 +432,7 @@ it('logs incluyen correlationId', async () => {
 | Fake timers para `node:timers` y `node:timers/promise` | Cubre el día que heartbeat o backoff importen `setTimeout` desde `node:timers/promises` en vez del global |
 | Trace view solo en fallos | Deja de escribir traces en cada run de CI y mantiene el detalle cuando hay rojo |
 
-Si alguna sección de esta skill decía "NO ACTIVE HASTA BUMP", estaba desactualizada. Las 5.0.2–5.0.5 quedaron absorbidas por 5.1.0; de esa tanda sobrevive un comportamiento que importa aquí: el leak detector ignora handles de `process.stdio` ([#11333](https://github.com/vitest-dev/vitest/issues/11333)) — sin eso, `detectAsyncLeaks: true` reportaba leaks falsos por `process.stdout`/`stderr` en los tests de WS.
+Si alguna sección de esta skill decía "NO ACTIVE HASTA BUMP", estaba desactualizada. Las 5.0.2–5.0.5 quedaron absorbidas por 5.1.0; de esa tanda sobreviven dos comportamientos que importan aquí: el leak detector ignora handles de `process.stdio` ([#11333](https://github.com/vitest-dev/vitest/issues/11333)) — sin eso, `detectAsyncLeaks: true` reportaba leaks falsos por `process.stdout`/`stderr` en los tests de WS — y **`fsModuleCache` activado por defecto desde 5.0.4** ([v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4)): cache de módulos por worker que acelera la carga entre test files. Sin impacto en los configs del worker (no se configura nada); documentado porque el default cambió sin nota en la sección 5.1.
 
 ### File-scoped fixtures
 

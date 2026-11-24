@@ -126,7 +126,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "vitest@^5.1.0"
-    description: "Vitest dependency MUST be ^5.1.0 — es el pin actual del worker y el último stable (npm latest 5.1.0). Activa: --last-failed, --since-last-run, attempts() por retry/repeat, message en vi.waitFor/waitUntil, fake timers para node:timers y node:timers/promise, trace view solo en fallos. Incluye todo 5.0.x (clearMocks default, --changed, fsModuleCache, leak detector ignorando process.stdio)"
+    description: "Vitest dependency MUST be ^5.1.0 — pin declarado del worker; lockfile resuelve 5.1.0 y npm latest es 5.1.1 (2026-11-17, no existe 5.2 ni 6.0). Activa: --last-failed, --since-last-run, attempts() por retry/repeat, message en vi.waitFor/waitUntil, fake timers para node:timers y node:timers/promise, trace view solo en fallos. Incluye todo 5.0.x (clearMocks default, --changed, fsModuleCache por defecto desde 5.0.4, leak detector ignorando process.stdio). GHSA-82fw-gwwq-j7x9 (CVE-2026-84373) fix en 5.0.0-rc.2: repo fuera de rango afectado"
     severity: warn
 
   - id: vitest-worker-testing/stryker-break-threshold
@@ -176,7 +176,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "fast-check@^4.10.2"
-    description: "fast-check MUST be ^4.10.2 (repo pin = último stable). 4.10.1 trae el fix de fake-timer compatibility (timer globals en timeout #7292 e interruptAfterTimeLimit #7293); 4.10.2 arregla el plugin interruptAfterTimeLimit que lanzaba (#7333). 4.10.0 introduce la Plugin API y depreca reporter/asyncReporter, timeout, onFinished/beforeRun, onPropertyFailure/afterFailure y pathBuilder"
+    description: "fast-check MUST be ^4.10.2 (pin declarado; lockfile 4.10.2). Último stable: 4.11.0 (2026-11-21) — añade noDefaultPlugins en assert, noGlobalPlugins, post-instalación de plugins globales y predicado sync en asyncProperty, marcado para aliviar la migración a v5. 4.10.1 trae el fix de fake-timer compatibility (timer globals en timeout #7292 e interruptAfterTimeLimit #7293); 4.10.2 arregla el plugin interruptAfterTimeLimit que lanzaba (#7333). 4.10.0 introduce la Plugin API y depreca reporter/asyncReporter, timeout, onFinished/beforeRun, onPropertyFailure/afterFailure y pathBuilder"
     severity: warn
 
   - id: vitest-worker-testing/biome-no-forgo

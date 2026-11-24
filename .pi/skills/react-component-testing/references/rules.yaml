@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "vitest@^5.1.0"
-    description: "CryptoDuels resuelve vitest 5.1.0 (lockfile 2026-11-17): --last-failed, --since-last-run, testCase.attempts(), vi.waitFor message (experimental en 5.1.0), fakeTimers node:timers. Pool: forks, coverage v8. Los fixes 5.0.2-5.0.5 ya vienen incluidos."
+    description: "CryptoDuels resuelve vitest 5.1.0 (lockfile 2026-11-17); latest stable es 5.1.1 (2026-11-17), cubierta por el rango ^5.1.0 — https://github.com/vitest-dev/vitest/releases. --last-failed, --since-last-run, testCase.attempts(), vi.waitFor message (experimental en 5.1.0), fakeTimers node:timers. Pool: forks, coverage v8. Los fixes 5.0.2-5.0.5 ya vienen incluidos. Advisory GHSA-82fw-gwwq-j7x9 (path traversal mock) parcheado desde 5.0.0-rc.2."
     severity: error
 
   - id: react-component-testing/version-testing-library

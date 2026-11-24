@@ -1,14 +1,14 @@
 # Reglas verificables — Skill: test-driven-development
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Verificado: 2026-11-17
+# Verificado: 2026-11-24
 
 rules:
   - id: test-driven-development/version/vitest
     type: version
     target: "apps/worker/package.json|apps/web/package.json"
     expect: "vitest@^5.1.0"
-    description: "Worker y web usan Vitest 5.1.0+ (repo `^5.1.0`). Incluye --lastFailed, --sinceLastRun (requiere experimental.recordDependencies), vi.waitFor con message, testCase.attempts(), fake timers para node:timers/promise."
+    description: "Worker y web usan Vitest 5.1.0+ (repo `^5.1.0`; stable 5.1.1 desde 17 Nov 2026, parcheado por GHSA-82fw-gwwq-j7x9). Incluye --lastFailed, --sinceLastRun (requiere experimental.recordDependencies), vi.waitFor con message, testCase.attempts(), fake timers para node:timers/promise."
     severity: warn
 
   - id: test-driven-development/version/stryker
@@ -29,7 +29,7 @@ rules:
     type: version
     target: "apps/worker/package.json|apps/web/package.json|contracts/package.json"
     expect: "fast-check@^4.10.1|fast-check@^4.10.2"
-    description: "Property-based testing con fast-check 4.10.2 (worker/web) y 4.10.1 (contracts). 4.10.0 deprecó métodos de ciclo de vida, `timeout`, `reporter`/`asyncReporter` a favor de la Plugin API."
+    description: "Property-based testing con fast-check 4.10.2 (worker/web) y 4.10.1 (contracts); stable 4.11.0 (21 Nov 2026) añade noDefaultPlugins/noGlobalPlugins para migrar a v5. 4.10.0 deprecó métodos de ciclo de vida, `timeout`, `reporter`/`asyncReporter` a favor de la Plugin API."
     severity: warn
 
   - id: test-driven-development/gate/mutation-threshold

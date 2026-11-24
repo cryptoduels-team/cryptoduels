@@ -30,7 +30,7 @@ La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la o
 - Cuerpo de 30-45 líneas, DAMP, un comportamiento por test; si un flujo toca dinero o autenticación de punta a punta, su lugar es Playwright, no jsdom.
 - Gate: `pnpm test:hygiene`.
 
-> Verificado: 2026-11-17
+> Verificado: 2026-11-24 (último refresh: Vitest 5.1.1, advisory GHSA-82fw-gwwq-j7x9)
 
 ## Stack
 
@@ -83,6 +83,8 @@ Para migrar: instala `@napi-rs/canvas` como devDependency y cambia el pin a `31.
 
 El uso en CI de `--last-failed` y `--since-last-run` vive en `.pi/skills/writing-tests/SKILL.md`; aquí solo lo que cambia cómo se escribe o se monta un componente test.
 
+> **Seguridad**: [GHSA-82fw-gwwq-j7x9 / CVE-2026-84373](https://github.com/advisories/GHSA-82fw-gwwq-j7x9) (medium 5.9) — path traversal vía redirect mock en el dev server de `@vitest/mocker`; fix en 4.1.11 y 5.0.0-rc.2. El repo corre 5.1.x: ya parcheado, sin acción. jsdom no tiene advisory activo para 30.1.3/31.x ([advisories npm](https://api.github.com/advisories?ecosystem=npm&affects=jsdom)).
+
 ## `stepFrames` para tests de animación (motion ≥ 14.6.0)
 
 > [motion CHANGELOG](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md) — v14.6.0 (2026-10-22): "For tests, synchronously advance frameloop time by `duration`". No está expuesto en `src/test/__mocks__/motion.tsx`; hoy ninguna suite lo usa.
@@ -128,7 +130,7 @@ test('coin flip lands on heads', async () => {
 >
 > | Package | Version actual (repo) | Ultima estable (ecosistema) | Node ≥ requirement | Match? |
 > |---------|---------------|----------------|--------------------|--------|
-> | Vitest | **5.1.0** (resuelto en los 3 paquetes) | **5.1.0** | 22+ | ✅ al día |
+> | Vitest | **5.1.0** (lockfile; rango `^5.1.0` en los 3 paquetes) | **5.1.1** ([releases](https://github.com/vitest-dev/vitest/releases), 2026-11-17; no existe 5.2 ni 6.0) | 22+ | ⚠️ lockfile un patch detrás — sin breaking, el rango ya lo cubre |
 > | jsdom | **30.1.3** (pin exacto) | **31.0.1** | `^22.22.2 \|\| ^24.15.0 \|\| >=26` | ⚠️ 31.x bloqueado por canvas/CSS/parsing (ver arriba) |
 > | @testing-library/react | **16.3.3** | **16.3.3** | 18+ | ✅ latest |
 > | @testing-library/jest-dom | **7.0.1** | **7.0.1** | 22+ | ✅ latest |
