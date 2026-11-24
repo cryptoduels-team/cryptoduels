@@ -9,10 +9,10 @@ auto_invoke:
   - "configurar wide events"
   - "mejorar debugging con logs"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-verified: 2026-11-18
+verified: 2026-11-24
 ---
 
-> Verificado: 2026-11-18 (pino 10.4.0 = npm `latest`; OTel JS 3.1.1 stable, worker pinnea la linea anterior `sdk-node 0.223.0` / `sdk-metrics 2.12.0`; pino-pretty 13.2.0; Node 24)
+> Verificado: 2026-11-24 (pino 10.4.0 = npm `latest`; OTel JS 3.1.1 stable, worker pinnea `sdk-node 0.223.0` — line experimental 0.223.x con patches 0.223.1/0.223.2 publicados, el repo no los incluye; `sdk-metrics 2.12.0`; pino-pretty 13.2.0; Node 24)
 
 # Logging Best Practices
 
@@ -146,6 +146,7 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
   - Coste: cada linea paga su propio formateo; los bindings de un child se serializan **una sola vez** al crearlo. Por eso el contexto de entorno va en `child()` (como hace `logAt`) y no en cada llamada.
 - **v10.1.0**: `redact` se extrajo a `@pinojs/redact` ([#2321](https://github.com/pinojs/pino/releases/tag/v10.1.0)). En 10.4.0 es dependencia dura (`@pinojs/redact ^0.4.0`), o sea la opcion `redact` del logger pasa por ese paquete **aunque el worker no lo importe nunca**. Sin migracion: `redact.paths` sigue siendo la API publica y la capa `redactDeep()` no cambia.
 - **v10.1.1 / v10.2.0**: mejora de perf de `JSON.stringify` (solo Node 25+, no aplica a Node 24) y fix de memory leak con preload `--import` + transports (aplica si el OTLP transport se mueve a `--import`; hoy se instancia con `pino.transport`). Fuente: [releases](https://github.com/pinojs/pino/releases).
+- **v10.4.0** (la version que pinnea `apps/worker` via `^10.4.0`) trae dos cambios directamente ligados a loguear datos sin validar de cadena: fix para loguear objetos con una clave own `proto` en vez de crashing ([#2457](https://github.com/pinojs/pino/releases/tag/v10.4.0)) y aviso en la doc **contra claves top-level no confiables** ([#2450](https://github.com/pinojs/pino/releases/tag/v10.4.0)). Impacto CryptoDuels: un evento WS o payload on-chain con un campo `__proto__` ya no rompe la serializacion (el worker esta sobre el fix); pero es defensa en profundidad, no sustituto de proyectar solo los campos conocidos antes de loguear — las claves top-level ajenas al schema siguen entrando al record tal cual, y `redact.paths` no las cubre si no estan en la lista.
 - **Advisories**: cero advisories publicados en el repo de pino ([security advisories](https://github.com/pinojs/pino/security/advisories)). Cuando aparezca el primero entra por `pnpm audit` / `vulnerability-scanner`, no por esta skill.
 - **pino-pretty 13.2.0** (devDependency del worker): pretty-print para desarrollo local. Nunca en el path de produccion — Railway parsea JSON, y pretty-print rompe el parseo.
 - Referencias:
@@ -173,6 +174,7 @@ Fuente: [pino docs/api.md](https://raw.githubusercontent.com/pinojs/pino/main/do
 - Next.js tiene soporte built-in para OpenTelemetry via `@vercel/otel`
 - Configurar en `instrumentation.ts` (archivo de convencion Next.js)
 - **Estado real en CryptoDuels**: `apps/web` no tiene SDK OTel (ni `@vercel/otel` ni `@opentelemetry/*` en su `package.json`). `apps/worker` **si pinnea el SDK explicitamente**: `@opentelemetry/api 1.10.0` (= `latest`), `@opentelemetry/sdk-node 0.223.0`, `@opentelemetry/sdk-metrics 2.12.0`, exporters `0.223.0` (trace/metrics OTLP-proto, instrumentation-http) y `pino-opentelemetry-transport ^4.0.2`. Salvo `api`, esos pines estan en la **linea anterior** (`latest-2` en npm): `sdk-node` ya va por `0.301.x` y `sdk-metrics` por `3.1.1`. Los breaking changes de OTel v3 de abajo aplican a un pin nuestro, no a una dependencia transitiva — la migracion es opt-in, pero un bump sin rango fijo la cruza.
+- **Estado del pin — `sdk-node 0.223.0` exacto**: la linea experimental `0.223.x` publico dos patches posteriores, **0.223.1 y 0.223.2** (9 y 12 nov 2026). **0.223.2 redacta credenciales y query params sensibles en `url.full` en `instrumentation-fetch` / `instrumentation-xml-http-request`** ([experimental/v0.223.2](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental/v0.223.2)) — un fix de seguridad de datos en spans. Como el worker pinnea exactamente `0.223.0`, el fix **no esta activo**: si una llamada RPC HTTP del viem client aparece como span con `url.full`, un query param confidencial podria filtrarse a la traza. Esto se documenta como estado del pin, no como recomendacion: el bump a `>= 0.223.2` es un cambio de version propio (con tests del worker), no parte de esta skill. Sin bump, la mitigacion sigue siendo no meter credenciales en query strings de las URLs que traza el worker (los endpoints RPC de Ronin no llevan tokens en query — los van en headers).
 - Proporciona traceId/spanId automaticos para correlacion de requests
 - Combinar con wide events: incluir `traceId` en cada wide event para unir logs con traces
 - **OTel JS v3.0.0** (2026-10-20): breaking changes — ver migracion abajo
@@ -208,6 +210,7 @@ Source: [OTel JS v3.1.0 release](https://github.com/open-telemetry/opentelemetry
 #### Semantic Conventions (`@opentelemetry/semantic-conventions`)
 
 - **Estilo nuevo `ATTR_*`** (estable, semver-compatible): `ATTR_HTTP_ROUTE`, `ATTR_SERVICE_NAME`, `ATTR_USER_ID`. El estilo viejo `SEMRESATTRS_*` / `SEMATTRS_*` esta deprecated desde v1.26.0
+- **HTTP semconv v1.45.0 sigue en estado "Mixed" (no stable)**: las instrumentaciones existentes **no deben cambiar la version de semconv que emiten por defecto**; el opt-in solo aplica a codigo nuevo ([semconv HTTP](https://opentelemetry.io/docs/specs/semconv/http/))
 - Importar conventions experimentales solo desde `/incubating` (no semver) — no usar en wide events de produccion sin aceptar churn
 - Opt-in a stable HTTP semconv via env var: `OTEL_SEMCONV_STABILITY_OPT_IN=http` (o `http/dup` para migracion gradual)
 - Logs OTel: el data model envuelve cada log con typed attributes (`duration` numero, no string) — esto acelera percentiles y range queries downstream
@@ -473,6 +476,8 @@ References:
 - [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/)
 - [OTel JS v3.1.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.1.0)
 - [OTel JS v3.0.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.0.0)
+- [OTel JS experimental v0.223.2 — redaction de `url.full`](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental/v0.223.2)
+- [OTel semconv HTTP v1.45.0 — estado Mixed](https://opentelemetry.io/docs/specs/semconv/http/)
 - [semconv v1.45.0](https://github.com/open-telemetry/opentelemetry-js/releases/tag/semconv/v1.45.0)
 - [Railway logs & filtering](https://docs.railway.com/observability/logs)
 - [AsyncLocalStorage contextual logging](https://www.dash0.com/guides/contextual-logging-in-nodejs)

@@ -64,7 +64,7 @@ rules:
     type: anti-pattern
     target: "**/*.ts"
     expect: "\\$\\{number\\}"
-    description: "parseUnits takes a plain string in viem 2.x (2.12.0→2.58.0) — the `${number}` cast is obsolete noise"
+    description: "parseUnits takes a plain string in viem 2.x (2.12.0→2.58.4) — the `${number}` cast is obsolete noise"
     severity: warn
 
   - id: money-decimal-handling/bigint-args-filters

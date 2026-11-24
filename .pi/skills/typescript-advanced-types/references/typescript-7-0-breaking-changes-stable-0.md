@@ -61,7 +61,7 @@ Config: `"checkers": 4, "builders": 1` en tsconfig. Multiplicative: `--checkers 
 
 ### Side-by-side con `@typescript/typescript6` (npm alias)
 
-CryptoDuels pin actual: `npm:@typescript/typescript6@6.0.2` en `apps/web/package.json`; el root tiene además `@typescript/typescript6: 6.0.2` y `typescript: 7.0.2`.
+CryptoDuels pin actual: `npm:@typescript/typescript6@6.0.2` en `apps/web/package.json`; el root tiene además `@typescript/typescript6: 6.0.2` y `typescript: 7.0.2`. La línea JS upstream está en 6.0.3 (https://github.com/microsoft/TypeScript/releases) — el pin 6.0.2 se mantiene como project pin hasta que typescript-eslint soporte TS 7; no bumpar a 6.0.3 como parte de otra tarea.
 TS 7 no incluye API programática (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/); el paquete de compatibilidad la re-exporta y añade el binario `tsc6`.
 
 ```jsonc
@@ -135,7 +135,7 @@ Beta publicado 2026-10-20. **No estable** — no migrar hasta stable. Lo relevan
 
 | Feature | Impacto CryptoDuels |
 |---|---|
-| Nueva API (entry points, no monolítica) | Disparador de migración para `apps/web` cuando haya stable |
+| Nueva API (entry points `typescript/sync`/`async`/`fs`/`ast`, APIs disposable con `using`, snapshots incrementales, filesystems virtuales) | Disparador de migración para `apps/web` cuando haya stable — la API clásica monolítica que justifica el alias desaparece |
 | Source Phase Imports (`import source`) | Sin impacto — no se usa |
 | `Promise.allKeyed()` / `allSettledKeyed()` | Potencial para parallel on-chain reads con keying — aún no implementado |
 | `Iterator.zip()` / `zipKeyed()`, `chunks`, `join`, `includes` en `--lib esnext` | Nueva lib method — sin impacto actual |
