@@ -1,44 +1,51 @@
-# Verify-skills — Grupo web3 (2026-11-17)
+# Verify-skills — Grupo web3 (2026-11-24)
 
-Verificación posterior al refresh profundo del grupo **web3** (PR #1723), ejecutada con la skill `.pi/skills/verify-skills/SKILL.md` en modo inline (`--no-agents`), repartida en 2 sub-agentes.
-
-Leyenda: `- [x]` verificado / resuelto · `- [ ]` pendiente, necesita un PR de código (no se arregla en la capa de skills).
+Run de verify-skills (--no-agents, inline) tras el deep refresh del grupo web3 (PR #1758, commit e613e67f3).
+División: porción 1 (frontend-web3, game-result-verification, rns-integration, ronin-waypoint-integration) y
+porción 2 (siwe-authentication, usdc-erc20-approval-flows, websocket-client-react). Read-only: no se editó
+código ni skills durante la verificación.
 
 ## Resumen por skill
 
-- [x] `frontend-web3` — 16 OK / **1 violación** / 0 nºimpl / 0 drift — coverage 94%
-- [x] `game-result-verification` — 13 OK / 0 violación / 1 nºimpl / 0 drift — coverage 93%
-- [x] `rns-integration` — 12 OK / 0 violación / 2 nºimpl / 0 drift — coverage 86%
-- [x] `ronin-waypoint-integration` — 15 OK / 0 violación / 0 nºimpl / 0 drift — coverage 100%
-- [x] `siwe-authentication` — 16 OK / 0 violación / 1 nºimpl / 1 drift — coverage 94%
-- [x] `usdc-erc20-approval-flows` — 13 OK / 0 violación / 0 nºimpl / 0 drift — coverage 100%
-- [x] `websocket-client-react` — 17 OK / 0 violación / 2 nºimpl / 1 drift / 2 unknown — coverage 81%
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|-------|----|------|-------|-------|-----|----------|--------|
+| frontend-web3 (17) | 17 | 0 | 0 | 0 | 0 | 100% | Completo |
+| game-result-verification (15 + 1 note) | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
+| rns-integration (16) | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
+| ronin-waypoint-integration (16) | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
+| siwe-authentication (20) | 18 | 1 | 0 | 1 | 0 | 90% | Violation (preexistente) |
+| usdc-erc20-approval-flows (16) | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
+| websocket-client-react (19) | 19 | 0 | 0 | 0 | 0 | 100% | Completo |
 
-## Violaciones (código real incumple una skill)
+## Checklist de hallazgos
 
-- [ ] `frontend-web3/no-deprecated-queryclient-methods` — `prefetchQuery` está deprecado desde `query-core` 5.102.0 y sigue en uso en 3 páginas: `apps/web/app/(interactive)(app)/wallet/page.tsx`, `.../lobby/page.tsx`, `.../history/page.tsx`. Migrar a `queryClient.query({…}).catch(noop)`. Fuente: <https://tanstack.com/query/latest/docs/framework/react/guides/migrating-to-v5>
+- [ ] **VIOLATION (1, severity: error, PREEXISTENTE — bloqueo aparte, no introducido por este refresh)**:
+      `siwe-authentication/no-generate-siwe-nonce` — `apps/web/app/api/auth/nonce/route.ts:3,41` usa
+      `generateSiweNonce` de `viem/siwe`. En el pin 2.57.16 genera nonces consecutivos que comparten
+      95/96 caracteres (corregido por viem #5543 en 2.58.0). El worker sí usa `randomBytes`
+      (`apps/worker/src/auth/nonce.ts`), la API route de Next no. Fix propuesto (fuera de este PR de
+      skills): `randomBytes(16).toString('hex')` como en el worker.
+- [ ] **Drift esperado (warn, documentado en la regla)**: `siwe-authentication/viem-hardening-floor`
+      — `apps/worker/package.json` fija viem 2.57.16 < 2.58.3. Bump pendiente en PR propio; las hardenings
+      SIWE de 2.58.1–3 (incluido el DoS de parse cuadrático #5609) quedan cubiertas por gates locales en
+      `siwe.ts` mientras tanto.
+- [ ] **Nota de skill desactualizada (no bloqueante)**: `siwe-version-field` (note) dice "NO IMPLEMENTADO
+      hoy", pero `apps/worker/src/auth/siwe.ts` ya hace `fields.version === '1'`. El código superó a la
+      nota; la skill debe actualizarla en el próximo ciclo (no se editó en este run: verify es read-only).
+- [x] Porción 1: 0 violaciones, 0 NOT_IMPL, 100% coverage en las 4 skills.
+- [x] Falsos positivos descartados contra código real (verify, read-only): 4 en porción 1
+      (no-unlimited-approval → comentarios; no-ws-seed → params adyacentes de mocks; no-rns-as-identity →
+      substrings "rns"/"trust"; no-waypoint-validator → comentario doc) y 3 en porción 2
+      (exact-approval → constante USDC_DECIMALS=6, addresses.ts:36; simulate-before-write →
+      rpc.simulateContract directo en useDepositFlow.ts:234; revocation-ux → writeApprove con 0n,
+      useDepositFlow.ts:304-310).
+- [x] Versiones verificados contra package.json: wagmi ^2, viem 2.57.16 exacto,
+      @tanstack/react-query ^5.107.1, tanto-widget ^0.0.5, ws ^8.23.0 (worker, con
+      maxPendingAutoPongs: 10 en apps/worker/src/ws/server.ts:49), jose 6.2.15, zod ^4.6.7,
+      react ^19.3.1.
 
-## No implementado en código (la skill documenta el estado correcto; falta el PR)
+## Estado
 
-- [ ] `game-result-verification/safe-blocktag` — `apps/web/src/duels/hooks/useDuelResultVerification.ts` usa `useBlockNumber({ watch: true })` sin `blockTag`, así que compara contra `latest` y no contra el safe head.
-- [ ] `rns-integration/rns-input-resolution` — el componente `RnsAddressInput` no existe en el repo: la resolución de nombres en el input está pendiente.
-- [ ] `rns-integration/no-use-rns-address-owner` — `useRnsAddress` aparece solo en mocks de test, nunca en producción (evitado a propósito: devuelve el owner del NFT, no `addr(bytes32)`).
-- [ ] `rns-integration/resolver-address-has-code` (regla degradada a `note`) — `apps/web/src/shared/lib/rns.ts` usa `0xa4cb3a48…`, un resolver con `eth_getCode → 0x` en mainnet y Saigon. El real es `0xadb077d2…` (mainnet) / `0x803c459d…` (Saigon).
-- [ ] `rns-integration/resolver-address-shared-constants` (regla degradada a `note`) — el resolver vive hardcodeado en `rns.ts`; `packages/shared/src/constants/addresses.ts` no expone ninguna dirección de RNS, así que el defecto está en los dos lados.
-- [ ] `siwe-authentication/siwe-version-field` (regla degradada a `note`) — `apps/worker/src/auth/siwe.ts` comprueba presencia de `version` pero no su valor contra `'1'`. Con el pin `viem 2.57.16` la librería tampoco lo rechaza: el endurecimiento entra en 2.57.18 (`#5440`, `#5468`).
-- [ ] `websocket-client-react/ws-server-version` — `apps/worker/package.json` fija `ws 8.22.2`, en rango del DoS de memoria por flood de Ping. Bump a `>=8.23.0`. Fuente: <https://github.com/websockets/ws/releases/tag/8.23.0>
-- [ ] `websocket-client-react/max-pending-auto-pongs` (regla degradada a `note`) — bloqueada por la anterior: 8.22.2 no acepta la opción.
-
-## Drift tolerado (documentado, no violación)
-
-- [x] `siwe-authentication/viem-hardening-floor` — el pin 2.57.16 no tiene el endurecimiento EIP-4361 de la librería; se compensa con el gate `wellFormed` + `INV-NoBypass` en `siwe.ts`. La skill lo dice explícitamente.
-- [x] `websocket-client-react/wss-only` — la fuente de verdad es la env `WS_URL`, que apunta a `wss://`; no hay comprobación en runtime, y la skill lo declara así.
-
-## Unknown / no resoluble por grep
-
-- [x] `websocket-client-react/dispatcher-reducer` y `visibility-handler` — implementados en `WebSocketProvider.tsx` y `useWebSocket.ts`, pero son `severity: warn`: no afectan al exit code.
-- [x] `ronin-waypoint-integration` — 100% verde: el `WaypointValidator` fue borrado del worker (2026-11-01), los transports son explícitos y SIWE va por `verifySiweMessage` (EOA + ERC-1271).
-
-## Nota de causalidad
-
-Ninguna de las violaciones ni de los NOT_IMPL los introduce este PR: todas apuntan a `apps/worker` o `apps/web`, que este refresh no toca. Las reglas que no podían ser evaluables se degradaron a `type: note` con el gap escrito y su condición de promoción, porque el gate `check-rules --require-baseline` bloquea una regla evaluable cuyo patrón no existe todavía. No se ha silenciado ninguna regla: cada una aparece arriba como pendiente.
+- Exit code del grupo: 1 (1 VIOLATION severity:error, preexistente, ajena al diff de este PR).
+- Las 7 skills del grupo web3 quedan verificadas: 6 Completo + 1 con violación preexistente del código
+  base, reportada como bloqueo aparte según la política del flujo (no se silencia ni se comenta la regla).
