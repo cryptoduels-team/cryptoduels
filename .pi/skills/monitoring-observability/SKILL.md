@@ -3,7 +3,7 @@ name: monitoring-observability
 description: Monitoring y observabilidad para Next.js en produccion con Vercel Analytics, Speed Insights, logs estructurados, alertas, accounting invariant monitoring, y game analytics. Use when setting up performance monitoring, Core Web Vitals, alerting, production dashboards, log aggregation, fund safety checks, or game event analytics. Triggers on error-tracking, monitoring, observability, Core-Web-Vitals, alerting, performance-dashboard, tracing, Speed-Insights, production-health, invariant, accounting, game-analytics, win-rate, sybil, anomaly-detection.
 trigger: "cuando configures monitoring, observabilidad, alertas, o dashboards de produccion"
 scope: shared
-verified: 2026-11-18
+verified: 2026-11-24
 auto_invoke:
   - "implementar monitoring produccion"
   - "crear alertas/dashboards"
@@ -91,6 +91,8 @@ Patrones que aplican a CryptoDuels (complementan el patron wide events):
 | LCP | < 2.5s en 90% de pageviews |
 | Error rate | < 0.1% |
 
+Para instrumentar estos SLIs CWV con nombres semconv en el worker (si Speed Insights no cubre la vista agregada): semconv **v1.44.0** estandariza las metricas `browser.web_vital.cls` / `.fcp` / `.inp` / `.lcp` / `.ttfb` (cada una con su `rating`) ([release v1.44.0](https://github.com/open-telemetry/semantic-conventions/releases)) — es la forma de derivar el SLI desde los wide events sin inventar nombres.
+
 ---
 
 ## Arbol de Decision
@@ -112,6 +114,8 @@ Patrones que aplican a CryptoDuels (complementan el patron wide events):
 ## Vercel Speed Insights — Core Web Vitals
 
 > **v2.1.0** (latest; `apps/web` fija `^2.1.0`). v2.0.0 (2026-03) trajo resilient intake — endpoints dinamicos en vez de path predecible, sin cambios de config. Licencia: MIT. ([package.json en unpkg](https://unpkg.com/@vercel/speed-insights@2.1.0/package.json))
+>
+> > **Tiers (doc actualizada 2026-09-01, [docs](https://vercel.com/docs/speed-insights))**: Speed Insights es gratis en todos los planes; **Speed Insights Plus** desbloquea CWV individuales por pagina + Drains (enviar el data a otro destino). El filtro de navegaciones soft (All/Hard/Soft) esta incluido — relevante porque CryptoDuels es un App Router con transiciones soft donde TTFB no se mide.
 >
 > > ⚠️ **FID fuera, INP manda**: el doc de Speed Insights ya no lista First Input Delay; la metrica interactiva es INP (verificado 2026-11-18 en https://vercel.com/docs/speed-insights). CryptoDuels no necesita cambios de setup; solo no reintroducir FID en dashboards internos.
 >

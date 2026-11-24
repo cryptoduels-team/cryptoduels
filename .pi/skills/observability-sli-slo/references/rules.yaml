@@ -69,6 +69,16 @@ rules:
     description: "Nombres retirados en semconv 1.45.0: usar faas.invocation.id, db.client.connection.limit, rpc.request.header.<key>"
     severity: error
 
+  # Advisories OTel nov-2026 (High GHSA-qrww-3xmv-qhgm + 2 Moderate):
+  # parches en 2.12.1 / 0.223.2 / 3.1.1; el repo pinnea 2.12.0 / 0.223.0
+  # https://github.com/open-telemetry/opentelemetry-js/security/advisories
+  - id: observability-sli-slo/config-otel-advisory-patch
+    type: config
+    target: "apps/worker/package.json"
+    expect: "@opentelemetry/(sdk-metrics|exporter-(metrics|trace)-otlp-proto|instrumentation-http)[\"']:\\s*[\"'](?:(2\\.12\\.[1-9]|0\\.223\\.[2-9]|3\\.1\\.[1-9]))"
+    description: "OTel worker pins must be >= advisory-patched versions (2.12.1 / 0.223.2); 2.12.0 / 0.223.0 ship with an open High advisory"
+    severity: warn
+
   # MWMBR: la severidad exige que ambas ventanas superen el umbral (Google SRE Workbook)
   - id: observability-sli-slo/pattern-multi-window-burn-rate
     type: pattern

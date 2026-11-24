@@ -69,8 +69,15 @@ rules:
   - id: github-actions-templates/config-node-version
     type: config
     target: ".github/workflows/*.yml"
-    expect: "'22'"
-    description: "CI must use Node 22 LTS (not 20 EOL)"
+    expect: "node-version-file"
+    description: "CI reads Node version from package.json (engines.node: 24.x) via node-version-file — 19/23 workflows; the Node-free ones (policy-guard, performance, secret-scan, workflows-lint) omit setup-node by design, not a literal per-workflow pin"
+    severity: error
+
+  - id: github-actions-templates/anti-unsafe-pr-checkout
+    type: anti-pattern
+    target: ".github/workflows/*.yml"
+    expect: "allow-unsafe-pr-checkout"
+    description: "NEVER opt out of checkout v7's fork-head blocking (pull_request_target/workflow_run); checkout v7 refuses fork PR code by default since 2026-07-20. Source: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/"
     severity: error
 
   - id: github-actions-templates/anti-selfhosted-query

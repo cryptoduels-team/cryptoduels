@@ -15,8 +15,8 @@ scope: shared
 metadata:
   filePattern:
     - "docs/runbooks/**"
-  updated: "2026-11-18"
-verified: "2026-11-18"
+  updated: "2026-11-24"
+verified: "2026-11-24"
 ---
 
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
@@ -66,9 +66,17 @@ owns the tool setup. This skill owns what you do once one fires.
 When the incident originates outside our code (platform compromised, credentials
 leaked upstream), the order is **contain then diagnose**: rotate the exposed
 credentials before investigating, because diagnosis under a live credential is
-theatre. Railway went through exactly this on 2026-10-21 — it published a
-preliminary report plus recommended customer actions and regenerated credentials
-on 2026-10-30 ([changelog #0313](https://railway.com/changelog/2026-10-23-october-21-security-incident)).
+theatre. Railway went through exactly this on 2026-10-21 (unauthorized access
+to internal systems; ~1.85% of workspaces (~100k) with variables decrypted,
+targeting AI provider keys; official recommendation: rotate every sensitive
+credential created before 21-oct — [final incident report](https://blog.railway.com/p/incident-report-october-security-incident)).
+Two operational gotchas for CryptoDuels: builds were paused 2026-10-20 17:03 →
+2026-10-22 22:49 and commits pushed during that window **did not deploy** —
+after any platform-side incident, verify the worker actually runs the expected
+SHA and redeploy manually if not ([Railway note on recovering failing
+deploys](https://blog.railway.com/p/security-disclosure-recommendation-recover-failing-deploys)).
+And the credential regeneration landed as [changelog #0313](https://railway.com/changelog/2026-10-23-october-21-security-incident)
+(auto security patches; #0314 on 2026-10-30 redeploys after credential regeneration).
 CryptoDuels surface for that blast radius: `docs/runbooks/railway-sealed-variables.md`
 (what must be sealed and cannot be read back), `docs/runbooks/operator-wallet-custody.md`
 (operator key rotation — a leaked platform credential is an SEV1), and

@@ -11,7 +11,7 @@ description: >-
   --affected, pnpm workspace, shared types, packages/shared.
 trigger: "cuando se configura el monorepo o se trabaja con workspaces"
 scope: root
-verified: 2026-11-18
+verified: 2026-11-24
 auto_invoke:
   - "Setting up or modifying turbo.json"
   - "Configuring workspace dependencies"
@@ -38,7 +38,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-11-18. Repo pin **`turbo ^2.11.10`** (root `package.json`); latest stable upstream **2.11.13** (2026-11-18). Sin breaking changes entre 2.11.10 y 2.11.13 — solo fixes y features ([releases](https://github.com/vercel/turborepo/releases)); ver §14.12.
+> Verificado: 2026-11-24. Repo pin **`turbo ^2.11.10`** (root `package.json`); latest stable upstream **2.11.13** (2026-11-18; canary 2.11.14). Sin breaking changes entre 2.11.10 y 2.11.13 — solo fixes y features ([releases](https://github.com/vercel/turborepo/releases)); ver §14.12.
 >
 > **Docs canonicas: `turborepo.dev`.** `turbo.build/repo/docs/core-concepts/caching` hoy responde **301** a [`turborepo.dev/docs/crafting-your-repository/caching`](https://turborepo.dev/docs/crafting-your-repository/caching). El schema del repo sigue siendo `https://turbo.build/schema.json` (sirve el JSON, no redirige).
 >
@@ -212,12 +212,16 @@ apps/web:build  apps/worker:build
 | Vercel Remote Cache | **Gratis** para cualquier cuenta Vercel (sin plan de pago requerido) | `turbo login && turbo link` — zero config en Vercel builds |
 | Self-hosted ([ducktors/turborepo-remote-cache](https://github.com/ducktors/turborepo-remote-cache)) | Open source | Requiere infra propia; soporta S3, R2, GCS |
 
+**CVEs 2026 (nov-2026)**: CVE-2026-45772 y CVE-2026-45773, parcheadas en **2.9.14** — NO alcanzan al repo (`^2.11.10`). CVE-2026-46508 afecta solo a la extension LSP de VS Code, no al CLI. Fuente: [NVD](https://nvd.nist.gov/vuln/detail/cve-2026-45772).
+
 En Vercel builds, Remote Cache se activa automáticamente — no hace falta `TURBO_TOKEN` ni config extra. Para CI externo (Railway build sidecar, GitHub Actions con Vercel Remote):
 ```bash
 # Variables de entorno necesarias para CI con Vercel Remote Cache
 TURBO_TOKEN=<token from vercel>
 TURBO_TEAM=<team slug>
 ```
+
+**Firma de artefactos del remote cache (HMAC-SHA256)**: `remoteCache.signature: true` + `TURBO_REMOTE_CACHE_SIGNATURE_KEY` firma cada artefacto para integridad y autenticidad — relevante si el remote cache es escrito por varios actores (Vercel para `apps/web` + CI). Opcional: sin firma, un artefacto corrupto o manipulado en el bucket se restaura tal cual. No activa hoy en CryptoDuels (remote cache solo en Vercel builds); activar si se añade un `TURBO_TOKEN` compartido con CI o un self-hosted. Fuente: [turborepo.dev — Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching).
 
 **Disable cache for dev tasks**:
 ```json
@@ -331,6 +335,8 @@ For PRs, `--affected` is simpler. For push to main, use `--filter=[origin/main~1
 - `--env-mode=strict` (default): only declared vars are available
 
 **Railway problem**: Railway injects many env vars at build time that aren't declared in `turbo.json`. Solution: add `--env-mode=loose` to the Railway build command. **Hoy no aplica** (el build es un Dockerfile y no hay turbo en el buildCommand de Railway): solo si se mueve el build a `turbo run build --filter=worker` ejecutado por Railway.
+
+**Posicion docs (2.11.x)**: Strict es el default y el modo recomendado; `--env-mode=loose` se documenta como paso de migracion TEMPORAL y trae advertencia de **cache-poisoning** (un env no declarado puede cambiar el output sin invalidar el cache). La via preferida es declarar `env`/`globalEnv`/`passThroughEnv` en `turbo.json` — este repo ya lo hace a fondo (§3: `globalEnv`, ~30 `globalPassThroughEnv`, `env` por task), asi que si Railway llega a ejecutar el CLI de turbo, el camino correcto es completar la declaracion, no caer en `loose`. Fuente: [turborepo.dev — Using Environment Variables](https://turborepo.dev/docs/crafting-your-repository/using-environment-variables).
 
 **Env var placement table**:
 

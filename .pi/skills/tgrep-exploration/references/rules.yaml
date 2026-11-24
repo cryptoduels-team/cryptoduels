@@ -12,7 +12,7 @@ rules:
 
   - id: tgrep-02
     type: config
-    target: "AGENTS.md"
-    expect: "tgrep"
-    description: "AGENTS.md must route textual code search to tgrep (the only textual search path)"
+    target: "docs/adr/0010-tgrep-code-search.md"
+    expect: "only textual code-search path"
+    description: "ADR-0010 must fix tgrep as the only textual code-search path (routing moved out of AGENTS.md)"
     severity: warn
