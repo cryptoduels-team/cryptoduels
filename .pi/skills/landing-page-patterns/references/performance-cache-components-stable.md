@@ -14,7 +14,7 @@
 
 **`priority` deprecado**: en `next/image` desde Next.js 16; `preload` lo reemplaza ([docs](https://nextjs.org/docs/app/api-reference/components/image#priority)).
 
-**CrUX soft-nav (diagnostico)**: variantes experimentales de LCP/INP/CLS para soft navigations en BigQuery + APIs CrUX (publicadas 2026-10-13 y 2026-11-11); inclusion oficial prevista mayo 2027. No cambia gates — solo aclara discrepancias field vs lab ([release notes](https://developer.chrome.com/docs/crux/release-notes)).
+**CrUX soft-nav (diagnostico)**: variantes experimentales de LCP/INP/CLS para soft navigations en BigQuery + APIs CrUX (publicadas 2026-10-13 y 2026-11-11; expansion oct-2026 anadio FCP y Navigation Types a las variantes soft-nav); inclusion oficial prevista mayo 2027. No cambia gates — solo aclara discrepancias field vs lab ([release notes](https://developer.chrome.com/docs/crux/release-notes)).
 
 ### Impacto de Core Web Vitals en conversion
 

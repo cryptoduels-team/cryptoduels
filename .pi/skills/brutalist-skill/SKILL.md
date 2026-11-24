@@ -2,14 +2,15 @@
 name: industrial-brutalist-ui
 description: Raw mechanical interfaces fusing Swiss typographic print with military terminal aesthetics. Rigid grids, extreme type scale contrast, utilitarian color, analog degradation effects. For data-heavy dashboards, portfolios, or editorial sites that need to feel like declassified blueprints.
 scope: frontend
-verified: 2026-11-17
+version: 2026-11-24
+verified: 2026-11-24
 auto_invoke:
   - "Use when relevant: Raw mechanical interfaces fusing Swiss typographic print with military terminal aesthetics"
 ---
 
 # SKILL: Industrial Brutalism & Tactical Telemetry UI
 
-> Verificado: 2026-11-17.
+> Verificado: 2026-11-24. (Refresh: fuentes `[trend]` re-verificadas vivas y sin contradicción — Fireart actualizado 2026-11-16; añadida la disciplina de transiciones de WIG en §6. Sin otro delta.)
 >
 > **Pin vs latest (no confundir):** el repo fija `tailwindcss` en **4.2.4 exacto** (`apps/web/package.json`, sin `^`, per AGENTS.md) — ese pin es correcto y no se toca. La versión **latest** del paquete es **4.3.5** (2026-11-06). Toda feature marcada `(v4.3+)` en este documento está gated: aplicarla solo tras el upgrade del repo. Sin breaking changes entre 4.2 y 4.3. Fuentes: [v4.3.5](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5), [Tailwind v4.3 blog](https://tailwindcss.com/blog/tailwindcss-v4-3), [upgrade guide](https://tailwindcss.com/docs/upgrade-guide), [`registry.npmjs.org/tailwindcss`](https://registry.npmjs.org/tailwindcss).
 >
@@ -125,7 +126,7 @@ Standard web UI conventions are replaced with utilitarian, industrial graphic el
     *   *Directional:* `>>>`, `///`, `\\\\`
 *   **Industrial Markers:** Prominent integration of registration (`®`), copyright (`©`), and trademark (`™`) symbols functioning as structural geometric elements rather than legal text.
 *   **Technical Assets:** Integration of crosshairs (`+`) at grid intersections, repeating vertical lines (barcodes), thick horizontal warning stripes, and randomized string data (e.g., `REV 2.6`, `UNIT / D-01`) to simulate active mechanical processes.
-*   **Clean Brutalism variant:** Buttons use background inversion on hover (e.g., `bg-zinc-900` → `bg-white border border-zinc-300`), NEVER shadow or scale transforms. Cards use 1px solid border + background color shift on hover. Source: [WebToolsHub — Clean Brutalism 2026](https://www.webtoolshub.online/blog/clean-brutalism-minimalist-saas-ui-design-2026).
+*   **Clean Brutalism variant:** Buttons use background inversion on hover (e.g., `bg-zinc-900` → `bg-white border border-zinc-300`), NEVER shadow or scale transforms. Cards use 1px solid border + background color shift on hover. Transitions must be short, property-scoped and **never `transition: all`** — a leaky `all` transition drags layout properties into the hover and breaks the mechanical rigidity this language depends on (WIG, v2026-10-05 commit / PR #29). Source: [WebToolsHub — Clean Brutalism 2026](https://www.webtoolshub.online/blog/clean-brutalism-minimalist-saas-ui-design-2026), [vercel-labs/web-interface-guidelines](https://github.com/vercel-labs/web-interface-guidelines).
 
 ## 7. Textural and Post-Processing Effects
 To prevent the design from appearing purely digital, simulated analog degradation is engineered into the frontend via CSS and SVG filters.

@@ -122,7 +122,7 @@ Para más patrones de Playwright ver `playwright-best-practices` y `qa-visual` s
 - [WCAG 2.2 Quick Reference](https://www.w3.org/WAI/WCAG22/quickref/)
 - [WCAG 2.2 Errata (W3C)](https://www.w3.org/WAI/WCAG22/errata/)
 - [WCAG overview WAI (2.0/2.1/2.2 + WCAG 3)](https://www.w3.org/WAI/standards-guidelines/wcag/)
-- [WCAG 3.0 Working Draft + Explainer marzo 2026](https://www.w3.org/WAI/news/2026-03-03/wcag3/)
+- [WCAG 3.0 drafts + Explainer September 2026 (conformance approach: nivel único + tags, Reporting Tiers 1–6)](https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/)
 - [WCAG 3 intro](https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/)
 - [WAI-ARIA 1.3 Working Draft (4 Jun 2026)](https://www.w3.org/TR/wai-aria-1.3/)
 - [Understanding SC 4.1.3 Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)

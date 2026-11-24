@@ -105,6 +105,10 @@ Cambios relevantes del Working Draft:
   de sección). axe-core 4.13.0 / 4.14.0 ya los reconoce.
   Source: https://github.com/dequelabs/axe-core/releases/tag/v4.13.0
 - **`aria-hidden="true"` prohibido en el document root**: no ocultar el documento completo a AT.
+- **`aria-hidden="false"` → sinónimo de `undefined`**: el elemento se expone a AT igual que sin el
+  atributo. Nunca escribir `aria-hidden={false}` para "forzar" visibilidad — omitir el atributo
+  (YAGNI; y evita el prop-bool que el React Compiler de CryptoDuels trata como estado memoizable).
+  Source: https://www.w3.org/TR/wai-aria-1.3/
 - **`aria-errormessage`** → pasa a IDREF list (multi-valued, antes single IDREF).
   Source: https://w3c.github.io/aria/#1802
 - **`role="presentation"` vs `role="generic"`** → diferenciacion de AT exposure:
