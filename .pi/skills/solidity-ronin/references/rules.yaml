@@ -21,7 +21,7 @@ rules:
     type: anti-pattern
     target: "contracts/**/hardhat.config.*"
     expect: "@openzeppelin/hardhat-upgrades"
-    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.17.0 project pin; 3.21.2 latest, 2026-10-29). CryptoDuels pins hardhat-deploy ^2.0.26 / rocketh ^0.21.0 (lockfile 2.0.26/0.21.0); 2.3.0/0.26.2 npm latest not yet adopted — see SKILL.md Deploy section."
+    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.17.0 project pin; 3.22.0 latest, 2026-11-12). CryptoDuels pins hardhat-deploy ^2.3.0 / rocketh ^0.26.2 (package.json); 2.4.0/0.26.4 npm latest (2026-11-18) not yet adopted — see SKILL.md Deploy section."
     severity: error
 
   - id: solidity-ronin/custom-errors
