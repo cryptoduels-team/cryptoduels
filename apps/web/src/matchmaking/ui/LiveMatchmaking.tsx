@@ -8,16 +8,11 @@ import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { useAccount } from 'wagmi';
 import { CancelledState } from '@/duels/ui/CancelledState';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
-import {
-  type EnterQueueWriter,
-  useMatchmakingEntry,
-} from '@/matchmaking/hooks/useMatchmakingEntry';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { derivePhase, PENDING_TIMEOUT_CODE } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
@@ -28,6 +23,7 @@ import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { CommitRequiredCard } from '@/queue/ui/CommitRequiredCard';
+import { useQueueEntry } from '@/queue/useQueueEntry';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { trackEvent } from '@/shared/lib/analytics';
 import { cn } from '@/shared/lib/cn';
@@ -67,25 +63,24 @@ function LiveMatchmakingFallback() {
  * Wraps inner component in Suspense for Next.js App Router useSearchParams().
  * Flow: queue:join → match:pending → match:found → countdown → /duel.
  */
-export function LiveMatchmaking(props: { entryWriter?: EnterQueueWriter } = {}) {
+export function LiveMatchmaking() {
   return (
     <Suspense fallback={<LiveMatchmakingFallback />}>
-      <LiveMatchmakingInner entryWriter={props.entryWriter} />
+      <LiveMatchmakingInner />
     </Suspense>
   );
 }
 
-function LiveMatchmakingInner({ entryWriter }: { entryWriter?: EnterQueueWriter }) {
+function LiveMatchmakingInner() {
   const { push, replace } = useRouter();
   // URLSearchParams.get must stay bound to its instance — destructuring loses
   // `this` (engram bugfix/lobby-render-crash).
   const searchParams = useSearchParams();
   const { address, balance } = useWallet();
-  // The entry write needs wagmi connected, not just the wallet context: a write
-  // issued while the connector is still connecting hangs (observed in tests and
-  // would strand a real page load racing the connection).
-  const wagmiStatus = useAccount().status;
   const ws = useWsContext();
+  // ADR-0036 T5: the on-chain entry is signed in the lobby (QueueSection);
+  // this route only announces to Redis and shows the commit card.
+  const { entry, isLoading: entryLoading } = useQueueEntry();
 
   const tierId = validateTierId(searchParams.get('tier'));
   const preselectedGameId = validateGameId(searchParams.get('game'));
@@ -144,15 +139,6 @@ function LiveMatchmakingInner({ entryWriter }: { entryWriter?: EnterQueueWriter 
   // Tracks the previous WS connection state so the join effect can detect the
   // rising edge back into 'connected' (a reconnect) vs. the first connect.
   const prevWsStateRef = useRef<WsConnectionState>('disconnected');
-
-  // ADR-0036 T5 follow-up: the commit needs BOTH entries on-chain. Sign the
-  // entry here (the lobby QueueSection path signs but never announces; this
-  // route announced but never signed) and only join Redis after the receipt.
-  // gameType 3/4 are skill games selected in the URL; the instant bucket gets
-  // the game from the pairing, and the entry locks only the tier — pass 0-safe
-  // gameType for the entry call (vault keys entries by (tierId, gameType)).
-  const entryGameType = preselectedGameId ?? 0;
-  const entry = useMatchmakingEntry(entryGameType, tierId ?? 0, entryWriter);
 
   // Countdown drives navigation to /duel. Redirect in onComplete (not useEffect)
   // to satisfy nextjs-no-client-side-redirect (engram #1734 Layer 21).
@@ -222,7 +208,6 @@ function LiveMatchmakingInner({ entryWriter }: { entryWriter?: EnterQueueWriter 
     const prevState = prevWsStateRef.current;
     prevWsStateRef.current = ws.state;
     if (tierId === null) return;
-    if (!entry.entryReady) return;
 
     const firstJoin = ws.state === 'connected' && !joinedRef.current;
     const reJoin = shouldRejoinQueue({
@@ -241,29 +226,40 @@ function LiveMatchmakingInner({ entryWriter }: { entryWriter?: EnterQueueWriter 
         ...(isSkillGame && preselectedGameId !== null ? { gameType: preselectedGameId } : {}),
       },
     });
-  }, [ws.state, ws.matchPhase, tierId, isSkillGame, preselectedGameId, ws.send, entry.entryReady]);
+  }, [ws.state, ws.matchPhase, tierId, isSkillGame, preselectedGameId, ws.send]);
 
-  // Kick the entry signing once, after mount, when the wallet is connected.
-  // A failure lands in entry.phase='failed' and the UI shows the mapped error
-  // with a retry — the search never arms without a confirmed entry.
+  // ADR-0036 T5 (S5): a direct /matchmaking URL (refresh, stale link) without
+  // a live on-chain entry cannot join the queue — the entry is signed in the
+  // lobby (QueueSection). Bounce to /lobby instead of hanging on "Buscando".
+  // Only while searching: found/committing mean the entry is already consumed
+  // or created; the first entry read must resolve before redirecting (no
+  // flash on load), and without a wallet the connect screen below takes over.
   useEffect(() => {
     if (
-      tierId === null ||
-      !address ||
-      entry.entryReady ||
-      entry.phase === 'signing' ||
-      entry.phase === 'waiting'
-    )
-      return;
-    if (entry.phase === 'failed' || entry.phase === 'sent') return;
-    // A write issued while the wagmi connector is still connecting hangs
-    // (writeContractAsync never resolves), and a page load can race the
-    // connection. Only sign once wagmi itself is connected.
-    if (wagmiStatus !== 'connected') return;
-    void entry.signEntry();
-  }, [wagmiStatus, tierId, address, entry.entryReady, entry.phase, entry.signEntry]);
+      address &&
+      tierId !== null &&
+      !entryLoading &&
+      phase === 'searching' &&
+      ws.commitRequired === null &&
+      !entry?.active
+    ) {
+      replace('/lobby');
+    }
+  }, [address, tierId, entryLoading, phase, ws.commitRequired, entry, replace]);
 
   if (tierId === null) return null;
+
+  // The matching redirect above renders nothing: without a live entry this
+  // page has no content to show (and no queue to join).
+  if (
+    address &&
+    !entryLoading &&
+    phase === 'searching' &&
+    ws.commitRequired === null &&
+    !entry?.active
+  ) {
+    return null;
+  }
 
   // Block access without connected wallet
   if (!address) {

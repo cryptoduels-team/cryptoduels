@@ -27,6 +27,19 @@ export const mockRouter: { push: Mock } = hoisted.mockRouter;
 export const mockSearchParamGet: Mock = hoisted.mockSearchParamGet;
 export const mockUseActiveTiers: Mock = hoisted.mockUseActiveTiers;
 
+/**
+ * Scripted `queueEntryOf` read for the ADR-0036 T5 search gate. Read by the
+ * wagmi mock below at call time (after this module is fully evaluated, so a
+ * plain `let` is safe — the factory only closes over it, never reads it).
+ * `null` = the player has no on-chain queue entry.
+ */
+let queueEntryData: [bigint, bigint, number, number] | null = null;
+
+/** Set the on-chain queue entry the next render reads (ADR-0036 T5 gate). */
+export function setQueueEntryData(entry: [bigint, bigint, number, number] | null): void {
+  queueEntryData = entry;
+}
+
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),
@@ -39,8 +52,12 @@ vi.mock('@/lobby/hooks/useActiveTiers', () => ({
 vi.mock('wagmi', () => ({
   usePublicClient: () => null,
   // The fee now comes from wagmi's query layer; without this the lobby tree
-  // cannot render at all under the harness.
-  useReadContract: () => ({ data: 10_000_000_000_000_000n }),
+  // cannot render at all under the harness. queueEntryOf is answered from the
+  // scripted `queueEntryData` so the ADR-0036 T5 search gate is observable.
+  useReadContract: (opts: { functionName?: string }) =>
+    opts?.functionName === 'queueEntryOf'
+      ? { data: queueEntryData, isError: false, isLoading: false, refetch: () => {} }
+      : { data: 10_000_000_000_000_000n },
   useAccount: () => ({ address: null, isConnected: false }),
   useWriteContract: () => ({}),
   useWatchContractEvent: () => vi.fn(),
@@ -92,6 +109,7 @@ import { resetMockMode } from '@/test/mock-mode';
 
 beforeEach(() => {
   mockRouter.push.mockReset();
+  queueEntryData = null;
   walletOverrides = {
     isConnected: false,
     openConnectModal: vi.fn(),

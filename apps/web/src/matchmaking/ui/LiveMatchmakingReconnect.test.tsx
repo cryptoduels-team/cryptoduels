@@ -30,19 +30,6 @@ const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
   },
 }));
 
-const entryReverted = vi.hoisted(() => ({ reverted: false }));
-const entryWriter = { enter: vi.fn(), reset: vi.fn() };
-function scriptedEntryWriter() {
-  entryWriter.enter.mockImplementation(async () => !entryReverted.reverted);
-  return {
-    step: 'idle' as const,
-    error: null,
-    txHash: undefined,
-    enter: entryWriter.enter,
-    reset: entryWriter.reset,
-  };
-}
-
 vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
   useBatchRnsNames: vi.fn(({ addresses }) =>
     addresses.map((addr: string) => ({
@@ -65,10 +52,19 @@ vi.mock('next/navigation', () => ({
 
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
-import { makeMatchmakingHarness } from '@/test/matchmaking-harness';
+import { harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
 import { WsContext } from '@/ws/WebSocketProvider';
+
+// ADR-0036 T5 (S5): LiveMatchmakingInner reads the on-chain queue entry via
+// useQueueEntry — the wagmi harness scripts that eth_call with an ACTIVE
+// entry so the entry-less redirect stays off and the phase assertions below
+// are unchanged.
+const entryHarness = harness({
+  eth_call: () =>
+    queueEntryOfAnswer(1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0),
+});
 
 // The suite mutates mockWs between renders, so the provider re-reads it every
 // render instead of capturing it once.
@@ -81,9 +77,14 @@ function WsWrapper({ children }: { children: ReactNode }) {
 }
 
 // Pages need both contexts; nesting keeps each provider independent.
-let harnessStack: ((p: { children: ReactNode }) => ReactNode) | null = null;
 function CombinedWrapper({ children }: { children: ReactNode }) {
-  return harnessStack ? harnessStack({ children }) : null;
+  return (
+    <entryHarness.Wrapper>
+      <WalletWrapper>
+        <WsWrapper>{children}</WsWrapper>
+      </WalletWrapper>
+    </entryHarness.Wrapper>
+  );
 }
 
 import { makeWalletValue } from '@/test/wallet-context';
@@ -92,7 +93,7 @@ import { WalletContext } from '@/wallet/context/WalletContext';
 
 let walletValue: WalletContextValue = makeWalletValue();
 
-function _WalletWrapper({ children }: { children: ReactNode }) {
+function WalletWrapper({ children }: { children: ReactNode }) {
   return <WalletContext.Provider value={walletValue}>{children}</WalletContext.Provider>;
 }
 
@@ -101,12 +102,6 @@ function queueJoinCalls() {
 }
 
 beforeEach(() => {
-  harnessStack = makeMatchmakingHarness(
-    ({ children: kids }: { children: ReactNode }) => (
-      <WalletContext.Provider value={walletValue}>{kids}</WalletContext.Provider>
-    ),
-    WsWrapper,
-  ).Wrapper;
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
   // The wallet value the provider carries; fixed for the whole file.
@@ -133,40 +128,31 @@ afterEach(() => {
 });
 
 describe('LiveMatchmaking — reconnect re-join', () => {
-  it('LM.RC1 — first connect sends queue:join exactly once', async () => {
-    render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, { wrapper: CombinedWrapper });
-    await act(async () => {});
+  it('LM.RC1 — first connect sends queue:join exactly once', () => {
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
   });
 
-  it('LM.RC2 — reconnect while searching re-sends queue:join', async () => {
-    const { rerender } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
-      wrapper: CombinedWrapper,
-    });
-    await act(async () => {});
+  it('LM.RC2 — reconnect while searching re-sends queue:join', () => {
+    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
 
     // Socket drops then reconnects: connected → reconnecting → connected.
     act(() => {
       mockWs.state = 'reconnecting';
     });
-    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
-    await act(async () => {});
+    rerender(<LiveMatchmaking />);
 
     act(() => {
       mockWs.state = 'connected';
     });
-    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
-    await act(async () => {});
+    rerender(<LiveMatchmaking />);
 
     expect(queueJoinCalls()).toHaveLength(2);
   });
 
-  it('LM.RC3 — reconnect during pending does NOT re-send queue:join', async () => {
-    const { rerender } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
-      wrapper: CombinedWrapper,
-    });
-    await act(async () => {});
+  it('LM.RC3 — reconnect during pending does NOT re-send queue:join', () => {
+    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
 
     // Match found mid-flight (pending), then the socket flaps.
@@ -174,60 +160,48 @@ describe('LiveMatchmaking — reconnect re-join', () => {
       mockWs.matchPhase = 'pending';
       mockWs.state = 'reconnecting';
     });
-    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
-    await act(async () => {});
+    rerender(<LiveMatchmaking />);
 
     act(() => {
       mockWs.state = 'connected';
     });
-    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
-    await act(async () => {});
+    rerender(<LiveMatchmaking />);
 
     expect(queueJoinCalls()).toHaveLength(1);
   });
 
-  it('LM.RC5 — repeated drop+reconnect while searching re-sends each time', async () => {
-    const { rerender } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
-      wrapper: CombinedWrapper,
-    });
-    await act(async () => {});
+  it('LM.RC5 — repeated drop+reconnect while searching re-sends each time', () => {
+    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
 
     for (let i = 0; i < 2; i++) {
       act(() => {
         mockWs.state = 'reconnecting';
       });
-      rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
-      await act(async () => {});
+      rerender(<LiveMatchmaking />);
       act(() => {
         mockWs.state = 'connected';
       });
-      rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
-      await act(async () => {});
+      rerender(<LiveMatchmaking />);
     }
 
     // 1 initial + 2 reconnects.
     expect(queueJoinCalls()).toHaveLength(3);
   });
 
-  it('LM.RC4 — matchPhase change without a drop does NOT re-send queue:join', async () => {
-    const { rerender } = render(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />, {
-      wrapper: CombinedWrapper,
-    });
-    await act(async () => {});
+  it('LM.RC4 — matchPhase change without a drop does NOT re-send queue:join', () => {
+    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
 
     // Server progresses search → offered → searching without any socket drop.
     act(() => {
       mockWs.matchPhase = 'offered';
     });
-    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
-    await act(async () => {});
+    rerender(<LiveMatchmaking />);
     act(() => {
       mockWs.matchPhase = 'searching';
     });
-    rerender(<LiveMatchmaking entryWriter={scriptedEntryWriter()} />);
-    await act(async () => {});
+    rerender(<LiveMatchmaking />);
 
     expect(queueJoinCalls()).toHaveLength(1);
   });

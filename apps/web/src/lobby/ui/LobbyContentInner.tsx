@@ -22,6 +22,7 @@ import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { GameCard } from '@/lobby/ui/GameCard';
 import { SearchButton } from '@/lobby/ui/SearchButton';
 import { QueueSection } from '@/queue/ui/QueueSection';
+import { useQueueEntry } from '@/queue/useQueueEntry';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -183,6 +184,8 @@ function LobbyContentInner() {
   // Commit required from WS (null when not paired).
   const wsCtx = useWsContext();
   const commitRequired = wsCtx?.commitRequired ?? null;
+  const { entry } = useQueueEntry(); // ADR-0036 T5: the single door to /matchmaking
+  const [entryBlocked, setEntryBlocked] = useState(false);
 
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
@@ -214,6 +217,10 @@ function LobbyContentInner() {
       return;
     }
     if (selectedTierId === null) return;
+    if (!entry?.active) {
+      setEntryBlocked(true);
+      return;
+    }
     if (selectedMode === 'chess') {
       push(`/matchmaking?game=3&tier=${selectedTierId}`);
     } else if (selectedMode === 'pong') {
@@ -328,6 +335,9 @@ function LobbyContentInner() {
             onClick={handleSearch}
             label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
           />
+          {entryBlocked && !entry?.active && (
+            <p role="alert">Entra en la cola primero para buscar oponente.</p>
+          )}
 
           {/* Queue entry — enter, wait, create */}
           {selectedTierId !== null && (
