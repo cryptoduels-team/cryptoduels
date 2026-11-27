@@ -94,10 +94,20 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
       });
 
       await saigonUITest.step('Both search an opponent', async () => {
-        for (const { page } of [playerA, playerB]) {
-          // react-doctor-disable-next-line react-doctor/async-await-in-loop
-          await page.getByRole('button', { name: /buscar oponente/i }).click();
+        for (const [label, page] of [
+          ['A', playerA.page],
+          ['B', playerB.page],
+        ] as const) {
+          // Re-assert the tier selection: the optimistic tier state can reset
+          // while the waiting card mounts, leaving the search button disabled.
+          const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+          await tierGrid.getByRole('radio').first().click();
+          const searchButton = page.getByRole('button', { name: /buscar oponente/i });
+          await expect(searchButton).toBeEnabled({ timeout: 60_000 });
+          await searchButton.click();
           await page.waitForURL('**/matchmaking**');
+          // eslint-disable-next-line no-console -- e2e diagnostics
+          console.log(`[search.${label}]`, page.url());
         }
       });
 
@@ -107,35 +117,34 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
       // 'Crear duelo' CTA. match:found arrives only after the confirmed
       // DuelCreated, which one of the two players signs by pressing the CTA.
       await saigonUITest.step('Both see the commit-required pairing card', async () => {
-        // Forensics: dump each page's WS frame log — an entry failure means
-        // zero queue:join sent with no server-side trace.
+        // Forensics (bounded): dump each page's WS frame log; a hanging page
+        // must not eat the test budget.
         for (const [label, page] of [
           ['A', playerA.page],
           ['B', playerB.page],
         ] as const) {
-          const frames = (await page
-            .evaluate(() =>
-              (window as unknown as { __wsMessages?: { direction: string; type: string }[] })
-                .__wsMessages,
-            )
-            .catch(() => null)) as { direction: string; type: string }[] | null;
-          const phase = await page
-            .getAttribute('[data-entry-phase]', 'data-entry-phase')
-            .catch(() => 'no-element');
+          const frames = (await Promise.race([
+            page
+              .evaluate(
+                () =>
+                  (window as unknown as { __wsMessages?: { direction: string; type: string }[] })
+                    .__wsMessages,
+              )
+              .catch(() => null),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000)),
+          ])) as { direction: string; type: string }[] | null;
           // eslint-disable-next-line no-console -- e2e diagnostics
           console.log(
             `[ws.${label}]`,
-            frames ? frames.map((f) => `${f.direction}:${f.type}`).join(',') : 'no-interceptor',
-            `entryPhase=${phase}`,
+            frames ? frames.map((f) => `${f.direction}:${f.type}`).join(',') : 'no-frames',
           );
         }
+        // The pairing proposal TTL is 45s: if the card is not there in ~60s it
+        // will not arrive, and a longer wait only expires the CTA countdown.
         await Promise.all(
           [playerA.page, playerB.page].map((page) =>
-            // 150s: the entry receipt was already awaited in the lobby step;
-            // this budget covers the worker tick pairing + commit_required
-            // delivery on the real chain.
             expect(page.getByText(/¡emparejamiento encontrado!/i)).toBeVisible({
-              timeout: 150_000,
+              timeout: 60_000,
             }),
           ),
         );

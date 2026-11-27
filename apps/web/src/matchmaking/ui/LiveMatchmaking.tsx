@@ -239,13 +239,18 @@ function LiveMatchmakingInner() {
       address &&
       tierId !== null &&
       !entryLoading &&
+      // `entry === null` means the read has not produced a result yet (the
+      // query can still be disabled for a render while the wallet hydrates).
+      // Redirecting then bounces a player who DOES hold a live entry — the
+      // first live Saigon run lost exactly that way.
+      entry !== null &&
+      !entry.active &&
       phase === 'searching' &&
-      ws.commitRequired === null &&
-      !entry?.active
+      ws.commitRequired === null
     ) {
       replace('/lobby');
     }
-  }, [address, tierId, entryLoading, phase, ws.commitRequired, entry, replace]);
+  }, [address, tierId, entryLoading, entry, phase, ws.commitRequired, replace]);
 
   if (tierId === null) return null;
 
@@ -254,9 +259,10 @@ function LiveMatchmakingInner() {
   if (
     address &&
     !entryLoading &&
+    entry !== null &&
+    !entry.active &&
     phase === 'searching' &&
-    ws.commitRequired === null &&
-    !entry?.active
+    ws.commitRequired === null
   ) {
     return null;
   }

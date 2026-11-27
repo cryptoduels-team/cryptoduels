@@ -50,3 +50,13 @@ de búsqueda solo anuncia a Redis y muestra la tarjeta de commit. Una sola puert
   disabled). Siguiente acción concreta: revisar en el spec el orden B (el botón se habilita
   solo con tier seleccionado y la entrada viva) y por qué A no emitió el join tras montar
   con WS conectado.
+
+- **L3 (2026-11-23, T4 CERRADO — e2e verde):** con dos correcciones el flujo completo pasó
+  en 1.4 min. (1) El guard S5 redirigía con `entry === null` (lectura aún no resuelta) y
+  expulsaba al jugador que SÍ tenía entrada: ahora exige `entry !== null && !entry.active`.
+  (2) El spec re-afirma la tarifa y espera `toBeEnabled()` antes de pulsar "Buscar
+  oponente" (el estado optimista podía dejar el botón deshabilitado). Evidencia en cadena:
+  `queueEntryOf` = 0 en ambos tras el duelo (entradas consumidas por `createDuelFromQueue`);
+  worker: `mm:matched` A vs B (tier 1, gameType 0, widen 48) y `event:duel_resolved`
+  duelId=32, ganador A, seed VRF real, premio 1.8 USDC, fee 0.2. Suites: matchmaking 163,
+  lobby 80 (el fallo MMC.1 combinado fue flaky por contención: verde aislado y al reintento).
