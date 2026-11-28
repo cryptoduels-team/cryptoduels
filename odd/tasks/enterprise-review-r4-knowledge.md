@@ -71,3 +71,43 @@ dashboard. Portado de `Y:/proyecto-zec` (R4.1 + R4.2) adaptado a este repo.
   Verificación (prosa, sin runner aplicable): `rg` clasifica toda aparición de `R4` sin
   ambigüedad (re-enfoque = `Rx`; conocimiento = `R4`/`R4.1`/`R4.2`), cero `R4+`/`R0-R4`
   residuales, `check-file-size` exit 0, agente listado con el toolset correcto.
+
+## Tasks (segunda ronda — Judgment Day)
+
+| ID | Hallazgo | Route | Commit |
+|----|----------|-------|--------|
+| T5 | PER sin gate (jueces A6/B008) | scripts + skill | — |
+| T6 | Escalera triple inconsistente (A5/B002) | docs | — |
+| T7 | Numeración y vocabulario de veredictos (A8/B001/A3/B011) | docs | — |
+| T8 | Poderes del curador y verificación (A1/A4/A7/B006/B007/B010) | agent + docs | — |
+| T9 | Metadata de la skill (A9/B013) + residual (A10) | docs | — |
+| T10 | Emisión real de flags (B005) | docs | — |
+
+- **L3 (2026-11-27, Judgment Day ciego A+B):** A: 1 BLOCKER, 5 HIGH, 2 MEDIUM, 2 LOW.
+  B: 2 BLOCKER, 6 HIGH, 4 MEDIUM, 1 LOW. Confirmados contra fuente primaria: escalera
+  triple (permanencia.md 5 salidas vs SKILL 5 distintas vs AGENTS 3), `NEEDS-FIXES`/
+  `CLEARED` inexistentes (judgment-day: «only terminal verdicts are APPROVED | ESCALATED»),
+  R4 inejecutable (exige APPROVED pero judgment-day es opcional/no auto-ejecuta),
+  `knowledge-gap` ausente de los 6 agentes (`rg` solo lo halla en knowledge-curator.md),
+  scope del curador incluye `.pi/skills/**` + `biome.json` + `scripts/check-*.mjs` +
+  `scripts/hooks/*` (puede debilitar sus propios gates), colisión de claves Engram `Rx`
+  vs `R4`, `write-adr` sin PER, ci-local sin etapa de docs/skills.
+  **Refutado (B012)**: las fechas del índice son «último cambio» y el último commit real de
+  esos documentos es 2026-11-23; la comprobación del gate es unidireccional por diseño.
+
+- **L4 (2026-11-27, fixes de Judgment Day + PER con gate):** T5-T10 aplicados y revisados
+  por el padre. `scripts/check-adr-per.mjs` (256 LoC) + `check-adr-per.test.mjs` (17 tests)
+  con rango merge-base (grandfathering de los ADRs existentes), enganchado en
+  `pre-commit.sh` y `ci-local.stages.mjs` (+ pin en `ci-local.stages.test.mjs`); `write-adr`
+  actualizado. Escalera canónica única (permanencia.md; AGENTS cita las 5 salidas y declara
+  la regla escrita legítima, no deuda). Numeración `R4-K` para la ronda de conocimiento y
+  claves Engram por ordinal. Veredictos reales (`CLEARED|FINDINGS` → `APPROVED|ESCALATED`),
+  precondición «judgment-day APPROVED o no aplicable» y excepción de auto-lanzamiento en
+  R4.2. Scope del curador sin `.pi/skills/enterprise-review/**`, `.pi/agents/**`, `biome.json`
+  ni scripts de gate; la salida mecánica la ejecuta el orquestador/director y firma la
+  evidencia. Metadata de la skill v3.6.0 + description. Cláusula `knowledge-gap` añadida al
+  prompt del toolkit (antes no existía: ningún agente la emitía).
+  Verificación: 17/17 tests del gate, disparo real con ADR temporal (exit 1 + mensaje) y
+  borrado confirmado, 14/14 pins de ci-local, doc-classifier y file-size verdes, `pnpm lint`
+  exit 0 (1871 archivos).
+  **Refutado (B012)**: las fechas del índice son «último cambio» real de cada documento.

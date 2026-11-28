@@ -76,6 +76,14 @@ const EXPECTED_STAGES = [
     fallbackCmd: null,
   },
   {
+    name: 'adr-per',
+    cwd: '.',
+    cmd: 'node --test scripts/check-adr-per.test.mjs && node scripts/check-adr-per.mjs',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
     name: 'gate-pins',
     cwd: '.',
     cmd: 'node --test scripts/ci-local.stages.test.mjs scripts/check-operator-nonce.test.mjs scripts/check-coordinator-parity.test.mjs',

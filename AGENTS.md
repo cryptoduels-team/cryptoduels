@@ -41,20 +41,30 @@ recurso). Eso es el **PER (Path Erasure Rate)**: cuántas rutas de ataque elimin
 
 ## Política de corrección (determinista siempre)
 
-Ante un error o defecto, la escalera de
-`.pi/skills/enterprise-review/references/permanencia.md`, parando en la primera que sirva:
+Ante un error o defecto, la escalera canónica de
+`.pi/skills/enterprise-review/references/permanencia.md` (4 preguntas, 5 salidas,
+parando en la primera que sirva): **rediseño** → **lint/tipo** → **verificación
+ejecutable** (incluye hooks y gates) → **regla escrita** (ADR — salida legítima, no
+deuda) → **revisión humana**.
+
+Detalle práctico de 3 pasos para el día a día:
 
 1. **Rediseño** que haga el error imposible (tipo, schema zod, state machine, capa).
-2. **Regla mecánica**: Biome en `error`, `scripts/check-*.mjs` con su propio test, o entrada en
-   `GGA-rules.md` + `rules/`.
-3. **Hook** en `scripts/hooks/` cuando debe atraparse antes del commit o del push.
+2. **Regla mecánica** (verificación ejecutable): Biome en `error`, `scripts/check-*.mjs`
+   con su propio test, o hook en `scripts/hooks/` cuando debe atraparse antes del
+   commit o del push.
+3. **Escrito** (regla escrita): ADR (con su sección PER, verificada por
+   `scripts/check-adr-per.mjs`) + la skill del área; `docs/escaped-defects.md` si
+   escapó a producción.
 
 Tras aplicar, **escribir la violación real y verificar que el gate dispara** (`pnpm lint`,
-`pnpm ci:local`, el hook rechazando el commit de prueba). Un gate que nunca se ha visto fallar
-no cuenta.
+`pnpm ci:local`, el hook rechazando el commit de prueba). Un gate que nunca se ha visto
+fallar no cuenta.
 
-Sin salida permanente es **deuda declarada**: fila en `docs/escaped-defects.md` (defecto, cómo
-escapó, cambio permanente) y nota en el mensaje del commit. Nunca prosa suelta como solución.
+Si ninguna salida computable sirve y el criterio queda en una decisión de producto, es
+revisión humana: senior gate o judgment-day, con la decisión registrada (fila del ledger
+R4-K o ADR). `docs/escaped-defects.md` solo cuando el defecto ya escapó a producción.
+Nunca prosa suelta como solución.
 
 ## Cuándo parar y preguntar
 

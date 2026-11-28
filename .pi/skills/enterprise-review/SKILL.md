@@ -1,14 +1,16 @@
 ---
 name: enterprise-review
-version: "3.5.0"
-verified: 2026-11-11
+version: "3.6.0"
+verified: 2026-11-28
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
   Discovery, Hardening, Polish. R1-R3 despachan el toolkit de 6 subagentes personales
   read-only (code-reviewer, silent-failure-hunter, pr-test-analyzer,
-  type-design-analyzer, code-simplifier, comment-analyzer; model nan/qwen3.6) en
-  paralelo y sintetizan con dedupe. Puerta de evidencia del autor en R0 y refutación de
-  findings ≥ HIGH por `finding-refuter` antes de tocar código. Review independiente y propia del repo: NO invoca
+  type-design-analyzer, code-simplifier, comment-analyzer) en paralelo y sintetizan
+  con dedupe. Al salir limpio, R4-K: el ledger de permanencia y la knowledge factory
+  (flags `knowledge-gap` → curador único → jueces ciegos). Puerta de evidencia del
+  autor en R0 y refutación de findings ≥ HIGH por `finding-refuter` antes de tocar
+  código. Review independiente y propia del repo: NO invoca
   ni gestiona la review nativa de gentle-shell — ese es un flujo aparte que el director
   ejecuta por separado. Paths críticos → sugerir judgment-day standalone.
   Diff incremental, Semgrep Pro gate en R0, rollback protocol, AUTO-FIX con dry-run +
@@ -131,7 +133,7 @@ El set se registra en el dashboard (`Skills: {n} — {ids}`) y en Engram
 
 ## Subagentes del toolkit (v3.0)
 
-Los 6 agentes del equipo viven en `.pi/agents/` (scope del proyecto), son estrictamente read-only, usan `model: nan/qwen3.6` con `thinking: high`, y se instancian vía el mecanismo de subagentes del runtime de Pi. Un séptimo agente, `finding-refuter`, no pertenece a ninguna ronda: se lanza uno por cada finding ≥ HIGH (Paso 1.2b).
+Los 6 agentes del equipo viven en `.pi/agents/` (scope del proyecto), son estrictamente read-only; el modelo y el `thinking` de cada uno se declaran en su archivo de `.pi/agents/` (no se fijan aquí), y se instancian vía el mecanismo de subagentes del runtime de Pi. Un séptimo agente, `finding-refuter`, no pertenece a ninguna ronda: se lanza uno por cada finding ≥ HIGH (Paso 1.2b).
 
 **Team composition por ronda:**
 
@@ -141,7 +143,7 @@ Los 6 agentes del equipo viven en `.pi/agents/` (scope del proyecto), son estric
 | R2 Hardening | **STANDARD** (incremental) | code-reviewer, silent-failure-hunter, pr-test-analyzer, code-simplifier |
 | R3 Polish | **STANDARD + senior gate** | code-reviewer, silent-failure-hunter, pr-test-analyzer, code-simplifier + filtro senior (9 preguntas) |
 | Rx (si aplica) | **STANDARD** | code-reviewer, silent-failure-hunter, pr-test-analyzer, code-simplifier |
-| R4 Knowledge (tras salida limpia) | curador + jueces | knowledge-curator + jd-judge-a/b (ciegos sobre su diff) |
+| R4-K Knowledge (tras salida limpia) | curador + jueces | knowledge-curator + jd-judge-a/b (ciegos sobre su diff) |
 
 **Reglas de ejecución:**
 
@@ -150,6 +152,12 @@ Los 6 agentes del equipo viven en `.pi/agents/` (scope del proyecto), son estric
 - **Dedup by root cause**: tras recopilar los outputs de todos los agentes, deduplicar por root cause (no por título). Si dos agentes reportan el mismo problema, consolidar en un único finding.
 - **VERDICT aggregation**: el VERDICT final es la agregación de severidad máxima de todos los findings deduplicados.
 - **Output contract**: cada agente produce findings con formato unificado: severity, file:line, quoted evidence, why it matters, fix direction. Final line: `VERDICT: CLEARED` o `VERDICT: FINDINGS — X blocker(s), Y high, Z medium, W low/nit`.
+- **Cláusula knowledge-gap**: además del output contract de findings, los agentes del
+  toolkit reciben en su prompt la cláusula del §R4.2: pueden añadir ítems
+  `knowledge-gap: <qué está roto o falta> — <fuente path:line>` cuando detectan
+  conocimiento compartido roto o desactualizado. No corrigen nada; el orquestador los
+  acumula en el dashboard de cada ronda y los entrega a R4-K. Un flag sin fuente leíble
+  en el repo se descarta.
 
 ## Independencia del flujo nativo (gentle-shell)
 
@@ -215,6 +223,7 @@ El toolkit de subagentes reemplaza el motor de lentes nativas. Las rondas R1-R3 
 R0 (Pre-flight)  →  R1 (Discovery/THOROUGH)  →  R2 (Hardening/STANDARD)  →  R3 (Polish/STANDARD+senior)
                             ↑                                                           ↓
                             └─── Rx: R4/R5 por ordinal si exit_condition no se cumple (STANDARD team)
+                            (la ronda de conocimiento R4-K corre aparte, tras salir limpio: §R4-K)
 ```
 
 ### Exit condition (cualquiera basta)
@@ -228,14 +237,14 @@ R0 (Pre-flight)  →  R1 (Discovery/THOROUGH)  →  R2 (Hardening/STANDARD)  →
 **SUBSTANTIAL** (default si no se clasifica explícitamente):
 - R0 + R1(THOROUGH) + R2(STANDARD incremental) + R3(STANDARD + senior gate) son **siempre** ejecutadas.
 - Rx (R4/R5 por ordinal) sólo si exit_condition no se cumple.
-- + **R4** (ronda de conocimiento, ver más abajo) cuando hubo ≥1 finding corregido o ≥1
+- + **R4-K** (ronda de conocimiento, ver más abajo) cuando hubo ≥1 finding corregido o ≥1
   flag `knowledge-gap`; no cuenta contra el tope de 5 rondas.
 
 **MODERATE** (≤3 archivos, sin paths críticos):
 - R1 + R3 son **siempre** ejecutadas (R1 con STANDARD team o THOROUGH según riesgo).
 - R0 sólo si el diff toca `contracts/` o `apps/worker/`.
 - R2 sólo si R1 dejó hallazgos MEDIUM o HIGH.
-- R4 sólo si hubo findings corregidos o flags.
+- R4-K sólo si hubo findings corregidos o flags.
 - Judgment-day: NO (salvo flag `--adversarial`).
 
 ### Rx — Re-enfoque obligatorio
@@ -246,7 +255,7 @@ R3, Rx **no empieza con fixes**:
 1. Nota de re-enfoque, 10 líneas máximo: qué patrón comparten los hallazgos que siguen
    saliendo, dónde nace (diseño, contrato de tipos, test que falta, requisito mal
    entendido) y qué cambia de estrategia.
-2. La nota va al dashboard (`Rx | re-enfoque`) y a Engram `review/{branch}/{sha7}/Rx/reapproach`.
+2. La nota va al dashboard (`Rx | re-enfoque`) y a Engram `review/{branch}/{sha7}/R{ordinal}/reapproach` (el ordinal real de la ronda: `R4/reapproach`, `R5/reapproach`).
 3. Solo después se ejecuta la ronda con la estrategia nueva.
 
 Si el patrón es «requisito mal entendido» o «el PR es demasiado grande», la salida correcta
@@ -575,12 +584,18 @@ Motor: `jd-judge-a` + `jd-judge-b` (dos jueces ciegos, fresh context) + `jd-fix-
 
 ---
 
-## R4 — Permanencia + Knowledge Factory
+## R4-K — Permanencia + Knowledge Factory
 
 **Cuándo corre**: una sola vez, después de que el loop adaptativo salga limpio (CLEARED o
-STABLE) y de que judgment-day devuelva `APPROVED`. Si el review escaló o judgment-day quedó
-en NEEDS-FIXES, R4 **no corre**: los hallazgos abiertos no tienen permanencia decidida. No
-cuenta contra el tope de 5 rondas. Detalle del circuito en
+STABLE) y de que su precondición de adversarialidad se cumpla: judgment-day `APPROVED`
+**o** judgment-day no aplicable a este diff (MODERATE sin `--adversarial`, sin paths
+críticos). Si el review escaló o el diff era adversarial y judgment-day quedó
+`ESCALATED`, R4-K **no corre**: los hallazgos abiertos no tienen permanencia decidida. No
+cuenta contra el tope de 5 rondas. **Excepción ejecutable explícita**: R4.2 **sí
+auto-lanza** `jd-judge-a`/`jd-judge-b` sobre el diff del curador aunque el resto del
+pipeline no auto-ejecute judgment-day — el curador es el único que escribe conocimiento
+compartido y ese diff necesita un gate que no dependa del orquestador. Detalle del
+circuito en
 [`references/knowledge-factory.md`](references/knowledge-factory.md).
 
 **Objetivo**: que lo aprendido en este review no muera en el dashboard. Lo arreglado deja un
@@ -597,16 +612,18 @@ Una fila por finding confirmado y corregido:
 ```
 
 La **salida permanente** responde: ¿cómo impido que este error vuelva sin que nadie lo cace a
-mano? Las cinco salidas de [`references/permanencia.md`](references/permanencia.md), en orden,
-parando en la primera que sirva — con el significado concreto de este repo:
+mano? La escalera canónica es [`references/permanencia.md`](references/permanencia.md) (4
+preguntas, 5 salidas: rediseño → lint/tipo → verificación ejecutable → regla escrita →
+revisión humana); esta tabla solo la especializa con el significado de este repo, respetando
+su orden — un hook es una forma de verificación ejecutable, no una salida aparte:
 
 | Salida | En CryptoDuels significa |
 |---|---|
 | **Rediseño** | tipos, schema zod o state machine que hacen imposible el estado inválido; `scripts/check-layer-imports.mjs`; React Compiler prohibiendo memo manual |
 | **Lint / tipo** | regla de Biome en `error` (`biome.json`) o entrada en `references/rules.yaml` del área; nunca un warn suelto |
-| **Verificación ejecutable** | `scripts/check-*.mjs` con su propio test · property tests (`*.property.test.ts`) · invariantes de Foundry · el script dentro de `pnpm ci:local` |
-| **Hook** | `scripts/hooks/pre-commit.sh` / `pre-push.sh` o hooks-guard cuando hay que atraparlo antes del commit/push |
-| **Regla escrita** | ADR en `docs/adr/` + la skill del área; `docs/escaped-defects.md` si escapó a producción |
+| **Verificación ejecutable** | `scripts/check-*.mjs` con su propio test · property tests (`*.property.test.ts`) · invariantes de Foundry · el script dentro de `pnpm ci:local` · un hook en `scripts/hooks/` cuando hay que atraparlo antes del commit/push |
+| **Regla escrita** | ADR en `docs/adr/` (con su sección PER, verificada por `scripts/check-adr-per.mjs`) + la skill del área; `docs/escaped-defects.md` si escapó a producción. Sale legítima según `permanencia.md`, no deuda |
+| **Revisión humana** | la pregunta obligatoria del senior gate en R3 · judgment-day · el ASK al director cuando la decisión es de producto |
 
 **"Verificado" no es decorativo.** La fila solo se cierra cuando se escribió la violación
 real y se observó al gate marcarla: `pnpm lint` fallando por la regla nueva, `pnpm ci:local`
@@ -615,39 +632,51 @@ fallar no cuenta; sin esa evidencia la celda dice `no verificado` y el finding n
 
 Si el error fue puntual, sin clase reutilizable: `salida permanente: N/A — error puntual, sin
 patrón reproducible`. Guardar el ledger en el dashboard final y en Engram
-`review/{branch}/{sha7}/R4/ledger`.
+`review/{branch}/{sha7}/R4-K/ledger`.
 
 ### R4.2 — Knowledge Factory
 
-Los 6 agentes del toolkit son read-only y, cuando detectan conocimiento compartido roto o
+Los 6 agentes del toolkit son read-only. No emiten flags por contrato propio: **reciben la
+cláusula en su prompt** (ver «Reglas de ejecución» → cláusula knowledge-gap). Cuando
+detectan conocimiento compartido roto o
 faltante —una skill que contradice el código, un doc/ADR desactualizado, una regla de
 `rules.yaml` muerta o demasiado estrecha, un procedimiento que habría atrapado el finding y no
 existe— añaden a su output un ítem con flag:
 
 ```
-knowledge-gap: <qué está roto o falta> — <fuente que lo prueba>
+knowledge-gap: <qué está roto o falta> — <fuente path:line>
 ```
 
 No lo corrigen: el orquestador los acumula en el dashboard de cada ronda y los entrega en R4.2.
-Un flag sin fuente citada se descarta.
+Un flag sin fuente citada (y leíble en el repo) se descarta.
 
 **Curador**: un único subagente `knowledge-curator` (`.pi/agents/knowledge-curator.md`) es el
-único escritor de conocimiento compartido; su write scope y sus reglas de confirmación viven en
-el agente. Nunca toca código de producto.
+único escritor de los flags `knowledge-gap` del review. No es el único escritor de
+conocimiento compartido — otras superficies existen y son legítimas: el Paso 3.4 de esta
+skill edita la anti-patrón de un escape repetido, y `skill-updater` refresca skills desde
+sus fuentes. La salida mecánica del ledger (regla de Biome, `scripts/check-*.mjs`, hook)
+no la materializa el curador (sin shell, y porque podría debilitar los gates que lo juzgan):
+escribe la propuesta y la registra en el ledger bajo «Dónde queda», y la ejecuta el
+**orquestador o el director**, que tienen `bash` y pegan la salida real en el ledger. Nunca
+toca código de producto.
 
 **Jueces ciegos**: el diff del curador pasa por `jd-judge-a` + `jd-judge-b` con el protocolo de
-`judgment-day` (ven solo el diff y el repo, nunca las motivaciones del review).
+`judgment-day` (ven solo el diff y el repo, nunca las motivaciones del review). Los jueces
+emiten `VERDICT: CLEARED | FINDINGS` en cada pase y el gate terminal es
+`JUDGMENT: APPROVED | ESCALATED`. Mapeo:
 
-- Ambos `CLEARED` → el conocimiento actualizado se commitea.
-- Alguno `NEEDS-FIXES` → confirmar cada finding contra fuente primaria (los jueces también se
-equivocan) y devolver al curador un pase acotado, **máx 2 re-judgments**. Si persiste, el flag
-  queda `open — curador no convergió` en el dashboard para el siguiente review: el conflicto se
+- Ambos jueces sin findings (`CLEARED`) → `APPROVED` → el conocimiento actualizado se
+  commitea.
+- Algún judge con `FINDINGS` → confirmar cada finding contra fuente primaria (los jueces
+  también se equivocan) y devolver al curador una ronda de corrección acotada, **máx 2
+  re-judgments**. Si persiste → `ESCALATED` y el flag queda `open — curador no convergió`
+  en el dashboard para el siguiente review: el conflicto se
   registra, nunca se resuelve por insistencia.
 - **El orquestador nunca hace de curador**: si el subagente no se instancia tras 1 reintento,
   el dashboard marca `curator unavailable` y se para; los flags quedan pendientes.
 
-**Commit y memoria**: un commit único `docs(knowledge): curator sync — R4` con el ledger y los
-cambios del curador; Engram `review/{branch}/{sha7}/R4/curator` con flags recibidos, cambios
+**Commit y memoria**: un commit único `docs(knowledge): curator sync — R4-K` con el ledger y los
+cambios del curador; Engram `review/{branch}/{sha7}/R4-K/curator` con flags recibidos, cambios
 aplicados y veredictos. Fronteras y detalle del circuito:
 [`references/knowledge-factory.md`](references/knowledge-factory.md).
 
@@ -665,7 +694,7 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen + dashboard + na
 | R1    | {ISO}     | {s} | {S}   | THOROUGH (6 agents) + refuter    |
 | R2    | {ISO}     | {s} | {S}   | STANDARD (4 agents)             |
 | R3    | {ISO}     | {s} | {S}   | STANDARD + senior gate          |
-| R4    | {ISO}     | {s} | {S}   | ledger flags curator jueces      |
+| R4-K   | {ISO}     | {s} | {S}   | ledger flags curator jueces      |
 | ...                                                                   |
 | VERDICT: {CLEARED|ESCALATED} — {summary}                            |
 | Motor: toolkit (v3.0) / code-review inline                        |
@@ -673,9 +702,9 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen + dashboard + na
 +====================================================================+
 ```
 
-Detalle de la fila R4 (no cabe en el borde del bloque):
-`ledger={N} filas, {V} verificadas · flags={M} · curator={aplicados}/{recibidos} · judges: a={CLEARED|NEEDS-FIXES} b={CLEARED|NEEDS-FIXES}`.
-Si R4 no corrió, la fila dice `R4 | {ISO} | {s} | N/A | {motivo}`.
+Detalle de la fila R4-K (no cabe en el borde del bloque):
+`ledger={N} filas, {V} verificadas · flags={M} · curator={aplicados}/{recibidos} · judges: a={APPROVED|FINDINGS} b={APPROVED|FINDINGS}` (jueces: `VERDICT: CLEARED | FINDINGS` por pase; gate terminal: `JUDGMENT: APPROVED | ESCALATED`).
+Si R4-K no corrió, la fila dice `R4-K | {ISO} | {s} | N/A | {motivo}`.
 
 Persistir en `review/{branch}/{HEAD-SHA-7}/state`.
 
@@ -684,7 +713,7 @@ Persistir en `review/{branch}/{HEAD-SHA-7}/state`.
 Estructura fija de 5 secciones antes de Fase Final (ver `references/narrative-example.md` para ejemplo completo):
 
 1. **Contexto**: qué diff se revisó, rama, complejidad, paths críticos, por qué importaba para CryptoDuels.
-2. **Cómo se abordó**: rondas ejecutadas con el equipo del toolkit (listar agents que corrieron), qué encontró cada uno (1 línea), qué fixes se aplicaron; R4 (si corrió): ledger de permanencia resumido (filas y verificadas) y conocimiento compartido actualizado por el curador — qué aprovechará el próximo review (gates nuevos, skills corregidas).
+2. **Cómo se abordó**: rondas ejecutadas con el equipo del toolkit (listar agents que corrieron), qué encontró cada uno (1 línea), qué fixes se aplicaron; R4-K (si corrió): ledger de permanencia resumido (filas y verificadas) y conocimiento compartido actualizado por el curador — qué aprovechará el próximo review (gates nuevos, skills corregidas).
 3. **Qué se arregló**: ejemplos concretos — antes vs ahora, qué findings se encontraron, qué impacto tenía.
 4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, judgment-day APPROVED si aplica.
 5. **Fuentes consultadas**: docs oficiales (URL concreto), web (URL concreto), skills cargadas.
@@ -746,6 +775,6 @@ Falta uno de los dos → no se propone ship: se reporta como bloqueo.
 - **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
 - **Topic key con SHA** `review/{branch}/{sha7}/...`.
 - **Stacked PRs**: revisar cada capa de más antiguo a más nuevo.
-- **R4 corre una vez**, tras salida limpia y judgment-day APPROVED, y no cuenta contra el tope de rondas.
+- **R4-K corre una vez**, tras salida limpia y la precondición adversarial (judgment-day `APPROVED` o no aplicable al diff), y no cuenta contra el tope de rondas.
 - **Un gate nuevo sólo existe si se le vio fallar**: el "Verificado" del ledger lo exige.
 - **El orquestador nunca hace de curador**: sin `knowledge-curator`, los flags quedan pendientes.

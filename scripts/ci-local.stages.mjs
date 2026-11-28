@@ -56,6 +56,16 @@ export const STAGES = Object.freeze(
       skipIf: null,
     },
     {
+      // ADR-PER (AGENTS.md §Seguridad): every ADR new or modified in the
+      // branch range carries a complete PER section. Runs its own pin suite
+      // first, the same way the alerts stage does.
+      name: 'adr-per',
+      cwd: '.',
+      cmd: 'node --test scripts/check-adr-per.test.mjs && node scripts/check-adr-per.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
       // The gate runs its own pin suite: an edit to the table that weakens
       // the gate fails the gate itself. The operator-nonce and
       // coordinator-parity suites ride along: their package.json entries
