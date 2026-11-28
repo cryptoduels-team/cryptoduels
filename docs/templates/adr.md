@@ -26,6 +26,14 @@ tecnología, patrón o proceso elegido y dónde se aplica.>
 - **<Alternativa B>**: Rechazada — <motivo>.
 - **<Alternativa C>**: Opción futura — <por qué se pospone>.
 
+## PER — Path Erasure Rate
+
+- **Rutas borradas**: <exposición, protocolos, cuentas, privilegios o confianzas que esta
+  decisión elimina por completo>.
+- **Rutas restringidas**: <las que no pueden borrarse y el diseño hace imposibles>.
+- **Residual monitorizado**: <lo que queda y con qué alerta o check se vigila>.
+- **Invariantes intactas**: <cuáles toca el borrado y por qué siguen en pie>.
+
 ---
 
 Convenciones de archivo (obligatorias):

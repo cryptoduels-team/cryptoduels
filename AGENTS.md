@@ -22,6 +22,40 @@ Monorepo P2P de duelos con USDC sobre Ronin (L2, OP Stack). Terminología de dom
   ingeniería (simplicidad, módulos, librerías maduras, patrones probados) viven en
   `docs/product/CONVENTIONS.md` y `GGA-rules.md` + `rules/`; los gates las aplican.
 
+## Seguridad — prioridad OWASP dual (PER)
+
+Dos referencias 2026: **OWASP Top 10:2025** (riesgos de aplicación) y **OWASP Subtractive
+Security Top 10** (Incubator) — <https://github.com/OWASP/OWASP-Subtractive-Hardening-Top-10>.
+
+El orden de decisión es siempre el mismo, de arriba abajo: **borrado arquitectónico** (quitar
+la ruta de ataque: exposición sobrante, protocolos sin uso, cuentas dormidas, privilegios de
+más, confianzas superfluas) → **restricción arquitectónica** (si no se puede borrar, que el
+diseño lo haga imposible) → **monitorización** (red para los residuales, nunca el primer
+recurso). Eso es el **PER (Path Erasure Rate)**: cuántas rutas de ataque elimina una decisión.
+
+- **Cada ADR evalúa PER**: qué ruta borra o restringe y qué residual queda, con su
+  monitorización. Campo obligatorio del template: `docs/templates/adr.md`.
+- **Una alerta no sustituye un borrado**: monitorizar un privilegio que sobra es deuda, no control.
+- **Nunca borra una invariante**: las de arriba y `docs/product/CONVENTIONS.md` mandan; si el
+  borrado las rompe, no se hace.
+
+## Política de corrección (determinista siempre)
+
+Ante un error o defecto, la escalera de
+`.pi/skills/enterprise-review/references/permanencia.md`, parando en la primera que sirva:
+
+1. **Rediseño** que haga el error imposible (tipo, schema zod, state machine, capa).
+2. **Regla mecánica**: Biome en `error`, `scripts/check-*.mjs` con su propio test, o entrada en
+   `GGA-rules.md` + `rules/`.
+3. **Hook** en `scripts/hooks/` cuando debe atraparse antes del commit o del push.
+
+Tras aplicar, **escribir la violación real y verificar que el gate dispara** (`pnpm lint`,
+`pnpm ci:local`, el hook rechazando el commit de prueba). Un gate que nunca se ha visto fallar
+no cuenta.
+
+Sin salida permanente es **deuda declarada**: fila en `docs/escaped-defects.md` (defecto, cómo
+escapó, cambio permanente) y nota en el mensaje del commit. Nunca prosa suelta como solución.
+
 ## Cuándo parar y preguntar
 
 | Situación | Acción |
