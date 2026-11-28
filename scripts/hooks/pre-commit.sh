@@ -196,6 +196,16 @@ if [ -n "$DOC_FILES" ]; then
     exit 1
   fi
 fi
+
+# === ADR-PER gate ===
+# AGENTS.md mandates that every ADR evaluates its PER (Path Erasure Rate), and
+# the template carries the section as mandatory; this gate is the machine for
+# that mandate on ADRs new or modified in this branch's range (existing ADRs
+# are grandfathered: class D is immutable, they get superseded, not rewritten).
+if ! gate_run adr-per node scripts/check-adr-per.mjs; then
+  echo "ADR-PER gate: blocked — an ADR new or modified in this branch lacks a complete PER section. See above."
+  exit 1
+fi
 }
 
 gate_batch_start
