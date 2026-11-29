@@ -15,7 +15,7 @@
 
 import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks (hoisted) ===
@@ -72,9 +72,19 @@ vi.mock('next/navigation', () => ({
 
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { type Harness, harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
 import { WsContext } from '@/ws/WebSocketProvider';
+
+// ADR-0036 T5 (S5): LiveMatchmakingInner reads the on-chain queue entry via
+// useQueueEntry — the wagmi harness scripts that eth_call with an ACTIVE
+// entry so the entry-less redirect stays off and the phase assertions below
+// are unchanged.
+const entryHarness = harness({
+  eth_call: () =>
+    queueEntryOfAnswer(1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0),
+});
 
 // The suite mutates mockWs between renders, so the provider re-reads it every
 // render instead of capturing it once.
@@ -89,9 +99,11 @@ function WsWrapper({ children }: { children: ReactNode }) {
 // Pages need both contexts; nesting keeps each provider independent.
 function CombinedWrapper({ children }: { children: ReactNode }) {
   return (
-    <WalletWrapper>
-      <WsWrapper>{children}</WsWrapper>
-    </WalletWrapper>
+    <entryHarness.Wrapper>
+      <WalletWrapper>
+        <WsWrapper>{children}</WsWrapper>
+      </WalletWrapper>
+    </entryHarness.Wrapper>
   );
 }
 
@@ -123,6 +135,9 @@ beforeEach(() => {
   mockWs.opponent = null;
   mockWs.isOpponentBot = false;
   mockWs.lastError = null;
+  mockWs.commitRequired = null;
+  mockWs.botOffer = null;
+  mockWs.forceCancelledDuel = null;
   mockWs.send.mockReset();
   mockWs.dispatch.mockReset();
 });
@@ -176,17 +191,20 @@ describe('LiveMatchmaking — WS connection state', () => {
 });
 
 describe('LiveMatchmaking — queue:join send', () => {
-  it('LM.5 — connected + tier=1 + no game: sends queue:join with tier only', () => {
+  it('LM.5 — connected + tier=1 + no game: sends queue:join with tier only', async () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(mockWs.send).toHaveBeenCalledWith({
-      type: 'queue:join',
-      payload: { tier: 1 },
+    // queue:join waits for the live-entry read to resolve (single door, ADR-0036 T5).
+    await waitFor(() => {
+      expect(mockWs.send).toHaveBeenCalledWith({
+        type: 'queue:join',
+        payload: { tier: 1 },
+      });
     });
   });
 
-  it('LM.6 — connected + tier + skill game (?game=3): sends queue:join with tier AND gameType', () => {
+  it('LM.6 — connected + tier + skill game (?game=3): sends queue:join with tier AND gameType', async () => {
     mockSearchParamGet.mockImplementation((key) => {
       if (key === 'tier') return '1';
       if (key === 'game') return '3';
@@ -194,9 +212,11 @@ describe('LiveMatchmaking — queue:join send', () => {
     });
     mockWs.state = 'connected';
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(mockWs.send).toHaveBeenCalledWith({
-      type: 'queue:join',
-      payload: { tier: 1, gameType: 3 },
+    await waitFor(() => {
+      expect(mockWs.send).toHaveBeenCalledWith({
+        type: 'queue:join',
+        payload: { tier: 1, gameType: 3 },
+      });
     });
   });
 });
@@ -279,12 +299,14 @@ describe('LiveMatchmaking — handleCancel during searching', () => {
 });
 
 describe('LiveMatchmaking — unmount cleanup', () => {
-  it('LM.13 — unmount with joinedRef=true: sends queue:leave + dispatches RESET_MATCH', () => {
+  it('LM.13 — unmount with joinedRef=true: sends queue:leave + dispatches RESET_MATCH', async () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
     const { unmount } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    // queue:join was sent on mount (joinedRef=true)
-    expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+    // queue:join is sent once the live-entry read resolves (joinedRef=true)
+    await waitFor(() => {
+      expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+    });
     mockWs.send.mockReset();
     mockWs.dispatch.mockReset();
 
@@ -594,5 +616,159 @@ describe('LiveMatchmaking — commit CTA follows the player (commit-ux U1)', () 
 
     // Found → countdown to /duel; the commit card must NOT render over it.
     expect(screen.queryByLabelText('Emparejamiento encontrado')).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ADR-0036 T5 (S5): a direct /matchmaking URL (refresh, stale link) without a
+// live on-chain entry bounces to /lobby instead of hanging on "Buscando".
+// Each test below builds its own harness (fresh query cache, own scripted
+// answers) and afterEach restores the module-level answers, so test order is
+// not load-bearing.
+// ---------------------------------------------------------------------------
+
+function withHarness(h: Harness) {
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <h.Wrapper>
+        <WalletWrapper>
+          <WsWrapper>{children}</WsWrapper>
+        </WalletWrapper>
+      </h.Wrapper>
+    );
+  };
+}
+
+describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => {
+  afterEach(() => {
+    entryHarness.restore();
+  });
+
+  it('LM.S5 — no live queue entry + searching: replace("/lobby"), no queue:join, empty DOM', async () => {
+    const noEntry = harness({ eth_call: () => queueEntryOfAnswer(0n, 0n, 0, 0) });
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    render(<LiveMatchmaking />, { wrapper: withHarness(noEntry) });
+    await waitFor(() => {
+      expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
+    });
+    // Invariant: the route without a live entry never announces to the queue.
+    expect(mockWs.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+    expect(
+      screen.queryByRole('navigation', { name: 'Navegación matchmaking' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('LM.S5a — entry read in flight (entry=null): no redirect, searching stays', () => {
+    // A pending eth_call models the read that has not resolved yet: the guard
+    // must not bounce a player who may hold a live entry (L3 pin).
+    const inFlightAnswer = new Promise<string>((resolve) =>
+      setTimeout(
+        () =>
+          resolve(
+            queueEntryOfAnswer(1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0),
+          ),
+        300,
+      ),
+    );
+    const inFlight = harness({ eth_call: () => inFlightAnswer });
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'searching';
+    render(<LiveMatchmaking />, { wrapper: withHarness(inFlight) });
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
+    ).toBeInTheDocument();
+  });
+
+  it('LM.S5b — no live entry + match found: found card visible, no redirect', () => {
+    const noEntry = harness({ eth_call: () => queueEntryOfAnswer(0n, 0n, 0, 0) });
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-s5b';
+    mockWs.matchedGameType = 0; // COIN_FLIP
+    mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
+    render(<LiveMatchmaking />, { wrapper: withHarness(noEntry) });
+    expect(
+      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+    ).toBeInTheDocument();
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+  });
+
+  it('LM.S5b-commit — no live entry + commitRequired: commit card visible, no redirect', () => {
+    const noEntry = harness({ eth_call: () => queueEntryOfAnswer(0n, 0n, 0, 0) });
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.commitRequired = {
+      opponent: '0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29',
+      gameType: 3,
+      tier: 1,
+      expiresAt: Math.floor(Date.now() / 1000) + 30,
+    };
+    render(<LiveMatchmaking />, { wrapper: withHarness(noEntry) });
+    expect(screen.getByLabelText('Emparejamiento encontrado')).toBeInTheDocument();
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+  });
+
+  it('LM.S5c — live entry + match found: found card visible, no redirect, NO queue:join', async () => {
+    // The join gate owns the phase clause: a post-match phase never re-announces
+    // (the entry is consumed later, in createDuelFromQueue). The default harness
+    // carries a LIVE entry, so without the clause the join effect would send
+    // queue:join here — S5 (entry-less) cannot paint this direction.
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-s5c';
+    mockWs.matchedGameType = 0; // COIN_FLIP
+    mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    expect(
+      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+    ).toBeInTheDocument();
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+    // Settle the scripted eth_call first: with the phase clause removed the
+    // join effect fires exactly once the live entry resolves, so the no-join
+    // assertion below is only meaningful after that moment.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(mockWs.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+  });
+
+  it('LM.S5c-commit — live entry + commitRequired: commit card visible, no redirect, NO queue:join', async () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.commitRequired = {
+      opponent: '0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29',
+      gameType: 3,
+      tier: 1,
+      expiresAt: Math.floor(Date.now() / 1000) + 30,
+    };
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    expect(screen.getByLabelText('Emparejamiento encontrado')).toBeInTheDocument();
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(mockWs.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+  });
+
+  it('LM.S5-error — entry read failed: explicit error, no redirect, no queue:join', async () => {
+    const readFailed = harness({
+      eth_call: () => {
+        throw new Error('execution reverted');
+      },
+    });
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'searching';
+    render(<LiveMatchmaking />, { wrapper: withHarness(readFailed) });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          'No se pudo leer la entrada en la cola.',
+        );
+      },
+      { timeout: 5_000 },
+    );
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+    expect(mockWs.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
   });
 });

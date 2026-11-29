@@ -120,6 +120,7 @@ function buildQueueEntryCallAnswer(
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 describe('useQueueEntry', () => {
@@ -336,5 +337,53 @@ describe('useQueueEntry', () => {
       { timeout: 10_000 },
     );
     expect(ethCalls).toBeGreaterThan(1);
+  });
+
+  it('QE.17 — a remount past staleTime re-reads a consumed entry (R1b pin: no watch needed)', async () => {
+    // R1b (PR #1768 residual, R4-K): createDuelFromQueue consumes the entry and
+    // emits only DuelCreated (not indexed per player), so there is no per-player
+    // event to watch. The post-consumption refetch is the REMOUNT itself: once
+    // the cached read is older than staleTime (5s), refetchOnMount re-reads the
+    // chain and the stale active snapshot clears. This pins the already-correct
+    // behavior — no production edit, so it is expected to pass. The edit that
+    // would break it: staleTime: Infinity or refetchOnMount: false in
+    // useQueueEntry's useReadContract options.
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    let consumed = false;
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_call: (p: unknown) => {
+        const tx = (p as [{ data?: string }])[0];
+        if (tx?.data?.slice(0, 10) !== '0xb985f012') return '0x';
+        return consumed
+          ? queueEntryOfAnswer(0n, 0n, 0, 0)
+          : queueEntryOfAnswer(1_000_000n, now + 600n, 1, 0);
+      },
+    });
+    const first = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
+    await settle();
+    await waitFor(
+      () => {
+        expect(first.result.current.entry!.active).toBe(true);
+      },
+      { timeout: 5000 },
+    );
+    // The duel is created: the entry is consumed on-chain, same cache client.
+    first.unmount();
+    consumed = true;
+    // Move the clock past the 5s staleTime: the staleness decision happens at
+    // mount, so the faked clock only has to be in place for renderHook.
+    vi.useFakeTimers();
+    vi.setSystemTime(Date.now() + 6_000);
+    const second = renderHook(() => useQueueEntry(), { wrapper: Wrapper });
+    // Back to real time: the refetch chain (promises, body streams) must run
+    // on real macrotasks — faking setImmediate would stall it.
+    vi.useRealTimers();
+    await waitFor(
+      () => {
+        expect(second.result.current.entry!.active).toBe(false);
+      },
+      { timeout: 5000 },
+    );
+    second.unmount();
   });
 });

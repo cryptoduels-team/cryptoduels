@@ -181,7 +181,7 @@ let sentTransactions: SentTransaction[] = [];
 const toHexQuantity = (_key: string, value: unknown) =>
   typeof value === 'bigint' ? `0x${value.toString(16)}` : value;
 
-const harnessFetch = (_url: string | Request | URL, init?: RequestInit) => {
+const harnessFetch = async (_url: string | Request | URL, init?: RequestInit) => {
   if (typeof init?.body !== 'string') throw new Error('wagmi harness: non-JSON-RPC request');
   const request = JSON.parse(init.body) as { id: number; method: string; params?: unknown };
 
@@ -191,10 +191,16 @@ const harnessFetch = (_url: string | Request | URL, init?: RequestInit) => {
   }
 
   // A scripted answer may throw to model a revert; JSON-RPC carries it as an error
-  // envelope, which is how a real node reports `execution reverted`.
+  // envelope, which is how a real node reports `execution reverted`. It may also be
+  // a pending promise, which models an in-flight eth_call (the query stays
+  // `isLoading` until it resolves).
   let payload: Record<string, unknown>;
   try {
-    payload = { jsonrpc: '2.0', id: request.id, result: answer(request.method, request.params) };
+    payload = {
+      jsonrpc: '2.0',
+      id: request.id,
+      result: await answer(request.method, request.params),
+    };
   } catch (error) {
     payload = {
       jsonrpc: '2.0',
@@ -203,11 +209,9 @@ const harnessFetch = (_url: string | Request | URL, init?: RequestInit) => {
     };
   }
 
-  return Promise.resolve(
-    new Response(JSON.stringify(payload, toHexQuantity), {
-      headers: { 'content-type': 'application/json' },
-    }),
-  );
+  return new Response(JSON.stringify(payload, toHexQuantity), {
+    headers: { 'content-type': 'application/json' },
+  });
 };
 
 function createHarnessConfig(): Config {
@@ -249,6 +253,8 @@ export type Harness = {
   settle: () => Promise<void>;
   /** The eth_sendTransaction payloads signed so far, in send order. */
   sentTransactions: () => readonly SentTransaction[];
+  /** Re-point the shared scripted answers back to this instance's (every harness() call re-points them). */
+  restore: () => void;
 };
 
 /**
@@ -293,5 +299,8 @@ export function harness(answers: RpcAnswers = {}): Harness {
       }
     },
     sentTransactions: () => sentTransactions,
+    restore() {
+      currentAnswers = answers;
+    },
   };
 }

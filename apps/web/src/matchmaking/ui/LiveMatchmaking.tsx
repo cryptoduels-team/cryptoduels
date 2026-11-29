@@ -1,9 +1,8 @@
 'use client';
 
 import { GAME_META } from '@cryptoduels/shared/constants/games';
-// `type GameType` import is intentionally absent: assignedGameId is already
-// narrowed by validateGameId / GameState.matchedGameType, so no `as GameType`
-// cast appears below.
+// `type GameType` import intentionally absent: assignedGameId is already narrowed by
+// validateGameId / GameState.matchedGameType, so no `as GameType` cast appears below.
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -23,6 +22,7 @@ import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { CommitRequiredCard } from '@/queue/ui/CommitRequiredCard';
+import { useQueueEntry } from '@/queue/useQueueEntry';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { trackEvent } from '@/shared/lib/analytics';
 import { cn } from '@/shared/lib/cn';
@@ -33,16 +33,13 @@ import { wsLog } from '@/ws/lib/ws-log';
 import { ERROR_DESCRIPTIONS } from '@/ws/state/game-state';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
-/** Max wait in 'matching' phase before anti-hang timeout fires.
- * The real path is: submit tx → receipt → log → decode → handler →
- * ack-able delivery by DeliveryManager. 30 s covers the full chain while
- * keeping the UI responsive; the cancel CTA remains available so this is
- * only an anti-hang net, not a forced wait.
+/** Max wait in 'matching' phase before the anti-hang timeout fires.
+ * Real path: submit tx → receipt → log → decode → handler → ack-able delivery;
+ * 30 s covers it. Cancel CTA remains — an anti-hang net, not a forced wait.
  * (Fix 3 — matchmaking feedback hardening: raised from 15 s.) */
 export const PENDING_TIMEOUT_MS = 30_000;
 
-// Shared fade transition for the state panels inside the AnimatePresence below.
-// Each panel keeps its own literal `key` and varies only its children.
+// Shared fade transition for the state panels below; each panel keeps its own literal `key`.
 const FADE_PROPS = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },
@@ -54,6 +51,20 @@ function LiveMatchmakingFallback() {
     <div className="flex min-h-[100dvh] items-center justify-center bg-background">
       <p className="font-display text-[16px] text-text-secondary">Conectando…</p>
     </div>
+  );
+}
+
+function BackToLobbyButton({ onClick }: { onClick: () => void }) {
+  return (
+    <m.button
+      type="button"
+      onClick={onClick}
+      whileHover={{ scale: 1.03 }}
+      whileTap={{ scale: 0.97 }}
+      className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
+    >
+      Volver al lobby
+    </m.button>
   );
 }
 
@@ -72,29 +83,32 @@ export function LiveMatchmaking() {
 
 function LiveMatchmakingInner() {
   const { push, replace } = useRouter();
-  // URLSearchParams.get must stay bound to its instance — destructuring loses
-  // `this` (engram bugfix/lobby-render-crash).
+  // URLSearchParams.get must stay bound to its instance — destructuring loses `this` (engram bugfix/lobby-render-crash).
   const searchParams = useSearchParams();
   const { address, balance } = useWallet();
   const ws = useWsContext();
-
+  // ADR-0036 T5: the on-chain entry is signed in the lobby (QueueSection); this route only announces.
+  const {
+    entry,
+    error: entryError,
+    isLoading: entryLoading,
+    refetch: refetchEntry,
+  } = useQueueEntry();
+  const hasLiveEntry = entry?.active === true; // `entry === null` = read pending
+  const noLiveEntry = entry !== null && !entry.active;
   const tierId = validateTierId(searchParams.get('tier'));
   const preselectedGameId = validateGameId(searchParams.get('game'));
-  // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widen to readonly
-  // number[] so `.includes()` accepts the broader GameType union.
+  // SKILL_GAME_TYPES is a readonly [3, 4]; widened so `.includes()` takes the GameType union.
   const isSkillGame =
     preselectedGameId !== null &&
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  // Placeholder address used until the !address guard fires below. The value
-  // is never reached by the render output (the guard returns earlier in the
-  // commit phase). In live mode the wallet must come from useAccount() —
-  // there is no mock fallback.
+  // Placeholder address until the !address guard fires; never rendered. Live mode:
+  // the wallet must come from useAccount() — there is no mock fallback.
   const playerAddress: `0x${string}` = address ?? '0x0';
 
-  // Phase is fully derived from WebSocket state (engram #1731, #1811).
-  // A real server error always wins over the local sentinel (Fix 3).
+  // Phase fully derives from WebSocket state; a real server error wins over the local sentinel.
   const [pendingTimedOut, setPendingTimedOut] = useState(false);
 
   const phase = derivePhase({
@@ -104,10 +118,15 @@ function LiveMatchmakingInner() {
     forceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
 
-  // Pending timeout: start a one-shot timer while phase='matching'. The timer
-  // fires setPendingTimedOut(true) → re-derive phase as 'confirming'. The effect
-  // dep is ws.matchPhase (not derived phase) so the effect doesn't re-run
-  // when pendingTimedOut flips and changes the derived phase.
+  // S5 predicate (effect + render): no live entry while still searching.
+  // New gate clauses go HERE, once. The join gate mirrors the phase
+  // clauses via hasLiveEntry (opposite polarity).
+  const noLiveEntrySearching =
+    address && !entryLoading && noLiveEntry && phase === 'searching' && ws.commitRequired === null;
+
+  // Pending timeout: a one-shot timer while ws.matchPhase='pending' flips pendingTimedOut
+  // → phase re-derived as 'confirming'. Dep is ws.matchPhase (not the derived phase) so
+  // the pendingTimedOut flip doesn't re-run the effect.
   // react-doctor-disable-next-line react-doctor/no-cascading-set-state -- single boolean state (pendingTimedOut); the setter runs in mutually-exclusive branches (reset on phase change vs. one-shot timeout), never a cascade. useReducer for one boolean would be over-engineering.
   useEffect(() => {
     if (ws.matchPhase !== 'pending') {
@@ -132,13 +151,11 @@ function LiveMatchmakingInner() {
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
   const joinedRef = useRef(false);
-  // Tracks the previous WS connection state so the join effect can detect the
-  // rising edge back into 'connected' (a reconnect) vs. the first connect.
+  // Tracks the previous WS state so the join effect detects the rising edge into 'connected' (reconnect) vs. first connect.
   const prevWsStateRef = useRef<WsConnectionState>('disconnected');
 
-  // Countdown drives navigation to /duel. Redirect in onComplete (not useEffect)
-  // to satisfy nextjs-no-client-side-redirect (engram #1734 Layer 21).
-  // Analytics: fire `duel_created` once when the client learns a duel is matched.
+  // Countdown drives navigation to /duel; redirect in onComplete (not useEffect) per
+  // nextjs-no-client-side-redirect; fires `duel_created` once on match.
   const isMatchFound = phase === 'found';
   const countdown = useCountdown(isMatchFound, COUNTDOWN_SECONDS, () => {
     // Fire duel_created in the navigation callback (outside render body).
@@ -163,7 +180,7 @@ function LiveMatchmakingInner() {
       push('/lobby');
       return;
     }
-    // Flip before navigation so unmount cleanup skips queue:leave (engram #1734).
+    // Flip before navigation so unmount cleanup skips queue:leave.
     joinedRef.current = false;
     push(
       buildDuelUrl({
@@ -175,13 +192,11 @@ function LiveMatchmakingInner() {
     );
   });
 
-  // Elapsed timer: only ticks while phase='searching' AND server confirms searching.
-  // WS hiccups don't reset time — matchPhase survives reconnects.
+  // Elapsed timer: only ticks while phase='searching' AND the server confirms; WS hiccups don't reset it.
   const elapsedTimerActive = phase === 'searching' && ws.matchPhase === 'searching';
   const elapsedMs = useElapsedTimer(elapsedTimerActive);
 
-  // Mount: redirect if no tier; cleanup sends queue:leave on unmount (unless
-  // handleCancel / countdown navigation cleared joinedRef first).
+  // Mount: redirect if no tier; cleanup sends queue:leave on unmount (unless handleCancel / countdown cleared joinedRef first).
   useMountEffect(() => {
     if (tierId === null) {
       replace('/lobby');
@@ -195,23 +210,30 @@ function LiveMatchmakingInner() {
     };
   });
 
-  // Send queue:join on connect, AND re-send after a reconnect. The first join
-  // is gated by joinedRef (idempotent). A reconnect re-announces because the
-  // worker drops the player from the queue once its grace period elapses, so a
-  // silent reconnect would otherwise leave the client "searching" with no
-  // server-side entry — the contador-00:00 / re-Sign-in loop the director hit.
+  // Send queue:join on connect, AND re-send after a reconnect: the first join is gated
+  // by joinedRef (idempotent); the worker drops the player once its queue grace period
+  // elapses, so a silent reconnect would leave the client "searching" loop.
   useEffect(() => {
     const prevState = prevWsStateRef.current;
     prevWsStateRef.current = ws.state;
     if (tierId === null) return;
 
-    const firstJoin = ws.state === 'connected' && !joinedRef.current;
-    const reJoin = shouldRejoinQueue({
-      prevState,
-      state: ws.state,
-      hasJoined: joinedRef.current,
-      matchPhase: ws.matchPhase,
-    });
+    // No queue:join without a live on-chain entry (single door, ADR-0036 T5);
+    // phase/commitRequired clauses mirror the S5 bounce predicate below.
+    const firstJoin =
+      ws.state === 'connected' &&
+      !joinedRef.current &&
+      hasLiveEntry &&
+      phase === 'searching' &&
+      ws.commitRequired === null;
+    const reJoin =
+      hasLiveEntry &&
+      shouldRejoinQueue({
+        prevState,
+        state: ws.state,
+        hasJoined: joinedRef.current,
+        matchPhase: ws.matchPhase,
+      });
     if (!firstJoin && !reJoin) return;
 
     joinedRef.current = true;
@@ -222,24 +244,58 @@ function LiveMatchmakingInner() {
         ...(isSkillGame && preselectedGameId !== null ? { gameType: preselectedGameId } : {}),
       },
     });
-  }, [ws.state, ws.matchPhase, tierId, isSkillGame, preselectedGameId, ws.send]);
+  }, [
+    ws.state,
+    ws.matchPhase,
+    phase,
+    ws.commitRequired,
+    tierId,
+    isSkillGame,
+    preselectedGameId,
+    hasLiveEntry,
+    ws.send,
+  ]);
+
+  // S5 bounce: no live entry while still searching → /lobby.
+  useEffect(() => {
+    if (noLiveEntrySearching) {
+      replace('/lobby');
+    }
+  }, [noLiveEntrySearching, replace]);
 
   if (tierId === null) return null;
+
+  if (entryError !== null) {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
+        <p role="alert" className="font-body text-[15px] text-text-secondary">
+          {entryError}
+        </p>
+        <BackToLobbyButton onClick={() => push('/lobby')} />
+        <m.button
+          type="button"
+          onClick={() => void refetchEntry()}
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          className="rounded-full border border-border px-6 py-2.5 font-display text-[14px] font-semibold text-text-secondary hover:text-text-primary"
+        >
+          Reintentar
+        </m.button>
+      </div>
+    );
+  }
+
+  // No live entry → the S5 redirect owns this URL: render nothing.
+  if (noLiveEntrySearching) {
+    return null;
+  }
 
   // Block access without connected wallet
   if (!address) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-6">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
         <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
-        <m.button
-          type="button"
-          onClick={() => push('/lobby')}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
-        >
-          Volver al lobby
-        </m.button>
+        <BackToLobbyButton onClick={() => push('/lobby')} />
       </div>
     );
   }
@@ -258,11 +314,9 @@ function LiveMatchmakingInner() {
   const isConfirming = phase === 'confirming';
   const isMatching = phase === 'matching';
   const isCancelled = phase === 'cancelled';
-  // Constitution #8: the bot offer replaces the searching state while live.
+  // The bot offer replaces the searching state while live.
   const isOffering = ws.botOffer !== null && !isFound && !isError && !isConfirming && !isCancelled;
-  // Commit UX (queue-entry-payments follow-up): the pairing CTA follows the
-  // player — a commit_required arriving while the player is on /matchmaking
-  // renders the same create-duel card the lobby shows.
+  // Commit UX: a commit_required on /matchmaking renders the same create-duel card the lobby shows.
   const isCommitting =
     ws.commitRequired !== null && !isFound && !isError && !isConfirming && !isCancelled;
 
@@ -298,15 +352,7 @@ function LiveMatchmakingInner() {
                 {(ws.lastError && ERROR_DESCRIPTIONS[ws.lastError]) ??
                   'No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'}
               </p>
-              <m.button
-                type="button"
-                onClick={() => push('/lobby')}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
-              >
-                Volver al lobby
-              </m.button>
+              <BackToLobbyButton onClick={() => push('/lobby')} />
             </m.div>
           ) : isFound ? (
             <m.div key="found" {...FADE_PROPS}>

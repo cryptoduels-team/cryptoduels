@@ -15,6 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   mockRouter,
   mockSearchParamGet,
+  setQueueEntryData,
   setWalletOverrides,
   WalletWrapper,
 } from './lobby-content-harness';
@@ -174,26 +175,29 @@ describe('LobbyContent — handleSearch routing', () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
-  it('LC.14 — connected + tier selected + instant mode: pushes /matchmaking?tier=N', () => {
+  it('LC.14 — connected + tier selected + live entry + instant mode: pushes /matchmaking?tier=N', () => {
     setWalletOverrides({
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
     });
+    // ADR-0036 T5: the search gate only opens with a live on-chain entry.
+    setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0]);
     mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1
     render(<LobbyContentBody />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
   });
 
-  it('LC.15 — connected + tier + chess mode: pushes /matchmaking?game=3&tier=N', () => {
+  it('LC.15 — connected + tier + live entry + chess mode: pushes /matchmaking?game=3&tier=N', () => {
     setWalletOverrides({
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
     });
+    setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 3]);
     mockSearchParamGet.mockReturnValue('1');
     render(<LobbyContentBody />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('radio', { name: /Ajedrez/ }));
@@ -201,13 +205,14 @@ describe('LobbyContent — handleSearch routing', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?game=3&tier=1');
   });
 
-  it('LC.16 — connected + tier + pong mode: pushes /matchmaking?game=4&tier=N', () => {
+  it('LC.16 — connected + tier + live entry + pong mode: pushes /matchmaking?game=4&tier=N', () => {
     setWalletOverrides({
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
     });
+    setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 4]);
     mockSearchParamGet.mockReturnValue('1');
     render(<LobbyContentBody />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('radio', { name: /Pong/ }));

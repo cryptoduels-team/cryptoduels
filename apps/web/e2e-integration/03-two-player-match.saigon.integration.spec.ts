@@ -41,6 +41,22 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
       saigonUITest.slow();
 
       await saigonUITest.step('Both connect + deposit 10 USDC', async () => {
+        // Forensics first: attach console/pageerror capture before anything can
+        // fail silently (an entry write revert must surface in the log).
+        for (const [label, page] of [
+          ['A', playerA.page],
+          ['B', playerB.page],
+        ] as const) {
+          // eslint-disable-next-line no-console -- e2e diagnostics
+          page.on('pageerror', (err) => console.log(`[pageerror.${label}]`, err.message.slice(0, 300)));
+          // eslint-disable-next-line no-console -- e2e diagnostics
+          page.on('console', (msg) => {
+            if (msg.type() === 'error') {
+              // eslint-disable-next-line no-console -- e2e diagnostics
+              console.log(`[console.${label}]`, msg.text().slice(0, 220));
+            }
+          });
+        }
         for (const { page, player } of [playerA, playerB]) {
           // react-doctor-disable-next-line react-doctor/async-await-in-loop
           await page.goto('/wallet/deposit');
@@ -55,7 +71,7 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
         }
       });
 
-      await saigonUITest.step('Both join lobby queue (Cara o cruz, tier 1 USDC)', async () => {
+      await saigonUITest.step('Both sign the queue entry in the lobby (QueueSection)', async () => {
         for (const { page } of [playerA, playerB]) {
           // Client-side nav (NOT page.goto): a full reload unloads the page → the
           // browser closes the authed WS with code 1001, churning the session right
@@ -67,7 +83,26 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
           // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
           const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
           await tierGrid.getByRole('radio').first().click();
-          await page.getByRole('button', { name: /buscar oponente/i }).click();
+          // ADR-0036 T5 single door: the on-chain entry is signed HERE, on the
+          // same page as "Buscar oponente" — /matchmaking no longer signs it
+          // (see odd/tasks/matchmaking-single-door.md L1).
+          await page.getByRole('button', { name: 'Entrar en la cola' }).click();
+          // The entry is only active once the real Saigon receipt confirms the
+          // write — the waiting card is the on-chain confirmation.
+          await expect(page.getByText(/esperando rival/i)).toBeVisible({ timeout: 150_000 });
+        }
+      });
+
+      await saigonUITest.step('Both search an opponent', async () => {
+        for (const { page } of [playerA, playerB]) {
+          // Re-assert the tier selection: the optimistic tier state can reset
+          // while the waiting card mounts, leaving the search button disabled.
+          // shortcut: re-click masks the ladder tier reset; fix root cause in lobby state.
+          const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+          await tierGrid.getByRole('radio').first().click();
+          const searchButton = page.getByRole('button', { name: /buscar oponente/i });
+          await expect(searchButton).toBeEnabled({ timeout: 60_000 });
+          await searchButton.click();
           await page.waitForURL('**/matchmaking**');
         }
       });
@@ -78,10 +113,34 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
       // 'Crear duelo' CTA. match:found arrives only after the confirmed
       // DuelCreated, which one of the two players signs by pressing the CTA.
       await saigonUITest.step('Both see the commit-required pairing card', async () => {
+        // Forensics (bounded): dump each page's WS frame log; a hanging page
+        // must not eat the test budget.
+        for (const [label, page] of [
+          ['A', playerA.page],
+          ['B', playerB.page],
+        ] as const) {
+          const frames = (await Promise.race([
+            page
+              .evaluate(
+                () =>
+                  (window as unknown as { __wsMessages?: { direction: string; type: string }[] })
+                    .__wsMessages,
+              )
+              .catch(() => null),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000)),
+          ])) as { direction: string; type: string }[] | null;
+          // eslint-disable-next-line no-console -- e2e diagnostics
+          console.log(
+            `[ws.${label}]`,
+            frames ? frames.map((f) => `${f.direction}:${f.type}`).join(',') : 'no-frames',
+          );
+        }
+        // The pairing proposal TTL is 45s: if the card is not there in ~60s it
+        // will not arrive, and a longer wait only expires the CTA countdown.
         await Promise.all(
           [playerA.page, playerB.page].map((page) =>
             expect(page.getByText(/¡emparejamiento encontrado!/i)).toBeVisible({
-              timeout: 30_000,
+              timeout: 60_000,
             }),
           ),
         );

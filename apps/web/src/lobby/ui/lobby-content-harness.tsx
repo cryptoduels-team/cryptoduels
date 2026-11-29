@@ -10,7 +10,9 @@
  * evaluates, which happens at the importing suite's first import statement.
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { afterEach, beforeEach, type Mock, vi } from 'vitest';
 
 // === Mocks ===
@@ -27,6 +29,27 @@ export const mockRouter: { push: Mock } = hoisted.mockRouter;
 export const mockSearchParamGet: Mock = hoisted.mockSearchParamGet;
 export const mockUseActiveTiers: Mock = hoisted.mockUseActiveTiers;
 
+/**
+ * Scripted `queueEntryOf` read for the ADR-0036 T5 search gate. Read by the
+ * wagmi mock below at call time (after this module is fully evaluated, so a
+ * plain `let` is safe — the factory only closes over it, never reads it).
+ * `null` = the player has no on-chain queue entry.
+ */
+let queueEntryData: [bigint, bigint, number, number] | null = null;
+
+/** Set the on-chain queue entry the next render reads (ADR-0036 T5 gate). */
+export function setQueueEntryData(entry: [bigint, bigint, number, number] | null): void {
+  queueEntryData = entry;
+}
+
+/** Script the queue-entry read lifecycle for the ADR-0036 T5 gate branches: 'pending' = read in flight, 'error' = readError after retries, 'settled' = normal. */
+let queueEntryReadState: 'settled' | 'pending' | 'error' = 'settled';
+
+/** Set the queue-entry read state the next render sees (in-flight / failed / settled). */
+export function setQueueEntryReadState(state: 'settled' | 'pending' | 'error'): void {
+  queueEntryReadState = state;
+}
+
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),
@@ -39,8 +62,16 @@ vi.mock('@/lobby/hooks/useActiveTiers', () => ({
 vi.mock('wagmi', () => ({
   usePublicClient: () => null,
   // The fee now comes from wagmi's query layer; without this the lobby tree
-  // cannot render at all under the harness.
-  useReadContract: () => ({ data: 10_000_000_000_000_000n }),
+  // cannot render at all under the harness. queueEntryOf is answered from the
+  // scripted `queueEntryData` so the ADR-0036 T5 search gate is observable.
+  useReadContract: (opts: { functionName?: string }) =>
+    opts?.functionName === 'queueEntryOf'
+      ? queueEntryReadState === 'pending'
+        ? { data: undefined, isError: false, isLoading: true, refetch: () => {} }
+        : queueEntryReadState === 'error'
+          ? { data: undefined, isError: true, isLoading: false, refetch: () => {} }
+          : { data: queueEntryData, isError: false, isLoading: false, refetch: () => {} }
+      : { data: 10_000_000_000_000_000n },
   useAccount: () => ({ address: null, isConnected: false }),
   useWriteContract: () => ({}),
   useWatchContractEvent: () => vi.fn(),
@@ -62,12 +93,23 @@ export function setWalletOverrides(next: Partial<WalletContextValue>): void {
   walletOverrides = next;
 }
 
-/** A provider wrapper that re-reads walletOverrides on every render. */
+/**
+ * A provider wrapper that re-reads walletOverrides on every render.
+ *
+ * The queue write hooks (useEnterQueue → useQueueWrite) call useQueryClient for
+ * their post-write read invalidation, so the tree needs a query client even
+ * though the wagmi hooks are mocked here.
+ */
 export function WalletWrapper({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  );
   return (
-    <WalletContext.Provider value={makeWalletValue(walletOverrides)}>
-      <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
-    </WalletContext.Provider>
+    <QueryClientProvider client={queryClient}>
+      <WalletContext.Provider value={makeWalletValue(walletOverrides)}>
+        <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
+      </WalletContext.Provider>
+    </QueryClientProvider>
   );
 }
 
@@ -79,10 +121,15 @@ export async function loadWalletWrapper(overrides?: Partial<WalletContextValue>)
   const { WsContext } = await import('@/ws/WebSocketProvider');
   // biome-ignore lint/correctness/noComponentHookFactories: dynamic factory for reloaded module graph
   function ReloadedWalletWrapper({ children }: { children: ReactNode }) {
+    const [queryClient] = useState(
+      () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    );
     return (
-      <wcMod.WalletContext.Provider value={makeWalletValue(overrides ?? walletOverrides)}>
-        <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
-      </wcMod.WalletContext.Provider>
+      <QueryClientProvider client={queryClient}>
+        <wcMod.WalletContext.Provider value={makeWalletValue(overrides ?? walletOverrides)}>
+          <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
+        </wcMod.WalletContext.Provider>
+      </QueryClientProvider>
     );
   }
   return ReloadedWalletWrapper;
@@ -92,6 +139,8 @@ import { resetMockMode } from '@/test/mock-mode';
 
 beforeEach(() => {
   mockRouter.push.mockReset();
+  queueEntryData = null;
+  queueEntryReadState = 'settled';
   walletOverrides = {
     isConnected: false,
     openConnectModal: vi.fn(),

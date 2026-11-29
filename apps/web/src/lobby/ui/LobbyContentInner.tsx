@@ -22,6 +22,7 @@ import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { GameCard } from '@/lobby/ui/GameCard';
 import { SearchButton } from '@/lobby/ui/SearchButton';
 import { QueueSection } from '@/queue/ui/QueueSection';
+import { useQueueEntry } from '@/queue/useQueueEntry';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -177,12 +178,15 @@ function LobbyContentInner() {
     },
   });
 
-  // Game type derived from the selected mode — used by the QueueSection.
   const gameType = selectedMode === 'chess' ? 3 : selectedMode === 'pong' ? 4 : 0;
 
-  // Commit required from WS (null when not paired).
-  const wsCtx = useWsContext();
+  const wsCtx = useWsContext(); // commitRequired: null when not paired
   const commitRequired = wsCtx?.commitRequired ?? null;
+  const { entry, error: entryError, isLoading: entryLoading } = useQueueEntry(); // ADR-0036 T5: single door to /matchmaking
+  // Hint only on a resolved read with no live entry — an in-flight or failed
+  // read gets none; /matchmaking shows its own error screen there.
+  const noLiveEntry = !entryLoading && !entryError && !entry?.active;
+  const [showEntryHint, setShowEntryHint] = useState(false);
 
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
@@ -214,6 +218,10 @@ function LobbyContentInner() {
       return;
     }
     if (selectedTierId === null) return;
+    if (noLiveEntry) {
+      setShowEntryHint(true);
+      return;
+    }
     if (selectedMode === 'chess') {
       push(`/matchmaking?game=3&tier=${selectedTierId}`);
     } else if (selectedMode === 'pong') {
@@ -294,7 +302,6 @@ function LobbyContentInner() {
             disabledTierIds={inactiveTierIds}
           />
 
-          {/* Online indicators */}
           {mockStats && (
             <section
               className="flex items-center justify-center gap-5"
@@ -322,12 +329,15 @@ function LobbyContentInner() {
             </section>
           )}
 
-          {/* Primary CTA */}
+          {/* Primary CTA — disabled while the entry read is in flight. */}
           <SearchButton
-            disabled={!canSearch && isConnected}
+            disabled={isConnected && (!canSearch || entryLoading)}
             onClick={handleSearch}
             label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
           />
+          {showEntryHint && noLiveEntry && (
+            <p role="alert">Entra en la cola primero para buscar oponente.</p>
+          )}
 
           {/* Queue entry — enter, wait, create */}
           {selectedTierId !== null && (

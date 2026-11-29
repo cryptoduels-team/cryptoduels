@@ -98,6 +98,17 @@ cryptoduels:mm:queue:50:2         # Tier 50 USDC, dice bucket
 
 The grace key is written by `atomic-remove.lua` on disconnect and consumed by `addPlayer`; the pending hash is the proposal window between pairing and `DuelCreated` (§8). `mm:duel:{addr}` deliberately means "you are in a duel" — only a proposal, never the duel hash, may exist before `DuelCreated` (ADR-0026).
 
+### 2b. On-chain entry (ADR-0036) — the layer the Redis model does not cover
+
+The queue has **two** layers and §2 models only one. Redis is position and pairing; the chain is the money commitment: `enterQueue(uint8 gameType, uint8 tierId)` locks the stake in escrow and `queueEntryOf(player)` returns `{ amount, expiresAt, tier, gameType }`, zeros when there is none (`contracts/contracts/CryptoDuelsVaultQueue.sol:78`, view at `:269`). One TTL, `QUEUE_TTL = 600` — ten minutes (`:35`), and it is **not** renewed by calling `enterQueue` again: with a live entry that call reverts `AlreadyQueued` (`:96`, error declared `:57`). Renewal is a separate call, `renewEntry()` (`:161-169`, event `QueueRenewed` at `:54`). `QUEUE_TTL` is also **not** the 600s+jitter TTL of `cryptoduels:mm:player:{addr}`, which is crash-recovery hygiene. The two layers expire on their own.
+
+**Known asymmetry — the bot verifies the entry, the human does not:**
+
+- Bot: `readQueueEntry` reads `queueEntryOf(botAddress)` and treats `amount === 0n` as "no entry" (`apps/worker/src/matchmaking/bot-enter-queue.ts:84-97`). It does **not** compare tier/gameType on the preflight snapshot: it signs, and an `AlreadyQueued` revert re-reads the entry and matches the full (tier, gameType) key before failing closed — never announces a pairing it cannot settle (`:161-174`, catch at `:251-270`). Liveness **on the preflight** is decided by `isReadyFor` on chain time, never by the worker clock (`:131-147`); the residual sits in the `AlreadyQueued` catch, which does compare against `Date.now()` (`:260-264`, `Date.now()` at `:262`), and the two skew directions are not the same: an **advanced** clock judges the re-read entry expired and fails closed (`ok: false`); a **lagging** clock can judge live an entry that expired between the revert and the re-read and return `ok: true` for the same pairing — the `createDuelFromQueue` on-chain call then reverts `NotReady` (`contracts/contracts/CryptoDuelsVaultQueue.sol:206-207`), the final fail-safe: no funds are lost, but the announced pairing can be a failed one (preflight on `isReadyFor` uses chain time, never `Date.now()`).
+- Human: `doJoinQueue` checks `balances(player)` (S7) and `inDuel` only after `ALREADY_IN_DUEL`; it does **not** read `queueEntryOf` (`apps/worker/src/ws/commands/join-queue.ts:123-151`, inDuel re-check at `:155-163`). A human can sit in the Redis queue with no live on-chain entry.
+
+**What watches it**: the frontend S5 gate (with no live entry it does not send `queue:join` — `apps/web/src/matchmaking/ui/LiveMatchmaking.tsx:225-246` — and bounces to `/lobby` at `:266`) and the contract as final authority when the duel is built (`isReadyFor`, `CryptoDuelsVaultQueue.sol:275`). The worker does not repair the gap: if the frontend lies, `createDuelFromQueue` fails (`CryptoDuelsVaultQueue.sol:195`, guards `NotReady` at `:205-207`) — `createDuel` is the operator route and has no such guard. Before adding a `queueEntryOf` in `doJoinQueue`, count that it is one `eth_call` per join — the frontend gate already covers the normal case.
+
 ## 3. Pairing Algorithm — FIFO Atomic
 
 **Rule**: match the two oldest (lowest score) players in the same queue. Pairing is `atomic-pair.lua` — loaded from disk in `redis-queue-lua.ts` and registered as `atomicPair` via `defineCommand` in `redis-queue-commands.ts` (2 KEYS, 8 ARGV). `RedisMatchmakingQueue.tryMatch(tierId, gameType)` is the only caller.
@@ -190,7 +201,7 @@ Two complementary mechanisms live in `queue-timeout.ts`. Neither requires a tick
 
 **Per-player timer** (primary): `startQueueTimeout(address, onTimeout, timeoutMs)` schedules a `setTimeout` in a module-level `Map`, with `.unref()` so it never blocks shutdown. `restartQueueTimeout` cancels and re-schedules it on reconnect; an internal retry re-arms up to `MAX_REARM_RETRIES = 3` when the timeout callback itself fails, `cancelQueueTimeout` fires on match/leave/close, and `setExhaustionHandler` (alias `onTimeoutExhausted`) guarantees an exhausted player is not left in limbo. `cancelAllQueueTimeouts()` is the shutdown path.
 
-**Stale-entry expiry** (crash recovery): `tryMatch` calls `expireStaleQueueEntries(redis, gameType, tierUsdc, notifyPlayer?)` *before* the pairing, swallowing Redis errors so a slow Redis cannot block matching. Note the argument order — `gameType` first, `tierUsdc` second; the queue key comes from `QUEUE_KEY(tierUsdc, gameType)`.
+**Stale-entry expiry** (crash recovery — this is the Redis key, not the on-chain entry of §2b): `tryMatch` calls `expireStaleQueueEntries(redis, gameType, tierUsdc, notifyPlayer?)` *before* the pairing, swallowing Redis errors so a slow Redis cannot block matching. Note the argument order — `gameType` first, `tierUsdc` second; the queue key comes from `QUEUE_KEY(tierUsdc, gameType)`.
 
 ```typescript
 // Whole-USDC tier ids, NOT 6-decimal units
