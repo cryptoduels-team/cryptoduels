@@ -174,7 +174,7 @@ export function WithdrawPage() {
             {/* Available row */}
             <div className="flex items-end justify-between">
               <div className="flex flex-col gap-0.5">
-                <span className="font-body text-[10px] font-semibold uppercase tracking-[0.1em] text-text-dimmed">
+                <span className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-dimmed">
                   Disponible para retirar
                 </span>
                 <div className="flex items-baseline gap-2">
@@ -266,7 +266,8 @@ export function WithdrawPage() {
                 address && hasAmount && !exceedsBalance && !isBusy && !balanceLoading
                   ? 'bg-accent hover:bg-accent-hover'
                   : 'cursor-not-allowed bg-accent/40',
-                step === 'done' && 'bg-accent-dark hover:bg-accent',
+                // done keeps bg-accent: ink-on-accent-dark is sub-AA (see DepositPageInner).
+                step === 'done' && 'bg-accent hover:bg-accent',
               )}
               aria-busy={isBusy}
               aria-disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}

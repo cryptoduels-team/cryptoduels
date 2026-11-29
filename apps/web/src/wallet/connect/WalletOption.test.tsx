@@ -6,7 +6,10 @@
  *    can announce the option ("Conectar con Ronin Wallet").
  *  - Click forwarding when enabled.
  *  - `disabled` short-circuit — both the DOM attribute AND the onClick gate.
- *  - Variant props (`badge`, `muted`) flowing into the DOM in observable ways.
+ *  - Variant prop (`muted`) flowing into the DOM in observable ways.
+ *  (The `badge` prop was removed in the R1/R2 review round of PR #1773: its
+ *  only production caller stopped passing it, leaving dead API pinned by its
+ *  own tests. Flavor badges without real state are also U9 slop.)
  *
  * Framer-motion's `m.button` is rewired to a plain `<button>` via the
  * vitest.config.ts resolve alias; tests treat it as a regular button.
@@ -52,16 +55,12 @@ describe('WalletOption — render contract', () => {
   });
 });
 
-describe('WalletOption — badge variants', () => {
-  it('WO.4 — renders badge text when `badge` prop is provided', () => {
-    renderOption({ badge: 'NUEVO' });
-    expect(screen.getByText('NUEVO')).toBeInTheDocument();
-  });
-
-  it('WO.5 — does NOT render badge when `badge` prop is undefined', () => {
-    renderOption({ badge: undefined });
-    // The only badge string in the fixture is "NUEVO" — guard against accidental
-    // rendering of the badge span when no badge prop was passed.
+describe('WalletOption — no flavor badge (U9)', () => {
+  it('WO.4 — no badge slot exists; render anchor + absence guard', () => {
+    // Type-level: passing badge is a TS error. Presence anchor first, so the
+    // absence assertion cannot pass vacuously on an empty render.
+    renderOption({});
+    expect(screen.getByRole('button', { name: 'Conectar con Ronin Wallet' })).toBeInTheDocument();
     expect(screen.queryByText('NUEVO')).not.toBeInTheDocument();
   });
 });

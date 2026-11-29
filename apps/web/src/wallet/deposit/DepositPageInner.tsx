@@ -200,7 +200,8 @@ export function DepositPageInner() {
                 isWalletReady && hasAmount && !isBusy
                   ? 'bg-accent hover:bg-accent-hover'
                   : 'cursor-not-allowed bg-accent/40',
-                step === 'done' && 'bg-accent-dark hover:bg-accent',
+                // done keeps bg-accent: ink-on-accent-dark is sub-AA (4.06:1).
+                step === 'done' && 'bg-accent hover:bg-accent',
               )}
               aria-busy={isBusy}
               aria-disabled={

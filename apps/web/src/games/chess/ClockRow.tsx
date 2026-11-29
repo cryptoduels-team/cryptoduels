@@ -41,7 +41,7 @@ export function ClockRow({
       className={`flex items-center justify-between rounded-lg border px-3 py-1.5 transition-colors duration-[var(--motion-interaction)] ${borderClass}`}
       aria-label={`${label}: ${display}`}
     >
-      <span className="text-[10px] uppercase tracking-widest text-text-dimmed">{label}</span>
+      <span className="text-[11px] uppercase tracking-widest text-text-dimmed">{label}</span>
       {/* Intentional tween (not spring): spring with repeatType:"mirror" produces
          irregular timing on infinite loops, which is undesirable for a steady
          clock warning blink. Tween guarantees uniform 1s cadence. */}

@@ -1,17 +1,13 @@
 import { SwordIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HistoryEmptyState() {
   return (
     <div className="flex flex-col items-center justify-center px-4 py-16">
       {/* Page header */}
-      <div className="mb-10 flex flex-col items-center gap-1.5">
-        <EyebrowBadge>Tu historial</EyebrowBadge>
-        <h1 className="font-display text-[32px] font-semibold tracking-[-0.05rem] text-foreground">
-          Historial de duelos
-        </h1>
-      </div>
+      <h1 className="mb-10 font-display text-[32px] font-semibold tracking-[-0.05rem] text-foreground">
+        Historial de duelos
+      </h1>
 
       {/* Double-bezel empty state card */}
       <div
@@ -46,7 +42,6 @@ export function HistoryEmptyState() {
             Ir al lobby
           </Link>
 
-          {/* Divider */}
           <span className="h-px w-full bg-border" aria-hidden="true" />
 
           {/* Deposit link */}

@@ -43,9 +43,9 @@ vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
 import { GamesSection } from '@/landing/GamesSection';
 
 describe('GamesSection — header', () => {
-  it('GS.1 — renders eyebrow + h2 with id="games-heading"', () => {
+  it('GS.1 — renders h2 with id="games-heading", no kicker above it (eyebrow ban)', () => {
     render(<GamesSection />);
-    expect(screen.getByText('Juegos instantáneos')).toBeInTheDocument();
+    expect(screen.queryByText('Juegos instantáneos')).not.toBeInTheDocument();
     const heading = screen.getByRole('heading', { level: 2, name: '¿A qué puedo jugar?' });
     expect(heading).toHaveAttribute('id', 'games-heading');
   });

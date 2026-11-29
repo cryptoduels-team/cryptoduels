@@ -1,6 +1,5 @@
 'use client';
 
-import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -11,7 +10,6 @@ interface WalletOptionProps {
   description: string;
   icon: ReactNode;
   iconBg: string;
-  badge?: string;
   disabled?: boolean;
   muted?: boolean;
   onClick: () => void;
@@ -22,7 +20,6 @@ export function WalletOption({
   description,
   icon,
   iconBg,
-  badge,
   disabled = false,
   muted = false,
   onClick,
@@ -64,7 +61,6 @@ export function WalletOption({
             {icon}
           </div>
 
-          {/* Name + optional badge */}
           <div className="flex items-center gap-2">
             <span
               className={cn(
@@ -74,33 +70,10 @@ export function WalletOption({
             >
               {name}
             </span>
-            {badge && (
-              <span
-                className={cn(
-                  'inline-flex items-center rounded-full px-2 py-0.5',
-                  'font-display text-[10px] font-semibold uppercase tracking-[0.12em]',
-                  'border border-accent-border-subtle bg-accent-bg-subtle text-accent',
-                )}
-              >
-                {badge}
-              </span>
-            )}
           </div>
         </div>
-
-        {/* Arrow */}
-        <ArrowRightIcon
-          size={16}
-          weight="light"
-          className={cn(
-            'transition-transform duration-[var(--motion-interaction)] group-hover:translate-x-0.5',
-            muted ? 'text-text-dimmed' : 'text-text-muted',
-          )}
-          aria-hidden="true"
-        />
       </div>
 
-      {/* Description */}
       <p className="font-body text-[12px] text-text-muted pl-[52px]">{description}</p>
     </m.button>
   );

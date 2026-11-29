@@ -102,7 +102,7 @@ export const transactionColumns: ColumnDef<typeof stockFeatures, Transaction, an
             {row.original.amount} USDC
           </span>
           {row.original.status === 'pending' ? (
-            <span className="rounded-full bg-warning/10 px-2 py-0.5 font-body text-[10px] font-semibold uppercase tracking-wide text-warning">
+            <span className="rounded-full bg-warning/10 px-2 py-0.5 font-body text-[11px] font-semibold uppercase tracking-wide text-warning">
               Pendiente
             </span>
           ) : (

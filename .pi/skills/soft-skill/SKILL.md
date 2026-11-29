@@ -92,7 +92,7 @@ Never place a premium card, image, or container flatly on the background. They m
 
 ### C. Spatial Rhythm & Tension
 - **Macro-Whitespace:** Double your standard padding. Use `py-24` to `py-40` for sections. Allow the design to breathe heavily.
-- **Eyebrow Tags:** Precede major H1/H2s with a microscopic, pill-shaped badge (`rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.2em] font-medium`).
+- **Eyebrow Tags — banned in this repo (2026-11-29 design audit):** never place a kicker, eyebrow pill, reset-label or micro-caps tag above an H1/H2. The heading carries hierarchy on its own, through size and weight; a decorative label above it adds chrome without meaning. Delete it on touch (unslop-ui U1 kicker ban; impeccable craft-floor) — except a real link with state at that slot, e.g. the hero live link in apps/web/src/landing/HeroSection.tsx (external href pinned by HeroSection.test.tsx HS.1), which stays. The 11px size floor is enforced mechanically (`scripts/check-text-floor.mjs`, pre-push, on any `text-[Npx|Nrem]` under 11px in `apps/web/src`); the ban itself is delete-on-touch, not gate-enforced.
 
 ## 5. MOTION CHOREOGRAPHY (FLUID DYNAMICS)
 Never use default transitions. All motion must simulate real-world mass and spring physics. Use custom cubic-beziers (e.g., `transition-all duration-700 ease-[cubic-bezier(0.32,0.72,0,1)]`).
@@ -319,6 +319,7 @@ When a new design token is needed, create it in `base.css` under `:root` FIRST, 
 - **Tone:** precise, confident, minimal — matches the Double-Bezel aesthetic
 
 ### 7C. Project Hard Rules (non-negotiable)
+- No kicker/eyebrow/reset-label/micro-caps tag above an H1/H2 — delete on touch, except a real link with state at that slot (hero live-link). The 11px text floor is gate-enforced; the ban is not.
 - `min-h-[100dvh]` for full-height sections — NEVER `h-screen` (iOS Safari fix)
 - Phosphor Light icons ONLY — no Lucide, no FontAwesome, no mixing. Installed build is 2.1.10, so the no-suffix deprecation from Section 2 is already in effect: `*Icon` suffix in new files, match existing style when editing legacy imports.
 - WCAG 2.2 mandatory: semantic HTML, ARIA where needed, focus rings on interactive elements, `prefers-reduced-motion` respected

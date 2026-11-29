@@ -100,6 +100,14 @@ const EXPECTED_STAGES = [
     fallbackCmd: null,
   },
   {
+    name: 'text-floor',
+    cwd: '.',
+    cmd: 'node --test scripts/check-text-floor.test.mjs && node --test scripts/check-text-floor.test.r2.mjs && node scripts/check-text-floor.mjs',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
     name: 'operator-nonce',
     cwd: '.',
     cmd: 'node scripts/check-operator-nonce.mjs',

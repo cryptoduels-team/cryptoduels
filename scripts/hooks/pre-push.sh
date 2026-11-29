@@ -39,6 +39,15 @@ if ! node scripts/check-comments.mjs; then
   exit 1
 fi
 
+# === Text-size floor gate (fail-hard) ===
+# 11px readability floor (impeccable undersized-ui-text): text-[Npx|Nrem]
+# below 11px in apps/web/src production fails. Cheap grep over ~150 files
+# (~0.2s); same semantics as comment-budget (working-tree full scan, no refs).
+if ! node scripts/check-text-floor.mjs; then
+  echo "Text-size floor gate blocked the push. Raise sub-11px text tokens."
+  exit 1
+fi
+
 # === Trajectory gate (fail-hard) ===
 # Also runs at push, not only at commit. pre-commit is the first line, but a
 # commit can reach the remote without it (made before the hook existed, in
