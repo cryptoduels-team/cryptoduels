@@ -92,7 +92,7 @@ Never place a premium card, image, or container flatly on the background. They m
 
 ### C. Spatial Rhythm & Tension
 - **Macro-Whitespace:** Double your standard padding. Use `py-24` to `py-40` for sections. Allow the design to breathe heavily.
-- **Eyebrow Tags:** Precede major H1/H2s with a microscopic, pill-shaped badge (`rounded-full px-3 py-1 text-[10px] uppercase tracking-[0.2em] font-medium`).
+- **Eyebrow Tags — banned in this repo (2026-11-29 design audit):** never place a kicker, eyebrow pill, reset-label or micro-caps tag above an H1/H2. The heading carries hierarchy on its own, through size and weight; a decorative label above it adds chrome without meaning. Delete it on touch (unslop-ui U1 kicker ban; impeccable craft-floor). Enforced: `scripts/check-text-floor.mjs` fails pre-push on any `text-[Npx|Nrem]` under 11px in `apps/web/src` — the historical `text-[10px]` pill is both slop and a gate failure.
 
 ## 5. MOTION CHOREOGRAPHY (FLUID DYNAMICS)
 Never use default transitions. All motion must simulate real-world mass and spring physics. Use custom cubic-beziers (e.g., `transition-all duration-700 ease-[cubic-bezier(0.32,0.72,0,1)]`).
