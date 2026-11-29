@@ -58,3 +58,20 @@ visible en el lobby y su tarjeta.
   handleSearch. El riesgo conocido (memoria #6859) es que `writeContractAsync(enterQueue)`
   desde rutas por fuera del lobby cuelga >150s en Saigon; aquí la firma sigue en la página
   del lobby, donde históricamente funciona (misma página, distinto disparador).
+
+## Log (append)
+
+- **L3 (2026-11-29, implementación T1-T4):** S2-S6 implementados. `handleSearch` ahora
+  firma `enterQueue(gameType, tierId)` y navega SOLO tras el recibo (polarity flip del
+  gate LC.31-LC.34 → RED observado: LC.31/LC.34 fallaron con el árbol viejo). `QueueSection`
+  y `QueueIdleCard` retirados del lobby y luego del árbol (sin consumidores de producción;
+  `TxStatusNotice` extraído a fichero propio — lo comparte la tarjeta commit de
+  /matchmaking). La lectura de `vrfFeeFallback` del lobbySE retirada: era solo de la
+  tarjeta; `useCreateDuelFromQueue` lee la fee fresca en su propio signing (evidencia
+  `useCreateDuelFromQueue.ts:112-127`). El e2e de Saigon actualizado al flujo de un botón
+  (sign → waitForURL /matchmaking). Gates: web 2601, worker 3109, tsc 0, lint 0,
+  comments 0, floor 0, file-size 0. **Committed:** `e2df2378f` + `3a457b62e`.
+  S7-S9 verificados: `/matchmaking` diff vs origin/main = 0 líneas; su guard S5 y su
+  `queue:join` intactos; `CommitRequiredCard` + sus tests intactos.
+- **Pendiente (verificación de punta a punta):** e2e Saigon real (firma de 2 wallets con
+  `Buscar oponente`) — requiere entorno live; los gates locales no sustituyen ese clic.
