@@ -170,7 +170,7 @@ Ver [A11Y-PATTERNS.md#phosphor-icons](references/A11Y-PATTERNS.md#phosphor-icons
 
 Cero hex literals en componentes. Colores vía tokens (`bg-background-subtle`, `text-foreground`).
 Si un token tiene contraste insuficiente → fix en `apps/web/app/tokens/base.css`, nunca valor arbitrario
-(`globals.css` solo hace `@import` de los tokens).
+(los tokens de color del design system viven en `apps/web/app/tokens/base.css`; `tokens/theme.css` mapea `@theme inline`; `globals.css` además define reglas globales y remaps (forced-colors)).
 
 **Gotcha axe ≥ 4.11.1 — tokens oklch**: axe-core 4.11.1 subió el umbral de luminancia relativa de
 0.03928 a 0.04045 y corrigió la conversión out-of-gamut de `oklch`/`oklab`. Los tokens Tailwind v4

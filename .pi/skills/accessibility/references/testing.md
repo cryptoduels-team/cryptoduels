@@ -100,7 +100,7 @@ Para más patrones de Playwright ver `playwright-best-practices` y `qa-visual` s
 |----------|-------|-----|
 | Critical | Inputs de depósito/retirada sin label | `<label htmlFor>` + `useId` |
 | Critical | Resultado de duelo no anunciado a AT | `role="status"` + `aria-live="polite"` |
-| Critical | Contraste insuficiente en tema oscuro | Fix token en `globals.css` |
+| Critical | Contraste insuficiente en tema oscuro | Fix token en `apps/web/app/tokens/base.css` |
 | Critical | Focus ring shadcn < 3:1 | Override `:focus-visible` en globals |
 | Critical | Keyboard trap en modal wallet connect | Usar Radix Dialog (auto-managed) |
 | Serious | Sin `lang="es"` en `<html>` | `<html lang="es">` en layout.tsx |

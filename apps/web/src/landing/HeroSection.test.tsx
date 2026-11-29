@@ -10,9 +10,16 @@ import { describe, expect, it } from 'vitest';
 import { HeroSection } from '@/landing/HeroSection';
 
 describe('HeroSection — headline + eyebrow', () => {
-  it('HS.1 — renders eyebrow "En vivo en Ronin"', () => {
+  it('HS.1 — renders eyebrow "En vivo en Ronin" as a real external link', () => {
+    // The eyebrow ban (soft-skill §4C/§7C) carves out exactly ONE exception: a
+    // real link with state at that slot. This pin guards the exception's
+    // condition — if the Link wrapper is stripped and only the pill span
+    // remains, the exemption is void and HS.1 must fail.
     render(<HeroSection />);
-    expect(screen.getByText('En vivo en Ronin')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /En vivo en Ronin/ });
+    expect(link).toHaveAttribute('href', 'https://app.roninchain.com');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('HS.2 — renders h1 with id="hero-heading" and two-line headline', () => {
