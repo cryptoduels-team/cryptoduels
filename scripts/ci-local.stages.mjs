@@ -88,11 +88,13 @@ export const STAGES = Object.freeze(
       skipIf: null,
     },
     {
-      // Text-size floor (11px): a text-[9|10px] in apps/web production source
-      // fails. Pins its own unit suite (gate sees itself fail in the fixture).
+      // Text-size floor (11px): any text-[Npx|Nrem] under 11px in apps/web
+      // production source fails. Pins both unit suites (fixtures prove the
+      // gate fails on committed, untracked, empty-listing and numeric-band
+      // shapes before the gate runs on real code).
       name: 'text-floor',
       cwd: '.',
-      cmd: 'node --test scripts/check-text-floor.test.mjs && node scripts/check-text-floor.mjs',
+      cmd: 'node --test scripts/check-text-floor.test.mjs && node --test scripts/check-text-floor.test.r2.mjs && node scripts/check-text-floor.mjs',
       linux: false,
       skipIf: null,
     },

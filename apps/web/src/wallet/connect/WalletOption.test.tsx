@@ -56,10 +56,11 @@ describe('WalletOption — render contract', () => {
 });
 
 describe('WalletOption — no flavor badge (U9)', () => {
-  it('WO.4 — badge prop does not exist; render without it has no badge span', () => {
-    // Type-level: passing badge would be a TS error. Runtime guard anticipates
-    // accidental reintroduction of a badge slot without state.
+  it('WO.4 — no badge slot exists; render anchor + absence guard', () => {
+    // Type-level: passing badge is a TS error. Presence anchor first, so the
+    // absence assertion cannot pass vacuously on an empty render.
     renderOption({});
+    expect(screen.getByRole('button', { name: 'Conectar con Ronin Wallet' })).toBeInTheDocument();
     expect(screen.queryByText('NUEVO')).not.toBeInTheDocument();
   });
 });

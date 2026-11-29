@@ -102,7 +102,7 @@ const EXPECTED_STAGES = [
   {
     name: 'text-floor',
     cwd: '.',
-    cmd: 'node --test scripts/check-text-floor.test.mjs && node scripts/check-text-floor.mjs',
+    cmd: 'node --test scripts/check-text-floor.test.mjs && node --test scripts/check-text-floor.test.r2.mjs && node scripts/check-text-floor.mjs',
     linux: false,
     group: null,
     fallbackCmd: null,

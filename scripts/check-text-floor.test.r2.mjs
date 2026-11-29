@@ -60,7 +60,12 @@ test('TF-G.5 — 8px violates; 11px passes; 12px passes (numeric band)', () => {
     ['11px', 0],
     ['12px', 0],
     ['10.5px', 1],
+    ['10.99px', 1],
     ['0.5rem', 1],
+    ['0.6875rem', 0],
+    ['0.6874rem', 1],
+    ['10px/1.5', 1],
+    ['11px/1.5', 0],
   ]) {
     const { tmp } = fixtureRepo({
       'apps/web/src/lobby/widget.tsx': `export const a = "text-[${value}]";\n`,

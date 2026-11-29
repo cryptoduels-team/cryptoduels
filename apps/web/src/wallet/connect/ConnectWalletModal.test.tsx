@@ -63,6 +63,9 @@ describe('ConnectWalletModal — wallet options', () => {
 
   it('CWM.4 — no flavor badge on any wallet option (U9: badge without state is decoration)', () => {
     renderModal();
+    // Presence anchor: the modal renders its three option buttons before the
+    // absence assertion can mean anything.
+    expect(screen.getByRole('button', { name: 'Conectar con Ronin Wallet' })).toBeInTheDocument();
     // "NUEVO" was always-on decoration, not bound to any "new since last
     // visit" state. The WalletOption component itself no longer has a badge
     // slot (removed in R1/R2 review — dead API after this change).
