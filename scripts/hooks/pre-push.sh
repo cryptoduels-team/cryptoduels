@@ -1,20 +1,12 @@
 #!/usr/bin/env bash
-# CryptoDuels pre-push security chain (versioned, installed by simple-git-hooks).
+# CryptoDuels pre-push security chain (versioned by simple-git-hooks).
+# Chain and rationale: docs/HOOKS-INVENTORY.md (CI-quota reason for
+# local-only gates: docs/runbooks/ci-runners.md).
 #
-# Chain: PATH bootstrap → F3-G7 file-size gate → type-check gate →
-#         affected-tests gate → DRY new-clones gate → Semgrep security scan
-#         → TruffleHog secret scan.
-#
-# Affected-tests gate exists because the GitHub Free CI quota (2,000 min/mo,
-# exhausted Sep 2026 at 2,236 min) forbids pull_request test triggers.
-# Only a local gate can verify tests before merge at zero Actions cost.
-# See docs/runbooks/ci-runners.md.
-# First-party file. simple-git-hooks writes the wrapper; this is the gate body.
-#
-# ◾ THIRD-PARTY EXTENSION: do not append to .git/hooks/pre-push (regenerated
-#   on install). Point your tool at the RC file instead
-#   (`SIMPLE_GIT_HOOKS_RC=".git/hooks/pre-push.rc"`); the wrapper sources it
-#   when present.
+# THIRD-PARTY EXTENSION: do not append to .git/hooks/pre-push (regenerated
+# on install). Point tools at the RC file instead
+# (`SIMPLE_GIT_HOOKS_RC=".git/hooks/pre-push.rc"`); the wrapper sources it
+# when present.
 
 set -euo pipefail
 
