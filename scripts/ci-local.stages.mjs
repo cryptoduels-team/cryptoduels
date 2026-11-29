@@ -74,7 +74,16 @@ export const STAGES = Object.freeze(
       // node children, not a vitest suite.
       name: 'gate-pins',
       cwd: '.',
-      cmd: 'node --test scripts/ci-local.stages.test.mjs scripts/check-operator-nonce.test.mjs scripts/check-coordinator-parity.test.mjs',
+      cmd: 'node --test scripts/ci-local.stages.test.mjs scripts/check-operator-nonce.test.mjs scripts/check-coordinator-parity.test.mjs scripts/check-comments.test.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
+      // /delete-comment protocol permanent gate: unit tests plus the
+      // differential itself, so a broken gate fails ci:local, not just a push.
+      name: 'comment-budget',
+      cwd: '.',
+      cmd: 'node scripts/check-comments.mjs',
       linux: false,
       skipIf: null,
     },

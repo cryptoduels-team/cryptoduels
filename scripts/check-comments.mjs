@@ -10,24 +10,28 @@
  * beyond its frozen baseline.
  *
  * Differential mode (mirrors check-file-size):
- *   - Baseline is frozen at the merge-base with origin/main, per file.
+ *   - Baseline is frozen at the merge-base with origin/main, per file. A
+ *     file absent from the merge-base is grandfathered at its CURRENT count
+ *     (new/renamed files are never blocked).
  *   - A file whose comment-line count grows beyond baseline blocks the push.
  *   - Removing comments is always allowed (the budget only ever shrinks).
- *   - New files start at their current count (no grandfathering burden).
  *
- * Exemptions (same grounds as F3-G7):
- *   - tests (`.test.*`, `.spec.*`), `contracts/scripts/`, generated paths,
- *     `.d.ts`, .sol NatSpec contracts (NatSpec is an industry doc standard),
- *     plain .md/.mdx.
+ * Out of scope (never reaches this gate, not "exempt from it"):
+ *   - tests (`.test.*`, `.spec.*`), generated paths, `.d.ts`, `.sol`
+ *     (NatSpec is an industry doc standard), plain .md/.mdx — all excluded
+ *     by EXEMPT or the extension filter. `contracts/` is outside PROD_GLOBS.
  *   - lines that are tooling directives: biome-ignore, eslint-disable,
- *     stryker disable, ponytail `shortcut:` debt markers, `// @ts-*`.
+ *     Stryker disable, ponytail `shortcut:` debt markers, `// @ts-*`.
  *
- * Exit code: 0 when no file exceeds its baseline budget; 1 otherwise.
+ * Exit code: 0 when no file exceeds its baseline budget; 1 otherwise —
+ * including when any production file could not be read (a gate that
+ * measured nothing must not look green).
  */
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const PROD_GLOBS = ['apps/web/src', 'apps/worker/src', 'packages/shared/src'];
 
@@ -40,9 +44,12 @@ const EXEMPT = [
   /[\\/]\.stryker-tmp[\\/]/,
 ];
 
-/** Lines that are tooling directives or debt markers, not prose comments. */
+/** Lines that are tooling directives or debt markers, not prose comments.
+ * Exact directive prefixes only — the required rule qualifier or word
+ * boundary keeps prose like `biome-ignored:` or `@ts-ignoreme` from
+ * riding the exemption. */
 const DIRECTIVE_RE =
-  /^\s*\/\/\s*(biome-ignore|eslint-disable|stryker disable|@ts-(ignore|expect-error|check)|shortcut:)/;
+  /^\s*\/\/[\s(]*(biome-ignore\s[\w/-]+|eslint-disable|@ts-(expect-error|ignore)[\s)]|@ts-check\b|@ts-nocheck\b|[sS]tryker[- ]disable\b|shortcut:)/;
 
 /** Single-line `//` comment count for one file's content. Block/JSDoc prose
  * is deliberately NOT counted: the audit found it is decision-record(.)
@@ -62,16 +69,22 @@ function git(args, cwd = process.cwd()) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** Map relPath -> `//` comment count at a git rev. */
+/** Map relPath -> `//` comment count at a git rev. Returns undefined for a
+ * file absent from the rev (distinguished from a read failure, which
+ * rethrows so the gate never passes with unmeasured files). */
 function commentCountAtRev(rev, files) {
   const counts = new Map();
   for (const rel of files) {
+    let content;
     try {
-      const content = git(['show', `${rev}:${rel.replaceAll('\\', '/')}`]);
-      counts.set(rel, countLineComments(content));
-    } catch {
-      counts.set(rel, 0); // file did not exist at this rev
+      content = git(['show', `${rev}:${rel.replaceAll('\\', '/')}`]);
+    } catch (err) {
+      if (err && typeof err === 'object' && 'status' in err && err.status === 128) {
+        continue; // path absent at this rev (new file) — see main()
+      }
+      throw new Error(`git show ${rev}:${rel} failed: ${err?.message ?? err}`);
     }
+    counts.set(rel, countLineComments(content));
   }
   return counts;
 }
@@ -95,18 +108,14 @@ function main() {
     .filter((rel) => !isExempt(rel) && /\.(ts|tsx|mts|cts)$/.test(rel));
 
   const now = new Map();
+  let unreadable = 0;
   for (const rel of listing) {
     let content;
     try {
-      content = execFileSync(
-        process.platform === 'win32' ? 'cmd' : 'cat',
-        process.platform === 'win32' ? ['/d', '/c', 'type', rel] : [rel],
-        {
-          encoding: 'utf8',
-          maxBuffer: 16 * 1024 * 1024,
-        },
-      );
+      content = fs.readFileSync(rel, 'utf8');
     } catch {
+      unreadable += 1;
+      console.error(`WARNING: check-comments: ${rel} not readable — NOT checked.`);
       continue;
     }
     now.set(rel, countLineComments(content));
@@ -114,22 +123,53 @@ function main() {
 
   // Per-file explicit budget overrides — a comment the /delete-comment
   // protocol kept as a decision record may exceed the merge-base count.
-  let overrides = new Map();
-  const baselinePath = path.join(process.cwd(), 'scripts/check-comments-baseline.json');
+  // Shape: { "<path>": { max, why } } — an entry without why fails the gate
+  // (an override without justification is an excuse in disguise).
+  const overrides = new Map();
+  const repoRoot = git(['rev-parse', '--show-toplevel']).trim();
+  if (process.cwd().replaceAll('\\', '/') !== repoRoot.replaceAll('\\', '/')) {
+    console.error(
+      `check-comments: must run from the repo root (${repoRoot}); cwd is ${process.cwd()}.`,
+    );
+    process.exit(1);
+  }
+  const baselinePath = path.join(repoRoot, 'scripts/check-comments-baseline.json');
   if (fs.existsSync(baselinePath)) {
-    const parsed = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
-    overrides = new Map(Object.entries(parsed.files ?? {}));
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+    } catch (err) {
+      console.error(
+        `check-comments: baseline JSON malformed — ${err?.message ?? err}. One bad key disables the whole budget, so this fails closed.`,
+      );
+      process.exit(1);
+    }
+    for (const [rel, entry] of Object.entries(parsed.files ?? {})) {
+      const max = typeof entry === 'number' ? entry : entry?.max;
+      const why = typeof entry === 'object' ? entry?.why : undefined;
+      if (!Number.isInteger(max) || !why) {
+        console.error(
+          `check-comments: override for ${rel} needs an integer max and a non-empty why.`,
+        );
+        process.exit(1);
+      }
+      overrides.set(rel, max);
+    }
   }
 
   const overBudget = [];
   if (mergeBase) {
     const baseline = commentCountAtRev(mergeBase, [...now.keys()]);
     for (const [rel, count] of now) {
-      const base = Math.max(baseline.get(rel) ?? 0, overrides.get(rel) ?? 0);
+      const base = Math.max(baseline.get(rel) ?? count, overrides.get(rel) ?? 0);
       if (count > base) {
         overBudget.push({ rel, base, count });
       }
     }
+  } else if (!mergeBase && unreadable === 0) {
+    console.error(
+      'WARNING: check-comments: origin/main merge-base unavailable — gate NOT evaluated (skipped, loud).',
+    );
   }
 
   if (overBudget.length > 0) {
@@ -146,7 +186,17 @@ function main() {
     );
     process.exit(1);
   }
-  process.exit(0);
+  if (unreadable > 0) {
+    console.error(
+      `check-comments: ${unreadable} file(s) not checked — treat the green as untrusted.`,
+    );
+    process.exit(1);
+  }
 }
 
-main();
+// Run only when invoked directly, not when imported by the test file
+// (repo convention: scripts/check-file-size.mjs).
+const entryHref = process.argv[1] ? pathToFileURL(process.argv[1]).href : '';
+if (import.meta.url === entryHref) {
+  main();
+}

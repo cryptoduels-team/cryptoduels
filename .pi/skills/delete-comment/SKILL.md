@@ -33,9 +33,11 @@ pre-push) hace ese presupuesto permanente:
 - Las directivas de tooling no cuentan como prosa: `biome-ignore`,
   `eslint-disable`, `stryker disable`, `@ts-ignore`/`@ts-expect-error`,
   `shortcut:` (marcador de deuda de ponytail).
-- Exentos: tests, `__tests__/`, `.d.ts`, `generated/`, `contracts/scripts/`,
-  NatSpec de `.sol`, JSDoc público (`/** */` con `@param`/`@returns`) en
-  exports, y markdown cualquiera.
+- Exentos: tests, `__tests__/`, `.d.ts`, `generated/`, JSDoc público
+  (`/** */` con `@param`/`@returns`) en
+  exports, y markdown cualquiera. Las exenciones canónicas viven en
+  `EXEMPT` y `DIRECTIVE_RE` de `scripts/check-comments.mjs` — esta skill
+  apunta, no duplica.
 
 Si de verdad necesitas un comentario nuevo y es un registro de decisión, es
 legítimo: sube la baseline de ese fichero en
@@ -58,9 +60,9 @@ irrestituible al borrarlo.
 ## Fuera de alcance (no auditar)
 
 Tests (`*.test.*`, `*.spec.*`, test-support) — la skill `writing-tests`
-los permite y fomenta. Scripts de ingeniería. NatSpec en `.sol`. JSDoc
-público de paquetes. Directivas de tooling y `shortcut:` (eso es el ledger
-de deuda de ponytail, se lista con /ponytail-debt, no se borra aquí).
+los permite y fomenta. NatSpec en `.sol` y JSDoc público de paquetes.
+Directivas de tooling y `shortcut:` (eso es el ledger de deuda de
+ponytail, se lista con /ponytail-debt, no se borra aquí).
 
 ## Proceso gradual (así corre en cada iteración)
 

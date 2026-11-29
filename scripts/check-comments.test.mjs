@@ -3,13 +3,6 @@
  * Tests for scripts/check-comments.mjs — the comment-budget gate.
  *
  * Run: node --test scripts/check-comments.test.mjs (wired as test:comments)
- *
- * Covers:
- *  - countLineComments: `//` prose counted, directives (biome-ignore,
- *    stryker, @ts-*, shortcut:) exempt, code untouched.
- *  - isExempt: tests, __tests__, .d.ts, generated.
- *  - The gate's end-to-end block behavior is exercised on this branch in
- *    pre-push wiring; the pure unit is what node --test can assert here.
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -25,12 +18,20 @@ test('countLineComments counts plain // lines', () => {
 test('countLineComments ignores tooling directives and debt markers', () => {
   const src = [
     '// biome-ignore lint/suspicious/noExplicitAny: external parse',
-    '// stryker disable next-line all',
+    '// Stryker disable next-line all', // repo-actual casing (113 lines in worker)
+    '// stryker-disable all', // hyphenated documented form
     '// @ts-expect-error - viem tuple drift',
+    '// @ts-nocheck',
     '// shortcut: no pagination, add when queue exceeds 100',
     '// real comment',
   ].join('\n');
   assert.equal(countLineComments(src), 1);
+});
+
+test('countLineComments does not count block comments or JSDoc', () => {
+  // `/^\s*\/\//` cannot match `/*` or `/**` openers — pin the behavior.
+  assert.equal(countLineComments('/** public API doc */'), 0);
+  assert.equal(countLineComments('/* block */'), 0);
 });
 
 test('isExempt: tests, __tests__, d.ts, generated', () => {
@@ -38,5 +39,12 @@ test('isExempt: tests, __tests__, d.ts, generated', () => {
   assert.equal(isExempt('apps/web/src/__tests__/reducer.ts'), true);
   assert.equal(isExempt('apps/worker/src/types.d.ts'), true);
   assert.equal(isExempt('contracts/generated/abi.ts'), true);
-  assert.equal(isExempt('apps/web/src/matchmaking/queue.tsx'), false);
+  assert.equal(isExempt('apps/web/src/matchmaking/hooks.tsx'), false);
+});
+
+test('directive-like prose without real directive shape counts as prose', () => {
+  // `// biome-ignored: prose` is not a directive — no `\b` bypass wanted here:
+  // the budget is a budget; directives are exact prefixes.
+  assert.equal(countLineComments('// biome-ignored: prose normal'), 1);
+  assert.equal(countLineComments('// @ts-ignoreme and prose'), 1);
 });

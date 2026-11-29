@@ -1,9 +1,9 @@
 {
-  "$comment": "Comment-budget baseline overrides (check-comments.mjs). Key = repo-relative path. Value = allowed max `//` prose-comment lines. Only add an entry when a new comment is a genuine decision record that the /delete-comment protocol classified as KEEP, and the file's count at origin/main merge-base is lower. Every entry must name its justification.",
-  "justifications": {
-    "apps/web/src/queue/useCreateDuelFromQueue.ts": "D+R 2026-11-29: the parse comment was upgraded from tautology to a decision record (duelId comes from our own tx because the worker WS notification can race past) during the comment audit."
-  },
+  "$comment": "Comment-budget baseline overrides (check-comments.mjs). Each entry: max = allowed `//` prose-comment lines for that file; why = justification, required (the gate fails an entry without it). Add an entry only when a new comment is a genuine decision record the /delete-comment protocol classified as KEEP.",
   "files": {
-    "apps/web/src/queue/useCreateDuelFromQueue.ts": 27
+    "apps/web/src/queue/useCreateDuelFromQueue.ts": {
+      "max": 27,
+      "why": "D+R 2026-11-29: the parse comment was upgraded from tautology to a decision record (duelId comes from our own tx because the worker WS notification can race past it) during the comment audit."
+    }
   }
 }
