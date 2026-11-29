@@ -14,8 +14,8 @@ import { useQueueWrite } from './use-queue-write';
 export function useEnterQueue() {
   const { state, execute, reset, isBusy, canRetry } = useQueueWrite('enterQueue');
 
-  // Forwards the receipt confirmation: the matchmaking entry gates the WS
-  // join on it (ADR-0036 T5 follow-up).
+  // Binds the player's choice to the shared write flow; the outcome lives in
+  // the `step` state, not in a return value.
   const enter = (gameType: number, tierId: number) => execute(gameType, tierId);
 
   return {

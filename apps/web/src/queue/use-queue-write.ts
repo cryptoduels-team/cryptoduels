@@ -88,16 +88,16 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
   const inFlightRef = useRef(false);
 
-  // Returns whether the write confirmed. Existing callers ignore the return;
-  // the matchmaking entry gates the WS join on it (ADR-0036 T5 follow-up).
-  const execute = async (...args: QueueWriteArgs<FnName>): Promise<boolean> => {
-    if (inFlightRef.current) return false;
+  // Void on purpose: the outcome is the `state` machine below (success resets
+  // to 'idle', a failure lands in 'failed'/'sent'); a boolean return had no consumer.
+  const execute = async (...args: QueueWriteArgs<FnName>): Promise<void> => {
+    if (inFlightRef.current) return;
     inFlightRef.current = true;
 
     if (!address || !VAULT_ADDRESS || !publicClient) {
       dispatch({ type: 'SET_FAILED', error: 'Billetera no conectada o RPC no disponible.' });
       inFlightRef.current = false;
-      return false;
+      return;
     }
 
     // wagmi 2.19 infers the per-function args from a LITERAL function name;
@@ -150,10 +150,9 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
       // swallow the mapped error hint.
       if (receipt.status !== 'success') {
         dispatch({ type: 'SET_FAILED', error: TX_REVERTED_MESSAGE });
-        return false;
+        return;
       }
       dispatch({ type: 'RESET' });
-      return true;
     } catch (err) {
       // A throw after the hash exists means the write left the wallet: the
       // confirmation failed to verify, not the write itself (it may still
@@ -163,7 +162,6 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
           ? { type: 'SET_FAILED', error: parseQueueError(err) }
           : { type: 'SET_SENT', txHash },
       );
-      return false;
     } finally {
       inFlightRef.current = false;
     }

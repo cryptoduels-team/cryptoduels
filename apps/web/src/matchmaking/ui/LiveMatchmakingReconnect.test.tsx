@@ -11,7 +11,7 @@
  * must NOT re-queue — that phase has its own PENDING_TIMEOUT recovery.
  */
 
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
@@ -128,14 +128,19 @@ afterEach(() => {
 });
 
 describe('LiveMatchmaking — reconnect re-join', () => {
-  it('LM.RC1 — first connect sends queue:join exactly once', () => {
+  it('LM.RC1 — first connect sends queue:join exactly once', async () => {
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    // The first join waits for the live-entry read to resolve (single door, ADR-0036 T5).
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
   });
 
-  it('LM.RC2 — reconnect while searching re-sends queue:join', () => {
+  it('LM.RC2 — reconnect while searching re-sends queue:join', async () => {
     const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
 
     // Socket drops then reconnects: connected → reconnecting → connected.
     act(() => {
@@ -151,9 +156,11 @@ describe('LiveMatchmaking — reconnect re-join', () => {
     expect(queueJoinCalls()).toHaveLength(2);
   });
 
-  it('LM.RC3 — reconnect during pending does NOT re-send queue:join', () => {
+  it('LM.RC3 — reconnect during pending does NOT re-send queue:join', async () => {
     const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
 
     // Match found mid-flight (pending), then the socket flaps.
     act(() => {
@@ -170,9 +177,11 @@ describe('LiveMatchmaking — reconnect re-join', () => {
     expect(queueJoinCalls()).toHaveLength(1);
   });
 
-  it('LM.RC5 — repeated drop+reconnect while searching re-sends each time', () => {
+  it('LM.RC5 — repeated drop+reconnect while searching re-sends each time', async () => {
     const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
 
     for (let i = 0; i < 2; i++) {
       act(() => {
@@ -189,9 +198,11 @@ describe('LiveMatchmaking — reconnect re-join', () => {
     expect(queueJoinCalls()).toHaveLength(3);
   });
 
-  it('LM.RC4 — matchPhase change without a drop does NOT re-send queue:join', () => {
+  it('LM.RC4 — matchPhase change without a drop does NOT re-send queue:join', async () => {
     const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
 
     // Server progresses search → offered → searching without any socket drop.
     act(() => {

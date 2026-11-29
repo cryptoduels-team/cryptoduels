@@ -40,7 +40,8 @@ de búsqueda solo anuncia a Redis y muestra la tarjeta de commit. Una sola puert
   `feat/matchmaking-entry-signing`, delegado a worker con surfaces acotadas). Lobby:
   `handleSearch` exige `entry.active` (alerta `Entra en la cola primero para buscar
   oponente.`); `/matchmaking` ya no firma (join + commit CTA, redirect a /lobby sin entrada
-  viva); `useMatchmakingEntry`, su test y `src/test/matchmaking-harness.tsx` eliminados.
+  viva); `useMatchmakingEntry`, su test y `src/test/matchmaking-harness.tsx` retirados durante
+  la iteración de la rama (nunca llegaron a main).
   Tests: LC.31/LC.32 (RED→GREEN), LM.S5, suites de LiveMatchmaking restauradas de `main`.
   Gates del padre: `ci:local` **18/18** (1 skip), tsc 0, lint 0, hygiene sin regresiones,
   file-size OK. **Pendiente T4 (e2e):** la corrida real firmó AMBAS entradas on-chain desde

@@ -178,14 +178,15 @@ function LobbyContentInner() {
     },
   });
 
-  // Game type derived from the selected mode — used by the QueueSection.
   const gameType = selectedMode === 'chess' ? 3 : selectedMode === 'pong' ? 4 : 0;
 
-  // Commit required from WS (null when not paired).
-  const wsCtx = useWsContext();
+  const wsCtx = useWsContext(); // commitRequired: null when not paired
   const commitRequired = wsCtx?.commitRequired ?? null;
-  const { entry } = useQueueEntry(); // ADR-0036 T5: the single door to /matchmaking
-  const [entryBlocked, setEntryBlocked] = useState(false);
+  const { entry, error: entryError, isLoading: entryLoading } = useQueueEntry(); // ADR-0036 T5: single door to /matchmaking
+  // Hint only on a resolved read with no live entry — an in-flight or failed
+  // read gets none; /matchmaking shows its own error screen there.
+  const noLiveEntry = !entryLoading && !entryError && !entry?.active;
+  const [showEntryHint, setShowEntryHint] = useState(false);
 
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
@@ -217,8 +218,8 @@ function LobbyContentInner() {
       return;
     }
     if (selectedTierId === null) return;
-    if (!entry?.active) {
-      setEntryBlocked(true);
+    if (noLiveEntry) {
+      setShowEntryHint(true);
       return;
     }
     if (selectedMode === 'chess') {
@@ -301,7 +302,6 @@ function LobbyContentInner() {
             disabledTierIds={inactiveTierIds}
           />
 
-          {/* Online indicators */}
           {mockStats && (
             <section
               className="flex items-center justify-center gap-5"
@@ -329,13 +329,13 @@ function LobbyContentInner() {
             </section>
           )}
 
-          {/* Primary CTA */}
+          {/* Primary CTA — disabled while the entry read is in flight. */}
           <SearchButton
-            disabled={!canSearch && isConnected}
+            disabled={isConnected && (!canSearch || entryLoading)}
             onClick={handleSearch}
             label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
           />
-          {entryBlocked && !entry?.active && (
+          {showEntryHint && noLiveEntry && (
             <p role="alert">Entra en la cola primero para buscar oponente.</p>
           )}
 

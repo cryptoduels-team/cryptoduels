@@ -127,5 +127,6 @@ export function useQueueEntry() {
     entry: entry ?? null,
     error,
     isLoading: readLoading,
+    refetch,
   };
 }

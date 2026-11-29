@@ -85,7 +85,7 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
           await tierGrid.getByRole('radio').first().click();
           // ADR-0036 T5 single door: the on-chain entry is signed HERE, on the
           // same page as "Buscar oponente" — /matchmaking no longer signs it
-          // (the write from that route hung; engram L1, director option C).
+          // (see odd/tasks/matchmaking-single-door.md L1).
           await page.getByRole('button', { name: 'Entrar en la cola' }).click();
           // The entry is only active once the real Saigon receipt confirms the
           // write — the waiting card is the on-chain confirmation.
@@ -94,20 +94,16 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
       });
 
       await saigonUITest.step('Both search an opponent', async () => {
-        for (const [label, page] of [
-          ['A', playerA.page],
-          ['B', playerB.page],
-        ] as const) {
+        for (const { page } of [playerA, playerB]) {
           // Re-assert the tier selection: the optimistic tier state can reset
           // while the waiting card mounts, leaving the search button disabled.
+          // shortcut: re-click masks the ladder tier reset; fix root cause in lobby state.
           const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
           await tierGrid.getByRole('radio').first().click();
           const searchButton = page.getByRole('button', { name: /buscar oponente/i });
           await expect(searchButton).toBeEnabled({ timeout: 60_000 });
           await searchButton.click();
           await page.waitForURL('**/matchmaking**');
-          // eslint-disable-next-line no-console -- e2e diagnostics
-          console.log(`[search.${label}]`, page.url());
         }
       });
 
