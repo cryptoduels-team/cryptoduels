@@ -97,7 +97,6 @@ function LiveMatchmakingInner() {
   } = useQueueEntry();
   const hasLiveEntry = entry?.active === true; // `entry === null` = read pending
   const noLiveEntry = entry !== null && !entry.active;
-
   const tierId = validateTierId(searchParams.get('tier'));
   const preselectedGameId = validateGameId(searchParams.get('game'));
   // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widen to readonly
@@ -121,6 +120,13 @@ function LiveMatchmakingInner() {
     matchPhase: ws.matchPhase,
     forceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
+
+  // One predicate, two consumers (S5 effect + render null-guard): a direct
+  // /matchmaking URL without a live entry while still searching must bounce.
+  // Every new gate clause goes HERE, once (after phase is derived). The join
+  // gate mirrors the phase clauses with hasLiveEntry (opposite polarity).
+  const noLiveEntrySearching =
+    address && !entryLoading && noLiveEntry && phase === 'searching' && ws.commitRequired === null;
 
   // Pending timeout: a one-shot timer while ws.matchPhase='pending' flips pendingTimedOut
   // → phase re-derived as 'confirming'. Dep is ws.matchPhase (not the derived phase) so
@@ -217,7 +223,8 @@ function LiveMatchmakingInner() {
     if (tierId === null) return;
 
     // No queue:join without a live on-chain entry (single door, ADR-0036 T5).
-    // Post-match phases own their recovery — same clause as the S5 guard below.
+    // The phase/commitRequired clauses come from the shared gate predicate
+    // (same line of truth as the S5 bounce below, mirrored into hasLiveEntry).
     const firstJoin =
       ws.state === 'connected' &&
       !joinedRef.current &&
@@ -254,21 +261,12 @@ function LiveMatchmakingInner() {
     ws.send,
   ]);
 
-  // ADR-0036 T5 (S5): a direct /matchmaking URL without a live on-chain entry
-  // bounces to /lobby instead of hanging on "Buscando". Only while searching —
-  // found/matching/committing own their recovery (pending-timeout → confirming, commit card).
+  // ADR-0036 T5 (S5): bounce to /lobby when noLiveEntrySearching (defined above).
   useEffect(() => {
-    if (
-      address &&
-      tierId !== null &&
-      !entryLoading &&
-      noLiveEntry &&
-      phase === 'searching' &&
-      ws.commitRequired === null
-    ) {
+    if (noLiveEntrySearching) {
       replace('/lobby');
     }
-  }, [address, tierId, entryLoading, noLiveEntry, phase, ws.commitRequired, replace]);
+  }, [noLiveEntrySearching, replace]);
 
   if (tierId === null) return null;
 
@@ -293,13 +291,7 @@ function LiveMatchmakingInner() {
   }
 
   // No live entry: the S5 redirect above owns this URL, so render nothing.
-  if (
-    address &&
-    !entryLoading &&
-    noLiveEntry &&
-    phase === 'searching' &&
-    ws.commitRequired === null
-  ) {
+  if (noLiveEntrySearching) {
     return null;
   }
 
