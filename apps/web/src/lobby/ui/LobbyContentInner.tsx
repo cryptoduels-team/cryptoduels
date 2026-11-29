@@ -79,7 +79,6 @@ function yieldSchedule<T extends (...args: Parameters<T>) => void>(
   }
 }
 
-// ─── Pure helper: resolveTierParam ───
 function resolveTierParam(param: string | null, tiers: readonly MockTier[]): number | null {
   if (param === null) return null;
   const asNum = Number(param);
@@ -87,7 +86,6 @@ function resolveTierParam(param: string | null, tiers: readonly MockTier[]): num
   return null;
 }
 
-// ─── LobbyContentSkeleton ───
 function LobbyContentSkeleton() {
   return (
     <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
@@ -282,11 +280,9 @@ function LobbyContentInner() {
 
         {/* Right column — tier selection */}
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <div className="flex flex-col">
-            <h2 className="font-display text-[28px] font-semibold leading-none tracking-[-0.02em] text-foreground">
-              Tarifa de entrada
-            </h2>
-          </div>
+          <h2 className="font-display text-[28px] font-semibold leading-none tracking-[-0.02em] text-foreground">
+            Tarifa de entrada
+          </h2>
 
           <TierGrid
             tiers={MOCK_TIERS}

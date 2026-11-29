@@ -42,7 +42,6 @@ export function ResultState({
         </m.span>
       )}
 
-      {/* Heading */}
       <m.h1
         initial={isWin ? { opacity: 0, scale: 0.85, y: 16 } : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -134,7 +133,7 @@ export function ResultState({
           className={cn(
             'flex items-center gap-2 rounded-full px-8 py-3.5',
             'font-display text-[15px] font-semibold text-accent-foreground',
-            'bg-accent hover:bg-accent-hover active:bg-accent-dark',
+            'bg-accent hover:bg-accent-hover active:bg-accent',
             'transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           )}

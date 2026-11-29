@@ -90,8 +90,14 @@
   /* Wallet option accents */
   --wallet-ronin: #1d4ed8;
   --wallet-ronin-icon-bg: #1d4ed8;
+  /* Icon inks are surface-specific (white holds 6.70:1 on ronin blue and
+     5.70:1 on waypoint violet; --accent-foreground is defined for the accent
+     surface only and computed 2.28/2.68:1 here after S1 — pinned by
+     accent-contrast.test.ts AF.4/AF.5). */
+  --wallet-ronin-icon: #ffffff;
   --wallet-waypoint: #7c3aed;
   --wallet-waypoint-icon-bg: #7c3aed;
+  --wallet-waypoint-icon: #ffffff;
   --wallet-walletconnect: #1a3a5c;
   --wallet-walletconnect-icon: #3b82f6;
 

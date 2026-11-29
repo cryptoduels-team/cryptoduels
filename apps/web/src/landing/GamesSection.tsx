@@ -105,15 +105,12 @@ export function GamesSection() {
   return (
     <section className="py-24" aria-labelledby="games-heading" id="juegos">
       <div className="mx-auto max-w-[1400px] px-6">
-        {/* Header */}
-        <div className="mb-12 flex flex-col">
-          <h2
-            id="games-heading"
-            className="font-display text-[clamp(1.75rem,3.5vw,2.625rem)] font-semibold tracking-[-0.025em] text-foreground"
-          >
-            ¿A qué puedo jugar?
-          </h2>
-        </div>
+        <h2
+          id="games-heading"
+          className="mb-12 font-display text-[clamp(1.75rem,3.5vw,2.625rem)] font-semibold tracking-[-0.025em] text-foreground"
+        >
+          ¿A qué puedo jugar?
+        </h2>
 
         {/* Zig-zag cards */}
         <ScrollReveal

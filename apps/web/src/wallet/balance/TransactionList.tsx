@@ -53,11 +53,9 @@ export function TransactionList({ chainId, transactions, className }: Transactio
   return (
     <div className={cn('flex flex-col gap-5', className)}>
       {/* Header */}
-      <div className="flex flex-col">
-        <h2 className="font-display text-[26px] font-semibold tracking-[-0.3px] text-foreground">
-          Transacciones
-        </h2>
-      </div>
+      <h2 className="font-display text-[26px] font-semibold tracking-[-0.3px] text-foreground">
+        Transacciones
+      </h2>
 
       {/* List card — AnimatePresence fades empty↔rows on swap (opacity only). */}
       <AnimatePresence mode="wait" initial={false}>

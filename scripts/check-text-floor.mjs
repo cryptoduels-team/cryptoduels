@@ -3,8 +3,8 @@
  * Text-size floor gate — functional text below 11px is a legibility failure
  * (impeccable undersized-ui-text; odd/tasks/design-slop-fixes.md S3/S9).
  *
- * Grep-only gate over apps/web/src: any `text-[10px]` (or lower arbitrary
- * text size) in production TSX/TS source fails the run. Tests and stories are
+ * Grep-only gate over apps/web/src: any text-[Npx|Nrem] arbitrary size below
+ * 11px in production TSX/TS source fails the run. Tests and stories are
  * exempt (design fixtures legitimately probe small text). The runtime half of
  * the contract lives in apps/web/src/design/text-floor.test.ts; this gate
  * catches it without running vitest (pre-push cost, ci:local stage).
@@ -18,7 +18,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const UNDER_FLOOR = /text-\[(?:9|10)px\]/;
+const UNDER_FLOOR = /text-\[\d+(?:\.\d+)?(?:rem|px)(?:\/[^"]*)?\]/;
+const PX_REM_FLOOR_PX = 11;
+
+/** Extract the numeric size of a text-[Npx|Nrem] arbitrary value in px. */
+function underFloor(match) {
+  const slash = match.indexOf('/');
+  const core = slash === -1 ? match.slice(6, -1) : match.slice(6, slash);
+  const value = parseFloat(core);
+  // 1rem = 16px under the repo's root font-size (no html font-size override in
+  // base.css — verified at S1 review time).
+  const px = core.endsWith('rem') ? value * 16 : value;
+  return px < PX_REM_FLOOR_PX;
+}
 const PROD_GLOBS = ['apps/web/src/**'];
 
 const EXEMPT = [/\.test\.|\.stories\.|\.d\.ts$/, /[\\/]coverage[\\/]/];
@@ -34,7 +46,15 @@ function git(args) {
 
 function main() {
   const repoRoot = git(['rev-parse', '--show-toplevel']).trim();
-  const listing = git(['ls-files', '-co', '--exclude-standard', '--', ...PROD_GLOBS])
+  const listing = git([
+    '-c',
+    'core.quotepath=off',
+    'ls-files',
+    '-co',
+    '--exclude-standard',
+    '--',
+    ...PROD_GLOBS,
+  ])
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean)
@@ -51,20 +71,32 @@ function main() {
   }
 
   const offenders = [];
+  let unreadable = 0;
   for (const rel of listing) {
     const abs = path.join(repoRoot, rel);
     let content;
     try {
       content = fs.readFileSync(abs, 'utf8');
     } catch {
-      console.error(`WARNING: check-text-floor: ${rel} not readable — NOT checked.`);
+      // Fail-closed like check-comments.mjs: a gate that skipped a file must
+      // not look green (a transient AV/editor lock is not a pass condition).
+      console.error(`check-text-floor: ${rel} not readable — run failed.`);
+      unreadable += 1;
       continue;
     }
     content.split('\n').forEach((line, i) => {
-      if (UNDER_FLOOR.test(line)) {
+      const match = UNDER_FLOOR.exec(line);
+      if (match && underFloor(match[0])) {
         offenders.push(`${rel}:${i + 1}`);
       }
     });
+  }
+
+  if (unreadable > 0) {
+    console.error(
+      `check-text-floor: ${unreadable} file(s) unreadable — not measured, failing closed.`,
+    );
+    process.exit(1);
   }
 
   if (offenders.length > 0) {

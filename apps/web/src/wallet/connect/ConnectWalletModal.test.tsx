@@ -5,7 +5,7 @@
  *
  *  - The open/closed branch (`open=false` short-circuits to null, no portal).
  *  - The 3 options rendered with their distinct copy (Ronin Wallet, Ronin
- *    Waypoint with NUEVO badge, WalletConnect with muted variant).
+ *    Waypoint with no flavor badge, WalletConnect with muted variant).
  *  - The close button wiring (`onOpenChange(false)`).
  *  - The connect handler — happy path (onConnect resolves, modal closes) AND
  *    error path (onConnect rejects, error banner appears with role=alert,
@@ -61,11 +61,11 @@ describe('ConnectWalletModal — wallet options', () => {
     expect(screen.getByRole('button', { name: 'Conectar con WalletConnect' })).toBeInTheDocument();
   });
 
-  it('CWM.4 — no flavor badge on Ronin Waypoint (U9: badge without state is decoration)', () => {
+  it('CWM.4 — no flavor badge on any wallet option (U9: badge without state is decoration)', () => {
     renderModal();
     // "NUEVO" was always-on decoration, not bound to any "new since last
-    // visit" state. The WalletOption component still renders badges when a
-    // caller passes real state.
+    // visit" state. The WalletOption component itself no longer has a badge
+    // slot (removed in R1/R2 review — dead API after this change).
     expect(screen.queryByText('NUEVO')).not.toBeInTheDocument();
   });
 

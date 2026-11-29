@@ -4,6 +4,18 @@
     "apps/web/src/queue/useCreateDuelFromQueue.ts": {
       "max": 27,
       "why": "D+R 2026-11-29: the parse comment was upgraded from tautology to a decision record (duelId comes from our own tx because the worker WS notification can race past it) during the comment audit."
+    },
+    "apps/web/src/shared/ui/button.tsx": {
+      "max": 3,
+      "why": "D+R 2026-11-29 (PR #1773 R2): the ghost-variant comment is a decision record — hover bg is solid accent, not /50, because the --accent-foreground ink swap made the 50%-alpha composite ~2:1 (sub-AA). Autofix policy would drop this why and the sub-AA regression could be reintroduced; without the why the choice reads like an arbitrary style change."
+    },
+    "apps/web/src/wallet/deposit/DepositPageInner.tsx": {
+      "max": 24,
+      "why": "D+R 2026-11-29 (PR #1773 R2): done-state comment (1 line, +1 vs baseline) explains why bg-accent is kept instead of bg-accent-dark after the S1 ink swap — a contrast decision the class string itself cannot express."
+    },
+    "apps/web/src/wallet/withdraw/WithdrawPage.tsx": {
+      "max": 53,
+      "why": "D+R 2026-11-29 (PR #1773 R2): same done-state contrast decision (1 line, +1) referencing DepositPageInner." 
     }
   }
 }

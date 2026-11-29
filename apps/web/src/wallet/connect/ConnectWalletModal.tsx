@@ -159,7 +159,7 @@ export function ConnectWalletModal({
                   name="Ronin Wallet"
                   description="Extensión de navegador"
                   icon={
-                    <ShieldCheckIcon size={20} weight="light" className="text-accent-foreground" />
+                    <ShieldCheckIcon size={20} weight="light" color="var(--wallet-ronin-icon)" />
                   }
                   iconBg="var(--wallet-ronin)"
                   onClick={handleWalletClick}
@@ -168,7 +168,7 @@ export function ConnectWalletModal({
                 <WalletOption
                   name="Ronin Waypoint"
                   description="Email o red social — sin extensión"
-                  icon={<KeyIcon size={20} weight="light" className="text-accent-foreground" />}
+                  icon={<KeyIcon size={20} weight="light" color="var(--wallet-waypoint-icon)" />}
                   iconBg="var(--wallet-waypoint)"
                   onClick={handleWalletClick}
                   disabled={isConnecting}
@@ -193,10 +193,8 @@ export function ConnectWalletModal({
                 </p>
               )}
 
-              {/* Divider */}
               <div className="h-px bg-[var(--border-subtle)]" aria-hidden="true" />
 
-              {/* Footer */}
               <div className="flex flex-col items-center gap-2 text-center">
                 <p className="font-body text-[12px] text-text-dimmed">
                   Al conectar, aceptas nuestros{' '}

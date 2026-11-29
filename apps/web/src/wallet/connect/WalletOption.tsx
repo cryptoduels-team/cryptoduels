@@ -10,7 +10,6 @@ interface WalletOptionProps {
   description: string;
   icon: ReactNode;
   iconBg: string;
-  badge?: string;
   disabled?: boolean;
   muted?: boolean;
   onClick: () => void;
@@ -21,7 +20,6 @@ export function WalletOption({
   description,
   icon,
   iconBg,
-  badge,
   disabled = false,
   muted = false,
   onClick,
@@ -63,7 +61,6 @@ export function WalletOption({
             {icon}
           </div>
 
-          {/* Name + optional badge */}
           <div className="flex items-center gap-2">
             <span
               className={cn(
@@ -73,22 +70,10 @@ export function WalletOption({
             >
               {name}
             </span>
-            {badge && (
-              <span
-                className={cn(
-                  'inline-flex items-center rounded-full px-2 py-0.5',
-                  'font-display text-[11px] font-semibold uppercase tracking-[0.12em]',
-                  'border border-accent-border-subtle bg-accent-bg-subtle text-accent',
-                )}
-              >
-                {badge}
-              </span>
-            )}
           </div>
         </div>
       </div>
 
-      {/* Description */}
       <p className="font-body text-[12px] text-text-muted pl-[52px]">{description}</p>
     </m.button>
   );

@@ -36,9 +36,8 @@ export function HeroSection() {
               rel="noopener noreferrer"
               className="hero-eyebrow group flex cursor-pointer items-center gap-1 self-start rounded-md px-1.5 py-0.5 text-xs underline-offset-2 transition-colors hover:underline hover:underline-offset-2"
             >
-              {/* Real-state live link, not a kicker: names a verifiable fact and
-                  points at the chain. Kept after the eyebrow ban because it is
-                  a link with state, not a decorative label above a heading. */}
+              {/* Live link with state — kept after the eyebrow ban: it is a real
+                  external link, not a decorative label above a heading. */}
               <span className="inline-flex items-center gap-1 self-start rounded-full border border-accent-border-subtle bg-accent-bg-subtle px-3 py-1 font-body text-[11px] font-semibold text-accent">
                 En vivo en Ronin
                 <ArrowSquareOutIcon
