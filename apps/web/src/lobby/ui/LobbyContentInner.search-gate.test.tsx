@@ -76,4 +76,39 @@ describe('LobbyContent — search gate (ADR-0036 T5 single door)', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
     expect(screen.queryByText('Entra en la cola primero para buscar oponente.')).toBeNull();
   });
+
+  // Root-cause probe for e2e 03: does the optimistic tier selection reset while
+  // the waiting card mounts? VERDICT (jsdom, 2026-11-29): it SURVIVES — after
+  // the "Esperando rival…" card mounts, the live tier-1 radio is
+  // aria-checked="true" and "Buscar oponente" stays enabled, so the e2e 03
+  // "tier state resets on waiting-card mount" premise is REFUTED as a state
+  // defect in this tree; the e2e failure most likely comes from the real
+  // environment (motion/Suspense/layout). Harness caveat that shapes the
+  // assertion: the global motion mock (src/test/__mocks__/motion.tsx) returns a
+  // NEW component on every `m.button` access, so React remounts the tier
+  // button on every re-render — an element reference captured before the click
+  // is a detached stale node (aria-checked frozen at "false") even though the
+  // re-rendered radio is "true". The assertion therefore re-queries the live
+  // radio by role+name after the waiting card mounts. Sensitivity: a real
+  // state reset (selectedTierId → null) would re-render the radio unchecked
+  // AND disable "Buscar oponente", so both assertions would fail on the live
+  // node.
+  it('LC.35 — tier selection survives the waiting-card mount (e2e 03 probe)', async () => {
+    setWalletOverrides(CONNECTED);
+    // Active entry: amount > 0 and expires ~5 min from now (same shape as LC.32).
+    setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0]);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
+    const tier1Radio = screen.getByRole('radio', { name: /1\.00/ });
+    // Precondition: no ?tier= pre-selection — the player picks the tier.
+    expect(tier1Radio).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(tier1Radio);
+    // The waiting card appears once the parsed entry is active.
+    const waiting = await screen.findByRole('article', { name: 'Esperando rival…' });
+    expect(waiting).toBeVisible();
+    // Re-query the live radio: the pre-click node was remounted by the motion
+    // mock on the selection re-render (see the pin above).
+    const liveTier1Radio = screen.getByRole('radio', { name: /1\.00/ });
+    expect(liveTier1Radio).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('button', { name: 'Buscar oponente' })).toBeEnabled();
+  });
 });

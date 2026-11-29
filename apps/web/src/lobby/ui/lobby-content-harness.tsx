@@ -10,7 +10,9 @@
  * evaluates, which happens at the importing suite's first import statement.
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { afterEach, beforeEach, type Mock, vi } from 'vitest';
 
 // === Mocks ===
@@ -91,12 +93,23 @@ export function setWalletOverrides(next: Partial<WalletContextValue>): void {
   walletOverrides = next;
 }
 
-/** A provider wrapper that re-reads walletOverrides on every render. */
+/**
+ * A provider wrapper that re-reads walletOverrides on every render.
+ *
+ * The queue write hooks (useEnterQueue → useQueueWrite) call useQueryClient for
+ * their post-write read invalidation, so the tree needs a query client even
+ * though the wagmi hooks are mocked here.
+ */
 export function WalletWrapper({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  );
   return (
-    <WalletContext.Provider value={makeWalletValue(walletOverrides)}>
-      <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
-    </WalletContext.Provider>
+    <QueryClientProvider client={queryClient}>
+      <WalletContext.Provider value={makeWalletValue(walletOverrides)}>
+        <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
+      </WalletContext.Provider>
+    </QueryClientProvider>
   );
 }
 
@@ -108,10 +121,15 @@ export async function loadWalletWrapper(overrides?: Partial<WalletContextValue>)
   const { WsContext } = await import('@/ws/WebSocketProvider');
   // biome-ignore lint/correctness/noComponentHookFactories: dynamic factory for reloaded module graph
   function ReloadedWalletWrapper({ children }: { children: ReactNode }) {
+    const [queryClient] = useState(
+      () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    );
     return (
-      <wcMod.WalletContext.Provider value={makeWalletValue(overrides ?? walletOverrides)}>
-        <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
-      </wcMod.WalletContext.Provider>
+      <QueryClientProvider client={queryClient}>
+        <wcMod.WalletContext.Provider value={makeWalletValue(overrides ?? walletOverrides)}>
+          <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
+        </wcMod.WalletContext.Provider>
+      </QueryClientProvider>
     );
   }
   return ReloadedWalletWrapper;

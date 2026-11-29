@@ -5,15 +5,20 @@
  * ("No tienes saldo suficiente") must not be swallowed.
  */
 
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { receiptWithoutEvents } from '@/test/harness-receipts';
-import { HARNESS_TX_HASH } from '@/test/wagmi-harness';
+import { HARNESS_TX_HASH, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWalletWrapper } from '@/test/wallet-context';
 import { TX_REVERTED_MESSAGE } from './errors';
+import { useQueueWrite } from './use-queue-write';
 import { useEnterQueue } from './useEnterQueue';
+import { useQueueEntry } from './useQueueEntry';
 
 const VAULT = '0xc36fb6069f7104447553415d73b25eb9ffde3cac' as `0x${string}`;
+
+/** queueEntryOf(address) selector — the entry read useQueueEntry owns. */
+const QUEUE_ENTRY_OF_SELECTOR = '0xb985f012';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -68,5 +73,66 @@ describe('useQueueWrite — receipt status gate', () => {
     expect(result.current.step).toBe('failed');
     expect(result.current.error).toBe('Transacción cancelada.');
     expect(result.current.txHash).toBeUndefined();
+  });
+});
+
+/**
+ * R1a (PR #1768 residual, R4-K): a CONFIRMED queue write changes queueEntryOf
+ * on-chain, but useQueueEntry only watches QueueEntered/QueueLeft — a renew
+ * (QueueRenewed) would leave the entry read glued to the stale snapshot
+ * (frozen countdown, stale `active`). The write machine is the one place that
+ * knows the receipt confirmed, so the post-write invalidation of the
+ * queueEntryOf read lands there, delayed past the Ronin RPC read cache
+ * (useDepositFlow pattern).
+ */
+describe('useQueueWrite — post-write invalidation of the entry read', () => {
+  it('RQ.1 — a confirmed renew re-reads queueEntryOf: the renewed expiry reaches the entry read', async () => {
+    // Production edit under test: the delayed invalidateQueries of the
+    // queueEntryOf read in the success branch of use-queue-write.ts. Without
+    // it nothing refetches (staleTime 5s, no QueueRenewed watch) and the
+    // parsed entry keeps the pre-renewal expiresAt.
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    const staleExpiresAt = now + 120n;
+    const renewedExpiresAt = now + 420n;
+    let sent = false;
+    let reads = 0;
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_call: (p: unknown) => {
+        const tx = (p as [{ data?: string }])[0];
+        if (tx?.data?.slice(0, 10) !== QUEUE_ENTRY_OF_SELECTOR) return '0x';
+        reads += 1;
+        return queueEntryOfAnswer(1_000_000n, sent ? renewedExpiresAt : staleExpiresAt, 1, 0);
+      },
+      eth_sendTransaction: () => {
+        sent = true;
+        return HARNESS_TX_HASH;
+      },
+      eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x1'),
+    });
+    const { result } = renderHook(
+      () => ({ write: useQueueWrite('renewEntry'), entry: useQueueEntry() }),
+      { wrapper: Wrapper },
+    );
+    await settle();
+    // Precondition: the read sees the pre-renewal snapshot (the cache it must
+    // NOT stick to after the write confirms).
+    await waitFor(
+      () => {
+        expect(result.current.entry.entry!.expiresAt).toBe(staleExpiresAt);
+      },
+      { timeout: 5000 },
+    );
+    await act(async () => {
+      await result.current.write.execute();
+    });
+    // Success path taken: the receipt confirmed and the machine reset.
+    expect(result.current.write.state.step).toBe('idle');
+    await waitFor(
+      () => {
+        expect(result.current.entry.entry!.expiresAt).toBe(renewedExpiresAt);
+      },
+      { timeout: 8000 },
+    );
+    expect(reads).toBeGreaterThan(1);
   });
 });

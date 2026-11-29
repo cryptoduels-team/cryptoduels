@@ -1,15 +1,27 @@
 'use client';
 
-import { VAULT_QUEUE_WRITE_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
-import { useReducer, useRef } from 'react';
+import {
+  VAULT_QUEUE_READ_FRAGMENTS,
+  VAULT_QUEUE_WRITE_FRAGMENTS,
+} from '@cryptoduels/shared/constants/vault-abi';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useReducer, useRef } from 'react';
 import type { ContractFunctionArgs, Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { useWallet } from '@/wallet/context/WalletContext';
+import { invalidateContractRead } from '@/wallet/lib/invalidate-contract';
 import { parseQueueError, QUEUE_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './errors';
 
 export type QueueWriteFnName = 'enterQueue' | 'leaveQueue' | 'renewEntry';
+
+/**
+ * Delay before invalidating the entry read after a confirmed write: the Ronin
+ * public RPC has a ~3s read-after-write lag, so an immediate refetch would
+ * serve the stale value again (same constant useDepositFlow uses).
+ */
+const RPC_CACHE_DELAY_MS = 4_000;
 
 /**
  * The args of one queue write, typed straight from the shared fragments.
@@ -85,8 +97,46 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
   const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
+  const queryClient = useQueryClient();
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
   const inFlightRef = useRef(false);
+
+  // Pending post-write invalidation timers, cleared on unmount so a discarded
+  // write machine never invalidates the entry read (useDepositFlow pattern).
+  const pendingInvalidations = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => {
+    return () => {
+      for (const timer of pendingInvalidations.current) {
+        clearTimeout(timer);
+      }
+    };
+  }, []);
+
+  /**
+   * Invalidate the queueEntryOf read once past the RPC read cache.
+   *
+   * R1a (PR #1768 residual, R4-K): a confirmed write changes queueEntryOf
+   * on-chain, but useQueueEntry only watches QueueEntered/QueueLeft — a renew
+   * (QueueRenewed) left the entry read glued to the stale snapshot (frozen
+   * countdown, stale `active` for the S5 gate). The receipt confirmation is
+   * the only signal this machine has, so the read is invalidated here.
+   */
+  const scheduleEntryInvalidation = (playerAddress: `0x${string}`) => {
+    const timer = setTimeout(() => {
+      void invalidateContractRead(
+        queryClient,
+        {
+          address: VAULT_ADDRESS,
+          abi: VAULT_QUEUE_READ_FRAGMENTS,
+          functionName: 'queueEntryOf',
+          args: [playerAddress],
+          chainId: CHAIN_ID,
+        },
+        { refetchType: 'active' },
+      );
+    }, RPC_CACHE_DELAY_MS);
+    pendingInvalidations.current.push(timer);
+  };
 
   // Void on purpose: the outcome is the `state` machine below (success resets
   // to 'idle', a failure lands in 'failed'/'sent'); a boolean return had no consumer.
@@ -153,6 +203,7 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
         return;
       }
       dispatch({ type: 'RESET' });
+      scheduleEntryInvalidation(address);
     } catch (err) {
       // A throw after the hash exists means the write left the wallet: the
       // confirmation failed to verify, not the write itself (it may still
