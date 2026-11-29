@@ -17,6 +17,7 @@ import {
   mockRouter,
   mockSearchParamGet,
   setQueueEntryData,
+  setQueueEntryReadState,
   setWalletOverrides,
   WalletWrapper,
 } from './lobby-content-harness';
@@ -52,5 +53,27 @@ describe('LobbyContent — search gate (ADR-0036 T5 single door)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // Pins LobbyContentInner branch: disabled={isConnected && (!canSearch || entryLoading)}
+  it('LC.33 — in-flight entry read (entryLoading): "Buscar oponente" disabled, no queue hint', () => {
+    setWalletOverrides(CONNECTED);
+    setQueueEntryReadState('pending');
+    mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
+    expect(screen.getByRole('button', { name: 'Buscar oponente' })).toBeDisabled();
+    expect(screen.queryByText('Entra en la cola primero para buscar oponente.')).toBeNull();
+  });
+
+  // Pins LobbyContentInner branch: noLiveEntry requires !entryError — a failed read fails forward
+  it('LC.34 — failed entry read (entryError): fail-forward, button enabled, no queue hint', () => {
+    setWalletOverrides(CONNECTED);
+    setQueueEntryReadState('error');
+    mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
+    // Fail-forward: click still pushes /matchmaking; that page owns its own error screen.
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
+    expect(screen.queryByText('Entra en la cola primero para buscar oponente.')).toBeNull();
   });
 });

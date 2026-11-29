@@ -40,6 +40,14 @@ export function setQueueEntryData(entry: [bigint, bigint, number, number] | null
   queueEntryData = entry;
 }
 
+/** Script the queue-entry read lifecycle for the ADR-0036 T5 gate branches: 'pending' = read in flight, 'error' = readError after retries, 'settled' = normal. */
+let queueEntryReadState: 'settled' | 'pending' | 'error' = 'settled';
+
+/** Set the queue-entry read state the next render sees (in-flight / failed / settled). */
+export function setQueueEntryReadState(state: 'settled' | 'pending' | 'error'): void {
+  queueEntryReadState = state;
+}
+
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),
@@ -56,7 +64,11 @@ vi.mock('wagmi', () => ({
   // scripted `queueEntryData` so the ADR-0036 T5 search gate is observable.
   useReadContract: (opts: { functionName?: string }) =>
     opts?.functionName === 'queueEntryOf'
-      ? { data: queueEntryData, isError: false, isLoading: false, refetch: () => {} }
+      ? queueEntryReadState === 'pending'
+        ? { data: undefined, isError: false, isLoading: true, refetch: () => {} }
+        : queueEntryReadState === 'error'
+          ? { data: undefined, isError: true, isLoading: false, refetch: () => {} }
+          : { data: queueEntryData, isError: false, isLoading: false, refetch: () => {} }
       : { data: 10_000_000_000_000_000n },
   useAccount: () => ({ address: null, isConnected: false }),
   useWriteContract: () => ({}),
@@ -110,6 +122,7 @@ import { resetMockMode } from '@/test/mock-mode';
 beforeEach(() => {
   mockRouter.push.mockReset();
   queueEntryData = null;
+  queueEntryReadState = 'settled';
   walletOverrides = {
     isConnected: false,
     openConnectModal: vi.fn(),

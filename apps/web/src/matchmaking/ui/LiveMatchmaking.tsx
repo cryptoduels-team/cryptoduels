@@ -87,8 +87,7 @@ function LiveMatchmakingInner() {
   const searchParams = useSearchParams();
   const { address, balance } = useWallet();
   const ws = useWsContext();
-  // ADR-0036 T5: the on-chain entry is signed in the lobby (QueueSection);
-  // this route only announces to Redis and shows the commit card.
+  // ADR-0036 T5: the on-chain entry is signed in the lobby (QueueSection); this route only announces.
   const {
     entry,
     error: entryError,
@@ -99,19 +98,17 @@ function LiveMatchmakingInner() {
   const noLiveEntry = entry !== null && !entry.active;
   const tierId = validateTierId(searchParams.get('tier'));
   const preselectedGameId = validateGameId(searchParams.get('game'));
-  // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widen to readonly
-  // number[] so `.includes()` accepts the broader GameType union.
+  // SKILL_GAME_TYPES is a readonly [3, 4]; widened so `.includes()` takes the GameType union.
   const isSkillGame =
     preselectedGameId !== null &&
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  // Placeholder address used until the !address guard fires below; the value is
-  // never rendered (the guard returns earlier). In live mode the wallet must
-  // come from useAccount() — there is no mock fallback.
+  // Placeholder address until the !address guard fires; never rendered. Live mode:
+  // the wallet must come from useAccount() — there is no mock fallback.
   const playerAddress: `0x${string}` = address ?? '0x0';
 
-  // Phase is fully derived from WebSocket state (engram #1731, #1811); a real server error wins over the local sentinel (Fix 3).
+  // Phase fully derives from WebSocket state; a real server error wins over the local sentinel.
   const [pendingTimedOut, setPendingTimedOut] = useState(false);
 
   const phase = derivePhase({
@@ -121,10 +118,9 @@ function LiveMatchmakingInner() {
     forceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
 
-  // One predicate, two consumers (S5 effect + render null-guard): a direct
-  // /matchmaking URL without a live entry while still searching must bounce.
-  // Every new gate clause goes HERE, once (after phase is derived). The join
-  // gate mirrors the phase clauses with hasLiveEntry (opposite polarity).
+  // S5 predicate (effect + render): no live entry while still searching.
+  // New gate clauses go HERE, once. The join gate mirrors the phase
+  // clauses via hasLiveEntry (opposite polarity).
   const noLiveEntrySearching =
     address && !entryLoading && noLiveEntry && phase === 'searching' && ws.commitRequired === null;
 
@@ -159,7 +155,7 @@ function LiveMatchmakingInner() {
   const prevWsStateRef = useRef<WsConnectionState>('disconnected');
 
   // Countdown drives navigation to /duel; redirect in onComplete (not useEffect) per
-  // nextjs-no-client-side-redirect (engram #1734); fires `duel_created` once on match.
+  // nextjs-no-client-side-redirect; fires `duel_created` once on match.
   const isMatchFound = phase === 'found';
   const countdown = useCountdown(isMatchFound, COUNTDOWN_SECONDS, () => {
     // Fire duel_created in the navigation callback (outside render body).
@@ -184,7 +180,7 @@ function LiveMatchmakingInner() {
       push('/lobby');
       return;
     }
-    // Flip before navigation so unmount cleanup skips queue:leave (engram #1734).
+    // Flip before navigation so unmount cleanup skips queue:leave.
     joinedRef.current = false;
     push(
       buildDuelUrl({
@@ -216,15 +212,14 @@ function LiveMatchmakingInner() {
 
   // Send queue:join on connect, AND re-send after a reconnect: the first join is gated
   // by joinedRef (idempotent); the worker drops the player once its queue grace period
-  // elapses, so a silent reconnect would leave the client "searching" (contador-00:00 loop).
+  // elapses, so a silent reconnect would leave the client "searching" loop.
   useEffect(() => {
     const prevState = prevWsStateRef.current;
     prevWsStateRef.current = ws.state;
     if (tierId === null) return;
 
-    // No queue:join without a live on-chain entry (single door, ADR-0036 T5).
-    // The phase/commitRequired clauses come from the shared gate predicate
-    // (same line of truth as the S5 bounce below, mirrored into hasLiveEntry).
+    // No queue:join without a live on-chain entry (single door, ADR-0036 T5);
+    // phase/commitRequired clauses mirror the S5 bounce predicate below.
     const firstJoin =
       ws.state === 'connected' &&
       !joinedRef.current &&
@@ -261,7 +256,7 @@ function LiveMatchmakingInner() {
     ws.send,
   ]);
 
-  // ADR-0036 T5 (S5): bounce to /lobby when noLiveEntrySearching (defined above).
+  // S5 bounce: no live entry while still searching → /lobby.
   useEffect(() => {
     if (noLiveEntrySearching) {
       replace('/lobby');
@@ -272,7 +267,7 @@ function LiveMatchmakingInner() {
 
   if (entryError !== null) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-6">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
         <p role="alert" className="font-body text-[15px] text-text-secondary">
           {entryError}
         </p>
@@ -282,7 +277,7 @@ function LiveMatchmakingInner() {
           onClick={() => void refetchEntry()}
           whileHover={{ scale: 1.03 }}
           whileTap={{ scale: 0.97 }}
-          className="rounded-full border border-border px-6 py-2.5 font-display text-[14px] font-semibold text-text-secondary transition-colors hover:text-text-primary"
+          className="rounded-full border border-border px-6 py-2.5 font-display text-[14px] font-semibold text-text-secondary hover:text-text-primary"
         >
           Reintentar
         </m.button>
@@ -290,7 +285,7 @@ function LiveMatchmakingInner() {
     );
   }
 
-  // No live entry: the S5 redirect above owns this URL, so render nothing.
+  // No live entry → the S5 redirect owns this URL: render nothing.
   if (noLiveEntrySearching) {
     return null;
   }
@@ -298,7 +293,7 @@ function LiveMatchmakingInner() {
   // Block access without connected wallet
   if (!address) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background px-6">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
         <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
         <BackToLobbyButton onClick={() => push('/lobby')} />
       </div>
@@ -319,10 +314,9 @@ function LiveMatchmakingInner() {
   const isConfirming = phase === 'confirming';
   const isMatching = phase === 'matching';
   const isCancelled = phase === 'cancelled';
-  // Constitution #8: the bot offer replaces the searching state while live.
+  // The bot offer replaces the searching state while live.
   const isOffering = ws.botOffer !== null && !isFound && !isError && !isConfirming && !isCancelled;
-  // Commit UX (commit-ux follow-up): the pairing CTA follows the player — a commit_required arriving
-  // on /matchmaking renders the same create-duel card the lobby shows.
+  // Commit UX: a commit_required on /matchmaking renders the same create-duel card the lobby shows.
   const isCommitting =
     ws.commitRequired !== null && !isFound && !isError && !isConfirming && !isCancelled;
 
