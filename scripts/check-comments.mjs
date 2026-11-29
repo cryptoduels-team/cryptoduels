@@ -25,7 +25,7 @@
  * Exit code: 0 when no file exceeds its baseline budget; 1 otherwise.
  */
 
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -57,7 +57,9 @@ export function isExempt(relPath) {
 }
 
 function git(args, cwd = process.cwd()) {
-  return execSync(`git ${args}`, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  // execFileSync, not execSync + string interpolation: repo convention
+  // (scripts/file-size-baseline.mjs) — no shell, no injection surface.
+  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
 /** Map relPath -> `//` comment count at a git rev. */
@@ -65,7 +67,7 @@ function commentCountAtRev(rev, files) {
   const counts = new Map();
   for (const rel of files) {
     try {
-      const content = git(`show ${rev}:${JSON.stringify(rel.replaceAll('\\', '/'))}`);
+      const content = git(['show', `${rev}:${rel.replaceAll('\\', '/')}`]);
       counts.set(rel, countLineComments(content));
     } catch {
       counts.set(rel, 0); // file did not exist at this rev
@@ -76,7 +78,7 @@ function commentCountAtRev(rev, files) {
 
 function mergeBaseWithMain() {
   try {
-    return git('merge-base HEAD origin/main').trim();
+    return git(['merge-base', 'HEAD', 'origin/main']).trim();
   } catch {
     return null;
   }
@@ -86,7 +88,7 @@ function main() {
   const mergeBase = mergeBaseWithMain();
 
   // Working-tree file list from git (tracked + untracked), production scope.
-  const listing = git(`ls-files -co --exclude-standard -- ${PROD_GLOBS.join(' ')}`)
+  const listing = git(['ls-files', '-co', '--exclude-standard', '--', ...PROD_GLOBS])
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean)
@@ -96,10 +98,14 @@ function main() {
   for (const rel of listing) {
     let content;
     try {
-      content = execSync(`cat ${JSON.stringify(rel)}`, {
-        encoding: 'utf8',
-        maxBuffer: 16 * 1024 * 1024,
-      });
+      content = execFileSync(
+        process.platform === 'win32' ? 'cmd' : 'cat',
+        process.platform === 'win32' ? ['/d', '/c', 'type', rel] : [rel],
+        {
+          encoding: 'utf8',
+          maxBuffer: 16 * 1024 * 1024,
+        },
+      );
     } catch {
       continue;
     }
