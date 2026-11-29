@@ -65,8 +65,6 @@ export function ChessGame({
   const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const moveLogRef = useRef<MoveLogEntry[]>([]);
 
-  // Derived state
-
   const activeColor = state.gameOver ? null : game.turn() === 'w' ? 'white' : 'black';
   const isPlayerTurn = activeColor === playerColor;
   const opponentColor: 'white' | 'black' = playerColor === 'white' ? 'black' : 'white';

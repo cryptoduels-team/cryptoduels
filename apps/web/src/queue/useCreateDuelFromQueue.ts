@@ -163,7 +163,8 @@ export function useCreateDuelFromQueue() {
         return;
       }
 
-      // Parse the DuelCreated event from the receipt.
+      // Parse the DuelCreated event from the receipt: the worker's WS
+      // notification can race past, so the duelId comes from our own tx.
       let duelId: bigint | undefined;
       for (const log of receipt.logs) {
         try {

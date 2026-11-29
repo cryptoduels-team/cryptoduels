@@ -205,7 +205,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
 
     this.playerQueues.delete(addr);
 
-    // Start grace period for disconnects
     if (disconnect && entry && key) {
       const timer = setTimeout(() => {
         this.gracePeriod.delete(addr);
@@ -239,7 +238,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     const p1 = queue.shift() as PlayerEntry;
     const p2 = queue.shift() as PlayerEntry;
 
-    // Clean up player tracking
     this.playerQueues.delete(p1.address);
     this.playerQueues.delete(p2.address);
 

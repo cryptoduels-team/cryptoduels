@@ -73,7 +73,6 @@ export function useWebSocket({
           : undefined;
       if (corrId) {
         pendingRequestsRef.current.set(corrId, { ts: Date.now(), resolved: false });
-        // Clean up previous timer for same correlationId (client retry)
         const prevTimer = pendingTimersRef.current.get(corrId);
         if (prevTimer !== undefined) clearTimeout(prevTimer);
         const timerId = setTimeout(() => {
