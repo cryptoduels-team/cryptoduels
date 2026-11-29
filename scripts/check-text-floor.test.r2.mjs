@@ -30,7 +30,7 @@ function fixtureRepo(files) {
 }
 
 test('TF-G.3 — an untracked (never committed) violating file fails the gate', () => {
-  const { tmp, git } = fixtureRepo({
+  const { tmp } = fixtureRepo({
     'apps/web/src/lobby/widget.tsx': 'export const a = "text-[11px]";\n',
   });
   fs.writeFileSync(
@@ -40,7 +40,6 @@ test('TF-G.3 — an untracked (never committed) violating file fails the gate', 
   const r = spawnSync('node', [script], { cwd: tmp, encoding: 'utf8' });
   assert.equal(r.status, 1, `expected 1, got ${r.status}: ${r.stderr}`);
   assert.match(r.stderr, /new-widget\.tsx/);
-  void git;
 });
 
 test('TF-G.4 — zero listable production files fails closed with the setup message', () => {

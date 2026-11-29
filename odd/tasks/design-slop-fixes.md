@@ -93,3 +93,18 @@ apps/web. Scope: visual polish and a11y only — no logic, no data, no contracts
   deleted, re-import = type error) + absence assertions in 4 suites; (4) arrows/icons/
   badge → skill pattern + rows in HOOKS-INVENTORY 2c. Font (doc-pinned) and nested-cards
   (bezel system) OUT per L1a/L1b — director's calls if wanted.
+
+## Log (appendix — review round 2026-11-29, enterprise-review of this PR)
+
+- L3 (enterprise-review R1-R3 on this PR): confirmed HIGH was an S1 regression
+  class — --accent-foreground ink consumed off the accent surface: wallet icons
+  2.28:1/2.68:1 (fixed with dedicated --wallet-{ronin,waypoint}-icon #ffffff,
+  6.70:1/5.70:1, pinned AF.4/AF.5 ≥3:1 1.4.11); done-state/press
+  text-on-accent-dark 4.06:1 (moved to bg-accent 6.02:1, guarded by the
+  AF-P pair-scan which the R3 refuter proved HAD to be a whole-file cn()-aware
+  scan, not per-line — the defect shape is a multiline cn()). Gate hardening:
+  check-text-floor numeric band <11px (was 9|10px only), pre-push wiring at
+  chain position 2c (was doc-only), fail-closed unreadable, quotepath off,
+  untracked/empty fixtures. Dead API removed: WalletOption badge prop.
+  Stats: this PR total across the 5 branch commits ≈ 88+/176− original fix,
+  +~400/−100 review rounds (authored, vendored skills excluded).
