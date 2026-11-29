@@ -25,8 +25,11 @@
 
   /* Accent (Emerald — wins, success, positive) */
   --accent: #10b981;
-  --accent-foreground: #ffffff;
-  --accent-foreground-muted: rgba(255, 255, 255, 0.6);
+  /* Ink on accent, not white: #fff on #10b981 is 2.54:1 (WCAG AA fail).
+     This ink holds 6.02:1 on the accent surface and keeps the hue identity
+     (apps/web/src/design/accent-contrast.test.ts pins it). */
+  --accent-foreground: #062b20;
+  --accent-foreground-muted: rgba(6, 43, 32, 0.72);
   --accent-dark: #059669;
   --accent-hover: #34d399;
   --accent-muted: #064e3b;

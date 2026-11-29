@@ -6,7 +6,6 @@ import {
 } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { ScrollToButton } from '@/landing/ScrollToButton';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HeroSection() {
   return (
@@ -37,13 +36,18 @@ export function HeroSection() {
               rel="noopener noreferrer"
               className="hero-eyebrow group flex cursor-pointer items-center gap-1 self-start rounded-md px-1.5 py-0.5 text-xs underline-offset-2 transition-colors hover:underline hover:underline-offset-2"
             >
-              <EyebrowBadge className="!m-0">En vivo en Ronin</EyebrowBadge>
-              <ArrowSquareOutIcon
-                size={10}
-                weight="thin"
-                className="transition-opacity group-hover:opacity-70"
-                aria-hidden="true"
-              />
+              {/* Real-state live link, not a kicker: names a verifiable fact and
+                  points at the chain. Kept after the eyebrow ban because it is
+                  a link with state, not a decorative label above a heading. */}
+              <span className="inline-flex items-center gap-1 self-start rounded-full border border-accent-border-subtle bg-accent-bg-subtle px-3 py-1 font-body text-[11px] font-semibold text-accent">
+                En vivo en Ronin
+                <ArrowSquareOutIcon
+                  size={10}
+                  weight="thin"
+                  className="transition-opacity group-hover:opacity-70"
+                  aria-hidden="true"
+                />
+              </span>
             </Link>
 
             <div className="hero-headline flex flex-col gap-0.5">
@@ -68,24 +72,10 @@ export function HeroSection() {
               <Link
                 href="/lobby"
                 transitionTypes={['slide-in']}
-                className="press-feedback group inline-flex h-14 items-center gap-3 rounded-full bg-accent px-7 font-display text-lg font-semibold text-background transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="press-feedback group inline-flex h-14 items-center rounded-full bg-accent px-7 font-display text-lg font-semibold text-accent-foreground transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
                 Empezar a jugar
-                <span
-                  className="flex size-10 items-center justify-center rounded-full bg-accent-hover/80 transition-transform duration-200 group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                >
-                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-                    <path
-                      d="M3.75 9h10.5M9.75 4.5L14.25 9l-4.5 4.5"
-                      stroke="white"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
               </Link>
 
               <ScrollToButton
@@ -182,7 +172,7 @@ export function HeroSection() {
               className="flex w-[200px] flex-col items-center gap-1 rounded-xl border border-accent/25 bg-accent-muted/30 px-6 py-3.5"
               style={{ boxShadow: 'var(--accent-glow-shadow)' }}
             >
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-accent/50">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-accent/50">
                 Bote
               </span>
               <span

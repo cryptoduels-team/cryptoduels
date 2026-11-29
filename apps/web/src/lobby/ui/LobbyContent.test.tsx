@@ -65,10 +65,10 @@ describe('LobbyContent — resolveTierParam (via ?tier URL load)', () => {
 // === Initial render contract ===
 
 describe('LobbyContent — initial render', () => {
-  it('LC.5 — instant mode by default: title "Juegos rápidos" + eyebrow + description rendered', () => {
+  it('LC.5 — instant mode by default: title "Juegos rápidos" + description rendered, no kicker', () => {
     render(<LobbyContentBody />, { wrapper: WalletWrapper });
     expect(screen.getByRole('heading', { level: 1, name: 'Juegos rápidos' })).toBeInTheDocument();
-    expect(screen.getByText('DUELOS INSTANTÁNEOS')).toBeInTheDocument();
+    expect(screen.queryByText('DUELOS INSTANTÁNEOS')).not.toBeInTheDocument();
     expect(
       screen.getByText('El juego se asigna al azar al emparejarte. Duelos P2P con USDC.'),
     ).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe('LobbyContent — initial render', () => {
 // === Game mode switching via GameCard clicks ===
 
 describe('LobbyContent — game mode switching', () => {
-  it('LC.10 — click "Ajedrez" GameCard: title updates to "Ajedrez", eyebrow "DUELOS DE HABILIDAD"', async () => {
+  it('LC.10 — click "Ajedrez" GameCard: title updates to "Ajedrez", no kicker re-renders', async () => {
     render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const chessCard = screen.getByRole('radio', { name: /Ajedrez/ });
     // userEvent + framer-motion-mocked m.button interplay can leave pointer
@@ -129,7 +129,7 @@ describe('LobbyContent — game mode switching', () => {
     // and goes straight to React's onClick.
     fireEvent.click(chessCard);
     expect(await screen.findByRole('heading', { level: 1, name: 'Ajedrez' })).toBeInTheDocument();
-    expect(screen.getByText('DUELOS DE HABILIDAD')).toBeInTheDocument();
+    expect(screen.queryByText('DUELOS DE HABILIDAD')).not.toBeInTheDocument();
   });
 
   it('LC.11 — click "Pong" GameCard: title updates to "Pong"', async () => {

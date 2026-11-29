@@ -1,6 +1,5 @@
 'use client';
 
-import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -78,7 +77,7 @@ export function WalletOption({
               <span
                 className={cn(
                   'inline-flex items-center rounded-full px-2 py-0.5',
-                  'font-display text-[10px] font-semibold uppercase tracking-[0.12em]',
+                  'font-display text-[11px] font-semibold uppercase tracking-[0.12em]',
                   'border border-accent-border-subtle bg-accent-bg-subtle text-accent',
                 )}
               >
@@ -87,17 +86,6 @@ export function WalletOption({
             )}
           </div>
         </div>
-
-        {/* Arrow */}
-        <ArrowRightIcon
-          size={16}
-          weight="light"
-          className={cn(
-            'transition-transform duration-[var(--motion-interaction)] group-hover:translate-x-0.5',
-            muted ? 'text-text-dimmed' : 'text-text-muted',
-          )}
-          aria-hidden="true"
-        />
       </div>
 
       {/* Description */}

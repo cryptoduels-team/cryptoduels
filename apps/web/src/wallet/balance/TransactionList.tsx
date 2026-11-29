@@ -1,6 +1,5 @@
 'use client';
 
-import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { coreRowModelsFeature, flexRender, stockFeatures, useTable } from '@tanstack/react-table';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
@@ -54,15 +53,10 @@ export function TransactionList({ chainId, transactions, className }: Transactio
   return (
     <div className={cn('flex flex-col gap-5', className)}>
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-1">
-          <span className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-            Actividad reciente
-          </span>
-          <h2 className="font-display text-[26px] font-semibold tracking-[-0.3px] text-foreground">
-            Transacciones
-          </h2>
-        </div>
+      <div className="flex flex-col">
+        <h2 className="font-display text-[26px] font-semibold tracking-[-0.3px] text-foreground">
+          Transacciones
+        </h2>
       </div>
 
       {/* List card — AnimatePresence fades empty↔rows on swap (opacity only). */}
@@ -171,7 +165,6 @@ export function TransactionList({ chainId, transactions, className }: Transactio
           )}
         >
           Ver todo el historial
-          <ArrowRightIcon size={14} weight="light" aria-hidden="true" />
         </Link>
       )}
     </div>

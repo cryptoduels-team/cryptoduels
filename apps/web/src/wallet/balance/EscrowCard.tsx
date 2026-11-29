@@ -1,4 +1,4 @@
-import { InfoIcon, LockSimpleIcon } from '@phosphor-icons/react/dist/ssr';
+import { LockSimpleIcon } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 import { isPositiveUSDC } from '@/shared/lib/usdc';
 
@@ -39,7 +39,7 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
             />
           </span>
           <div className="flex flex-col gap-0.5">
-            <span className="font-body text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
+            <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
               En escrow
             </span>
             <div className="flex items-baseline gap-2" aria-live="polite" aria-atomic="true">
@@ -50,7 +50,6 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
             </div>
           </div>
         </div>
-        <InfoIcon size={18} weight="light" className="text-text-muted" aria-hidden="true" />
       </div>
     </div>
   );

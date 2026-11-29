@@ -61,10 +61,12 @@ describe('ConnectWalletModal — wallet options', () => {
     expect(screen.getByRole('button', { name: 'Conectar con WalletConnect' })).toBeInTheDocument();
   });
 
-  it('CWM.4 — Ronin Waypoint option shows the "NUEVO" badge', () => {
+  it('CWM.4 — no flavor badge on Ronin Waypoint (U9: badge without state is decoration)', () => {
     renderModal();
-    // Badge "NUEVO" is unique in the fixture and only attached to Waypoint.
-    expect(screen.getByText('NUEVO')).toBeInTheDocument();
+    // "NUEVO" was always-on decoration, not bound to any "new since last
+    // visit" state. The WalletOption component still renders badges when a
+    // caller passes real state.
+    expect(screen.queryByText('NUEVO')).not.toBeInTheDocument();
   });
 
   it('CWM.5 — renders Terms-of-service and Help links with the expected href', () => {

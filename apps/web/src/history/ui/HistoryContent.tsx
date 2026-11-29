@@ -20,7 +20,6 @@ import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
 import { Pagination } from '@/history/ui/Pagination';
 import { StatsRow } from '@/history/ui/StatsRow';
 import { DataTable } from '@/shared/ui/DataTable';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 // Built once: the chain is a module constant, so a per-render array would only
 // churn the table's column identity.
@@ -82,8 +81,7 @@ export function HistoryContent() {
 
   return (
     <div className="flex flex-col gap-8 px-8 pb-16 pt-8">
-      <div className="flex flex-col items-center gap-1.5 pb-2 text-center">
-        <EyebrowBadge>Tu historial</EyebrowBadge>
+      <div className="flex flex-col items-center pb-2 text-center">
         <h1 className="font-display text-[32px] font-semibold tracking-[-0.05rem] text-foreground">
           Historial de duelos
         </h1>

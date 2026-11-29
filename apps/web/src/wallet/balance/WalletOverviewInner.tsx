@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { BalanceCard } from '@/wallet/balance/BalanceCard';
 import { EscrowCard } from '@/wallet/balance/EscrowCard';
 import { TransactionList } from '@/wallet/balance/TransactionList';
@@ -63,8 +62,7 @@ export function WalletOverviewInner() {
       <div className="mx-auto flex max-w-[1320px] flex-col gap-10 lg:flex-row lg:items-start lg:gap-[60px]">
         {/* Left column: balance + escrow + action buttons */}
         <div className="flex flex-col gap-6 lg:w-[756px] lg:shrink-0">
-          <div className="flex flex-col gap-3">
-            <EyebrowBadge>Tu billetera</EyebrowBadge>
+          <div className="flex flex-col">
             <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
               Balance
             </h1>

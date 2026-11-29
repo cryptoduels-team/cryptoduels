@@ -88,6 +88,15 @@ export const STAGES = Object.freeze(
       skipIf: null,
     },
     {
+      // Text-size floor (11px): a text-[9|10px] in apps/web production source
+      // fails. Pins its own unit suite (gate sees itself fail in the fixture).
+      name: 'text-floor',
+      cwd: '.',
+      cmd: 'node --test scripts/check-text-floor.test.mjs && node scripts/check-text-floor.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
       // Security-audit run-2 prevention: every operator-EOA writeContract
       // must carry an explicit NonceQueue nonce (allowlist with reasons).
       name: 'operator-nonce',

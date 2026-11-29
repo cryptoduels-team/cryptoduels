@@ -158,6 +158,18 @@ test('vendored third-party source is excluded — its value is being verbatim', 
   assert.equal(isExcluded('docs/vendorish.md'), false);
 });
 
+test('vendored upstream agent skills are excluded — copied verbatim on purpose', () => {
+  // impeccable (Apache-2.0) and unslop-ui (MIT): installed as whole skill
+  // folders from their upstream repos. Nobody authors those bytes here and
+  // splitting the references desynchronizes them from the source. An authored
+  // skill in another path stays inside the budget.
+  assert.equal(isExcluded('.pi/skills/impeccable/reference/critique.md'), true);
+  assert.equal(isExcluded('.pi/skills/impeccable/scripts/data/font-index.json'), true);
+  assert.equal(isExcluded('.pi/skills/unslop-ui/SKILL.md'), true);
+  assert.equal(isExcluded('.pi/skills/clean-code/SKILL.md'), false);
+  assert.equal(isExcluded('.pi/skills/delete-comment/SKILL.md'), false);
+});
+
 test('binaries, minified bundles and editor leftovers are excluded', () => {
   for (const p of [
     'apps/web/public/logo.png',

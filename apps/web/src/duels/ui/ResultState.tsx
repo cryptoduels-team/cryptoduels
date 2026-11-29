@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  ArrowLeftIcon,
-  ArrowSquareOutIcon,
-  ArrowsClockwiseIcon,
-} from '@phosphor-icons/react/dist/ssr';
+import { ArrowLeftIcon, ArrowSquareOutIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import type { DuelResult } from '@/duels/types';
@@ -144,7 +140,6 @@ export function ResultState({
           )}
           aria-label="Jugar de nuevo"
         >
-          <ArrowsClockwiseIcon size={16} weight="light" aria-hidden="true" />
           Jugar de nuevo
         </m.button>
 

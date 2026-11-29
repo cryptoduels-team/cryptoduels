@@ -41,7 +41,7 @@ export function StatsBar() {
       {/* Demo indicator */}
       <span
         role="status"
-        className="mr-6 font-display text-[10px] font-normal uppercase tracking-widest text-text-dimmed"
+        className="mr-6 font-display text-[11px] font-normal uppercase tracking-widest text-text-dimmed"
         aria-label="Datos de demostración"
       >
         demo

@@ -123,7 +123,7 @@ export function CommandPalette() {
                       </span>
                       <span className="flex-1">{item.label}</span>
                       {item.shortcut && (
-                        <kbd className="rounded border border-border-subtle px-1.5 py-0.5 font-mono text-[10px] text-text-dimmed">
+                        <kbd className="rounded border border-border-subtle px-1.5 py-0.5 font-mono text-[11px] text-text-dimmed">
                           {item.shortcut}
                         </kbd>
                       )}

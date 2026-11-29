@@ -285,7 +285,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-11-06 |
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-11-29 |
 
 ## Templates — `docs/templates/`
 

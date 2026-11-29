@@ -1,13 +1,11 @@
 import { SwordIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HistoryEmptyState() {
   return (
     <div className="flex flex-col items-center justify-center px-4 py-16">
       {/* Page header */}
-      <div className="mb-10 flex flex-col items-center gap-1.5">
-        <EyebrowBadge>Tu historial</EyebrowBadge>
+      <div className="mb-10 flex flex-col items-center">
         <h1 className="font-display text-[32px] font-semibold tracking-[-0.05rem] text-foreground">
           Historial de duelos
         </h1>

@@ -10,7 +10,6 @@ import {
 import type { ReactNode } from 'react';
 import { ScrollReveal } from '@/landing/ScrollReveal';
 import { cn } from '@/shared/lib/cn';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 interface GameCardProps {
   icon: ReactNode;
@@ -36,9 +35,9 @@ function GameCard({
       {/* Outer bezel */}
       <div className="rounded-[20px] border border-border bg-background-subtle p-1.5">
         {/* Inner bezel */}
-        <div className="relative rounded-[14px] border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[var(--shadow-inner)]">
+        <div className="relative rounded-[14px] border border-border-subtle bg-background-subtle px-5 py-4 shadow-[var(--shadow-inner)]">
           {comingSoon && (
-            <span className="absolute right-3 top-3 rounded-full border border-border bg-background-subtle px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-text-dimmed">
+            <span className="absolute right-3 top-3 rounded-full border border-border bg-background-subtle px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider text-text-dimmed">
               Próximamente
             </span>
           )}
@@ -107,8 +106,7 @@ export function GamesSection() {
     <section className="py-24" aria-labelledby="games-heading" id="juegos">
       <div className="mx-auto max-w-[1400px] px-6">
         {/* Header */}
-        <div className="mb-12 flex flex-col gap-3">
-          <EyebrowBadge>Juegos instantáneos</EyebrowBadge>
+        <div className="mb-12 flex flex-col">
           <h2
             id="games-heading"
             className="font-display text-[clamp(1.75rem,3.5vw,2.625rem)] font-semibold tracking-[-0.025em] text-foreground"

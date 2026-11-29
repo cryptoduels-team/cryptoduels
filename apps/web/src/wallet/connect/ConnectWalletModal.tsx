@@ -170,7 +170,6 @@ export function ConnectWalletModal({
                   description="Email o red social — sin extensión"
                   icon={<KeyIcon size={20} weight="light" className="text-accent-foreground" />}
                   iconBg="var(--wallet-waypoint)"
-                  badge="NUEVO"
                   onClick={handleWalletClick}
                   disabled={isConnecting}
                 />

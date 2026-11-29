@@ -80,11 +80,11 @@ describe('EscrowCard', () => {
     expect(getByRole('img', { name: 'Fondos bloqueados en escrow' })).toBeInTheDocument();
   });
 
-  it('EC.6 — Info icon is aria-hidden (decorative, not screen-reader content)', () => {
+  it('EC.6 — no decorative Info icon (U11: the label names the figure, icon did nothing)', () => {
     const { container } = render(<EscrowCard escrowBalance="0.00" />);
-    // The Info icon is decoration; screen readers should skip it. We assert
-    // aria-hidden on any SVG to pin the accessibility decision.
-    const decorativeIcons = container.querySelectorAll('svg[aria-hidden="true"]');
-    expect(decorativeIcons.length).toBeGreaterThan(0);
+    // U11 removal: the trailing InfoIcon had no tooltip/handler/explanation —
+    // decoration. The only icon left is the functional lock state.
+    expect(container.querySelector('svg[aria-hidden="true"]')).toBeFalsy();
+    expect(container.querySelector('[data-testid="escrow-lock-state"]')).toBeTruthy();
   });
 });

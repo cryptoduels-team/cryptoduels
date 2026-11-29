@@ -7,7 +7,6 @@ import {
   CrownIcon,
   GameControllerIcon,
   LightningIcon,
-  SwordIcon,
 } from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import Link from 'next/link';
@@ -24,7 +23,6 @@ import { SearchButton } from '@/lobby/ui/SearchButton';
 import { QueueSection } from '@/queue/ui/QueueSection';
 import { useQueueEntry } from '@/queue/useQueueEntry';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
@@ -121,19 +119,16 @@ function LobbyContentSkeleton() {
 
 type GameMode = 'instant' | 'chess' | 'pong';
 
-const MODE_COPY: Record<GameMode, { eyebrow: string; title: string; description: string }> = {
+const MODE_COPY: Record<GameMode, { title: string; description: string }> = {
   instant: {
-    eyebrow: 'DUELOS INSTANTÁNEOS',
     title: 'Juegos rápidos',
     description: 'El juego se asigna al azar al emparejarte. Duelos P2P con USDC.',
   },
   chess: {
-    eyebrow: 'DUELOS DE HABILIDAD',
     title: 'Ajedrez',
     description: 'Estrategia pura contra otro jugador. Duelos P2P con USDC.',
   },
   pong: {
-    eyebrow: 'DUELOS DE HABILIDAD',
     title: 'Pong',
     description: 'Reflejos contra reflejos en tiempo real. Duelos P2P con USDC.',
   },
@@ -238,8 +233,7 @@ function LobbyContentInner() {
       <div className="flex w-full max-w-[1320px] flex-col gap-12 xl:flex-row">
         {/* Left column — game selection */}
         <div className="flex w-full min-w-0 flex-col gap-7 xl:w-[54%] xl:shrink-0">
-          <div className="flex flex-col gap-3">
-            <EyebrowBadge>{MODE_COPY[selectedMode].eyebrow}</EyebrowBadge>
+          <div className="flex flex-col">
             <h1 className="font-display text-[40px] font-semibold leading-none tracking-[-0.025em] text-foreground">
               {MODE_COPY[selectedMode].title}
             </h1>
@@ -288,8 +282,7 @@ function LobbyContentInner() {
 
         {/* Right column — tier selection */}
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <div className="flex flex-col gap-3">
-            <EyebrowBadge>TARIFA DE ENTRADA</EyebrowBadge>
+          <div className="flex flex-col">
             <h2 className="font-display text-[28px] font-semibold leading-none tracking-[-0.02em] text-foreground">
               Tarifa de entrada
             </h2>
@@ -382,7 +375,6 @@ function LobbyContentInner() {
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
             ].join(' ')}
           >
-            <SwordIcon size={16} weight="light" aria-hidden="true" />
             Practicar sin dinero
           </Link>
         </div>

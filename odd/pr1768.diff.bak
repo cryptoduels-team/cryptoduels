@@ -1,0 +1,745 @@
+diff --git a/apps/web/e2e-integration/03-two-player-match.saigon.integration.spec.ts b/apps/web/e2e-integration/03-two-player-match.saigon.integration.spec.ts
+index ba18d2d77..1a8d515a7 100644
+--- a/apps/web/e2e-integration/03-two-player-match.saigon.integration.spec.ts
++++ b/apps/web/e2e-integration/03-two-player-match.saigon.integration.spec.ts
+@@ -41,6 +41,22 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
+       saigonUITest.slow();
+ 
+       await saigonUITest.step('Both connect + deposit 10 USDC', async () => {
++        // Forensics first: attach console/pageerror capture before anything can
++        // fail silently (an entry write revert must surface in the log).
++        for (const [label, page] of [
++          ['A', playerA.page],
++          ['B', playerB.page],
++        ] as const) {
++          // eslint-disable-next-line no-console -- e2e diagnostics
++          page.on('pageerror', (err) => console.log(`[pageerror.${label}]`, err.message.slice(0, 300)));
++          // eslint-disable-next-line no-console -- e2e diagnostics
++          page.on('console', (msg) => {
++            if (msg.type() === 'error') {
++              // eslint-disable-next-line no-console -- e2e diagnostics
++              console.log(`[console.${label}]`, msg.text().slice(0, 220));
++            }
++          });
++        }
+         for (const { page, player } of [playerA, playerB]) {
+           // react-doctor-disable-next-line react-doctor/async-await-in-loop
+           await page.goto('/wallet/deposit');
+@@ -55,7 +71,7 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
+         }
+       });
+ 
+-      await saigonUITest.step('Both join lobby queue (Cara o cruz, tier 1 USDC)', async () => {
++      await saigonUITest.step('Both sign the queue entry in the lobby (QueueSection)', async () => {
+         for (const { page } of [playerA, playerB]) {
+           // Client-side nav (NOT page.goto): a full reload unloads the page → the
+           // browser closes the authed WS with code 1001, churning the session right
+@@ -67,8 +83,31 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
+           // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
+           const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+           await tierGrid.getByRole('radio').first().click();
+-          await page.getByRole('button', { name: /buscar oponente/i }).click();
++          // ADR-0036 T5 single door: the on-chain entry is signed HERE, on the
++          // same page as "Buscar oponente" — /matchmaking no longer signs it
++          // (the write from that route hung; engram L1, director option C).
++          await page.getByRole('button', { name: 'Entrar en la cola' }).click();
++          // The entry is only active once the real Saigon receipt confirms the
++          // write — the waiting card is the on-chain confirmation.
++          await expect(page.getByText(/esperando rival/i)).toBeVisible({ timeout: 150_000 });
++        }
++      });
++
++      await saigonUITest.step('Both search an opponent', async () => {
++        for (const [label, page] of [
++          ['A', playerA.page],
++          ['B', playerB.page],
++        ] as const) {
++          // Re-assert the tier selection: the optimistic tier state can reset
++          // while the waiting card mounts, leaving the search button disabled.
++          const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
++          await tierGrid.getByRole('radio').first().click();
++          const searchButton = page.getByRole('button', { name: /buscar oponente/i });
++          await expect(searchButton).toBeEnabled({ timeout: 60_000 });
++          await searchButton.click();
+           await page.waitForURL('**/matchmaking**');
++          // eslint-disable-next-line no-console -- e2e diagnostics
++          console.log(`[search.${label}]`, page.url());
+         }
+       });
+ 
+@@ -78,10 +117,34 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
+       // 'Crear duelo' CTA. match:found arrives only after the confirmed
+       // DuelCreated, which one of the two players signs by pressing the CTA.
+       await saigonUITest.step('Both see the commit-required pairing card', async () => {
++        // Forensics (bounded): dump each page's WS frame log; a hanging page
++        // must not eat the test budget.
++        for (const [label, page] of [
++          ['A', playerA.page],
++          ['B', playerB.page],
++        ] as const) {
++          const frames = (await Promise.race([
++            page
++              .evaluate(
++                () =>
++                  (window as unknown as { __wsMessages?: { direction: string; type: string }[] })
++                    .__wsMessages,
++              )
++              .catch(() => null),
++            new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000)),
++          ])) as { direction: string; type: string }[] | null;
++          // eslint-disable-next-line no-console -- e2e diagnostics
++          console.log(
++            `[ws.${label}]`,
++            frames ? frames.map((f) => `${f.direction}:${f.type}`).join(',') : 'no-frames',
++          );
++        }
++        // The pairing proposal TTL is 45s: if the card is not there in ~60s it
++        // will not arrive, and a longer wait only expires the CTA countdown.
+         await Promise.all(
+           [playerA.page, playerB.page].map((page) =>
+             expect(page.getByText(/¡emparejamiento encontrado!/i)).toBeVisible({
+-              timeout: 30_000,
++              timeout: 60_000,
+             }),
+           ),
+         );
+diff --git a/apps/web/src/lobby/ui/LobbyContent.test.tsx b/apps/web/src/lobby/ui/LobbyContent.test.tsx
+index b3bc89122..869927fb8 100644
+--- a/apps/web/src/lobby/ui/LobbyContent.test.tsx
++++ b/apps/web/src/lobby/ui/LobbyContent.test.tsx
+@@ -15,6 +15,7 @@ import { describe, expect, it, vi } from 'vitest';
+ import {
+   mockRouter,
+   mockSearchParamGet,
++  setQueueEntryData,
+   setWalletOverrides,
+   WalletWrapper,
+ } from './lobby-content-harness';
+@@ -174,26 +175,29 @@ describe('LobbyContent — handleSearch routing', () => {
+     expect(mockRouter.push).not.toHaveBeenCalled();
+   });
+ 
+-  it('LC.14 — connected + tier selected + instant mode: pushes /matchmaking?tier=N', () => {
++  it('LC.14 — connected + tier selected + live entry + instant mode: pushes /matchmaking?tier=N', () => {
+     setWalletOverrides({
+       isConnected: true,
+       openConnectModal: vi.fn(),
+       address: '0xabc',
+       isConnecting: false,
+     });
++    // ADR-0036 T5: the search gate only opens with a live on-chain entry.
++    setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0]);
+     mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1
+     render(<LobbyContentBody />, { wrapper: WalletWrapper });
+     fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
+   });
+ 
+-  it('LC.15 — connected + tier + chess mode: pushes /matchmaking?game=3&tier=N', () => {
++  it('LC.15 — connected + tier + live entry + chess mode: pushes /matchmaking?game=3&tier=N', () => {
+     setWalletOverrides({
+       isConnected: true,
+       openConnectModal: vi.fn(),
+       address: '0xabc',
+       isConnecting: false,
+     });
++    setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 3]);
+     mockSearchParamGet.mockReturnValue('1');
+     render(<LobbyContentBody />, { wrapper: WalletWrapper });
+     fireEvent.click(screen.getByRole('radio', { name: /Ajedrez/ }));
+@@ -201,13 +205,14 @@ describe('LobbyContent — handleSearch routing', () => {
+     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?game=3&tier=1');
+   });
+ 
+-  it('LC.16 — connected + tier + pong mode: pushes /matchmaking?game=4&tier=N', () => {
++  it('LC.16 — connected + tier + live entry + pong mode: pushes /matchmaking?game=4&tier=N', () => {
+     setWalletOverrides({
+       isConnected: true,
+       openConnectModal: vi.fn(),
+       address: '0xabc',
+       isConnecting: false,
+     });
++    setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 4]);
+     mockSearchParamGet.mockReturnValue('1');
+     render(<LobbyContentBody />, { wrapper: WalletWrapper });
+     fireEvent.click(screen.getByRole('radio', { name: /Pong/ }));
+diff --git a/apps/web/src/lobby/ui/LobbyContentInner.search-gate.test.tsx b/apps/web/src/lobby/ui/LobbyContentInner.search-gate.test.tsx
+new file mode 100644
+index 000000000..6119705fa
+--- /dev/null
++++ b/apps/web/src/lobby/ui/LobbyContentInner.search-gate.test.tsx
+@@ -0,0 +1,56 @@
++/**
++ * LobbyContent search gate (ADR-0036 T5, S2/S3) — "Buscar oponente" requires a
++ * live on-chain queue entry: the QueueSection on this same page is the single
++ * door to /matchmaking.
++ *
++ * Mocks live in `lobby-content-harness` and register when it is imported, so
++ * that import must come before the component modules.
++ */
++
++// biome-ignore-all assist/source/organizeImports: the harness registers vi.mock calls at module scope, so it must be imported before the component modules; sorting by specifier would put @/ paths first and defeat the mocks.
++
++import { fireEvent, render, screen } from '@testing-library/react';
++
++import { describe, expect, it, vi } from 'vitest';
++
++import {
++  mockRouter,
++  mockSearchParamGet,
++  setQueueEntryData,
++  setWalletOverrides,
++  WalletWrapper,
++} from './lobby-content-harness';
++
++import { LobbyContentBody } from '@/lobby/ui/LobbyContentInner';
++import type { WalletContextValue } from '@/wallet/context/WalletContext';
++
++const CONNECTED: Partial<WalletContextValue> = {
++  isConnected: true,
++  openConnectModal: vi.fn(),
++  address: '0xabc',
++  isConnecting: false,
++};
++
++describe('LobbyContent — search gate (ADR-0036 T5 single door)', () => {
++  it('LC.31 — no live entry: click "Buscar oponente" does NOT push and shows the queue hint', () => {
++    setWalletOverrides(CONNECTED);
++    mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1
++    render(<LobbyContentBody />, { wrapper: WalletWrapper });
++    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
++    expect(mockRouter.push).not.toHaveBeenCalled();
++    expect(screen.getByRole('alert')).toHaveTextContent(
++      'Entra en la cola primero para buscar oponente.',
++    );
++  });
++
++  it('LC.32 — live entry: click "Buscar oponente" pushes /matchmaking?tier=1 and no hint', () => {
++    setWalletOverrides(CONNECTED);
++    // Active entry: amount > 0 and expires ~5 min from now (tier 1, instant).
++    setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0]);
++    mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1
++    render(<LobbyContentBody />, { wrapper: WalletWrapper });
++    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
++    expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
++    expect(screen.queryByRole('alert')).toBeNull();
++  });
++});
+diff --git a/apps/web/src/lobby/ui/LobbyContentInner.tsx b/apps/web/src/lobby/ui/LobbyContentInner.tsx
+index c26ec4ea3..145c9b571 100644
+--- a/apps/web/src/lobby/ui/LobbyContentInner.tsx
++++ b/apps/web/src/lobby/ui/LobbyContentInner.tsx
+@@ -22,6 +22,7 @@ import { TierGrid } from '@/lobby/tier-select/TierGrid';
+ import { GameCard } from '@/lobby/ui/GameCard';
+ import { SearchButton } from '@/lobby/ui/SearchButton';
+ import { QueueSection } from '@/queue/ui/QueueSection';
++import { useQueueEntry } from '@/queue/useQueueEntry';
+ import { IS_MOCK_MODE } from '@/shared/lib/env';
+ import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
+ import { useWallet } from '@/wallet/context/WalletContext';
+@@ -183,6 +184,8 @@ function LobbyContentInner() {
+   // Commit required from WS (null when not paired).
+   const wsCtx = useWsContext();
+   const commitRequired = wsCtx?.commitRequired ?? null;
++  const { entry } = useQueueEntry(); // ADR-0036 T5: the single door to /matchmaking
++  const [entryBlocked, setEntryBlocked] = useState(false);
+ 
+   useEffect(() => {
+     if (!IS_MOCK_MODE) return;
+@@ -214,6 +217,10 @@ function LobbyContentInner() {
+       return;
+     }
+     if (selectedTierId === null) return;
++    if (!entry?.active) {
++      setEntryBlocked(true);
++      return;
++    }
+     if (selectedMode === 'chess') {
+       push(`/matchmaking?game=3&tier=${selectedTierId}`);
+     } else if (selectedMode === 'pong') {
+@@ -328,6 +335,9 @@ function LobbyContentInner() {
+             onClick={handleSearch}
+             label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
+           />
++          {entryBlocked && !entry?.active && (
++            <p role="alert">Entra en la cola primero para buscar oponente.</p>
++          )}
+ 
+           {/* Queue entry — enter, wait, create */}
+           {selectedTierId !== null && (
+diff --git a/apps/web/src/lobby/ui/lobby-content-harness.tsx b/apps/web/src/lobby/ui/lobby-content-harness.tsx
+index 82aaf540d..12b26f089 100644
+--- a/apps/web/src/lobby/ui/lobby-content-harness.tsx
++++ b/apps/web/src/lobby/ui/lobby-content-harness.tsx
+@@ -27,6 +27,19 @@ export const mockRouter: { push: Mock } = hoisted.mockRouter;
+ export const mockSearchParamGet: Mock = hoisted.mockSearchParamGet;
+ export const mockUseActiveTiers: Mock = hoisted.mockUseActiveTiers;
+ 
++/**
++ * Scripted `queueEntryOf` read for the ADR-0036 T5 search gate. Read by the
++ * wagmi mock below at call time (after this module is fully evaluated, so a
++ * plain `let` is safe — the factory only closes over it, never reads it).
++ * `null` = the player has no on-chain queue entry.
++ */
++let queueEntryData: [bigint, bigint, number, number] | null = null;
++
++/** Set the on-chain queue entry the next render reads (ADR-0036 T5 gate). */
++export function setQueueEntryData(entry: [bigint, bigint, number, number] | null): void {
++  queueEntryData = entry;
++}
++
+ vi.mock('next/navigation', () => ({
+   useRouter: () => mockRouter,
+   useSearchParams: () => ({ get: mockSearchParamGet }),
+@@ -39,8 +52,12 @@ vi.mock('@/lobby/hooks/useActiveTiers', () => ({
+ vi.mock('wagmi', () => ({
+   usePublicClient: () => null,
+   // The fee now comes from wagmi's query layer; without this the lobby tree
+-  // cannot render at all under the harness.
+-  useReadContract: () => ({ data: 10_000_000_000_000_000n }),
++  // cannot render at all under the harness. queueEntryOf is answered from the
++  // scripted `queueEntryData` so the ADR-0036 T5 search gate is observable.
++  useReadContract: (opts: { functionName?: string }) =>
++    opts?.functionName === 'queueEntryOf'
++      ? { data: queueEntryData, isError: false, isLoading: false, refetch: () => {} }
++      : { data: 10_000_000_000_000_000n },
+   useAccount: () => ({ address: null, isConnected: false }),
+   useWriteContract: () => ({}),
+   useWatchContractEvent: () => vi.fn(),
+@@ -92,6 +109,7 @@ import { resetMockMode } from '@/test/mock-mode';
+ 
+ beforeEach(() => {
+   mockRouter.push.mockReset();
++  queueEntryData = null;
+   walletOverrides = {
+     isConnected: false,
+     openConnectModal: vi.fn(),
+diff --git a/apps/web/src/matchmaking/ui/LiveMatchmaking.test.tsx b/apps/web/src/matchmaking/ui/LiveMatchmaking.test.tsx
+index 2623634a8..20f94fd25 100644
+--- a/apps/web/src/matchmaking/ui/LiveMatchmaking.test.tsx
++++ b/apps/web/src/matchmaking/ui/LiveMatchmaking.test.tsx
+@@ -15,7 +15,7 @@
+ 
+ import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
+ import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
+-import { act, fireEvent, render, screen } from '@testing-library/react';
++import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+ 
+ // === Mocks (hoisted) ===
+@@ -72,10 +72,20 @@ vi.mock('next/navigation', () => ({
+ 
+ import type { ReactNode } from 'react';
+ import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
++import { harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
+ import { makeWsValue } from '@/test/ws-context';
+ import type { WsContextValue } from '@/ws/WebSocketProvider';
+ import { WsContext } from '@/ws/WebSocketProvider';
+ 
++// ADR-0036 T5 (S5): LiveMatchmakingInner reads the on-chain queue entry via
++// useQueueEntry — the wagmi harness scripts that eth_call with an ACTIVE
++// entry so the entry-less redirect stays off and the phase assertions below
++// are unchanged.
++const entryHarness = harness({
++  eth_call: () =>
++    queueEntryOfAnswer(1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0),
++});
++
+ // The suite mutates mockWs between renders, so the provider re-reads it every
+ // render instead of capturing it once.
+ function WsWrapper({ children }: { children: ReactNode }) {
+@@ -89,9 +99,11 @@ function WsWrapper({ children }: { children: ReactNode }) {
+ // Pages need both contexts; nesting keeps each provider independent.
+ function CombinedWrapper({ children }: { children: ReactNode }) {
+   return (
+-    <WalletWrapper>
+-      <WsWrapper>{children}</WsWrapper>
+-    </WalletWrapper>
++    <entryHarness.Wrapper>
++      <WalletWrapper>
++        <WsWrapper>{children}</WsWrapper>
++      </WalletWrapper>
++    </entryHarness.Wrapper>
+   );
+ }
+ 
+@@ -596,3 +608,34 @@ describe('LiveMatchmaking — commit CTA follows the player (commit-ux U1)', ()
+     expect(screen.queryByLabelText('Emparejamiento encontrado')).toBeNull();
+   });
+ });
++
++// ---------------------------------------------------------------------------
++// ADR-0036 T5 (S5): a direct /matchmaking URL (refresh, stale link) without a
++// live on-chain entry bounces to /lobby instead of hanging on "Buscando".
++// ---------------------------------------------------------------------------
++
++describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => {
++  it('no live queue entry + searching: replace("/lobby") and empty DOM', async () => {
++    // LAST test on purpose: harness() re-points the module-global scripted
++    // answers, so it must not shadow the active-entry answers the suite above.
++    const noEntry = harness({ eth_call: () => queueEntryOfAnswer(0n, 0n, 0, 0) });
++    const NoEntryWrapper = ({ children }: { children: ReactNode }) => (
++      <noEntry.Wrapper>
++        <WalletWrapper>
++          <WsWrapper>{children}</WsWrapper>
++        </WalletWrapper>
++      </noEntry.Wrapper>
++    );
++    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
++    mockWs.state = 'connected';
++    mockWs.matchPhase = 'searching';
++    mockWs.commitRequired = null; // the commit-card tests above leave it set
++    render(<LiveMatchmaking />, { wrapper: NoEntryWrapper });
++    await waitFor(() => {
++      expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
++    });
++    expect(
++      screen.queryByRole('navigation', { name: 'Navegación matchmaking' }),
++    ).not.toBeInTheDocument();
++  });
++});
+diff --git a/apps/web/src/matchmaking/ui/LiveMatchmaking.tsx b/apps/web/src/matchmaking/ui/LiveMatchmaking.tsx
+index 4dfcbde80..28393d9f5 100644
+--- a/apps/web/src/matchmaking/ui/LiveMatchmaking.tsx
++++ b/apps/web/src/matchmaking/ui/LiveMatchmaking.tsx
+@@ -23,6 +23,7 @@ import { MatchingState } from '@/matchmaking/ui/MatchingState';
+ import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
+ import { SearchingState } from '@/matchmaking/ui/SearchingState';
+ import { CommitRequiredCard } from '@/queue/ui/CommitRequiredCard';
++import { useQueueEntry } from '@/queue/useQueueEntry';
+ import { useMountEffect } from '@/shared/hooks/useMountEffect';
+ import { trackEvent } from '@/shared/lib/analytics';
+ import { cn } from '@/shared/lib/cn';
+@@ -77,6 +78,9 @@ function LiveMatchmakingInner() {
+   const searchParams = useSearchParams();
+   const { address, balance } = useWallet();
+   const ws = useWsContext();
++  // ADR-0036 T5: the on-chain entry is signed in the lobby (QueueSection);
++  // this route only announces to Redis and shows the commit card.
++  const { entry, isLoading: entryLoading } = useQueueEntry();
+ 
+   const tierId = validateTierId(searchParams.get('tier'));
+   const preselectedGameId = validateGameId(searchParams.get('game'));
+@@ -224,8 +228,45 @@ function LiveMatchmakingInner() {
+     });
+   }, [ws.state, ws.matchPhase, tierId, isSkillGame, preselectedGameId, ws.send]);
+ 
++  // ADR-0036 T5 (S5): a direct /matchmaking URL (refresh, stale link) without
++  // a live on-chain entry cannot join the queue — the entry is signed in the
++  // lobby (QueueSection). Bounce to /lobby instead of hanging on "Buscando".
++  // Only while searching: found/committing mean the entry is already consumed
++  // or created; the first entry read must resolve before redirecting (no
++  // flash on load), and without a wallet the connect screen below takes over.
++  useEffect(() => {
++    if (
++      address &&
++      tierId !== null &&
++      !entryLoading &&
++      // `entry === null` means the read has not produced a result yet (the
++      // query can still be disabled for a render while the wallet hydrates).
++      // Redirecting then bounces a player who DOES hold a live entry — the
++      // first live Saigon run lost exactly that way.
++      entry !== null &&
++      !entry.active &&
++      phase === 'searching' &&
++      ws.commitRequired === null
++    ) {
++      replace('/lobby');
++    }
++  }, [address, tierId, entryLoading, entry, phase, ws.commitRequired, replace]);
++
+   if (tierId === null) return null;
+ 
++  // The matching redirect above renders nothing: without a live entry this
++  // page has no content to show (and no queue to join).
++  if (
++    address &&
++    !entryLoading &&
++    entry !== null &&
++    !entry.active &&
++    phase === 'searching' &&
++    ws.commitRequired === null
++  ) {
++    return null;
++  }
++
+   // Block access without connected wallet
+   if (!address) {
+     return (
+diff --git a/apps/web/src/matchmaking/ui/LiveMatchmakingPending.test.tsx b/apps/web/src/matchmaking/ui/LiveMatchmakingPending.test.tsx
+index 6cd48b5d0..1913b057b 100644
+--- a/apps/web/src/matchmaking/ui/LiveMatchmakingPending.test.tsx
++++ b/apps/web/src/matchmaking/ui/LiveMatchmakingPending.test.tsx
+@@ -63,10 +63,20 @@ vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
+ 
+ import type { ReactNode } from 'react';
+ import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
++import { harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
+ import { makeWsValue } from '@/test/ws-context';
+ import type { WsContextValue } from '@/ws/WebSocketProvider';
+ import { WsContext } from '@/ws/WebSocketProvider';
+ 
++// ADR-0036 T5 (S5): LiveMatchmakingInner reads the on-chain queue entry via
++// useQueueEntry — the wagmi harness scripts that eth_call with an ACTIVE
++// entry so the entry-less redirect stays off and the phase assertions below
++// are unchanged.
++const entryHarness = harness({
++  eth_call: () =>
++    queueEntryOfAnswer(1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0),
++});
++
+ // The suite mutates mockWs between renders, so the provider re-reads it every
+ // render instead of capturing it once.
+ function WsWrapper({ children }: { children: ReactNode }) {
+@@ -80,9 +90,11 @@ function WsWrapper({ children }: { children: ReactNode }) {
+ // Pages need both contexts; nesting keeps each provider independent.
+ function CombinedWrapper({ children }: { children: ReactNode }) {
+   return (
+-    <WalletWrapper>
+-      <WsWrapper>{children}</WsWrapper>
+-    </WalletWrapper>
++    <entryHarness.Wrapper>
++      <WalletWrapper>
++        <WsWrapper>{children}</WsWrapper>
++      </WalletWrapper>
++    </entryHarness.Wrapper>
+   );
+ }
+ 
+@@ -237,13 +249,19 @@ describe('LiveMatchmaking — pending timeout', () => {
+     // Unmount before timeout fires
+     unmount();
+ 
++    // Baseline at unmount: react-query schedules one internal GC timer when a
++    // query observer detaches (wagmi harness) — not a component leak. The
++    // component's own 30s pending timeout must not survive unmount, so the
++    // count is unchanged after advancing past it.
++    const countAfterUnmount = vi.getTimerCount();
++
+     // Advance past timeout — should not throw or update state
+     act(() => {
+       vi.advanceTimersByTime(30_000);
+     });
+ 
+     // No error: test passes if no exception is thrown
+-    expect(vi.getTimerCount()).toBe(0);
++    expect(vi.getTimerCount()).toBe(countAfterUnmount);
+   });
+ });
+ 
+diff --git a/apps/web/src/matchmaking/ui/LiveMatchmakingReconnect.test.tsx b/apps/web/src/matchmaking/ui/LiveMatchmakingReconnect.test.tsx
+index f517ea3b9..25644e552 100644
+--- a/apps/web/src/matchmaking/ui/LiveMatchmakingReconnect.test.tsx
++++ b/apps/web/src/matchmaking/ui/LiveMatchmakingReconnect.test.tsx
+@@ -52,10 +52,20 @@ vi.mock('next/navigation', () => ({
+ 
+ import type { ReactNode } from 'react';
+ import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
++import { harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
+ import { makeWsValue } from '@/test/ws-context';
+ import type { WsContextValue } from '@/ws/WebSocketProvider';
+ import { WsContext } from '@/ws/WebSocketProvider';
+ 
++// ADR-0036 T5 (S5): LiveMatchmakingInner reads the on-chain queue entry via
++// useQueueEntry — the wagmi harness scripts that eth_call with an ACTIVE
++// entry so the entry-less redirect stays off and the phase assertions below
++// are unchanged.
++const entryHarness = harness({
++  eth_call: () =>
++    queueEntryOfAnswer(1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0),
++});
++
+ // The suite mutates mockWs between renders, so the provider re-reads it every
+ // render instead of capturing it once.
+ function WsWrapper({ children }: { children: ReactNode }) {
+@@ -69,9 +79,11 @@ function WsWrapper({ children }: { children: ReactNode }) {
+ // Pages need both contexts; nesting keeps each provider independent.
+ function CombinedWrapper({ children }: { children: ReactNode }) {
+   return (
+-    <WalletWrapper>
+-      <WsWrapper>{children}</WsWrapper>
+-    </WalletWrapper>
++    <entryHarness.Wrapper>
++      <WalletWrapper>
++        <WsWrapper>{children}</WsWrapper>
++      </WalletWrapper>
++    </entryHarness.Wrapper>
+   );
+ }
+ 
+diff --git a/apps/web/src/queue/ui/QueueIdleCard.test.tsx b/apps/web/src/queue/ui/QueueIdleCard.test.tsx
+index feaf13ed5..db7a96723 100644
+--- a/apps/web/src/queue/ui/QueueIdleCard.test.tsx
++++ b/apps/web/src/queue/ui/QueueIdleCard.test.tsx
+@@ -19,7 +19,7 @@ const idleEnterQueue: ReturnType<typeof useEnterQueue> = {
+   step: 'idle',
+   error: null,
+   txHash: undefined,
+-  enter: async () => {},
++  enter: async () => true,
+   reset: () => {},
+   isBusy: false,
+   canRetry: true,
+@@ -99,7 +99,7 @@ describe('QueueIdleCard', () => {
+       step: 'failed',
+       error: TX_REVERTED_MESSAGE,
+       txHash: HARNESS_TX_HASH,
+-      enter: async () => {},
++      enter: async () => true,
+       reset: () => {},
+       isBusy: false,
+       canRetry: true,
+@@ -132,7 +132,7 @@ describe('QueueIdleCard', () => {
+       step: 'failed',
+       error: TX_REVERTED_MESSAGE,
+       txHash: undefined,
+-      enter: async () => {},
++      enter: async () => true,
+       reset: () => {},
+       isBusy: false,
+       canRetry: true,
+diff --git a/apps/web/src/queue/use-queue-write.ts b/apps/web/src/queue/use-queue-write.ts
+index acf826f0b..f8228b239 100644
+--- a/apps/web/src/queue/use-queue-write.ts
++++ b/apps/web/src/queue/use-queue-write.ts
+@@ -88,14 +88,16 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
+   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
+   const inFlightRef = useRef(false);
+ 
+-  const execute = async (...args: QueueWriteArgs<FnName>) => {
+-    if (inFlightRef.current) return;
++  // Returns whether the write confirmed. Existing callers ignore the return;
++  // the matchmaking entry gates the WS join on it (ADR-0036 T5 follow-up).
++  const execute = async (...args: QueueWriteArgs<FnName>): Promise<boolean> => {
++    if (inFlightRef.current) return false;
+     inFlightRef.current = true;
+ 
+     if (!address || !VAULT_ADDRESS || !publicClient) {
+       dispatch({ type: 'SET_FAILED', error: 'Billetera no conectada o RPC no disponible.' });
+       inFlightRef.current = false;
+-      return;
++      return false;
+     }
+ 
+     // wagmi 2.19 infers the per-function args from a LITERAL function name;
+@@ -148,9 +150,10 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
+       // swallow the mapped error hint.
+       if (receipt.status !== 'success') {
+         dispatch({ type: 'SET_FAILED', error: TX_REVERTED_MESSAGE });
+-        return;
++        return false;
+       }
+       dispatch({ type: 'RESET' });
++      return true;
+     } catch (err) {
+       // A throw after the hash exists means the write left the wallet: the
+       // confirmation failed to verify, not the write itself (it may still
+@@ -160,6 +163,7 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
+           ? { type: 'SET_FAILED', error: parseQueueError(err) }
+           : { type: 'SET_SENT', txHash },
+       );
++      return false;
+     } finally {
+       inFlightRef.current = false;
+     }
+diff --git a/apps/web/src/queue/useEnterQueue.ts b/apps/web/src/queue/useEnterQueue.ts
+index 4620c7edc..c0ba6cdf5 100644
+--- a/apps/web/src/queue/useEnterQueue.ts
++++ b/apps/web/src/queue/useEnterQueue.ts
+@@ -14,6 +14,8 @@ import { useQueueWrite } from './use-queue-write';
+ export function useEnterQueue() {
+   const { state, execute, reset, isBusy, canRetry } = useQueueWrite('enterQueue');
+ 
++  // Forwards the receipt confirmation: the matchmaking entry gates the WS
++  // join on it (ADR-0036 T5 follow-up).
+   const enter = (gameType: number, tierId: number) => execute(gameType, tierId);
+ 
+   return {
+diff --git a/apps/web/src/shared/lib/analytics.ts b/apps/web/src/shared/lib/analytics.ts
+index 1dc510466..26b755ef6 100644
+--- a/apps/web/src/shared/lib/analytics.ts
++++ b/apps/web/src/shared/lib/analytics.ts
+@@ -20,6 +20,7 @@ export interface GameEventProps {
+   deposit_confirmed: { amount: number };
+   withdraw_confirmed: { amount: number };
+   match_pending_timeout: { tier: number };
++  matchmaking_entry_failed: { gameType: number; tier: number };
+   bot_consent_accepted: { tier: number; gameType: number };
+   bot_consent_declined: { tier: number; gameType: number };
+ }
+@@ -33,6 +34,7 @@ const VALID_EVENTS: readonly ValidEvent[] = [
+   'deposit_confirmed',
+   'withdraw_confirmed',
+   'match_pending_timeout',
++  'matchmaking_entry_failed',
+   'bot_consent_accepted',
+   'bot_consent_declined',
+ ];
+diff --git a/odd/tasks/matchmaking-single-door.md b/odd/tasks/matchmaking-single-door.md
+new file mode 100644
+index 000000000..c398cfbcb
+--- /dev/null
++++ b/odd/tasks/matchmaking-single-door.md
+@@ -0,0 +1,62 @@
++# Feature: matchmaking single door (ADR-0036 T5)
++
++El jugador firma la entrada on-chain en el lobby (QueueSection, ya funciona) y la página
++de búsqueda solo anuncia a Redis y muestra la tarjeta de commit. Una sola puerta.
++
++## Specs
++
++- **S1 — Director: opción C.** «el single-door completo (T5 original): el lobby firma la
++  entrada (QueueSection ya funciona), "Buscar oponente" exige entrada viva, /matchmaking
++  solo join + commit CTA. Borrar el flujo muerto.»
++- **S2 — Sin entrada viva no se navega.** `handleSearch` del lobby no navega a
++  /matchmaking si `useQueueEntry().entry` no está `active`; muestra la indicación de
++  entrar en la cola (el CTA de QueueSection está en la misma página).
++- **S3 — Con entrada viva se navega.** Entrada `active` ⇒ la navegación actual a
++  `/matchmaking` se mantiene, misma URL por modo (chess/pong/instant).
++- **S4 — /matchmaking no firma.** La ruta solo envía `queue:join` (comportamiento previo
++  a la rama feat/matchmaking-entry-signing) y mantiene la tarjeta commit-required.
++- **S5 — Acceso directo sin entrada.** Entrar a `/matchmaking` (refresh o enlace) sin
++  entrada viva redirige a `/lobby` en vez de colgarse en "Buscando".
++- **S6 — Flujo muerto borrado.** `useMatchmakingEntry`, su test y
++  `src/test/matchmaking-harness.tsx` se eliminan; ningún import queda huérfano.
++
++## Tasks
++
++| ID  | Specs   | Route   | Commit |
++|-----|---------|---------|--------|
++| T1  | S2, S3  | web     | —      |
++| T2  | S4, S6  | web     | —      |
++| T3  | S5      | web     | —      |
++| T4  | S1-S6   | e2e     | —      |
++
++## Log
++
++- **L1 (2026-11-23, director):** «C» — opción C elegida tras el informe del hang de
++  `writeContractAsync(enterQueue)` desde /matchmaking (verificación en e2e real: depósito
++  firma, entrada desde esa ruta cuelga >150 s; `/matchmaking` directa no es una puerta
++  viable).
++
++- **L2 (2026-11-23, implementación + verificación de gates):** S2-S6 implementados (rama
++  `feat/matchmaking-entry-signing`, delegado a worker con surfaces acotadas). Lobby:
++  `handleSearch` exige `entry.active` (alerta `Entra en la cola primero para buscar
++  oponente.`); `/matchmaking` ya no firma (join + commit CTA, redirect a /lobby sin entrada
++  viva); `useMatchmakingEntry`, su test y `src/test/matchmaking-harness.tsx` eliminados.
++  Tests: LC.31/LC.32 (RED→GREEN), LM.S5, suites de LiveMatchmaking restauradas de `main`.
++  Gates del padre: `ci:local` **18/18** (1 skip), tsc 0, lint 0, hygiene sin regresiones,
++  file-size OK. **Pendiente T4 (e2e):** la corrida real firmó AMBAS entradas on-chain desde
++  el lobby (verificado con `queueEntryOf`: amount 1 USDC en A y B) — la puerta única
++  funciona — pero la orquestación del spec no llegó al pareo: A quedó en /matchmaking sin
++  enviar `queue:join` y B nunca navegó (el DOM final muestra /lobby con "Buscar oponente"
++  disabled). Siguiente acción concreta: revisar en el spec el orden B (el botón se habilita
++  solo con tier seleccionado y la entrada viva) y por qué A no emitió el join tras montar
++  con WS conectado.
++
++- **L3 (2026-11-23, T4 CERRADO — e2e verde):** con dos correcciones el flujo completo pasó
++  en 1.4 min. (1) El guard S5 redirigía con `entry === null` (lectura aún no resuelta) y
++  expulsaba al jugador que SÍ tenía entrada: ahora exige `entry !== null && !entry.active`.
++  (2) El spec re-afirma la tarifa y espera `toBeEnabled()` antes de pulsar "Buscar
++  oponente" (el estado optimista podía dejar el botón deshabilitado). Evidencia en cadena:
++  `queueEntryOf` = 0 en ambos tras el duelo (entradas consumidas por `createDuelFromQueue`);
++  worker: `mm:matched` A vs B (tier 1, gameType 0, widen 48) y `event:duel_resolved`
++  duelId=32, ganador A, seed VRF real, premio 1.8 USDC, fee 0.2. Suites: matchmaking 163,
++  lobby 80 (el fallo MMC.1 combinado fue flaky por contención: verde aislado y al reintento).
