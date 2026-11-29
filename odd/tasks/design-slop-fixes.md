@@ -73,3 +73,23 @@ apps/web. Scope: visual polish and a11y only — no logic, no data, no contracts
 - L1b (loader resolution): Geist font is pinned by docs/product/CONVENTIONS.md:161
   ("Tipografía: Outfit para títulos, Geist para cuerpo, prohibido Inter/Roboto/Arial").
   Doc > skill. Changing fonts needs a director ADR → OUT of this branch.
+
+## Log (appendix — closure)
+
+- L2 (2026-11-29): T0-T9 done, single commit 2e8974302 on fix/design-slop-audit
+  (23,198 lines: 20k of them the vendored impeccable/unslop-ui skill assets; authored
+  diff ~". ".q["88 insertions, 176 deletions across 36 files"]"). Slice recorded here per
+  the delivery strategy: the vendored skill folders hold the audit tooling itself and go
+  in the same reviewable unit.
+- L2-evidence: impeccable detect home 12→6 (kicker/10px/nested-extra gone; remaining
+  6 are pre-existing: dark-glow, line-length, Geist — doc-pinned OUT, nested-cards = the
+  DoubleBezelCard deliberate system, OUT per L1a), /wallet 6→2 (contrast fail + kickers
+  gone), /lobby 0. axe accessibility spec chromium 2/2 pass. Suites: 1,016 web tests
+  green on touched areas, tsc 0, lint 0, stage pins 48/48.
+- L2-permanence ledger: (1) contrast 2.54:1 → REDISEÑO token + pinned by
+  accent-contrast.test.ts (RED observed: 2 tests failed on #ffffff); (2) 10px floor →
+  REDISEÑO 11px + check-text-floor.mjs gate (seen failing: TF-G.1 fixture repo git +
+  break-by-hand StatsBar) in ci:local stage text-floor; (3) eyebrows → REDISEÑO (component
+  deleted, re-import = type error) + absence assertions in 4 suites; (4) arrows/icons/
+  badge → skill pattern + rows in HOOKS-INVENTORY 2c. Font (doc-pinned) and nested-cards
+  (bezel system) OUT per L1a/L1b — director's calls if wanted.
