@@ -165,6 +165,7 @@ groups:
       - clean-code
       - code-review
       - data-validation-patterns
+      - delete-comment
       - error-handling-patterns
       - idempotency-patterns
       - logging-best-practices

@@ -36,6 +36,8 @@
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "turbo run test:e2e",
     "test:file-size": "node --test scripts/check-file-size.test.mjs scripts/file-size-alignment.test.mjs",
+    "test:comments": "node --test scripts/check-comments.test.mjs",
+    "check:comments": "node scripts/check-comments.mjs",
     "test:redis-keyspace": "node --test scripts/check-redis-keyspace.test.mjs && node scripts/check-redis-keyspace.mjs",
     "test:hygiene": "node scripts/check-test-hygiene.mjs",
     "test:hygiene:report": "node scripts/check-test-hygiene.mjs --report",

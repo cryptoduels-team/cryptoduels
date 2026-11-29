@@ -1,20 +1,12 @@
 #!/usr/bin/env bash
-# CryptoDuels pre-push security chain (versioned, installed by simple-git-hooks).
+# CryptoDuels pre-push security chain (versioned by simple-git-hooks).
+# Chain and rationale: docs/HOOKS-INVENTORY.md (CI-quota reason for
+# local-only gates: docs/runbooks/ci-runners.md).
 #
-# Chain: PATH bootstrap → F3-G7 file-size gate → type-check gate →
-#         affected-tests gate → DRY new-clones gate → Semgrep security scan
-#         → TruffleHog secret scan.
-#
-# Affected-tests gate exists because the GitHub Free CI quota (2,000 min/mo,
-# exhausted Sep 2026 at 2,236 min) forbids pull_request test triggers.
-# Only a local gate can verify tests before merge at zero Actions cost.
-# See docs/runbooks/ci-runners.md.
-# First-party file. simple-git-hooks writes the wrapper; this is the gate body.
-#
-# ◾ THIRD-PARTY EXTENSION: do not append to .git/hooks/pre-push (regenerated
-#   on install). Point your tool at the RC file instead
-#   (`SIMPLE_GIT_HOOKS_RC=".git/hooks/pre-push.rc"`); the wrapper sources it
-#   when present.
+# THIRD-PARTY EXTENSION: do not append to .git/hooks/pre-push (regenerated
+# on install). Point tools at the RC file instead
+# (`SIMPLE_GIT_HOOKS_RC=".git/hooks/pre-push.rc"`); the wrapper sources it
+# when present.
 
 set -euo pipefail
 
@@ -39,12 +31,20 @@ if ! printf '%s' "$STDIN_BUF" | node scripts/check-file-size.mjs; then
   exit 1
 fi
 
+# === Comment-budget gate (fail-hard) ===
+# /delete-comment protocol (skill in .pi/skills/delete-comment): a prod
+# file may not gain new `//` prose beyond its merge-base baseline.
+if ! node scripts/check-comments.mjs; then
+  echo "Comment-budget gate blocked the push. Classify with /delete-comment."
+  exit 1
+fi
+
 # === Trajectory gate (fail-hard) ===
 # Also runs at push, not only at commit. pre-commit is the first line, but a
-# commit can reach the remote without it: made before the hook existed, made in
-# another worktree, or made by a human who bypassed it. Layer 3 is the only one
-# that also covers a human running `git push` directly, which is why the file
-# size gate lives here too.
+# commit can reach the remote without it (made before the hook existed, in
+# another worktree, or by a human who bypassed it). Layer 3 is the only one
+# that also covers a human running `git push` directly, which is why the
+# file size gate lives here too.
 #
 # The gate reads a diff, so this builds one from the pushed range: the hook's
 # stdin carries `<local ref> <local sha> <remote ref> <remote sha>`. A new
@@ -204,7 +204,7 @@ fi
 
 if command -v pnpm &>/dev/null; then
   gate_batch_add affected-tests sh -c \
-    'node scripts/check-affected-tests.mjs < "$1" || { echo "Affected-tests gate blocked the push. Fix test failures before pushing."; exit 1; }' \
+    'node scripts/check-affected-tests.mjs < "$1" || exit 1' \
     _ "$PUSH_STDIN_FILE"
 else
   echo "WARNING: pnpm not found on PATH — skipping affected-tests gate." >&2
@@ -231,8 +231,8 @@ if [ ! -f .knip-baseline.json ]; then
   echo "  Generate it with: pnpm check:dead-code:baseline" >&2
   gate_skip dead-code "no baseline file"
 elif command -v pnpm &>/dev/null; then
-  gate_batch_add dead-code sh -c \
-    'pnpm check:dead-code:gate; rc=$?; [ "$rc" -eq 0 ] || { echo "Dead-code gate blocked the push (exit $rc). Read the output above: exit 1 is new dead code, exit 2 is a run the gate could not trust."; exit 1; }'
+  # rc 1 = new dead code; rc 2 = run the gate could not trust. Both block.
+  gate_batch_add dead-code sh -c 'pnpm check:dead-code:gate || exit 1'
 else
   echo "WARNING: pnpm not found on PATH — skipping dead-code gate." >&2
   gate_skip dead-code "pnpm not on PATH"
@@ -278,12 +278,12 @@ rm -f "$PUSH_STDIN_FILE" "$SEMGREP_LIST_FILE"
 # (scripts/check-assemblyscript-syntax.mjs) cover one damage family; the compiler
 # covers all of them, so the compiler must run before a push can publish it.
 if command -v pnpm &>/dev/null; then
-  # `|| true` is load-bearing, not decoration: the script runs under `set -euo
-  # pipefail`, and a command substitution takes the pipeline's exit status. grep
-  # exits 1 when nothing matches (and gets SIGPIPE from head -1), so without it the
-  # hook died silently BEFORE any push happened — every push that did not touch
-  # subgraph/ was blocked with no message. Skipping must be loud, never fatal.
-  SUBGRAPH_CHANGED="$( { git diff --name-only origin/main...HEAD -- subgraph/ 2>/dev/null; git diff --name-only HEAD -- subgraph/ 2>/dev/null; } | sort -u | grep -E '\.ts$' | head -1 || true )"
+  # `|| true` is load-bearing, not decoration: under `set -euo pipefail` a
+  # command substitution takes the pipeline's exit status, and grep exits 1 on
+  # no match (SIGPIPE from head -1). Without it the hook died silently before
+  # any push. Skipping must be loud, never fatal.
+  subgraph_diffs() { git diff --name-only "$@" -- subgraph/ 2>/dev/null || true; }
+  SUBGRAPH_CHANGED="$( { subgraph_diffs HEAD; subgraph_diffs origin/main...HEAD; } | sort -u | grep -E '\.ts$' | head -1 || true)"
   if [ -n "$SUBGRAPH_CHANGED" ]; then
     echo "Running AssemblyScript compile gate (subgraph touched by $SUBGRAPH_CHANGED)..."
     if ! gate_run subgraph-build pnpm --filter @cryptoduels/subgraph build 2>&1; then

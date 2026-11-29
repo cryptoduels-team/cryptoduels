@@ -76,7 +76,6 @@ export function useDepositFlow() {
     () => INITIAL_DEPOSIT_STATE,
   );
 
-  // Current allowance — live read, auto-refreshes
   const {
     data: currentAllowance,
     error: allowanceError,
