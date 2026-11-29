@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Countdown displays shared by QueueSection.
+ * Countdown displays for the commit card.
  *
- * Extracted from QueueSection.tsx to stay under the 400-line file cap (GGA
+ * Extracted from the old lobby QueueSection to stay under the 400-line cap (GGA
  * F3-G7). Pure display: they take the expiry and render the remaining time,
  * ticking once per second. No wallet, no context — props only.
  *
@@ -18,7 +18,7 @@ import { useEffect, useState } from 'react';
  */
 
 /**
- * Remaining whole seconds until the deadline. Exported so QueueSection can gate
+ * Remaining whole seconds until the deadline. Exported so the commit card can gate
  * the create-duel CTA on the same value the countdown renders (0 → expired).
  */
 export function useRemainingSeconds(deadline: number): number {

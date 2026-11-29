@@ -153,7 +153,7 @@ export type SentTransaction = { to?: string; value?: bigint | string; data?: str
 /**
  * Encoded `queueEntryOf(address)` answer for selector `0xb985f012` — the
  * single place that knows the four 32-byte word layout, so the suites that
- * script the selector (useQueueEntry, QueueSection) cannot drift apart.
+ * script the selector (useQueueEntry read) cannot drift apart.
  */
 export function queueEntryOfAnswer(
   amount: bigint,

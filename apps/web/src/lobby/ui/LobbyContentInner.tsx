@@ -17,7 +17,7 @@ import { useActiveTiers } from '@/lobby/hooks/useActiveTiers';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { GameCard } from '@/lobby/ui/GameCard';
 import { SearchButton } from '@/lobby/ui/SearchButton';
-import { TxStatusNotice } from '@/queue/ui/QueueIdleCard';
+import { TxStatusNotice } from '@/queue/ui/TxStatusNotice';
 import { useEnterQueue } from '@/queue/useEnterQueue';
 import { useQueueEntry } from '@/queue/useQueueEntry';
 import { IS_MOCK_MODE } from '@/shared/lib/env';

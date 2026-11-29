@@ -87,7 +87,7 @@ function LiveMatchmakingInner() {
   const searchParams = useSearchParams();
   const { address, balance } = useWallet();
   const ws = useWsContext();
-  // ADR-0036 T5: the on-chain entry is signed in the lobby (QueueSection); this route only announces.
+  // lobby-one-button: the on-chain entry is signed by the lobby CTA; this route only announces.
   const {
     entry,
     error: entryError,
