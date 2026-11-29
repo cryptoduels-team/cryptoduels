@@ -21,11 +21,12 @@
  *     (NatSpec is an industry doc standard), plain .md/.mdx — all excluded
  *     by EXEMPT or the extension filter. `contracts/` is outside PROD_GLOBS.
  *   - lines that are tooling directives: biome-ignore, eslint-disable,
- *     Stryker disable, ponytail `shortcut:` debt markers, `// @ts-*`.
+ *     Stryker disable/restore, ponytail `shortcut:` debt markers, `// @ts-*`.
  *
  * Exit code: 0 when no file exceeds its baseline budget; 1 otherwise —
  * including when any production file could not be read (a gate that
- * measured nothing must not look green).
+ * measured nothing must not look green), or when the override file is
+ * malformed (see scripts/check-comments-baseline.json's $comment).
  */
 
 import { execFileSync } from 'node:child_process';
@@ -166,7 +167,7 @@ function main() {
     for (const [rel, entry] of Object.entries(parsed.files ?? {})) {
       const max = entry?.max;
       const why = entry?.why;
-      if (!Number.isInteger(max) || !why) {
+      if (!Number.isInteger(max) || typeof why !== 'string' || why.trim() === '') {
         console.error(
           `check-comments: override for ${rel} needs an integer max and a non-empty why.`,
         );

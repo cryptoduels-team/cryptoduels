@@ -31,7 +31,7 @@ pre-push) hace ese presupuesto permanente:
   de su baseline (merge-base con origin/main).
 - Quitar comentarios siempre está permitido: el presupuesto solo puede bajar.
 - Las directivas de tooling no cuentan como prosa: `biome-ignore`,
-  `eslint-disable`, `stryker disable`, `@ts-ignore`/`@ts-expect-error`,
+  `eslint-disable`, `Stryker disable/restore`, `@ts-ignore`/`@ts-expect-error`,
   `shortcut:` (marcador de deuda de ponytail).
 - Exentos: tests, `__tests__/`, `.d.ts`, `generated/`, JSDoc público
   (`/** */` con `@param`/`@returns`) en
