@@ -49,7 +49,7 @@ const EXEMPT = [
  * boundary keeps prose like `biome-ignored:` or `@ts-ignoreme` from
  * riding the exemption. */
 const DIRECTIVE_RE =
-  /^\s*\/\/[\s(]*(biome-ignore\s[\w/-]+|eslint-disable|@ts-(expect-error|ignore)[\s)]|@ts-check\b|@ts-nocheck\b|[sS]tryker[- ]disable\b|shortcut:)/;
+  /^\s*\/\/[\s(]*(biome-ignore\s[\w/-]+|eslint-disable|@ts-(expect-error|ignore)[\s)]|@ts-check\b|@ts-nocheck\b|[sS]tryker[- ](?:disable|restore)\b|shortcut:)/;
 
 /** Single-line `//` comment count for one file's content. Block/JSDoc prose
  * is deliberately NOT counted: the audit found it is decision-record(.)
@@ -127,7 +127,15 @@ function main() {
   // (an override without justification is an excuse in disguise).
   const overrides = new Map();
   const repoRoot = git(['rev-parse', '--show-toplevel']).trim();
-  if (process.cwd().replaceAll('\\', '/') !== repoRoot.replaceAll('\\', '/')) {
+  // Windows may report the same root with different case or drive form
+  // (Y:\ vs /y/ vs Y:/): compare normalized lowercase POSIX-ish paths.
+  const norm = (p) =>
+    p
+      .replaceAll('\\', '/')
+      .replace(/^\/([A-Za-z])\//, '$1:/')
+      .replace(/^([A-Za-z]):$/i, '$1:')
+      .toLowerCase();
+  if (norm(process.cwd()) !== norm(repoRoot)) {
     console.error(
       `check-comments: must run from the repo root (${repoRoot}); cwd is ${process.cwd()}.`,
     );
@@ -144,9 +152,20 @@ function main() {
       );
       process.exit(1);
     }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      console.error('check-comments: baseline JSON must be an object with a files map.');
+      process.exit(1);
+    }
+    const unknownKeys = Object.keys(parsed).filter((k) => k !== '$comment' && k !== 'files');
+    if (unknownKeys.length > 0) {
+      console.error(
+        `check-comments: baseline JSON has unknown top-level key(s) ${unknownKeys.join(', ')} — overrides in a misspelled key are ignored, so this fails closed. Valid keys: $comment, files.`,
+      );
+      process.exit(1);
+    }
     for (const [rel, entry] of Object.entries(parsed.files ?? {})) {
-      const max = typeof entry === 'number' ? entry : entry?.max;
-      const why = typeof entry === 'object' ? entry?.why : undefined;
+      const max = entry?.max;
+      const why = entry?.why;
       if (!Number.isInteger(max) || !why) {
         console.error(
           `check-comments: override for ${rel} needs an integer max and a non-empty why.`,
@@ -166,9 +185,9 @@ function main() {
         overBudget.push({ rel, base, count });
       }
     }
-  } else if (!mergeBase && unreadable === 0) {
+  } else if (unreadable === 0) {
     console.error(
-      'WARNING: check-comments: origin/main merge-base unavailable — gate NOT evaluated (skipped, loud).',
+      `WARNING: check-comments: origin/main merge-base unavailable — gate NOT evaluated (skipped, loud).`,
     );
   }
 
@@ -188,7 +207,7 @@ function main() {
   }
   if (unreadable > 0) {
     console.error(
-      `check-comments: ${unreadable} file(s) not checked — treat the green as untrusted.`,
+      `check-comments: ${unreadable} file(s) not readable — fix read access and re-run; this run failed.`,
     );
     process.exit(1);
   }

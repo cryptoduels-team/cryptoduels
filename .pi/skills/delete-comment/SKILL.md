@@ -41,8 +41,9 @@ pre-push) hace ese presupuesto permanente:
 
 Si de verdad necesitas un comentario nuevo y es un registro de decisión, es
 legítimo: sube la baseline de ese fichero en
-`scripts/check-comments-baseline.json` **escribiendo la justificación** en
-`justifications`. Un override sin porqué es una excusa disfrazada.
+`scripts/check-comments-baseline.json` con su entrada `{ max, why }` — la
+justificación es el campo `why` de la propia entrada, y el gate falla una
+entrada sin ella. Un override sin porqué es una excusa disfrazada.
 
 ## Las 4 categorías (clasificación exacta)
 

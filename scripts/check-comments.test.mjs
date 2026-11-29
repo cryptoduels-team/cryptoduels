@@ -20,6 +20,7 @@ test('countLineComments ignores tooling directives and debt markers', () => {
     '// biome-ignore lint/suspicious/noExplicitAny: external parse',
     '// Stryker disable next-line all', // repo-actual casing (113 lines in worker)
     '// stryker-disable all', // hyphenated documented form
+    '// Stryker restore BlockStatement', // block-scope restore pair (2 uses)
     '// @ts-expect-error - viem tuple drift',
     '// @ts-nocheck',
     '// shortcut: no pagination, add when queue exceeds 100',
