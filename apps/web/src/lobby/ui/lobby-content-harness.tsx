@@ -37,9 +37,19 @@ export const mockUseActiveTiers: Mock = hoisted.mockUseActiveTiers;
  */
 let queueEntryData: [bigint, bigint, number, number] | null = null;
 
-/** Set the on-chain queue entry the next render reads (ADR-0036 T5 gate). */
+/** Set the on-chain queue entry the next render reads (search gate). */
 export function setQueueEntryData(entry: [bigint, bigint, number, number] | null): void {
   queueEntryData = entry;
+}
+
+/** Script the lobby's enterQueue write outcome for the sign-and-navigate flow:
+ * 'confirm' = receipt success, 'reject' = user rejects / revert. Consumed by
+ * the useEnterQueue mock's execute(). */
+let enterQueueScript: { mode: 'confirm' | 'reject' } = { mode: 'confirm' };
+
+/** Script how the next render's enterQueue write resolves. */
+export function setEnterQueueScripts(mode: { mode: 'confirm' | 'reject' }): void {
+  enterQueueScript = mode;
 }
 
 /** Script the queue-entry read lifecycle for the ADR-0036 T5 gate branches: 'pending' = read in flight, 'error' = readError after retries, 'settled' = normal. */
@@ -83,6 +93,33 @@ import { makeWsValue } from '@/test/ws-context';
 import type { WalletContextValue } from '@/wallet/context/WalletContext';
 import { WalletContext } from '@/wallet/context/WalletContext';
 import { WsContext } from '@/ws/WebSocketProvider';
+
+const enterQueueRuntime = {
+  get mode() {
+    return enterQueueScript.mode;
+  },
+};
+
+vi.mock('@/queue/useEnterQueue', () => ({
+  useEnterQueue: () => {
+    const failed = enterQueueRuntime.mode === 'reject';
+    return {
+      step: failed ? 'failed' : 'idle',
+      error: failed ? 'Transacción cancelada.' : null,
+      txHash: undefined,
+      isBusy: false,
+      canRetry: true,
+      enter: vi.fn(async (_gameType: number, _tierId: number) => {
+        if (enterQueueRuntime.mode === 'reject') {
+          setQueueEntryData(null);
+          return;
+        }
+        setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 600n, 1, 0]);
+      }),
+      reset: vi.fn(),
+    };
+  },
+}));
 
 // Each test sets the wallet it needs, then renders. The wrapper reads the current
 // overrides, so the real context carries the value — no module mock involved.
@@ -141,6 +178,7 @@ beforeEach(() => {
   mockRouter.push.mockReset();
   queueEntryData = null;
   queueEntryReadState = 'settled';
+  enterQueueScript = { mode: 'confirm' };
   walletOverrides = {
     isConnected: false,
     openConnectModal: vi.fn(),

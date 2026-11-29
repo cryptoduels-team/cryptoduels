@@ -71,7 +71,7 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
         }
       });
 
-      await saigonUITest.step('Both sign the queue entry in the lobby (QueueSection)', async () => {
+      await saigonUITest.step('Both sign the queue entry via "Buscar oponente" (lobby-one-button)', async () => {
         for (const { page } of [playerA, playerB]) {
           // Client-side nav (NOT page.goto): a full reload unloads the page → the
           // browser closes the authed WS with code 1001, churning the session right
@@ -83,27 +83,15 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
           // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
           const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
           await tierGrid.getByRole('radio').first().click();
-          // ADR-0036 T5 single door: the on-chain entry is signed HERE, on the
-          // same page as "Buscar oponente" — /matchmaking no longer signs it
-          // (see odd/tasks/matchmaking-single-door.md L1).
-          await page.getByRole('button', { name: 'Entrar en la cola' }).click();
-          // The entry is only active once the real Saigon receipt confirms the
-          // write — the waiting card is the on-chain confirmation.
-          await expect(page.getByText(/esperando rival/i)).toBeVisible({ timeout: 150_000 });
-        }
-      });
-
-      await saigonUITest.step('Both search an opponent', async () => {
-        for (const { page } of [playerA, playerB]) {
-          // Re-assert the tier selection: the optimistic tier state can reset
-          // while the waiting card mounts, leaving the search button disabled.
-          // shortcut: re-click masks the ladder tier reset; fix root cause in lobby state.
-          const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
-          await tierGrid.getByRole('radio').first().click();
+          // lobby-one-button: ONE button signs the escrow entry and navigates
+          // after the receipt confirms — the QueueSection card is gone from the
+          // lobby (see odd/tasks/lobby-one-button.md S1/S2/S6).
           const searchButton = page.getByRole('button', { name: /buscar oponente/i });
           await expect(searchButton).toBeEnabled({ timeout: 60_000 });
           await searchButton.click();
-          await page.waitForURL('**/matchmaking**');
+          // The navigation to /matchmaking is the receipt confirmation signal:
+          // handleSearch awaits the write receipt before pushing.
+          await page.waitForURL('**/matchmaking**', { timeout: 150_000 });
         }
       });
 

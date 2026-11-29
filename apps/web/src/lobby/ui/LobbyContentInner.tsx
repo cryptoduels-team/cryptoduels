@@ -1,6 +1,5 @@
 'use client';
 
-import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import {
   CircleIcon,
   ClockIcon,
@@ -12,19 +11,17 @@ import { m } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useOptimistic, useState, useTransition } from 'react';
-import { useReadContract } from 'wagmi';
-import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { useActiveTiers } from '@/lobby/hooks/useActiveTiers';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { GameCard } from '@/lobby/ui/GameCard';
 import { SearchButton } from '@/lobby/ui/SearchButton';
-import { QueueSection } from '@/queue/ui/QueueSection';
+import { TxStatusNotice } from '@/queue/ui/QueueIdleCard';
+import { useEnterQueue } from '@/queue/useEnterQueue';
 import { useQueueEntry } from '@/queue/useQueueEntry';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { useWallet } from '@/wallet/context/WalletContext';
-import { useWsContext } from '@/ws/WebSocketProvider';
 
 // ─── Stagger variants for game card list (D3: staggered orchestration) ───
 // Parent and children MUST reside in the identical Client Component tree.
@@ -153,33 +150,13 @@ function LobbyContentInner() {
 
   const { inactiveTierIds } = useActiveTiers();
 
-  // VRF fee — read once, shared by the QueueSection.
-  const {
-    data: vrfFee,
-    isError: feeReadFailed,
-    refetch: refetchFee,
-  } = useReadContract({
-    address: VAULT_ADDRESS,
-    abi: VAULT_READ_FRAGMENTS,
-    functionName: 'vrfFeeFallback',
-    chainId: CHAIN_ID,
-    query: {
-      enabled: Boolean(VAULT_ADDRESS),
-      staleTime: 60_000,
-      refetchOnWindowFocus: 'always',
-      retry: 2,
-    },
-  });
-
   const gameType = selectedMode === 'chess' ? 3 : selectedMode === 'pong' ? 4 : 0;
-
-  const wsCtx = useWsContext(); // commitRequired: null when not paired
-  const commitRequired = wsCtx?.commitRequired ?? null;
-  const { entry, error: entryError, isLoading: entryLoading } = useQueueEntry(); // ADR-0036 T5: single door to /matchmaking
-  // Hint only on a resolved read with no live entry — an in-flight or failed
-  // read gets none; /matchmaking shows its own error screen there.
-  const noLiveEntry = !entryLoading && !entryError && !entry?.active;
-  const [showEntryHint, setShowEntryHint] = useState(false);
+  /** lobby-one-button (S2-S5): "Buscar oponente" is the single door — it SIGNS
+   * the on-chain entry (escrow) and navigates ONLY after the receipt lands, or
+   * immediately when a live entry already exists (S5 reuse, no second
+   * signature — enterQueue would revert AlreadyQueued). */
+  const { entry, error: entryError, isLoading: entryLoading } = useQueueEntry();
+  const enterQueue = useEnterQueue();
 
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
@@ -205,22 +182,32 @@ function LobbyContentInner() {
     }, tierId);
   }
 
-  function handleSearch() {
+  async function handleSearch() {
     if (!isConnected) {
       openConnectModal();
       return;
     }
     if (selectedTierId === null) return;
-    if (noLiveEntry) {
-      setShowEntryHint(true);
+    // S5: a live entry skips the second signature — enterQueue would revert.
+    if (entryError === null && !entryLoading && entry?.active) {
+      pushByMode(selectedTierId);
       return;
     }
+    // S2/S4: sign the escrow entry; navigate ONLY after the receipt confirms.
+    // A rejected/reverted write stays in the lobby with the mapped error
+    // visible (TxStatusNotice) — no navigation without a confirmed entry.
+    await enterQueue.enter(gameType, selectedTierId);
+    pushByMode(selectedTierId);
+  }
+
+  /** Same URL per mode the S3 spec pins (chess/pong carry the game). */
+  function pushByMode(tierId: number) {
     if (selectedMode === 'chess') {
-      push(`/matchmaking?game=3&tier=${selectedTierId}`);
+      push(`/matchmaking?game=3&tier=${tierId}`);
     } else if (selectedMode === 'pong') {
-      push(`/matchmaking?game=4&tier=${selectedTierId}`);
+      push(`/matchmaking?game=4&tier=${tierId}`);
     } else {
-      push(`/matchmaking?tier=${selectedTierId}`);
+      push(`/matchmaking?tier=${tierId}`);
     }
   }
 
@@ -318,44 +305,22 @@ function LobbyContentInner() {
             </section>
           )}
 
-          {/* Primary CTA — disabled while the entry read is in flight. */}
+          {/* Primary CTA — the single door: signs the entry and navigates.
+              Disabled while the entry read is in flight or the write is busy. */}
           <SearchButton
-            disabled={isConnected && (!canSearch || entryLoading)}
-            onClick={handleSearch}
+            disabled={isConnected && (!canSearch || entryLoading || enterQueue.isBusy)}
+            onClick={() => void handleSearch()}
             label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
           />
-          {showEntryHint && noLiveEntry && (
-            <p role="alert">Entra en la cola primero para buscar oponente.</p>
-          )}
-
-          {/* Queue entry — enter, wait, create */}
-          {selectedTierId !== null && (
-            <QueueSection
-              gameType={gameType}
-              tierId={selectedTierId}
-              vrfFee={vrfFee}
-              commitRequired={commitRequired}
-              onBack={undefined}
+          {/* The write's own notice (failed/sent + tx link) shows here: a
+              rejected signature stays in the lobby with its error (S4). The
+              failed/sent steps carry role=alert inside TxStatusNotice. */}
+          {isConnected && enterQueue.step !== 'idle' && (
+            <TxStatusNotice
+              step={enterQueue.step}
+              error={enterQueue.error}
+              txHash={enterQueue.txHash}
             />
-          )}
-
-          {feeReadFailed && (
-            <article
-              role="alert"
-              className="w-full rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4"
-            >
-              <p className="text-[13px] text-amber-400">
-                No se pudo leer la comisión de azar. Sin ese dato no se puede crear un duelo de
-                azar.
-              </p>
-              <button
-                type="button"
-                onClick={() => void refetchFee()}
-                className="mt-2 text-[13px] text-accent underline-offset-2 hover:underline"
-              >
-                Reintentar
-              </button>
-            </article>
           )}
 
           {/* Secondary CTA — practice mode */}

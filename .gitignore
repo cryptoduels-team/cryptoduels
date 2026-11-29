@@ -201,3 +201,6 @@ design/**/*.svg
 
 # test artefact from scripts/hooks collect tests, committed by accident 2026-11-11
 scripts/hooks/.tmp-*/
+.gga
+odd/tmp/
+odd/design-slop-fixes-screens/
