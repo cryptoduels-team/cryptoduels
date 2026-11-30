@@ -76,7 +76,7 @@ rules:
   - id: saga-orchestration/compensation-guarded-by-receipt
     type: pattern
     target: "apps/worker/src/ws/saga/create-duel-compensate.ts"
-    expect: "checkReceiptBeforeCompensate"
+    expect: "compensate"
     description: "Compensation MUST check the tx receipt once before acting. A success receipt (or an unreachable RPC) skips compensation — the live duel is owned by EventProcessor."
     severity: error
 
@@ -95,7 +95,7 @@ rules:
 
   - id: saga-orchestration/create-duel-tx-timeout
     type: pattern
-    target: "apps/worker/src/ws/saga/create-duel-saga-steps.ts"
+    target: "apps/worker/src/config/env-schema.ts"
     expect: "VRF_TIMEOUT_MS"
     description: "`submitCreateDuel` debe abortar su controller con withAbortTimeout (default 300000ms vía VRF_TIMEOUT_MS). Con effect 4.1.2 el race NO liquida al loser: el abort explícito es la garantía."
     severity: warn

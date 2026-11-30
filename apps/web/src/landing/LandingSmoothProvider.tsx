@@ -36,7 +36,13 @@ interface ScrollSmootherConstructor {
     smooth: number;
     normalizeScroll: boolean;
     smoothTouch: boolean;
-  }) => void;
+  }) => ScrollSmootherInstance;
+}
+
+/** The slice of the instance the provider owns: unmount must be able to
+ * destroy it (the class is typed at the load boundary in gsap-config). */
+interface ScrollSmootherInstance {
+  revert: () => void;
 }
 
 gsap.registerPlugin(ScrollTrigger);
@@ -94,10 +100,12 @@ export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) 
     // layout is stable. This prevents CLS when the wrapper (full
     // content height) collapses to viewport height after content has
     // already painted.
-    const raf1 = requestAnimationFrame(() => {
-      const raf2 = requestAnimationFrame(() => {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-        (smoother as ScrollSmootherConstructor).create({
+    let created: ScrollSmootherInstance | null = null;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        created = (smoother as ScrollSmootherConstructor).create({
           wrapper: '#smooth-wrapper',
           content: '#smooth-content',
           // 0.65, not 1.2: smooth is the seconds the content takes to catch up
@@ -108,9 +116,16 @@ export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) 
           smoothTouch: false,
         });
       });
-      return () => cancelAnimationFrame(raf2);
     });
-    return () => cancelAnimationFrame(raf1);
+    // Cleanup owns BOTH frames and the instance: a cancelled rAF chain
+    // leaves no orphan creation, and a created smoother is reverted so its
+    // internal rAF loop and the content transform do not outlive the
+    // landing (R1 C1 — the pre-fix cleanup only cancelled raf1).
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      created?.revert();
+    };
   }, [smoother]);
 
   return (

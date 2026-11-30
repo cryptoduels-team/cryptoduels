@@ -124,14 +124,14 @@ rules:
     severity: warn
 
   - id: contract-invariant-testing/expectemit-preserve-reverts
-    type: pattern
+    type: llm-eval
     target: "contracts/test/**/*.sol"
     expect: "expectEmit.*emit|emit.*expectEmit|RandomnessFulfilled.*expectEmit"
     description: "expectEmit + revert patterns are now supported by Foundry 1.8.1+; tests should preserve emit under revert"
     severity: info
 
   - id: contract-invariant-testing/expectrevert-evm-errors
-    type: pattern
+    type: llm-eval
     target: "contracts/test/**/*.sol"
     expect: "expectRevert.*selector|expectRevert.*bytes4|expectRevert.*0x"
     description: "Foundry 1.8.1+ expectRevert now matches EVM errors — tests should use proper selector or raw error bytes"

@@ -70,8 +70,8 @@ rules:
 
   - id: nextjs16-skills/pattern/async-request-apis
     type: pattern
-    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
-    expect: "await props.params"
+    target: "apps/web/app/**/*.tsx"
+    expect: "await searchParams|await props.params"
     description: "Todas las APIs de request son async en v16 — params, searchParams, cookies, headers"
     severity: error
 

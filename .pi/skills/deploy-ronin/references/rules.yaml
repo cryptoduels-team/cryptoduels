@@ -62,9 +62,9 @@ rules:
 
   - id: deploy-ronin/deployments-committed
     type: config
-    target: ".gitignore"
-    expect: "!deployments|^deployments"
-    description: "deployments/ artifacts must be committed to git (not ignored)"
+    target: "contracts/deployments/saigon/VRFCoordinator.json"
+    expect: "0x"
+    description: "deployments/ artifacts must be committed to git (not ignored). Grep target: the Saigon coordinator artifact is the tracked, load-bearing one (git check-ignore on it must fail)."
     severity: error
 
   - id: deploy-ronin/no-hardcoded-gas
@@ -91,7 +91,7 @@ rules:
   - id: deploy-ronin/saigon-vrf-self-operated
     type: config
     target: "packages/shared/src/constants/addresses.ts"
-    expect: "vrf: '0x997021d723f3d91fa6491e34c1f980c6352d144b'"
+    expect: "vrf: '0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776'"
     description: "ADR-0034: Saigon uses our own ECVRF coordinator (5 requests / 0 fulfilments in 4.6 days from Ronin's testnet oracle). Mainnet keeps Ronin's official 0x16a62a…b778."
     severity: error
 

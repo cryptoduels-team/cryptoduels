@@ -5,14 +5,14 @@
 rules:
   - id: e2e-testing-patterns/version
     type: version
-    target: package.json
+    target: apps/web/package.json
     expect: "@playwright/test@1.65.0"
     description: "CryptoDuels pinea @playwright/test 1.65.0 exacto, sin caret (verificado 2026-11-17). Ultima estable de la libreria: 1.65.1 (2026-11-13, solo 2 bugfixes) — el pin no es drift."
     severity: error
 
   - id: e2e-testing-patterns/version/axe-core
     type: version
-    target: package.json
+    target: apps/web/package.json
     expect: "@axe-core/playwright@^4.14.0"
     description: "Repo usa @axe-core/playwright ^4.14.0 (instalado 4.14.0). 4.14.0 habilita label-content-name-mismatch por defecto y 4.14.1 (2026-11-16) mueve conteos de color-contrast/target-size en ambas direcciones."
     severity: warn

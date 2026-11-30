@@ -84,7 +84,7 @@ rules:
     severity: warn
 
   - id: landing-page-patterns/live-activity-feed
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/landing/**/*.tsx"
     expect: "DuelResolved"
     description: "Live activity feed should subscribe to DuelResolved events for real-time social proof"

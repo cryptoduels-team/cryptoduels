@@ -5,7 +5,7 @@
 rules:
   # --- CONFIG rules ---
   - id: industrial-brutalist-ui/no-border-radius
-    type: config
+    type: llm-eval
     target: "apps/web/src/**/*.{tsx,ts,css}"
     expect: "--radius.*0"
     description: All corners must be exactly 90 degrees — border-radius must be overridden to 0px
@@ -13,7 +13,7 @@ rules:
     opt_in: true
 
   - id: industrial-brutalist-ui/substrate-consistency
-    type: config
+    type: llm-eval
     target: "apps/web/src/**/*.{tsx,ts,css}"
     expect: "Swiss"
     description: Must choose ONE substrate (Swiss light OR tactical dark) per project — never mix
@@ -28,7 +28,7 @@ rules:
     severity: error
 
   - id: industrial-brutalist-ui/mono-ligatures-disabled
-    type: config
+    type: llm-eval
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "font-variant-ligatures.*none"
     description: Monospace ligatures must be disabled in data/telemetry containers
@@ -68,14 +68,14 @@ rules:
     severity: warn
 
   - id: industrial-brutalist-ui/ascii-decoration
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "bracket"
     description: ASCII brackets (e.g., [ LABEL ]) for framing data points recommended
     severity: info
 
   - id: industrial-brutalist-ui/semantic-telemetry-tags
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "<data>"
     description: DOM must use semantic tags (<data>, <samp>, <kbd>, <output>) for telemetry

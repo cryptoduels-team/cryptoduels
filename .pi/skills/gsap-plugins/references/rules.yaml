@@ -60,7 +60,7 @@ rules:
     severity: error
 
   - id: gsap-plugins/pattern-scramble-text-web3
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "scrambleText"
     description: "ScrambleText para wallet addresses con chars: '0123456789abcdef'"
@@ -102,7 +102,7 @@ rules:
     severity: info
 
   - id: gsap-plugins/pattern-er-15-replaces-yoyoease
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "easeReverse"
     description: "easeReverse (v3.15+) reemplaza yoyoEase deprecated para easing direccional"

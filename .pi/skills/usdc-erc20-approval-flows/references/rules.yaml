@@ -84,7 +84,7 @@ rules:
     severity: error
 
   - id: usdc-erc20-approval-flows/simulate-before-write
-    type: pattern
+    type: llm-eval
     target: "apps/web/**/*.{ts,tsx}"
     expect: "useSimulateContract"
     description: "Simular contract write antes de enviar — detecta reverts antes del modal de wallet"

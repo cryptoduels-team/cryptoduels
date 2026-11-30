@@ -54,9 +54,9 @@ rules:
 
   - id: github-actions-templates/config-pnpm-version
     type: config
-    target: ".github/workflows/*.yml"
-    expect: "12.5.1"
-    description: "CI must use pnpm 12.5.1 to match root packageManager field in package.json"
+    target: "package.json|.github/workflows/hooks.yml"
+    expect: "pnpm@12.5.1"
+    description: "CI must use pnpm 12.5.1 — the root packageManager pin (hooks.yml verifies the runner resolves exactly this version via corepack)"
     severity: warn
 
   - id: github-actions-templates/config-pnpm-action
@@ -68,9 +68,9 @@ rules:
 
   - id: github-actions-templates/config-node-version
     type: config
-    target: ".github/workflows/*.yml"
-    expect: "'22'"
-    description: "CI must use Node 22 LTS (not 20 EOL)"
+    target: "package.json|.github/workflows/unit-tests.yml"
+    expect: "node-version-file"
+    description: "CI Node version comes from package.json (engines) via node-version-file: 'package.json' — single source of truth; the '22' literal was replaced by this indirection (PR #1761)"
     severity: error
 
   - id: github-actions-templates/anti-selfhosted-query

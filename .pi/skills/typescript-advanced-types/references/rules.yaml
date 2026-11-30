@@ -7,7 +7,7 @@ rules:
   - id: typescript-advanced-types/branded-domain-types
     type: pattern
     target: "packages/shared/**/*.ts"
-    expect: "Brand<|\\.brand<\""
+    expect: "Brand<|\\.brand<"
     description: "Domain primitives (DuelId, Address, Amount) must use branded types for nominal typing"
     severity: warn
 
@@ -26,7 +26,7 @@ rules:
     severity: warn
 
   - id: typescript-advanced-types/const-type-params
-    type: pattern
+    type: llm-eval
     target: "**/*.ts"
     expect: "<const T"
     description: "Generic functions preserving literal types should use <const T extends"

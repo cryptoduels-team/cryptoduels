@@ -55,8 +55,8 @@ rules:
   - id: error-handling-patterns/cause-chain
     type: pattern
     target: "**/*.ts"
-    expect: "new Error\\([^)]+,\\s*\\{\\s*cause"
-    description: "Errors must preserve original cause: new Error(msg, { cause: err })"
+    expect: "cause:"
+    description: "Errors must preserve original cause: pass { cause: err } as the Error options object (real callers: DuelTxHashError options at creator.ts:226, custom error classes). (El regex anterior exigía 'new Error(' con la options inline — la forma real es una clase custom que pasa options a super().)"
     severity: warn
 
   - id: error-handling-patterns/ws-error-narrowing

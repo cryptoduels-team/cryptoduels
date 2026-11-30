@@ -67,7 +67,7 @@ rules:
     severity: error
 
   - id: verification-before-completion/aderyn-static-analysis
-    type: pattern
+    type: llm-eval
     target: "contracts/package.json"
     expect: "security:aderyn"
     description: "Contract changes run through Aderyn (pnpm --filter contracts security:aderyn, config contracts/aderyn.toml) before declaring complete"

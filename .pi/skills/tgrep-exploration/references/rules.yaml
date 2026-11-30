@@ -12,7 +12,7 @@ rules:
 
   - id: tgrep-02
     type: config
-    target: "AGENTS.md"
+    target: "docs/HOOKS-INVENTORY.md"
     expect: "tgrep"
-    description: "AGENTS.md must route textual code search to tgrep (the only textual search path)"
+    description: "The search-guard hook routes textual code search to tgrep (HOOKS-INVENTORY documents the block+warn contract — AGENTS.md no longer carries tool routing)."
     severity: warn

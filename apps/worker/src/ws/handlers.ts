@@ -267,9 +267,12 @@ async function _handleMessageBody(
   // After handler completion, store the outcome in Redis.
   const sent: ServerMessage[] = [];
   const _origSend = ws.send.bind(ws);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  // biome-ignore lint/suspicious/noExplicitAny: ws.send type is opaque
-  ws.send = ((data: any): void => {
+  // ws.send's real parameter union, restated locally: @types/ws declares
+  // BufferLike as a module-private type (not exported). This mirror is exact
+  // today and `send` itself is what the cast preserves — a future @types/ws
+  // widening fails loudly here, not silently at runtime.
+  type SendBufferLike = string | Buffer | DataView | number | ArrayBufferView | ArrayBuffer;
+  ws.send = ((data: SendBufferLike): void => {
     try {
       const parsedMsg = JSON.parse(typeof data === 'string' ? data : String(data));
       sent.push(parsedMsg as ServerMessage);

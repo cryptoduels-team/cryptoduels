@@ -28,7 +28,7 @@ rules:
     severity: warn
 
   - id: next-cache-components/pattern/cache-tag-limits
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "cacheTag"
     description: "cacheTag(): máx 128 tags por llamada y máx 256 chars por tag; los que exceden se descartan con console warning (no fallan el build)"
@@ -42,7 +42,7 @@ rules:
     severity: error
 
   - id: next-cache-components/pattern/cache-life-profiles
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "cacheLife"
     description: "Usar cacheLife con perfil explícito. Valores vigentes (docs 2026-09-29): seconds 30s/1s/1m · minutes 5m/1m/1h · hours 5m/1h/1d · days 5m/1d/1w · weeks 5m/1w/30d · max 5m/30d/1y · default 5m/15m/never. max NO es permanente."
@@ -56,28 +56,28 @@ rules:
     severity: warn
 
   - id: next-cache-components/pattern/update-tag-server-action-only
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "updateTag"
     description: "updateTag() solo callable desde Server Actions — usar revalidateTag en Route Handlers"
     severity: error
 
   - id: next-cache-components/pattern/revalidate-tag-profile
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "revalidateTag"
     description: "revalidateTag requiere segundo argumento (profile o {expire}) — forma single-arg deprecada"
     severity: error
 
   - id: next-cache-components/config/revalidate-tagger
-    type: config
+    type: llm-eval
     target: "apps/web/next.config.mjs"
     expect: "revalidateTag"
     description: "Buscar usos de revalidateTag con un solo argumento (deprecado en v16)"
     severity: error
 
   - id: next-cache-components/security/sa-edge-unbounded-payload
-    type: config
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "ServerAction"
     description: "Server Actions en Edge runtime sin limit de payload — DoS risk (GHSA-4c39). Server Actions en app/actions/ deben usar runtime nodejs."
@@ -92,7 +92,7 @@ rules:
     severity: error
 
   - id: next-cache-components/pattern/duel-prices-cache-no-cache
-    type: config
+    type: llm-eval
     target: "apps/web/src/duels/**/*.{tsx,ts}"
     expect: "no cache"
     description: "Duel prices/entry fees NO deben usar 'use cache' — vulnerable a cache confusion CVEs, datos on-chain en tiempo real"

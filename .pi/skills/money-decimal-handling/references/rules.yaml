@@ -54,7 +54,7 @@ rules:
 
   - id: money-decimal-handling/usdc-formatter-es-ES
     type: pattern
-    target: "apps/web/src/**/*.ts"
+    target: "packages/shared/src/lib/format.ts"
     expect: "Intl\\.NumberFormat\\('es-ES'"
     description: "USDC display must use Intl.NumberFormat('es-ES') with manual 'USDC' suffix"
     severity: warn

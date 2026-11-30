@@ -154,13 +154,18 @@ const callbackTimedOut: GuardFn = ({ context, event }) => {
 /**
  * Build the initial context from actor input.
  * In XState v5 `setup().createMachine()`, the context function receives an
- * initialisation wrapper with { input, self, spawn } (XState's internal
- * types are opaque).  We read the actual actor input at `init.input`.
+ * initialisation wrapper with { input, self, spawn }. XState exports the
+ * exact shape as `ContextFactory` (xstate ≥5.19 types.d.ts) — the structurally
+ * identical local mirror below keeps the import surface to `{ input }`, the
+ * only member this factory reads, so a future xstate type change that narrows
+ * ContextFactory cannot silently widen what we depend on.
  */
-// XState v5: context factory parameter types are opaque/internal;
-// biome-ignore lint/suspicious/noExplicitAny: XState v5 init wrapper types
-function buildContext(init: any): VrfRequestContext {
-  const input = (init.input ?? {}) as VrfRequestInput;
+interface ActorInitInput {
+  input?: VrfRequestInput;
+}
+
+function buildContext(init: ActorInitInput): VrfRequestContext {
+  const input = init.input ?? ({} as VrfRequestInput);
   return {
     duelId: input.duelId ?? 0n,
     requestId: null,
@@ -179,6 +184,10 @@ const vrfRequestMachine = setup({
   types: {} as {
     context: VrfRequestContext;
     events: VrfRequestEvent;
+    // The actor input is declared here so the context factory's wrapper is
+    // typed as { input: VrfRequestInput; ... } by XState itself — buildContext
+    // then needs no local mirror or `any` (R1 KG-D).
+    input: VrfRequestInput;
   },
   guards: {
     requestIdValid,

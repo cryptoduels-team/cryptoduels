@@ -58,7 +58,7 @@ rules:
     description: "cacheComponents stays OFF — nonce-based CSP (apps/web/proxy.ts) is incompatible with PPR; SRI does not cover inline flight scripts (verified 2026-10-06). Revisit as a dedicated migration."
     severity: error
   - id: vercel-react-best-practices/config-turbopack
-    type: config
+    type: llm-eval
     target: "apps/web/package.json"
     expect: "turbopack"
     description: "Turbopack como bundler por defecto en dev y prod (Next.js 16.3.8)"
@@ -112,7 +112,7 @@ rules:
     description: "Usar React DOM resource hints (preconnect, preload) para recursos criticos"
     severity: info
   - id: vercel-react-best-practices/pattern-content-visibility
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "content-visibility"
     description: "Usar content-visibility: auto para listas largas"

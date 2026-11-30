@@ -50,7 +50,7 @@ rules:
   - id: rns-integration/no-use-rns-address-owner
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "useRnsAddress"
+    expect: "namehash"
     description: "useRnsAddress llama ownerOf(namehash(name)) sobre RNS Unified y devuelve el DUEÑO del NFT, no el registro addr(). Un dominio en venta (escrow) resuelve a la marketplace. Usar resolver addr(bytes32)."
     severity: warn
 
@@ -98,8 +98,8 @@ rules:
   - id: rns-integration/rns-input-resolution
     type: pattern
     target: "apps/web/src/wallet/ui/RnsAddressInput*"
-    expect: "useRnsAddress"
-    description: "Input fields con .ron names deben usar useRnsAddress con debounce + chainId"
+    expect: "namehash"
+    description: "Input fields con .ron names deben resolver con wagmi useReadContract + namehash (ADR-0036: display-only, no useRnsAddress — devuelve el owner del NFT, no la dirección)"
     severity: warn
 
   - id: rns-integration/truncation-fallback

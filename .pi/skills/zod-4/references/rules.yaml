@@ -46,7 +46,7 @@ rules:
     severity: error
 
   - id: zod-4/loose-record
-    type: pattern
+    type: llm-eval
     target: "**/*.ts"
     expect: "looseRecord|partialRecord"
     description: "For optional-key records, prefer z.looseRecord() in Zod v4 (replaces v3 z.partialRecord())"
@@ -62,14 +62,14 @@ rules:
     severity: warn
 
   - id: zod-4/overwrite-normalization
-    type: pattern
+    type: llm-eval
     target: "**/*.ts"
     expect: "\\.overwrite\\("
     description: "Type-preserving normalization (trim, lowercase) should use .overwrite(), not .transform()"
     severity: warn
 
   - id: zod-4/interface-recursive
-    type: pattern
+    type: llm-eval
     target: "**/*.ts"
     expect: "z\\.interface\\("
     description: "Recursive types in Zod v4 should use z.interface() instead of z.lazy()"

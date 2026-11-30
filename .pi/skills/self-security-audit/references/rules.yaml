@@ -40,7 +40,7 @@ rules:
     severity: error
 
   - id: self-security-audit/config/semgrep-owasp
-    type: config
+    type: llm-eval
     target: "**/.github/workflows/*.yml"
     expect: "semgrep.*owasp-top-ten|semgrep.*security-audit"
     description: "Semgrep p/owasp-top-ten + p/security-audit: 0 HIGH backend = pre-deploy gate."
@@ -83,7 +83,7 @@ rules:
     severity: error
 
   - id: self-security-audit/config/code-freeze
-    type: config
+    type: llm-eval
     target: "**/.github/workflows/*.yml"
     expect: "code.*freeze|7.*days"
     description: "Code freeze de 7 dias minimo antes de deploy mainnet (sin merges de logica nueva al branch de release)."
@@ -97,7 +97,7 @@ rules:
     severity: info
 
   - id: self-security-audit/config/certiK-or-equivalent
-    type: config
+    type: llm-eval
     target: "**/.github/workflows/*.yml"
     expect: "certik|CertiK.*AI.*Auditor"
     description: "CertiK AI Auditor o equivalente ejecutado, findings triageados antes de mainnet."

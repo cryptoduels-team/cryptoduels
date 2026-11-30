@@ -111,6 +111,12 @@ async function _loadGsap(): Promise<void> {
       smoother.ScrollSmoother,
       scrollTrigger.ScrollTrigger,
     );
+    // Performance config (gsap-performance rules): tune the global ticker
+    // once, at the single GSAP entry point. lagSmoothing is a separate
+    // method (gsap.ticker.lagSmoothing), not a config key — GSAP's
+    // GSAPConfig type does not carry it.
+    gsapCore.config({ autoSleep: 60, force3D: true });
+    gsapCore.ticker.lagSmoothing(500);
     _gsap = gsapCore;
     _useGSAP = react.useGSAP;
     _splitText = split.SplitText;

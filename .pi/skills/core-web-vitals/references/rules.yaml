@@ -47,9 +47,9 @@ rules:
 
   - id: core-web-vitals/pattern/web-vitals-component
     type: pattern
-    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
-    expect: "useReportWebVitals"
-    description: "Implementar WebVitals component con useReportWebVitals en layout"
+    target: "apps/web/scripts/measure-web-vitals.mjs"
+    expect: "web-vitals"
+    description: "La medición CWV vive en apps/web/scripts/measure-web-vitals.mjs (pnpm measure:vitals, Lighthouse-driven) — el repo NO usa el componente useReportWebVitals de Next (medición real > beacon)."
     severity: info
 
   - id: core-web-vitals/anti-pattern/lighthouse-dev
@@ -88,10 +88,10 @@ rules:
     severity: info
 
   - id: core-web-vitals/config/partial-prefetching
-    type: config
-    target: "apps/web/next.config.mjs"
-    expect: "partialPrefetching"
-    description: "Partial Prefetching (Next.js 16.3) depende de cacheComponents, que esta OFF: no aplica hoy. Si se enciende, el prefetch de shell por ruta mejora navegacion (soft nav) y CWV."
+    type: pattern
+    target: "apps/web/src/shared/hooks/useRoutePrefetch.ts"
+    expect: "useRoutePrefetch"
+    description: "El prefetching del repo vive en useRoutePrefetch (RSC payload + browser-native). Partial Prefetching (Next.js 16.3) depende de cacheComponents, que esta OFF: no aplica hoy. Si se enciende, el prefetch de shell por ruta mejora navegacion (soft nav) y CWV."
     severity: info
 
   - id: core-web-vitals/version-next

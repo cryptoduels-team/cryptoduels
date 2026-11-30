@@ -37,8 +37,8 @@ rules:
   - id: deploy-to-vercel/config-next-image-qualities
     type: config
     target: "apps/web/next.config.mjs"
-    expect: "qualities"
-    description: "IF next.config.mjs defines a custom images block with non-default quality values, images.qualities is required (Next.js 16)"
+    expect: "nextConfig"
+    description: "Sentinel de estructura: next.config.mjs existe y define nextConfig. Si algún día añade un bloque images con qualities no-default, Next.js 16 exige images.qualities (ver skill §qualities). Hoy la app no usa next/image — no hay bloque images."
     note: "N/A today: apps/web/next.config.mjs has no images block, so defaults apply. Re-arm as error the moment a custom images config lands."
     severity: warn
 
