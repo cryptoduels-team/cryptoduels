@@ -262,15 +262,10 @@ async function _handleMessageBody(
     }
   }
 
-  // ── Capture handler output ───────────────────────────────────────
-  // Intercept ws.send to collect every message the handler sends.
-  // After handler completion, store the outcome in Redis.
+  // ── Capture handler output: intercept ws.send, then store in Redis. ──
   const sent: ServerMessage[] = [];
   const _origSend = ws.send.bind(ws);
-  // ws.send's real parameter union, restated locally: @types/ws declares
-  // BufferLike as a module-private type (not exported). This mirror is exact
-  // today and `send` itself is what the cast preserves — a future @types/ws
-  // widening fails loudly here, not silently at runtime.
+  // @types/ws BufferLike (module-private, restated); widening fails loudly.
   type SendBufferLike =
     | string
     | Buffer
@@ -283,7 +278,7 @@ async function _handleMessageBody(
       const parsedMsg = JSON.parse(typeof data === 'string' ? data : String(data));
       sent.push(parsedMsg as ServerMessage);
     } catch {
-      // Not JSON — ignore (should not happen with sendMessage usage)
+      /* not JSON (should not happen with sendMessage usage) */
     }
     _origSend(data);
   }) as WebSocket['send'];
