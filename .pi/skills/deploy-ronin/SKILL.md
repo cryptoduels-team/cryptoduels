@@ -56,7 +56,7 @@ metadata:
 |----------|---------|--------|
 | `CryptoDuelsVault` (proxy) | `0x7779d43095d3eee830b77aee9914e340d4253f20` | Deployed (fuente: `contracts/deployments/saigon/CryptoDuelsVault.json` + `packages/shared`) |
 | `GameResolver` | `0xced36bca3fcd83e8ac518726721f22a028a9e8d7` | Deployed |
-| `VRFCoordinator` (propio, ADR-0034) | `0x997021d723f3d91fa6491e34c1f980c6352d144b` | Deployed — sustituye al oráculo de Ronin en Saigon |
+| `VRFCoordinator` (propio, ADR-0034) | `0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776` | Redeployed 2026-11-21 (guard ZeroRefundAddress); vault rebind v12, block 58012042. Fuente única: `packages/shared/src/constants/addresses.ts` |
 | Mainnet Vault | `undefined` en `packages/shared` | Pending deploy (no `0x0`, no `''`) |
 | Mainnet GameResolver | `undefined` en `packages/shared` | Pending deploy |
 
@@ -82,7 +82,7 @@ Tests 100% → Slither clean → .env configured → Deployer funded →
 | 1 | All tests pass | `pnpm --filter contracts test` — zero failures |
 | 2 | Coverage > 95% on Vault | `pnpm --filter contracts run test:coverage` |
 | 3 | Gas budgets OK | `pnpm --filter contracts run test:gas` |
-| 4 | Slither/Aderyn clean (no high/medium) | `pnpm --filter contracts run security:aderyn` — see `defi-security` skill |
+| 4 | Slither clean (no high/medium) — Aderyn retirado 2026-11-30 | `pnpm exec slither .` (local) o `slither.yml` (CI) |
 | 4a | Storage layout intact (si tocas storage o ABI) | `pnpm --filter contracts run storage:check` · `pnpm check:abi-parity` |
 | 4b | Reglas de deploy (`.env`, allowlist, gas) | `pnpm --filter contracts run test:guard` |
 | 5 | Deployer address funded with RON | Saigon: faucet. Mainnet: buy RON |
@@ -105,7 +105,7 @@ FEE_OPS_ADDRESS=0x...                # 60% fees → operations. Changeable post-
 # Saigon testnet
 SAIGON_RPC_URL=https://saigon-testnet.roninchain.com/rpc
 SAIGON_USDC=0x067FBFf8990c58Ab90BaE3c97241C5d736053F77
-SAIGON_VRF=0x997021d723f3d91fa6491e34c1f980c6352d144b  # coordinador propio (ADR-0034). El oficial 0xa60c1e07… no cumple
+SAIGON_VRF=0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776  # coordinador propio (ADR-0034). El oficial 0xa60c1e07… no cumple
 
 # Mainnet
 MAINNET_RPC_URL=https://api.roninchain.com/rpc      # lo leen hardhat.config.ts y preflight-deploy.ts
@@ -296,7 +296,7 @@ export const ADDRESSES = Object.freeze({
   saigon: Object.freeze<CanonicalChainAddresses>({
     chainId: 202601,
     usdc: '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77',
-    vrf: '0x997021d723f3d91fa6491e34c1f980c6352d144b',          // coordinador propio, ADR-0034
+    vrf: '0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776',          // coordinador propio, ADR-0034
     vault: '0x7779d43095d3eee830b77aee9914e340d4253f20',
     gameResolver: '0xced36bca3fcd83e8ac518726721f22a028a9e8d7',
   }),
@@ -343,7 +343,7 @@ additional_gas      = 500_000 (fixed para verificar proofs + generar seed)
 cd contracts && npx tsx scripts/measure-vrf-cost.ts   # lee RandomSeedRequested.fee vs Fulfilled.paymentAmount/refundAmount
 ```
 
-> **Saigon no usa el oráculo de Ronin** (ADR-0034): `0xa60c1e…` recibió 5 peticiones en ~4,6 días y cumplió cero; la randomness la sirve nuestro `VRFCoordinator` (`0x997021d7…d144b`). Medido el 2026-11-16 sobre Saigon: **0,002226 RON** de mediana por cumplimiento. Mainnet sigue con el coordinador oficial de Ronin (`0x16a62a…b778`, 123/123 cumplidas, p50 ~5 bloques ≈ 10 s). Detalle: `docs/runbooks/vrf-fee-calibration.md` y `docs/runbooks/vrf-coordinator-deploy.md`.
+> **Saigon no usa el oráculo de Ronin** (ADR-0034): `0xa60c1e…` recibió 5 peticiones en ~4,6 días y cumplió cero; la randomness la sirve nuestro `VRFCoordinator` (`0x68c8ff69…5776`). Medido el 2026-11-16 sobre Saigon: **0,002226 RON** de mediana por cumplimiento. Mainnet sigue con el coordinador oficial de Ronin (`0x16a62a…b778`, 123/123 cumplidas, p50 ~5 bloques ≈ 10 s). Detalle: `docs/runbooks/vrf-fee-calibration.md` y `docs/runbooks/vrf-coordinator-deploy.md`.
 
 ## Health Check Post-Deploy
 
@@ -352,7 +352,7 @@ cd contracts && npx tsx scripts/measure-vrf-cost.ts   # lee RandomSeedRequested.
 | 1 | Proxy responds | Call `vault.owner()` | Returns deployer address |
 | 2 | Implementation correct | `vault.getAddress()` matches `deployments/` artifact | Proxy address, not impl |
 | 3 | Tiers configured | `vault.tiers(1)` … `.tiers(6)` | 6 tiers, amount + feeBps + active=true |
-| 4 | VRF connected | `vault.vrfCoordinator()` | Mainnet: `0x16a62a…b778`. Saigon: `0x997021d7…d144b` |
+| 4 | VRF connected | `vault.vrfCoordinator()` | Mainnet: `0x16a62a…b778`. Saigon: `0x68c8ff69…5776` |
 | 5 | USDC correct | `vault.usdc()` | Matches network USDC address |
 | 6 | Sourcify green | Check contract on Saigon/mainnet explorer | "Verified" badge visible |
 | 7 | Functional test | Deposit 1 USDC → withdraw → check balance | Balance restored (minus no fee) |
@@ -477,7 +477,7 @@ pnpm --filter contracts run ledger:check
 | `deployments/` must be committed | Required for upgrades and Sourcify re-verification |
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
-| VRF address | Mainnet `0x16a62a…b778` (oficial, cumple). Saigon: **coordinador propio** `0x997021d7…d144b` (ADR-0034), no el `0xa60c1e…` oficial que no cumple |
+| VRF address | Mainnet `0x16a62a…b778` (oficial, cumple). Saigon: **coordinador propio** `0x68c8ff69…5776` (ADR-0034), no el `0xa60c1e…` oficial que no cumple |
 | hardhat-deploy v2 / rocketh | `from` → `account`, named accounts en `rocketh/config.ts`, ESM, deploy en `rocketh/deploy.ts`. Pin del repo: hardhat `^3.21.2`, hardhat-deploy `^2.3.0`, rocketh `^0.26.2` (upstream: 3.22.0 / 2.4.0 / 0.26.3). `--reset` RECHAZADO en fork runs (ADR 014) — usar `--is-fork`. `deploy-guard.ts` rechaza forks y chain IDs ajenos en runtime |
 | Block time post-L2 | **100-200ms** + pre-confirmaciones Flashblocks ~250ms. Re-medir polling intervals en worker/frontend |
 
@@ -496,7 +496,7 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 | Gas model | EIP-1559: **20 gwei de priority fee + base fee** dinámico (arranca en 1 gwei) |
 | Block time | **100-200ms** + pre-confirmaciones Flashblocks ~250ms — re-medir todos los polling intervals en worker y frontend |
 | Skynet RPC | **SUNSET** — usar Conduit (core provider de Ronin) + Alchemy/Chainstack/dRPC/Moralis/Tatum/Tenderly |
-| VRF coordinator | Mainnet: oficial `0x16a62a…b778`. Saigon: coordinador propio `0x997021d7…d144b` por ADR-0034 (el oficial no cumple desde feb 2026) |
+| VRF coordinator | Mainnet: oficial `0x16a62a…b778`. Saigon: coordinador propio `0x68c8ff69…5776` por ADR-0034 (el oficial no cumple desde feb 2026) |
 | Oracle infra | API3 feeds (Chainlink cesó soporte en Ronin) |
 | Tokenomics | RON inflation < 1% (era 20%). "Proof of Distribution" rewards para builders activos |
 | Historical queries | NO span block 55,577,490 en `eth_getLogs` (split obligatorio) |

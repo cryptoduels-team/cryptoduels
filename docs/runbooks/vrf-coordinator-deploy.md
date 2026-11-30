@@ -15,7 +15,7 @@ Ya ejecutado una vez, sirve de referencia de lo que queda en cadena:
 
 | Pieza | Dirección |
 |---|---|
-| Coordinador (nuestro) | `0x997021d723f3d91fa6491e34c1f980c6352d144b` |
+| Coordinador (nuestro) | `0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776` |
 | Dueño del coordinador | `0x257cAd0e46E98c155765060Bed21DF70EbB5D11e` (deployer) |
 | Vault (proxy vivo) | `0x7779d43095d3eee830b77aee9914e340d4253f20` |
 | Implementación tras v12 | `0x2f8f6dd0bff3ded4e2eaf98c63303b3587e6fe2f` |

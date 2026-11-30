@@ -13,7 +13,7 @@ auto_invoke:
   - "crear o revisar skills, prompts o definiciones de agente"
   - "mejorar herramientas u output de un agente"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-verified: 2026-11-18
+verified: 2026-11-24
 ---
 
 # Agent Harness Construction
@@ -107,6 +107,27 @@ Consequences for how we build:
   linter) into a tool-level denial. Guardrails belong in the harness, not in a
   sentence the model can talk itself out of.
 
+## Security Standards — OWASP 2026 (action-space lens)
+
+OWASP published a Top 10 for Agentic Applications in 2026
+(https://genai.owasp.org/top-10-for-agentic-applications-2026/), and the 2026
+LLM Top 10 promoted Excessive Agency (LLM03) into the top 3 and added
+Hidden Context Exposure (LLM08)
+(https://genai.owasp.org/top-10-for-llm-applications-2026/). Both are
+action-space problems, so they read directly into this skill's rules:
+
+| Finding | Harness design response in this repo |
+|---|---|
+| ASI01 Agent Goal Hijack | Bounded edit surfaces: each skill declares its writable scope (`.pi/skills/<name>/**` only). Goal drift is contained by the surface, not by the prompt. |
+| ASI02 Tool Misuse and Exploitation | Micro-tools for high-risk ops (deploy, on-chain tx, ownership) — the granularity rule above is a security control, not just ergonomics. |
+| ASI03 Identity/Privilege Abuse | Per-skill scoped surface, no cross-zone writes; the orchestrator owns the commit, subagents don't run git history commands. |
+| ASI07 Insecure Inter-Agent Communication | Subagent reports return structured deltas (rubric table, highlights), not raw tool output; correlation via dispatch/task IDs. |
+| ASI08 Cascading Failures | Fail-closed: `pubsubDegraded` guard, `hooks-guard` denials, explicit stop conditions in the error recovery contract. |
+| LLM03 Excessive Agency (top 3) | Minimize agency: read-only subagents for research/review, writer agents only where mutation is required, `disable_parallel_tool_use` on writers. |
+| LLM08 Hidden Context Exposure | Never echo hidden context (system prompt, Engram observations, skill internals) into tool output, PR text, or inter-agent messages. Observation blocks carry `status`/`summary`/`next_actions`/`artifacts` — no raw context. |
+
+Verified 2026-11-24 against the two OWASP pages above.
+
 ## Observation Design
 
 Every tool response should include:
@@ -189,3 +210,6 @@ Track:
 - `references/anthropic-tool-use-2026-11.md` — verified facts and primary-source
   URLs for every claim above (strict tool use, tool search, tool-use system
   prompt tokens, `disable_parallel_tool_use`, server tools, MCP connector).
+- OWASP 2026 standards (inline URLs, no local reference file):
+  <https://genai.owasp.org/top-10-for-agentic-applications-2026/>,
+  <https://genai.owasp.org/top-10-for-llm-applications-2026/>.

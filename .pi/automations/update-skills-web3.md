@@ -548,6 +548,37 @@ Devuelve SOLO el reporte estructurado con:
 3. Si el archivo ya existe → SOBRESCRIBELO COMPLETO (contenido nuevo, sin acumular, sin fichero monolítico).
 4. Si el sub-agente devolvio ERROR o reporte vacio (0 skills, 0 reglas): NO sobrescribas el archivo existente — conserva el reporte anterior y anade al final de ese archivo la linea '- [ ] Verify-skills: fallo/resultado vacio el <fecha-actual> (revisar manualmente)'.
 5. Formato del reporte: checkboxes por item — `- [ ]` pendiente, `- [x]` verificado/resuelto. La PRIMERA linea del reporte debe declarar la fecha del run: `# Verify-skills — Grupo <grupo> (<YYYY-MM-DD>)`. Sin ella no se puede distinguir un reporte de este run del anterior, y el item 4 de este bloque conserva a proposito el reporte viejo cuando el run falla.
+
+5b. Estructura FIJA del reporte — mismas secciones, mismo orden, mismas columnas en todos los
+    grupos. Un grupo con formato propio hace incomparables dos runs y entierra los items del
+    anterior: el mismo hallazgo se arrastra corrida tras corrida en vez de cerrarse.
+
+    # Verify-skills — Grupo <grupo> (<YYYY-MM-DD>)
+
+    ## Resumen por skill
+    | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+    |-------|----|------|-------|-------|-----|----------|--------|
+
+    ## Hallazgos abiertos
+    - [ ] `<skill>/<rule-id>` (<severity>) — `archivo:linea` — que falta para cerrarlo
+
+    ## Traspasado desde el run anterior (<YYYY-MM-DD>)
+    - [x] `<skill>/<rule-id>` — RESUELTO: <commit o evidencia que lo cierra>
+    - [ ] `<skill>/<rule-id>` — SIGUE ABIERTO desde <YYYY-MM-DD>: <por que no se cerro>
+
+    ## Reglas STALE nuevas
+    N — <ids, o "ninguna">. Fuente: `pnpm check:rules`. Solo cuenta lo que estaba verde
+    en el run anterior.
+
+    Reglas de la estructura:
+    - «Traspasado desde el run anterior» es el UNICO estado que cruza ciclos: el reporte
+      anterior se sobrescribe (item 3), pero sus items abiertos se copian aqui con su fecha
+      de origen. Un item resuelto pasa a [x] con la evidencia que lo cierra y NO reaparece
+      en «Hallazgos abiertos».
+    - Una seccion sin items no se omite: se escribe «ninguna». Una seccion ausente es
+      indistinguible de un run que no miro ese eje.
+    - `check:rules` queda en 0 STALE al cerrar cada review, asi que cualquier STALE de este
+      run es drift NUEVO, no ruido heredado: si aparece, se lista con su id.
 6. Commitea el reporte en el PR ya abierto:
    ```bash
    git add .pi/automations/verify-reports/verify-web3.md

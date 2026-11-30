@@ -8,10 +8,10 @@
 | Finding | Why | Action |
 |---------|-----|--------|
 | `weak-randomness` (`block.timestamp`) | CryptoDuels uses Ronin VRF | Ignored via detector exclusion |
-| `centralization-risk` on `operator` | By design — operator IS backend | Documented rationale in `aderyn.toml` |
-| `selfdestruct-identifier` | Ronin (OP Stack L2) doesn't support selfdestruct | Suppressed in `aderyn.toml` |
-| `push-zero-opcode` | Solidity 0.8.28 uses PUSH0 (valid) | Suppressed in `aderyn.toml` |
-| `unspecific-solidity-pragma` | Project pins `0.8.28` explicitly | Suppressed in `aderyn.toml` |
+| `centralization-risk` on `operator` | By design — operator IS backend | Documented historically in `aderyn.toml` (removed 2026-11-30 with the tool) |
+| `selfdestruct-identifier` | Ronin (OP Stack L2) doesn't support selfdestruct | Suppressed in `aderyn.toml` (file removed 2026-11-30 with the tool) |
+| `push-zero-opcode` | Solidity 0.8.28 uses PUSH0 (valid) | Suppressed in `aderyn.toml` (file removed 2026-11-30 with the tool) |
+| `unspecific-solidity-pragma` | Project pins `0.8.28` explicitly | Suppressed in `aderyn.toml` (file removed 2026-11-30 with the tool) |
 | `semantically-sorted-state-variables` | viaIR ordering — false positive for UUPS storage layout that is manually verified before each upgrade | Not auto-detected in current workflow |
 
 ## Current Coverage

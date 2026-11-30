@@ -1,8 +1,8 @@
 # Reglas verificables — Skill: solidity-testing
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Verificado: 2026-11-17 (Foundry 1.8.3 instalado + CI pin / 1.9.0 última; Hardhat 3.21.2 instalado /
-# 3.22.0 última; Echidna 2.4.0 última, sin config en el repo; Medusa 1.5.1).
+# Verificado: 2026-11-24 (Foundry 1.8.3 instalado + CI pin / 1.10.0 última, 1.9.0 también stable; Hardhat 3.21.2 instalado /
+# 3.22.0 última; solc 0.8.38 pin / 0.8.39 última; Echidna 2.4.0 última, sin config en el repo; Medusa 1.5.1).
 
 rules:
   - id: solidity-testing/hardhat-version
@@ -128,7 +128,7 @@ rules:
     type: config
     target: ".github/workflows/contracts-tests.yml"
     expect: "version:\\s*v1\\.8\\.3"
-    description: "CI pinnea Foundry 1.8.3 (instalado). 1.9.0 es la última estable: cambiar el pin es una migración con breaking documentado."
+    description: "CI pinnea Foundry 1.8.3 (instalado). 1.10.0 es la última estable (2026-11-19; 1.9.0 también stable): cambiar el pin es una migración con breaking documentado (evm2, regenerar gas snapshots, snapshot fuzzing ON en invariants)."
     severity: warn
 
   - id: solidity-testing/invariant-helper

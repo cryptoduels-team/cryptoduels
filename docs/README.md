@@ -260,7 +260,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa corregida a la escalera de ADR-0033) | 2026-11-23 |
 | [runbooks/vrf-coordinator-mismatch.md](runbooks/vrf-coordinator-mismatch.md) | **R** — Coordinador VRF desalineado: arranque rechazado o firma pausada | 2026-11-09 |
 | [runbooks/vrf-forensics.md](runbooks/vrf-forensics.md) | **R** — Forense de un duelo de azar: qué coordinador usa el vault (immutable, no storage), los dos relojes del respaldo, y si el VRF se pidió y se cumplió | 2026-11-14 |
-| [runbooks/vrf-coordinator-deploy.md](runbooks/vrf-coordinator-deploy.md) | **R** — Poner en marcha el coordinador VRF propio: clave del oráculo, deploy, upgrade del vault, calibración del coste y comprobación de punta a punta | 2026-11-22 |
+| [runbooks/vrf-coordinator-deploy.md](runbooks/vrf-coordinator-deploy.md) | **R** — Poner en marcha el coordinador VRF propio: clave del oráculo, deploy, upgrade del vault, calibración del coste y comprobación de punta a punta | 2026-11-30 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-27 |
 | [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | **R** — Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-27 |
 | [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | **R** — Consent flip de bots | 2026-10-27 |
@@ -271,7 +271,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/performance-measurement.md](runbooks/performance-measurement.md) | **R** — Medir p95 antes/después: histograma op.duration, SLOWLOG, calibración de k6 | 2026-11-11 |
 | [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | **R** — Variables de Railway que van sealed | 2026-10-27 |
 | [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | **R** — Expiración de duelos (refund permissionless, ADR-0021/0037) | 2026-11-17 |
-| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-11-22 |
+| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-11-30 |
 | [runbooks/vercel-preview-domain.md](runbooks/vercel-preview-domain.md) | **R** — Dominio propio (`preview.cryptoduels.gg`) para los previews de Vercel, para que QA inicie sesión sin abrir el dominio de autenticación | 2026-11-15 |
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | **R** — Cache build de Vercel envenenada (stub pnpm) | 2026-10-27 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | **T** — Plantilla de postmortem | 2026-10-27 |

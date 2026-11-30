@@ -164,6 +164,19 @@ contract CoordinatorTest is Test {
         c.setOracleKey(pk);
     }
 
+    // 8b. The committed key must be a real curve point: an off-curve pk would
+    //     make every proof verification fail later (verifyVRFProof requires
+    //     isOnCurve(pk)), so the guard rejects it at commit time with the
+    //     typed error (R1 C7 — the require-string form was inconsistent with
+    //     the file's custom-error convention).
+    function testSetOracleKeyRejectsOffCurvePk() public {
+        uint256[2] memory pk = [uint256(1), uint256(1)];
+        // y^2 != x^3 + 7 mod p for (1,1): 1 != 8 over the secp256k1 field.
+        vm.prank(owner);
+        vm.expectRevert(VRFCoordinator.PkNotOnCurve.selector);
+        c.setOracleKey(pk);
+    }
+
     // 9. The requester must be the consumer itself (production parity).
     function testRequesterMustBeConsumer() public {
         vm.expectRevert(

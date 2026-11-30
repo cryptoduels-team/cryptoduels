@@ -12,10 +12,10 @@ rules:
     severity: warn
 
   - id: self-security-audit/config/aderyn
-    type: config
-    target: "contracts/aderyn.toml"
-    expect: "aderyn"
-    description: "N/A por decision de proyecto: se usa aderyn.yml en CI, no Makefile. No se crean workflows de GitHub Actions (constraint 2026-08-26)."
+    type: llm-eval
+    target: "contracts/package.json"
+    expect: "RETIRADO — no verificar"
+    description: "N/A: Aderyn retirado (2026-11-13) — el tool, su script, su config (aderyn.toml) y su workflow fueron eliminados en el review de skills 2026-11-30. La opinión estática es Slither (ver aderyn-analysis skill)."
     severity: info
 
   - id: self-security-audit/config/foundry-invariant
@@ -40,7 +40,7 @@ rules:
     severity: error
 
   - id: self-security-audit/config/semgrep-owasp
-    type: config
+    type: llm-eval
     target: "**/.github/workflows/*.yml"
     expect: "semgrep.*owasp-top-ten|semgrep.*security-audit"
     description: "Semgrep p/owasp-top-ten + p/security-audit: 0 HIGH backend = pre-deploy gate."
@@ -83,7 +83,7 @@ rules:
     severity: error
 
   - id: self-security-audit/config/code-freeze
-    type: config
+    type: llm-eval
     target: "**/.github/workflows/*.yml"
     expect: "code.*freeze|7.*days"
     description: "Code freeze de 7 dias minimo antes de deploy mainnet (sin merges de logica nueva al branch de release)."
@@ -97,7 +97,7 @@ rules:
     severity: info
 
   - id: self-security-audit/config/certiK-or-equivalent
-    type: config
+    type: llm-eval
     target: "**/.github/workflows/*.yml"
     expect: "certik|CertiK.*AI.*Auditor"
     description: "CertiK AI Auditor o equivalente ejecutado, findings triageados antes de mainnet."

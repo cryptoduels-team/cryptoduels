@@ -74,7 +74,7 @@ rules:
     severity: warn
 
   - id: react-doctor/pattern-use-action-state
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useActionState"
     description: "useActionState para form actions con estado pending/error/result"

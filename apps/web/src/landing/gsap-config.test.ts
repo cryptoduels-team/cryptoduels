@@ -25,6 +25,9 @@ vi.mock('gsap', () => ({
       if (gsapState.failRegister) throw new Error('registration failed');
     }),
     config: vi.fn(),
+    // The provider calls ticker.lagSmoothing(500) after registration
+    // (gsap-performance rules) — the mock must carry the ticker method.
+    ticker: { lagSmoothing: vi.fn() },
     quickTo: vi.fn(() => vi.fn()),
   },
 }));

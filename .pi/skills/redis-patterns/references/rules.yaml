@@ -3,6 +3,7 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 # Sync 2026-11-17 contra código real: GCRA (no sliding window/token bucket), canales reales de
 # pub/sub, mutex `lock:player:{addr}` 10 s, streams `ws:outbox` en uso.
+# Sync 2026-11-24: ioredis 6.1.0 estable (2026-11-23); el pin ^6.0.0 resuelve a 6.1.0 sin breaking.
 
 rules:
   - id: redis-patterns/key-naming-convention
@@ -110,10 +111,11 @@ rules:
     target: "apps/worker/package.json"
     expect: "ioredis@6"
     description: |-
-      ioredis dependency MUST stay on the v6 stable line (pin ^6.0.0, package.json). v6.1.0-beta.1 is
-      beta (sharded pub/sub, Smart client handoffs, RESP3 fixes) — do not adopt without re-reading
-      https://github.com/redis/ioredis/releases. v6 requires Node 20+, RESP3 by default, replyMapping
-      legacy to keep v5 shapes.
+      ioredis dependency MUST stay on the v6 stable line (pin ^6.0.0, package.json). 6.1.0 is STABLE
+      since 2026-11-23 and the pin resolves to it — semver-compatible, no breaking changes (features:
+      smart client handoffs, zero-arg SUNSUBSCRIBE, RESP3 double-decode fix #2150, Redis 8.12 commands).
+      v6 requires Node 20+, RESP3 by default, replyMapping legacy to keep v5 shapes.
+      Source: https://github.com/redis/ioredis/releases/tag/v6.1.0
     severity: warn
 
   - id: redis-patterns/redis-server-floor

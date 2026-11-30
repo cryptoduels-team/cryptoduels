@@ -20,7 +20,7 @@ Fuente: documentación oficial Cucumber (cucumber.io/docs), verificada 2026-11-1
 
 - **Colon**: algunos keywords llevan `:` (`Feature:`, `Scenario:`) y otros no (`Given`, `And`). Añadir dos puntos donde no toca hace que se ignore el test.
 - **Indentación**: 2 espacios recomendados (tabs también válidos).
-- **Comentarios**: solo `#` al inicio de línea; no hay block comments.
+- **Comentarios**: `#` al inicio de línea. Desde Gherkin 42 (incluido en cucumber-js ≥12.0.0; el repo corre 13.3.0) también se aceptan dentro de la descripción libre de `Feature`, `Rule`, `Example` y `Scenario Outline`. No hay block comments. Ver [CHANGELOG gherkin](https://github.com/cucumber/gherkin/blob/main/CHANGELOG.md).
 - **Descripciones libres**: bajo `Feature`, `Example`, `Scenario Outline`, `Rule` (Markdown permitido, aparece en reportes).
 - **Localización**: keywords traducidos a 70+ idiomas vía header `# language: xx` (default `en`). El proyecto usa keywords en inglés + dominio en español.
 

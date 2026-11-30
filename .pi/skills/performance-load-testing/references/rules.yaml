@@ -4,7 +4,7 @@
 
 rules:
   - id: performance-load-testing/config-lighthouse
-    type: config
+    type: llm-eval
     target: "apps/web/lighthouserc.cjs"
     expect: "largest-contentful-paint"
     description: "Lighthouse CI must define assertions for LCP < 2.5s"

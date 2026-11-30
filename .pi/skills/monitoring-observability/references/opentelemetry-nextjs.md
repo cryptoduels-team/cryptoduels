@@ -43,6 +43,20 @@ Por que un entry point aparte y no un import arriba de `index.ts`: la instrument
 
 Packages pinneados hoy: `@opentelemetry/sdk-node` 0.223.0, `exporter-trace-otlp-proto` 0.223.0, `exporter-metrics-otlp-proto` 0.223.0, `instrumentation-http` 0.223.0, `sdk-metrics` 2.12.0, `api` 1.10.0, `pino-opentelemetry-transport` ^4.0.2. OTel JS core va por **3.1.1** (2026-11-09, [release](https://api.github.com/repos/open-telemetry/opentelemetry-js/releases/latest)); los paquetes `sdk-node`/exporters siguen su propia linea 0.22x — no alinear versiones a ojo entre ambos esquemas.
 
+> **Advisories nov-2026 — el repo pinnea versiones por debajo del parche** ([advisories](https://github.com/open-telemetry/opentelemetry-js/security/advisories), [releases](https://github.com/open-telemetry/opentelemetry-js/releases)):
+>
+> | GHSA | Severidad | Afecta | Fijado en | Versión del repo |
+> |------|-----------|--------|-----------|------------------|
+> | GHSA-qrww-3xmv-qhgm (9-nov) | High | untrusted search path en el detector host de `resources` | **2.12.1** / 3.1.1 | `sdk-metrics` 2.12.0 → bump a **2.12.1** |
+> | GHSA-qmwq-c476-x7q2 (12-nov) | Moderate | `instrumentation-fetch`/`xhr` exportan credenciales en `url.full` | **0.223.2** / 0.301.2 | linea 0.223.0 → parche **0.223.2** |
+> | GHSA-3v2p-hm54-8qcq (9-nov) | Moderate | info sensible en logs de `instrumentation-http` | ver advisory | `instrumentation-http` 0.223.0 (directamente afectado) |
+>
+> Acción mínima: sube los 4 paquetes 0.223.0 a **0.223.2** y `sdk-metrics` a **2.12.1** — el worker no instrumenta fetch/XHR de clientes, pero `instrumentation-http` está en el camino caliente (viem → RPC) y es el paquete nombrado en el GHSA-3v2p.
+
+> **Breaking de la linea 3.x** (migration guide [doc/3.x/migration-guide.md](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/3.x/migration-guide.md)): `envDetector` deprecado → `resourceAttributesEnvDetector` + `serviceNameEnvDetector`; peer dep mínima `@opentelemetry/api` **1.10.0** (el worker ya pinnea 1.10.0). No aplica hoy — el repo vive en la linea 0.223/2.12 — pero es lo que hay que resolver si algún día se migra a core 3.x.
+>
+> **pino**: latest 10.4.0 ([registry](https://registry.npmjs.org/pino/latest)), compatible con el pin `^10.4.0` del worker — sin acción.
+
 ## Semantic Conventions 1.45.0 — naming actual
 
 `@opentelemetry/semantic-conventions` **1.45.0** (2026-11-02) tiene **dos entry points**:

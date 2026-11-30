@@ -125,7 +125,7 @@ Lecciones ya pagadas (no repetirlas):
 | Workflow | Contenido |
 |---|---|
 | `contracts-tests.yml` | install, hardhat test, ABI parity, storage:check, forge test, type-check |
-| `slither.yml` / `aderyn.yml` / `security-audit.yml` | análisis estático |
+| `slither.yml` / `security-audit.yml` | análisis estático (aderyn.yml retirado 2026-11-30 con el tool) |
 | `bdd-mutation.yml` | mutación de la suite BDD, no de contratos |
 
 > La mutación de Vault/GameResolver es **Gambit** local (`pnpm --filter contracts mutation:vault`), no un

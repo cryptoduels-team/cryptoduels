@@ -4,6 +4,8 @@
 
 When proxy ownership = Gnosis Safe (mainnet):
 
+> **Safe en Ronin (verificado 2026-11-24)**: upstream Safe latest es v1.5.0 (2025-07-03), pero en Ronin solo existe el despliegue canónico de **Safe 1.3.0** ([safe-deployments](https://github.com/safe-global/safe-deployments), chain 2020). Los upgrades UUPS siguen ejecutándose vía Safe 1.3.0 — no asumas APIs de 1.4/1.5 en el flujo de upgrade.
+
 ```
 1. Deploy new implementation (EOA — no proxy interaction)
    npx hardhat deploy --network ronin --tags CryptoDuelsVaultV2
@@ -108,7 +110,7 @@ it("preserves state after upgrade", async () => {
 | Skill / File | When to read |
 |---|---|
 | [`references/upgrade-examples.md`](references/upgrade-examples.md) | Full Vault.sol V1/V2 code, deploy scripts, upgrade test |
-| [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) | When (and only when) planning v1 → v2 cutover |
+| [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) | Referencia histórica del cutover v1→v2 ya ejecutado (estado 2026-11-24); leer para detalles de API v1/v2 |
 | `solidity-ronin/SKILL.md` | Contract architecture, OZ v5 import patterns, VRF, custom errors |
 | `solidity-ronin/references/uups-hardhat-deploy.md` | hardhat.config.ts, deploy script deep dive |
 | `deploy-ronin/SKILL.md` | Pre-deploy checklist, post-deploy init, Saigon → mainnet pipeline |

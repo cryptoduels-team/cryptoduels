@@ -14,11 +14,10 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Latency Critical Systems
 
-> **Refresh 2026-11-17 (deep)** — versiones verificadas contra el código, no contra
-> la prosa de este doc: `viem` **2.57.16** == pin del worker, `effect` **4.1.2**
-> (latest **4.1.4**), `ioredis` `^6.0.0` == latest stable **6.0.0** (`6.1.0-beta.1`
-> existe — beta, no se adopta), `p-limit` `^7.3.3` == latest **7.3.3**, `ws`
-> **8.22.2** (bajo el piso 8.23.0), `zod` `^4.6.7`, OTel API `1.10.0` con
+> **Refresh 2026-11-17 (deep), re-verificado 2026-11-24** — versiones verificadas contra el código, no contra
+> la prosa de este doc: `viem` **2.57.16** == pin del worker, `effect` **4.1.4**
+> (latest **4.1.5**, patch-only, sin breaking), `ioredis` `^6.0.0` == latest estable **6.1.0** (2026-11-23, sin breaking: [release](https://github.com/redis/ioredis/releases/tag/v6.1.0)), `p-limit` `^7.3.3` == latest **7.3.3**, `ws`
+> **^8.23.0** (sobre el piso 8.23.0 del ping-flood DoS), `zod` `^4.6.7`, OTel API `1.10.0` con
 > sdk-node/exporter `0.223.0`.
 >
 > Tres deltas cambian latencia/memoria real aquí:
@@ -26,17 +25,12 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > 1. **`ws` 8.23.0 (2026-11-12)** corrige un DoS de agotamiento de memoria: un peer
 >    inunda con Ping frames mientras pausa los reads y el otro acumula los Pong
 >    auto-enviados hasta OOM; añade la opción `maxPendingAutoPongs`. Afecta
->    `>=8.0.0 <8.23.0` y el worker pinna **8.22.2**: un solo cliente hostil tumba el
->    proceso y con él todos los duelos del nodo. El mantenedor documenta dos
->    mitigaciones para versiones vulnerables: `autoPong: false`, o rate-limit +
->    heartbeat ([release](https://github.com/websockets/ws/releases/tag/8.23.0)).
->    `ws/server.ts` no fija `autoPong` (default `true`) y `ws/heartbeat.ts` late cada
->    30 s, así que la defensa actual es el rate limiter, no un tope de Pongs.
+>    `>=8.0.0 <8.23.0`; el worker pinna **`^8.23.0`** desde el bump del 2026-11-19 con `maxPendingAutoPongs: 10` — un solo cliente hostil ya no tumba el proceso.
 > 2. **Effect 4.1.3** es la primera versión donde `Effect.race`, `raceFirst`,
 >    `raceAll`, `raceAllFirst` y `timeoutOption` interrumpen al loser al liquidar el
 >    race, en vez de esperar al finalizer del padre; hasta 4.1.2 un loser puede
 >    terminar después del timeout y su resultado se descarta (#10367, merged
->    2026-11-04). El pin es 4.1.2, o sea **este repo está en el lado afectado**:
+>    2026-11-04). El pin es 4.1.4: **este repo ya está sobre el piso 4.1.3** que arregla esto.
 >    `Effect.timeout` sobre RPC (`infra/effect-rpc-layer.ts`, 15 s en
 >    `operator/nonce-queue.ts`) no garantiza cortar el intento en el instante del
 >    timeout, y el conteo de RPC en vuelo deducido de logs puede quedar por debajo
@@ -60,7 +54,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > [migration guide 3.x](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/3.x/migration-guide.md).
 >
 > Adaptado de ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
-> Verificado: 2026-11-17.
+> Verificado: 2026-11-24 (re-check `effect` latest = 4.1.5,
+> [releases](https://github.com/Effect-TS/effect/releases/tag/effect%404.1.5)).
 
 > Critical latency fixes ya presentes en el pin de viem (2.57.16): http transport
 > respeta el timeout durante la lectura del body vía `AbortSignal`; fuga de
@@ -133,7 +128,7 @@ Use live readbacks when a deployed surface exists:
 
 - WS round-trip timing (client action → notifyPlayers);
 - memoria del worker bajo un flood de control frames (Ping sin payload): con `ws`
-  8.22.2 no hay tope de Pongs pendientes, así que lo que se mide es el rate
+  8.22.x no hay tope de Pongs pendientes, así que lo que se mide es el rate
   limiter y el heartbeat, no un default del servidor;
 - RPC/provider freshness timestamps and block lag;
 - matchmaking queue and operator nonce queue state;
@@ -169,22 +164,20 @@ instalado y no hay nada que hacer; «ausente» es deuda medible hoy.
 | WebSocket subscription leak fixed | No more accumulated stale subscriptions after reconnects → lower RPC payload and faster responses on reconnect. | `on-chain-event-listener` (`watchContractEvent`); multi-episode reconnect in duels. |
 | `waitForTransactionReceipt` concurrent calls no longer inherit first call's options | Batch reads of multiple tx receipts no longer share stale config. | `saga-orchestration` step verification; `game-result-verification` hook. |
 
-### ws 8.23.0 — ausente (pin 8.22.2)
+### ws 8.23.0 — incorporado (pin ^8.23.0 + maxPendingAutoPongs desde el bump del 2026-11-19)
 
 | Change | Impact | Where it matters |
 |--------|--------|------------------|
 | `maxPendingAutoPongs` + fix del DoS de memoria | Un peer que inunda Pings y no lee hace crecer la cola de Pongs auto-enviados hasta OOM; un socket se come el heap de todo el nodo, así que el daño no es la latencia de ese cliente sino la de los miles que comparten proceso. | `ws/server.ts` (opciones del `WebSocketServer`), `ws/rate-limiter.ts`, `ws/heartbeat.ts`. Mitigación sin actualizar: `autoPong: false` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)). |
 
-### Effect 4.1.3 — ausente (pin 4.1.2)
+### Effect 4.1.3 — incorporado (pin 4.1.4 desde el bump del 2026-11-19)
 
 | Change | Impact | Where it matters |
 |--------|--------|------------------|
 | `race`/`raceFirst`/`raceAll`/`raceAllFirst`/`timeoutOption` interrumpen al loser al liquidar | Hasta 4.1.2 el loser sobrevive un yield del padre: un intento RPC ya «timeouteado» puede seguir vivo, manteniendo socket y `AbortController` sin abortar. No rompe el resultado, pero invalida la contabilidad de RPC en vuelo que se deduce de logs/traces. | `infra/effect-rpc-layer.ts` (timeout + `controller.abort()`), `operator/nonce-queue.ts` (15 s), `events/effect-listener-resilience.ts`. |
 
-**Action**: al aprobar un bump (vía `evaluate-dependency`), subir `ws` a >= 8.23.0 y
-`effect` a >= 4.1.3 y repetir las readbacks de la sección Verification para
-confirmar el p95/p99. Mientras el pin sea 4.1.2, no deduzcas concurrencia RPC de
-los timeouts: mide el socket real.
+**Action**: al aprobar un bump (vía `evaluate-dependency`), el piso `effect >= 4.1.3` ya está cubierto por el pin 4.1.4; los mismos fixes de race-loser llegan también en 4.1.5 (#10796 — loser que resuelve en su primer paso síncrono), alcanzable vía próxima bump minor. Repetir las readbacks de la sección Verification para
+confirmar el p95/p99 tras cualquier bump.
 
 ## Anti-Patterns
 
@@ -195,5 +188,5 @@ los timeouts: mide el socket real.
 - Collapsing p50/p95/p99 into an average — tail latency is where duels fail.
 - Medir solo frames de datos e ignorar los de control: el OOM que mata el nodo
   llega por Ping, no por JSON ([ws 8.23.0](https://github.com/websockets/ws/releases/tag/8.23.0)).
-- Asumir que un `Effect.timeout` cortó el trabajo: en `effect` 4.1.2 el loser puede
-  terminar después ([#10367](https://github.com/Effect-TS/effect/pull/10367)).
+- Asumir que un `Effect.timeout` cortó el trabajo: en `effect` < 4.1.3 el loser puede
+  terminar después ([#10367](https://github.com/Effect-TS/effect/pull/10367)); el pin 4.1.4 ya está sobre el piso.

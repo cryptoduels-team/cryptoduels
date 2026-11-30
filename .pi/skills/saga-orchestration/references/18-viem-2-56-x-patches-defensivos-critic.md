@@ -2,7 +2,7 @@
 
 ## 18. viem — patches defensivos que tocan la saga (todos dentro del pin 2.57.16)
 
-> Source: [viem releases](https://github.com/wevm/viem/releases) · pin del worker `2.57.16`, latest `2.58.0` (2026-11-17)
+> Source: [viem releases](https://github.com/wevm/viem/releases) · pin del worker `2.57.16`, latest `2.58.4` (2026-11-21)
 >
 > Esta sección nació con el pin en `2.56.x`. Los cuatro fixes de abajo ya están incluidos en el pin actual; se mantienen porque explican **por qué** el código no necesita defensas propias en esos puntos.
 
@@ -62,6 +62,17 @@ v6 conecta con RESP3 por defecto, cae a RESP2 si el servidor no negocia, y expon
 **Impacto en la persistencia de saga:** con RESP3 una conexión suscrita puede emitir comandos, así que los `HSET`/`SADD`/`LPUSH` de la saga no quedan serializados detrás del subscriber. Este repo mantiene clientes separados publisher/subscriber (ver `event-driven-architecture`), así que hoy no hay nada que ganar mezclándolos.
 
 **Nota de coherencia:** el outbox (§8 del SKILL) **no** usa `MULTI/EXEC`; son `SET NX` + `XADD` en dos round-trips. Ninguna garantía de atomicidad debe atribuirse al protocolo.
+
+### 19b. ioredis 6.1.0 (2026-11-23) — lo que toca a la saga
+
+> Source: [ioredis v6.1.0](https://github.com/redis/ioredis/releases/tag/v6.1.0) · sin breaking; el pin `^6.0.0` del worker resuelve a 6.1.0 en el próximo install.
+
+Solo tres cosas importan aquí:
+
+- **Reconexión:** los comandos descartados al reconectar ahora **rejectan** en vez de colgarse ([#2194](https://github.com/redis/ioredis/pull/2194)). Para la saga (`HSET`/`SADD`/`LPUSH` de estado, outbox y DLQ) un Redis que reconecta deja de dejar pendientes silentes: el fallo salta al path de error que ya existe (un fallo de persistencia se loguea y **no** aborta la saga — §5 del SKILL).
+- **Handoffs por mantenimiento:** `maintNotifications` ([#2165](https://github.com/redis/ioredis/pull/2165)) escucha notificaciones de mantenimiento y afloja timeouts durante la ventana (Enterprise/Cloud). **Desactivado por defecto**: no cambia nada hasta activarlo, y el despliegue es Redis de Railway, no Enterprise/Cloud — hoy no hay motivo para activarlo.
+- **Sharded subscribers:** health check con `shardedSubscriberHealthCheckInterval` ([#2268](https://github.com/redis/ioredis/pull/2268)) — N/A: el repo usa pub/sub estándar con clientes separados (ver `event-driven-architecture`).
+- **Representación de montos:** los doubles RESP3 ahora decodifican a `Number` ([#2150](https://github.com/redis/ioredis/pull/2150)); refuerza §19a: los montos USDC se persisten como string decimal y **nunca** pasan por `number` ([money-decimal-handling](../../money-decimal-handling/SKILL.md)).
 
 ### 19b. Representación de montos
 

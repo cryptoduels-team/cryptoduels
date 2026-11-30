@@ -7,11 +7,12 @@ description: >-
   on-chain flows, event-driven observer flows, idempotency by eventKey (txHash:logIndex),
   JSON structured logs for fund-moving steps, outbox producer for Redis+WS delivery,
   DLQ/stuck-saga handling, saga state persistence in Redis, durable execution.
-  viem 2.57.16 pin (2.58.0 latest). Zod 4.6.7. ioredis 6.0.0 pub/sub.
+  viem 2.57.16 pin (2.58.4 latest). Zod 4.6.7. ioredis 6.1.0 latest (pin
+  ^6.0.0) pub/sub.
   Effect 4.1.2 pin (4.1.4 latest, floor 4.1.3 for race-loser termination).
   Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
   transaction, duel flow, timeout, recovery, step, deposit, withdraw.
-  Redis 8.2.11 deployed / 8.10.3 latest, compact hashes, XREAD MAXCOUNT/MAXSIZE.
+  Redis 8.2.11 deployed / 8.12.0 upstream, compact hashes, XREAD MAXCOUNT/MAXSIZE.
 trigger: "cuando se implementan flujos multi-paso con compensación"
 scope: backend
 auto_invoke:
@@ -36,15 +37,22 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
+> **Refresh 2026-11-24 (deep, familia on-chain worker)** — solo deltas de versión, sin breaking:
+>
+> - `viem` latest **2.58.4** (2026-11-21); 2.58.1–2.58.4 son patch-only. En 2.58.1: `unsubscribe` de clientes WS/IPC ya no cuelga con fallos de socket o respuesta perdida ([#5584](https://github.com/wevm/viem/pull/5584)) y respuesta HTTP vacía lanza `HttpRequestError` en vez de resolver `undefined` ([#5578](https://github.com/wevm/viem/pull/5578)). El pin **2.57.16** no cambia y **sigue expuesto al colgón de unsubscribe**: por debajo del fix, `watchContractEvent`/cierre de cliente WS-RPC puede quedarse colgado; la salida de hoy es el drenado de shutdown (ver `resilience-patterns`), no un parche propio.
+> - `ioredis` **6.1.0 estable** (2026-11-23): handoffs por notificación de mantenimiento (`maintNotifications`, **desactivado por defecto**), health check de sharded subscribers y fixes de reconexión (los comandos descartados al reconectar **rejectan** en vez de colgarse). El pin `^6.0.0` resuelve a 6.1.0 en el próximo install; sin breaking. Impacto en la saga: ref §19b.
+> - Redis upstream **8.12.0** (2026-11-22): expiration por miembro de Set (`SADDEX`/`SEXPIRE`/`STTL`…) y `ZMOVE`/`BZMOVE` ([release](https://github.com/redis/redis/releases/tag/8.12.0)). **No toca la dedup de §6** (la ventana es TTL de toda la clave `saga:processed-events`, no por miembro) ni nada del pattern actual; el desplegado sigue en **8.2.11**.
+> - Verificado: 2026-11-24. [viem releases](https://github.com/wevm/viem/releases) · [ioredis v6.1.0](https://github.com/redis/ioredis/releases/tag/v6.1.0) · [Redis 8.12.0](https://github.com/redis/redis/releases/tag/8.12.0)
+
 > **Refresh 2026-11-17 (deep, familia resiliencia/orquestación)** — corrección contra `apps/worker/src/**` y deltas de versión:
 >
 > - **La única saga con estado es `createDuel+match`** (`apps/worker/src/ws/saga/`). Deposit, withdraw y cancel son **observados** (`events/balance-handlers.ts` vía `events/processor.ts`): sin estado de saga, sin compensación, y **sin balances en Redis** — el ledger de USDC es on-chain.
 > - `effect` latest **4.1.4** (2026-11-11), pin del worker **4.1.2**, sin breaking en las APIs usadas ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). **Piso 4.1.3**: desde ahí `Effect.race`/`raceFirst`/`raceAll` interrumpen al loser y no pierden su resultado si llega tarde ([#10367](https://github.com/Effect-TS/effect/pull/10367)). Con el pin 4.1.2 un timeout NO liquida el intento perdedor: el paso debe abortar su controller (`withAbortTimeout` en `concurrency/abort-signal-timeout.ts`).
 > - `4.1.x` añade los módulos durables `Workflow`, `DurableQueue`, `PersistedQueue` (`deduplicate: "untilExecuted"`, [#10316](https://github.com/Effect-TS/effect/pull/10316)) y `ClusterWorkflowEngine`: **evaluados, no adoptados** (el estado sigue en Redis, ADR-0009).
-> - `viem` latest **2.58.0** (2026-11-17), pin **2.57.16**, sin breaking. `2.57.18` añade `signal` a `waitForTransactionReceipt` ([#5443](https://github.com/wevm/viem/pull/5443)) — **por encima del pin, no disponible hoy**. `2.58.0` acota las caches de `prepareTransactionRequest`, que crecían una entrada por client ([#5543](https://github.com/wevm/viem/pull/5543)).
-> - Redis: upstream **8.10.3** (2026-10-26, release de seguridad), desplegado **8.2.11**. `8.10` añade `XREAD`/`XREADGROUP` `MAXCOUNT`/`MAXSIZE` y compact hashes ([release](https://github.com/redis/redis/releases/tag/8.10.0)). `EVAL`/`EVALSHA` **no** están deprecados.
+> - `viem` latest **2.58.0** (2026-11-17; **supersedido por 2.58.4 el 2026-11-21**, arriba), pin **2.57.16**, sin breaking. `2.57.18` añade `signal` a `waitForTransactionReceipt` ([#5443](https://github.com/wevm/viem/pull/5443)) — **por encima del pin, no disponible hoy**. `2.58.0` acota las caches de `prepareTransactionRequest`, que crecían una entrada por client ([#5543](https://github.com/wevm/viem/pull/5543)).
+> - Redis: upstream **8.10.3** (2026-10-26, release de seguridad; **supersedido por 8.12.0 el 2026-11-22**, arriba), desplegado **8.2.11**. `8.10` añade `XREAD`/`XREADGROUP` `MAXCOUNT`/`MAXSIZE` y compact hashes ([release](https://github.com/redis/redis/releases/tag/8.10.0)). `EVAL`/`EVALSHA` **no** están deprecados.
 > - `ws`: latest **8.23.0** cierra un DoS de agotamiento de memoria por flood de Ping (`maxPendingAutoPongs`); el pin **8.22.2** está expuesto ([release](https://github.com/websockets/ws/releases/tag/8.23.0)).
-> - Verificado: 2026-11-17. `xstate` pin `5.33.4` == latest; `6.0.0-beta.3` **no** se adopta (beta con breaking). Zod 4.6.7 == pin. ioredis 6.0.0.
+> - Verificado: 2026-11-17. `xstate` pin `5.33.4` == latest; `6.0.0-beta.3` **no** se adopta (beta con breaking). Zod 4.6.7 == pin. ioredis **6.1.0** (2026-11-23; `§19b` del ref; el pin `^6.0.0` lo resuelve sin breaking).
 
 # Saga Orchestration — CryptoDuels
 
@@ -356,11 +364,11 @@ Redis 8.10 introduce **compact hashes**: encoding que guarda el nombre de cada f
 
 ### 10b. Versión de Redis: desplegado vs upstream
 
-> Sources: [8.10.3 release](https://github.com/redis/redis/releases/tag/8.10.3) · [8.10.0 release](https://github.com/redis/redis/releases/tag/8.10.0)
+> Sources: [8.12.0 release](https://github.com/redis/redis/releases/tag/8.12.0) · [8.10.3 release](https://github.com/redis/redis/releases/tag/8.10.3) · [8.10.0 release](https://github.com/redis/redis/releases/tag/8.10.0)
 
 | Dato | Valor |
 |------|-------|
-| Upstream estable | **8.10.3** (2026-10-26), release de **seguridad** (heap overflow al propagar `PUBLISH`/`SPUBLISH` >4GB por el cluster bus; en single-node no aplica, pero fija el piso) |
+| Upstream estable | **8.12.0** (2026-11-22): expiration por miembro de Set (`SADDEX`/`SEXPIRE`/`STTL`…) y `ZMOVE`/`BZMOVE`. No aplica al pattern actual: la dedup de §6 usa TTL de toda la clave, no por miembro |
 | Desplegado en este repo | **8.2.11** |
 | Consecuencia | sin compact hashes y sin `XREAD MAXCOUNT`/`MAXSIZE` hasta que se suba de versión |
 

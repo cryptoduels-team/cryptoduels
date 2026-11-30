@@ -143,7 +143,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             __html: JSON.stringify([organizationSchema(), websiteSchema()]),
           }}
         />
-        <main id="main-content" className="min-h-screen">
+        <main id="main-content" className="min-h-[100dvh]">
           {children}
         </main>
       </body>

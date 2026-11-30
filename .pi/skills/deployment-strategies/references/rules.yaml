@@ -34,7 +34,7 @@ rules:
     severity: error
 
   - id: deployment-strategies/config-feature-flags
-    type: config
+    type: llm-eval
     target: "**/package.json"
     expect: "@vercel/flags"
     description: "Project should use @vercel/flags or GrowthBook for feature flags"

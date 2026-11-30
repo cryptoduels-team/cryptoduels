@@ -1,7 +1,7 @@
 # Vitest V5 Config Reference (pin: `vitest@^5.1.0` → resuelto 5.1.0 en lockfile)
 
 > Detalle completo: skill `vitest`. Aqui solo lo que afecta a la configuracion del runner para los patrones descritos en `SKILL.md`.
-> Versión instalada: **5.1.0** (`^5.1.0` en `apps/web/package.json` y `apps/worker/package.json`, resuelto a 5.1.0 en pnpm-lock.yaml). Upstream latest: **5.1.0** (2026-11-02, [releases](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)) — el repo está al día; los patches 5.0.2–5.0.5 y las features de 5.1.0 **están incluidos** en la versión que corre CI.
+> Versión instalada: **5.1.0** (`^5.1.0` en `apps/web/package.json` y `apps/worker/package.json`, resuelto a 5.1.0 en pnpm-lock.yaml). Upstream latest: **5.1.1** (2026-11-17, [npm](https://registry.npmjs.org/vitest/latest)) — patch sin breaking; el rango `^5.1.0` del repo lo cubre y los patches 5.0.2–5.0.5 y las features de 5.1.0 **están incluidos** en la versión que corre CI.
 
 ## V5 Breaking Changes (stable)
 

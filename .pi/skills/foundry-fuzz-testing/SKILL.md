@@ -9,14 +9,14 @@ description: >-
   / init templates v1.17.0) cheatcodes, cast events subcommand, expectDelegateCall cheatcode,
   typed FFI outputs, symbolic fuzzing improvements, forge-lint defaults,
   Hardhat 3.22.x gas accounting, Solidity 0.8.38, SolDB debugger.
-  Includes Foundry 1.9.0 breaking changes for upgrade migration, and post-1.9.0
-  nightly work explicitly marked as NOT available in the installed 1.8.3.
+  Includes Foundry 1.9.0 and 1.10.0 breaking changes for upgrade migration, and
+  post-1.10.0 nightly work explicitly marked as NOT available in the installed 1.8.3.
 trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall, gasStateUsed, getSlotNumber, rollSlot, symbolic fuzzing, noInternalOutOfGas, hardhat solidity test profile, lastFrameGas, snapshotGasLastFrame, lastCallGas deprecated, SolDB, forge properties, forge exploit, transient storage, fork_prefetch, vm.storeTransient, vm.loadTransient"
-verified: 2026-11-17
-foundry_version: "1.8.3 (instalado + CI pin, ver 1.9.0 delta abajo)"
-foundry_latest_stable: "1.9.0 (no instalada; no hay 1.9.1)"
+verified: 2026-11-24
+foundry_version: "1.8.3 (instalado + CI pin, ver deltas 1.9.0/1.10.0 abajo)"
+foundry_latest_stable: "1.10.0 (2026-11-19, no instalada)"
 foundryup_version: "v1.8.3"
-forge_std_version: "bf647bd6 (repo pin) / v1.17.0 (init templates)"
+forge_std_version: "bf647bd6 = v1.16.2 (repo pin) / v1.17.0 (latest tag f3dae6e, 2026-09-30)"
 hardhat_version: "3.22.0 latest / 3.21.2 instalado"
 scope: contracts
 auto_invoke:
@@ -25,16 +25,19 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-11-17** — tres estados que no se mezclan:
+> **Verificado: 2026-11-24** — tres estados que no se mezclan:
 > **instalado** = Foundry **v1.8.3** (`forge --version`, CI `version: v1.8.3` en
-> `contracts-tests.yml` y `slither.yml`); **última estable** = **v1.9.0** (2026-11-02, sin 1.9.1)
-> con su delta documentado abajo (Breaking: SolDB reemplaza `--debug`, gas snapshots regeneran con
-> `vm.deployCode`, `vm.getRecordedLogs` ya no retorna logs de reverts, `Vm.Gas.gasTotalUsed` isolate
-> separado de `gasRefunded`, Solidity 0.8.38); **nightly post-1.9.0** = `call_gas_limit`,
-> `forge minimize`, `forge equivalence`, edge coverage/CmpLog — tabla con marca explícita,
-> **no disponibles en 1.8.3 y por tanto fuera de CI**. [Releases](https://github.com/foundry-rs/foundry/releases)
-> forge-std: pin `bf647bd6` / v1.17.0 en init templates (ver nota abajo). Hardhat: instalado 3.21.2,
-> última 3.22.0 (delta abajo). CryptoDuels ya usa `solc_version = "0.8.38"` y `evm_version = "prague"`.
+> `contracts-tests.yml` y `slither.yml`); **última estable** = **v1.10.0** (2026-11-19; v1.9.0 del
+> 2026-11-02) con sus deltas documentados abajo (Breaking 1.10.0: evm2 sustituye revm, snapshot
+> fuzzing ON por defecto en invariants, test discovery solo bajo `src|test|script`; Breaking 1.9.0:
+> SolDB reemplaza `--debug`, `vm.getRecordedLogs` ya no retorna logs de reverts, `Vm.Gas.gasTotalUsed`
+> isolate separado de `gasRefunded`, Solidity 0.8.38); **nightly post-1.10.0** = `getStorageSlot`,
+> soporte solc 0.8.39 — tabla con marca explícita, **no disponibles en 1.8.3 y por tanto fuera de
+> CI**. [Releases](https://github.com/foundry-rs/foundry/releases)
+> forge-std: pin `bf647bd6` = **v1.16.2** / latest tag v1.17.0 `f3dae6e` (ver nota abajo). Hardhat:
+> instalado 3.21.2, última 3.22.0 (delta abajo). Solidity 0.8.39 ya es Latest — el repo se queda en
+> 0.8.38 por ADR-0028 (ver nota abajo). CryptoDuels ya usa `solc_version = "0.8.38"` y
+> `evm_version = "prague"`.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz), `vitest-worker-testing` cubre tests del worker.
@@ -117,6 +120,34 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | **Coverage** | **Yul branch outcomes + line attribution before branches** (PR #16835, #16836) | Coverage ahora tracks ambos Yul branch outcomes y line attribution before branch bodies. Más accurate coverage reports. |
 | **Cast** | **`cast events` with local artifacts** (PR #16408) | `cast events` ahora usa artifacts locales (ABI) para decoding. Más útil para post-deploy verification de DuelResolved events en Saigon. |
 
+## Foundry 1.10.0 — Breaking changes (2026-11-19)
+
+> **Source**: [Foundry v1.10.0 release](https://github.com/foundry-rs/foundry/releases) (verificado 2026-11-24)
+
+Nada de esto aplica al binario instalado (1.8.3); documentado para cuando el pin suba. El cambio
+con más impacto para CryptoDuels es el **snapshot fuzzing por defecto en invariants**.
+
+| Área | Cambio | Impacto en CryptoDuels |
+|------|--------|------------------------|
+| **EVM: evm2** | `evm2` sustituye a `revm` como EVM interno. [Releases](https://github.com/foundry-rs/foundry/releases) | Gas accounting cambia: **regenerar gas snapshots obligatorio** (`forge snapshot`) al subir el pin. Afecta a todos los baselines de Vault/GameResolver. |
+| **Snapshot fuzzing ON por defecto en invariants** (#18018) | Las campañas de invariant toman snapshots de estado por defecto. [Releases](https://github.com/foundry-rs/foundry/releases) | Los invariant tests (INV-1..INV-6) consumirán más gas y serán más lentos; el corpus y las secuencias shrinkeadas pueden cambiar. Verificar que `shrink_run_limit` y los umbrales de `runs = 500, depth = 100` sigan dando coverage equivalente. |
+| **`vm.setArbitraryStorage` deja slots fríos** | Los slots escritos con el cheatcode quedan en estado cold. [Releases](https://github.com/foundry-rs/foundry/releases) | Los tests que miden gas tras `setArbitraryStorage` verán gas de SLOAD cold (más alto). Afecta a tests de layout/upgrade si los hay. |
+| **Halting call bajo `vm.expectRevert` consume todo el gas forwarding** | Salvo con `isolate = true`, una call que halta consume el gas transferido completo. [Releases](https://github.com/foundry-rs/foundry/releases) | El repo ya corre con `isolate = true` en `contracts/foundry.toml`: **sin impacto**. Si algún test suelto desactiva isolate, el gas reportado de reverts esperados cambiará. |
+| **Test discovery solo bajo `src|test|script`** | Forge solo descubre suites en esos directorios. [Releases](https://github.com/foundry-rs/foundry/releases) | **El repo guarda tests en `contracts/foundry/`** — al subir a 1.10.0 verificar que la discovery siga encontrándolos; si no, mover a `test/` o configurar el directorio. Es el único breaking de esta lista que puede romper el gate directamente. |
+| **Remappings en conflicto** | Los conflictos de remappings solo se reportan dentro de la misma dependencia. [Releases](https://github.com/foundry-rs/foundry/releases) | Sin impacto esperado: CryptoDuels usa remappings de `../node_modules` sin conflictos entre dependencias. |
+
+### Estabilizado en 1.10.0 (antes nightly post-1.9.0)
+
+| Capacidad | Fuente | Qué desbloquea en CryptoDuels |
+|---|---|---|
+| `invariant.call_gas_limit` (#18250) | [Releases](https://github.com/foundry-rs/foundry/releases) | Acotar handlers que se comen el gas del bloque. Hoy se controla con `bound()` y handlers mínimos. |
+| Minimización de counterexamples (#18195) | [Releases](https://github.com/foundry-rs/foundry/releases) | Sustituiría el shrink manual que hoy gobierna `shrink_run_limit = 5000`. |
+| `forge equivalence` (#18065) | [Releases](https://github.com/foundry-rs/foundry/releases) | Comparar bytecode de implementation UUPS antes/después de upgrade. Hoy: `forge verify-bytecode` (estable en 1.8.3). |
+| Invariant campaigns con predicates sin instrumentación | [Releases](https://github.com/foundry-rs/foundry/releases) | Menos overhead en campañas con predicates; mejora la velocidad de la suite de invariantes. |
+
+> Regla de siempre: entran en la skill como prácticas vigentes **y** en CI en el mismo PR que el
+> pin `version:` suba a v1.10.0 en `contracts-tests.yml` y `slither.yml`.
+
 ## Foundry 1.9.0 — Breaking changes (2026-11-02, 146 commits)
 
 > **Source**: [Foundry v1.9.0 release](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0)
@@ -156,15 +187,21 @@ The sections below document what changes when the team upgrades.
 | **Invariant shrinking 35x más rápido** | [GitHub v1.9.0](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0) | Invariant tests se shrinkean más rápido cuando fallan. |
 | **Tempo consensus en Anvil** | [GitHub v1.9.0](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0) | Mejor consistencia en Anvil para tests distribuidos. |
 
-### forge-std v1.17.0 (init templates, repo pin = bf647bd6)
+### forge-std — repo pin `bf647bd6` = v1.16.2; latest tag v1.17.0
 
-> **Source**: [forge-std v1.17.0](https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0) (2026-09-30)
+> **Source**: [forge-std tags](https://github.com/foundry-rs/forge-std/tags) (verificado 2026-11-24)
 
-Init templates actualizados a forge-std v1.17.0, pero el repo de CryptoDuels sigue pinneado
-a `bf647bd6` (2026-08-20 nightly). El breaking change más relevante:
+**Corrección de evidencia**: el pin del repo
+(`github:foundry-rs/forge-std#bf647bd6046f2f7da30d0c2bf435e5c76a780c1b` en `contracts/package.json`)
+corresponde al tag **v1.16.2** (2026-06-30), no a una nightly de 2026-08. El tag latest es
+**v1.17.0** (commit `f3dae6e`, 2026-09-30), que añade `StdSecp256k1`, soporte de
+`vm.getSlotNumber()`/`vm.rollSlot()` en la interfaz `Vm` y `eth_getProof`. Los cheatcodes citados
+más abajo como "SHA bf647bd6" (`err()`, `expectAndMockCall`, `console.table`, `currentFilePath`,
+`signP256`) viven en ese pin y son correctos tal cual; solo la etiqueta de versión estaba mal.
 
-- **`Vm.Gas.gasStateUsed`** — Breaking change. Verificar que tus tests con gas state
-  reporting no se rompan si migras el pin de forge-std a v1.17.0.
+- **Si se sube el pin a v1.17.0**: el breaking change más relevante es `Vm.Gas.gasStateUsed`
+  (breaking) — verificar que los tests con gas state reporting no se rompan. No hacerlo sin
+  pasar `pnpm ci:local` completo.
 
 ### Hardhat 3.21.x (2026-11) — Delta verificado 2026-11-10
 
@@ -180,24 +217,42 @@ a `bf647bd6` (2026-08-20 nightly). El breaking change más relevante:
 | **Named cheatcodes in test output** | forge-std v1.17.0 cheatcodes now named en test output. | Mejora legibilidad de test output. No requiere cambios en tests existentes. |
 | **hardhat-slang 0.1.0-alpha.1** | Experimental slang compiler support. | No afecta CryptoDuels (no usamos slang). |
 
-## Nightly post-1.9.0 — NO disponible en 1.8.3
+## Nightly post-1.10.0 — NO disponible en 1.8.3
 
-> **Source**: [foundry-rs/foundry releases](https://github.com/foundry-rs/foundry/releases) (nightly, posterior a v1.9.0).
+> **Source**: [foundry-rs/foundry releases](https://github.com/foundry-rs/foundry/releases)
+> (nightly v1.10.1-dev, posterior a v1.10.0).
 > **Regla dura**: nada de esta tabla entra en CI ni se escribe como práctica vigente. El CI
 > instala `version: v1.8.3` con el toolchain fijado al SHA `dba66c27052e63476d886f22216e119ba7e615bf`
 > (v1.9.2) en `contracts-tests.yml` y `slither.yml`. Si un PR introduce uno de estos flags, el
 > comando falla en local y en CI con el mismo binario.
+> (`call_gas_limit`, `forge minimize`/minimización de counterexamples y `forge equivalence`
+> salieron de esta tabla: estabilizados en 1.10.0 — ver sección arriba.)
 
 | Capacidad | Estado | Qué haría si algún día se sube |
 |---|---|---|
-| `call_gas_limit` — tope de gas por llamada en campañas de invariant (#18250) | nightly | Acotaría handlers que se comen el gas del bloque. Hoy se controla con `bound()` y handlers mínimos. |
-| `forge minimize` — minimiza counterexamples de invariant y de fuzz stateless (#18195, #18391) | nightly | Sustituiría el shrink manual que hoy gobierna `shrink_run_limit = 5000`. |
+| `getStorageSlot` cheatcode (v1.10.1-dev, 2026-11-21) | nightly | Leer storage slots por selector de storage — complementa storage hooks para invariant tests de Vault. |
+| Soporte solc 0.8.39 (v1.10.1-dev, 2026-11-20) | nightly | Permitiría compilar con 0.8.39 si el repo adopta la versión (ver nota abajo). |
 | Edge coverage + CmpLog en el intérprete plano (#18204) | nightly | Mejor descubrimiento en comparaciones (`require(amount >= x)`), no medible hoy. |
-| `forge equivalence` — equivalencia de bytecode (#18065) | nightly | Comparar implementation UUPS antes/después de upgrade. Hoy: `forge verify-bytecode` (estable). |
 | EIP-7702 delegatecall en modo simbólico (#18459) | nightly | Sin impacto: el repo no testea delegaciones 7702. |
 
-> Cuando alguna estabilice en un 1.9.x real: se documenta aquí como estable **y** se sube el
+> Cuando alguna estabilice en un 1.10.x real: se documenta aquí como estable **y** se sube el
 > pin `version:` de ambos workflows en el mismo PR. Antes de eso, no.
+
+## Solidity 0.8.39 (2026-11-19) — NO adoptado
+
+> **Source**: [Solidity releases](https://github.com/ethereum/solidity/releases) (verificado 2026-11-24)
+
+Solidity **0.8.39** es Latest (2026-11-19): incluye un **fix de seguridad de storage corruption**
+(copia de struct recursivo en storage) y warnings de EIP-7954 (Amsterdam). El repo pinnea **0.8.38**
+(ADR-0028): no subir de solc por este fix sin pasar los gates completos
+(`storage:check` + `check:abi-parity` + `pnpm ci:local`); evaluar solo si `vulnerability-scanner`
+marca la versión como afectada por el CVE. Nota: la organización del proyecto se movió a
+`argotorg/solidity`.
+
+### Advisory sin impacto: OpenZeppelin GHSA-9rcw-c2f9-2j55
+
+GHSA-9rcw-c2f9-2j55 (Low) afecta a openzeppelin-contracts desde 5.2.0, parche en 5.4.0. El repo usa
+OZ ^5.7.0: **sin impacto, no hay acción**. [Advisory](https://github.com/openzeppelin/openzeppelin-contracts/security/advisories/GHSA-9rcw-c2f9-2j55)
 
 ## Hardhat 3.22.0 — Delta verificado 2026-11-17
 
@@ -210,6 +265,7 @@ a `bf647bd6` (2026-08-20 nightly). El breaking change más relevante:
 | **Fix** | `--snapshot-check` deja de fallar por CRLF en Windows (HHE803). | **El repo corre en Windows**: un gas snapshot que fallaba solo en local era esto. |
 | **Fix** | `block.slotnum` ya no devuelve 0 en tests forkeados. | Lecturas de slot en tests contra fork de Saigon devuelven el valor real. |
 | **Fix** | Los tests dejan de saltar al hardfork por defecto tras `vm.createSelectFork` / `rollFork`. | Los fork tests de Ronin dejan de correr en un hardfork distinto al configurado. |
+| **Feature** | `rollSlot`/`getSlotNumber` (solo hardfork Amsterdam) y `isIsolateMode()`. [Hardhat releases](https://github.com/NomicFoundation/hardhat/releases) | Los slot-based cheatcodes de EIP-7843 llegan a HH3. El repo no corre con Amsterdam: no aplica hoy. |
 
 ## Hardhat 3.18.0 — Delta verificado 2026-09-29
 

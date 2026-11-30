@@ -1,14 +1,14 @@
 # Reglas verificables — Skill: qa-visual
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Skill version: 2.6.0 — verified 2026-11-17 (Playwright 1.65.1 latest / repo pin 1.65.0; axe-core 4.14.1; @axe-core/playwright 4.14.0; agent-browser 0.43.0)
+# Skill version: 2.7.0 — verified 2026-11-24 (Playwright 1.65.1 latest / repo pin 1.65.0; axe-core 4.14.1; @axe-core/playwright 4.14.0; agent-browser 0.44.0 latest — refs caducan al navegar, flags desconocidos rechazados, allowlist vacia fail-closed)
 
 rules:
   - id: qa-visual/version/playwright
     type: version
     target: "apps/web/package.json"
     expect: "@playwright/test@1.65.0"
-    description: "El repo pinea 1.65.0 EXACTO en apps/web. Ultima estable upstream: 1.65.1 (2026-11-13)."
+    description: "El repo pinea 1.65.0 EXACTO en apps/web. Ultima estable upstream: 1.65.1 (2026-11-13), solo bugfix. GHSA-7mvr-c777-76hp (high) afecta < 1.55.1: no alcanza al pin. https://github.com/advisories/GHSA-7mvr-c777-76hp"
     note: "1.65 no cambia toHaveScreenshot, pero si el QA visual: acciones esperan `not inert`, texto no renderizado fuera de nombres accesibles/ariaSnapshot, test.skip/fixme/fail/slow solo aceptan descripcion. Node 20 deja de testearse."
     severity: error
 

@@ -115,7 +115,7 @@ rules:
     target: "apps/worker/src/ws/server.ts"
     expect: "maxPendingAutoPongs"
     description: "ws <8.23.0 buffers auto-sent Pongs for a peer that floods Ping frames while pausing reads, until OOM. Pin ws >=8.23.0 and set maxPendingAutoPongs; interim mitigation is autoPong: false plus per-connection rate limiting. Source: https://github.com/websockets/ws/releases/tag/8.23.0"
-    note: "NO-GO — apps/worker/package.json pins ws 8.22.2, so the worker is exposed. Upgrade to 8.23.0 (or mitigate) before mainnet load."
+    note: "apps/worker/package.json pins ws ^8.23.0 con maxPendingAutoPongs: 10 (bumped el 2026-11-19); el piso del ping-flood DoS esta cubierto. Esta regla impide regresiones debajo del piso."
     severity: error
 
   - id: concurrency-patterns/ioredis-mock-deprecated

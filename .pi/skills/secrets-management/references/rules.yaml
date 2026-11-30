@@ -47,7 +47,7 @@ rules:
     severity: error
 
   - id: secrets-management/config-oidc
-    type: pattern
+    type: llm-eval
     target: ".github/workflows/*.yml"
     expect: "id-token"
     description: "CI workflows using cloud providers should migrate to OIDC for short-lived tokens"

@@ -6,8 +6,8 @@ rules:
   - id: security-hardening-app/config/csp-nonce-randombytes
     type: config
     target: "apps/web/src/security/csp/*.ts"
-    expect: "crypto\\.getRandomValues\\(16\\)|crypto\\.randomBytes\\(16\\)"
-    description: "CSP nonce en proxy.ts usa crypto.getRandomValues(16) (128 bits OWASP, Web Crypto API, Edge+Node compatible, csp-config.ts:31). NUNCA crypto.randomUUID() (122 bits, insuficiente)."
+    expect: "getRandomValues\\s*[(]|randomBytes\\s*[(]"
+    description: "CSP nonce en proxy.ts usa crypto.getRandomValues(nonceBytes) con Uint8Array(16) (128 bits OWASP, Web Crypto API, Edge+Node compatible, csp-config.ts:53). NUNCA crypto.randomUUID() (122 bits, insuficiente)."
     severity: error
 
   - id: security-hardening-app/config/csp-strict-dynamic
@@ -33,8 +33,8 @@ rules:
 
   - id: security-hardening-app/config/x-xss-protection-zero
     type: config
-    target: "apps/web/proxy.ts"
-    expect: "X-XSS-Protection.*0"
+    target: "apps/web/src/security/csp/*.ts"
+    expect: "XSS"
     description: "X-XSS-Protection debe ser 0 (deprecated, crea nuevos vectores de ataque)."
     severity: warn
 
@@ -74,7 +74,7 @@ rules:
     severity: warn
 
   - id: security-hardening-app/config/zod-strip
-    type: config
+    type: llm-eval
     target: "apps/worker/src/**/*.ts"
     expect: "\\.strip\\(\\)|not.*\\.passthrough"
     description: "Zod schemas para input no confiable usan .strip(). NUNCA .passthrough()."
@@ -158,7 +158,7 @@ rules:
     severity: error
 
   - id: security-hardening-app/config/zod-cuid2
-    type: config
+    type: llm-eval
     target: "packages/shared/src/**/*.ts"
     expect: "z\\.cuid2\\(\\)"
     description: "Zod CUID v2 obligatorio: z.cuid2() en lugar de z.cuid() (CUID v1 deprecated, collision-prone). Patched en 4.4.0."

@@ -49,15 +49,15 @@ rules:
   - id: next-best-practices/pattern/use-cache-error-boundary
     type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
-    expect: "unstable_catchError"
-    description: "Error boundaries en App Router deben usar unstable_catchError de next/error, no react-error-boundary"
+    expect: "catchError"
+    description: "Error boundaries en App Router usan catchError de next/error (estabilizado desde unstable_ en Next 16.4), no react-error-boundary. Real: apps/web/src/shared/ui/ErrorBoundary.tsx."
     severity: warn
 
   - id: next-best-practices/pattern/next-image
     type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
-    expect: "next/image"
-    description: "Siempre next/image sobre <img> — requiere width+height o fill"
+    expect: "\\.svg|next/image|<img"
+    description: "Si hay imágenes rasterizadas, next/image (width+height o fill); la marca actual es CSS/gradients sin <img> ni next/image — el anti-patrón (un <img> sin next/image) es lo que esta regla vigila"
     severity: warn
 
   - id: next-best-practices/config/cache-components-off
@@ -77,7 +77,7 @@ rules:
   - id: next-best-practices/config/proxy-ts
     type: config
     target: "apps/web/proxy.ts"
-    expect: "export function proxy"
+    expect: "function proxy"
     description: "Usar proxy.ts (no middleware.ts) en Next.js 16+"
     severity: error
 

@@ -1,4 +1,4 @@
-# rns-integration — evidencia de versiones (verificado 2026-11-17)
+# rns-integration — evidencia de versiones (verificado 2026-11-24)
 
 Fuente de cada claim de versión que SKILL.md usa. Si algo aquí cambia, se actualiza
 aquí y en `.pi/skills/rns-integration/references/rules.yaml`, no en SKILL.md.
@@ -18,12 +18,17 @@ aquí y en `.pi/skills/rns-integration/references/rules.yaml`, no en SKILL.md.
   Los hooks `useRnsName` / `useRnsAddress`, `TantoEmbeddedWidget` y `useTantoModal`
   **sí** se exportan en el 0.0.5 publicado en npm
   (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget).
-- **0.0.6 existe solo como release de GitHub** (6 feb 2026, fix de chainId Saigon
-  `202601`, PR #72) y **no está publicado en npm**:
-  https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6
-- El proyecto fija `@sky-mavis/tanto-widget: ^0.0.5` (`apps/web/package.json`), así que
-  lo exclusivo de 0.0.6+ (descubrimiento multi-injected provider) no está disponible
-  vía el paquete npm. Pre-1.0: revisar changelog en cada bump.
+- **0.0.6 existe solo como release de GitHub** (6 feb 2026) y **no está publicado en npm** (404 en registry):
+  https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6 ·
+  https://registry.npmjs.org/@sky-mavis/tanto-widget/0.0.6 ·
+  el único commit entre 0.0.5 y 0.0.6 es "fix: change saigon chainId (#72)" — el chainId de
+  Saigon (202601) se corrigió; no hay feature nueva:
+  https://github.com/skymavis/tanto-kit/compare/tanto-widget/0.0.5...tanto-widget/0.0.6
+- El proyecto fija `@sky-mavis/tanto-widget: ^0.0.5` (`apps/web/package.json`); npm `latest`
+  es 0.0.5, así que el pin ya está al día y el 0.0.5 publicado expone todo lo que la skill
+  documenta (hooks RNS, multi-injected discovery, `TantoEmbeddedWidget`). La diferencia del
+  0.0.6 no publicado solo afecta la tabla de chainIds interna del widget en Saigon. Pre-1.0:
+  revisar changelog en cada bump.
 
 ## viem
 

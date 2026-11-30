@@ -36,14 +36,15 @@ metadata:
     - "railway link"
     - "railway logs"
   priority: 85
-verified: 2026-11-18
+verified: 2026-11-24
 ---
 
-> Verificado: 2026-11-18. CLI `@railway/cli` latest **5.75.0** (2026-11-17) [fuente: https://registry.npmjs.org/@railway/cli]; SDK `railway` (IaC) latest **3.17.0** (2026-11-13) [fuente: https://registry.npmjs.org/railway] — el repo pinnea `^3.16.0`. Railpack 0.39.0 (2026-09-03).
+> Verificado: 2026-11-24. CLI `@railway/cli` latest **5.75.0** (2026-11-17) [fuente: https://registry.npmjs.org/@railway/cli]; SDK `railway` (IaC) latest **3.17.0** (2026-11-13) [fuente: https://registry.npmjs.org/railway] — el repo pinnea `^3.16.0`. Railpack 0.39.0 (2026-09-03).
 >
 > **Delta oct–nov 2026 (leer antes de tocar infra):**
 > - **Config as Code (`railway.json` / `railway.toml`) está DEPRECADO**, hard cutoff **2026-12-01**. IaC `.railway/railway.ts` es GA y es lo que usa este repo. Railway **no lee `.railway/` durante el deploy**: se aplica con `railway config apply` o la Action `railwayapp/config@v1` — un `git push` no propaga infraestructura. [fuente: https://docs.railway.com/infrastructure-as-code]
 > - **Incidente de seguridad 21-oct-2026**: hasta 1.85% de los workspaces (~100k) tuvieron variables de entorno expuestas cifradas y un subconjunto descifrado; Railway revocó todos los access tokens. Recomendación oficial: revocar y reemplazar las credenciales guardadas en Railway antes del 21-oct y quitar acceso público a las bases de datos. Procedimiento en **§7a**. [fuente: https://blog.railway.com/p/preliminary-report-october-security-incident]
+> - **Reporte FINAL del incidente (10-nov-2026)**: los commits empujados **20-oct 17:03 → 22-oct 22:49 UTC no se desplegaron** en la plataforma; hay que re-deployar y recrear las credenciales de CLI/CI. Verificar si `main` tiene commits en esa ventana. [fuente: https://blog.railway.com/p/incident-report-october-security-incident] [fuente: https://blog.railway.com/p/security-disclosure-recommendation-recover-failing-deploys]
 > - **Rotación de credenciales (30-oct y 5-nov-2026)**: regenerar la password de una DB **solo** redeploya automáticamente a los servicios que la referencian por variable de Railway; con valor literal (`preserve()` en IaC) hay que actualizar y redeployar a mano. [fuente: https://railway.com/changelog/2026-10-30-automatic-security-updates] [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management]
 > - **Workspace tokens (5-nov-2026)**: los admins ven y revocan **todos** los tokens del workspace, no solo los propios. Requiere rotar el `RAILWAY_TOKEN` de CI tras el incidente. [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management]
 > - **CLI**: `railway config migrate` (migración guiada, 16-oct), `railway cron`, `railway trace`, `railway upgrade`. [fuente: https://railway.com/changelog/2026-10-16-activity-feed-filters]
@@ -310,7 +311,15 @@ compartido — Railway busca el lock file en la raíz y cae a npm si apunta a un
 
 El build del worker es `tsup` (`postbuild` copia los Lua a `dist/lua`); Turbo entra para
 construir `@cryptoduels/shared` antes (`^build`), si no el checkout limpio de Railway falla con
-imports sin resolver. `--env-mode=loose` sigue siendo necesario si un build lee env vars.
+imports sin resolver. `--env-mode=loose` sigue siendo el camino práctico en Railway (CI sin
+envs declaradas), pero Turborepo lo documenta como paso de migración temporal: Strict es el
+default y recomendado (advertencia de cache-poisoning en Loose); el destino es declarar
+`env`/`globalEnv` en `turbo.json`. [fuente: https://turborepo.dev/docs/crafting-your-repository/using-environment-variables]
+
+**Turborepo 2.11.13 (18-nov-2026)** — stable; sin breaking frente al pin `^2.11.10` del repo,
+nada que migrar. CVEs recientes **no alcanzan** al pin: CVE-2026-45772/45773 (RCE/CSRF del
+CLI) parcheadas en 2.9.14; CVE-2026-46508 solo afecta la extensión LSP de VS Code, no el CLI.
+[fuente: https://github.com/vercel/turborepo/releases] [fuente: https://nvd.nist.gov/vuln/detail/cve-2026-45772]
 
 ### Variante Config as Code (solo legacy, cutoff 2026-12-01)
 
@@ -335,10 +344,10 @@ se detiene si un servicio está gestionado por ambos sistemas.
 
 | Issue | Fix |
 |-------|-----|
-| Railway env vars not visible to turbo tasks | Add `--env-mode=loose` to turbo build command |
+| Railway env vars not visible to turbo tasks | Add `--env-mode=loose` to turbo build command (paso de migración: el destino es declarar `env`/`globalEnv` en `turbo.json`; Strict es default y recomendado) |
+| Turbo cache stale | Set `TURBO_REMOTE_ONLY=1` or disable cache on Railway. Si se usa Remote Cache, activar signing de artefactos HMAC-SHA256: `remoteCache.signature: true` + `TURBO_REMOTE_CACHE_SIGNATURE_KEY`. [fuente: https://turborepo.dev/docs/core-concepts/remote-caching] |
 | Cross-service rebuilds (web triggers worker rebuild) | Set `watchPatterns` to limit scope |
 | `pnpm` not found / cae a npm | NO setear `rootDirectory` en monorepo compartido — Railway busca lock file en raiz; si rootDirectory apunta a subdirectorio, no encuentra pnpm-lock y cae a npm |
-| Turbo cache stale | Set `TURBO_REMOTE_ONLY=1` or disable cache on Railway |
 | Railpack Node version (v0.36.0+) | Now defaults to `lts` (was `22.x`). Pin via `engines.node` in `package.json` or `.nvmrc` to keep a specific major version. |
 | Railpack pnpm lockfile detection (v0.36.0) | `pnpm-lock.yaml` auto-detected without extra config. Automatic for CryptoDuels monorepo. |
 | Railpack npm default (v0.34.0) | npm projects now use `npm install` by default. Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` for deterministic builds. Commit lockfiles. |
@@ -475,7 +484,8 @@ GGA de secretos — nunca en git, nunca en prosa, rotación por el dashboard/CLI
 | 2 | Revocar y regenerar el `RAILWAY_TOKEN` de CI y cualquier token de workspace/account. Desde el 5-nov-2026 un admin ve y revoca **todos** los tokens del workspace (antes solo el creador). Revisar también los audit logs del workspace. [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management]
 | 3 | Quitar acceso público a las DBs: la Redis gestionada no debe tener TCP proxy ni dominio público; el worker entra por `redis.railway.internal` |
 | 4 | Revisar GitHub audit logs y app installations (Railway usa GitHub App) y los audit logs del container registry |
-| 5 | Redeployar el worker para que tome las credenciales nuevas. Si el valor es literal (`preserve()`), el redeploy automático **no** se dispara: es manual. [fuente: https://railway.com/changelog/2026-10-30-automatic-security-updates]
+5 | Redeployar el worker para que tome las credenciales nuevas. Si el valor es literal (`preserve()`), el redeploy automático **no** se dispara: es manual. [fuente: https://railway.com/changelog/2026-10-30-automatic-security-updates]
+| 6 | **Re-deployar si hay commits empujados 20-oct 17:03 → 22-oct 22:49 UTC**: el reporte final (10-nov-2026) confirma que esos commits no se desplegaron; verificar la ventana en `main` y re-deployar el worker si la cubre. [fuente: https://blog.railway.com/p/incident-report-october-security-incident] [fuente: https://blog.railway.com/p/security-disclosure-recommendation-recover-failing-deploys]
 
 Contexto que reduce el blast radius pero no lo elimina: las claves se guardan envelope-encrypted y
 la rotación de credenciales de DB **sí** redeploya automáticamente los servicios conectados por

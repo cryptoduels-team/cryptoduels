@@ -13,10 +13,10 @@ auto_invoke:
   - "operator transaction states"
   - "wallet UI states"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-verified: 2026-11-17
+verified: 2026-11-24
 ---
 
-> Verificado: 2026-11-17 (XState `5.33.4` stable — repo pin `"xstate": "^5.33.4"` (`apps/worker/package.json:51`), sin salto de versión pendiente. `6.0.0-beta.3` (2026-11-15) es beta: **NO migrar**, tabla abajo. Effect pin `4.1.2` vs latest `4.1.4` (2026-11-11) — mismo major, ver § Effect. State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts) y la versión XState viva del worker en `apps/worker/src/vrf/vrf-request-machine.ts`.
+> Verificado: 2026-11-24 (XState `5.33.4` stable sigue siendo la última stable en npm — repo pin `"xstate": "^5.33.4"` (`apps/worker/package.json:51`), sin salto de versión pendiente (`https://registry.npmjs.org/xstate/latest`). `6.0.0-beta.5` (2026-11-23) es beta: **NO migrar**, tabla abajo; sin deprecation ni EOL de v5 anunciado (`https://github.com/statelyai/xstate/releases`). Effect pin `4.1.2` vs latest `4.1.4` (2026-11-11) — mismo major, ver § Effect. State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts) y la versión XState viva del worker en `apps/worker/src/vrf/vrf-request-machine.ts`.
 
 # State Machine Patterns
 
@@ -405,9 +405,13 @@ Cierra el ciclo con [`references/cryptoduels-machines.md`](references/cryptoduel
 
 **`assertEvent` con genéricos (v5.33.4, 2026-11-07)**: `assertEvent` también estrecha el tipo cuando el evento está detrás de un parámetro genérico (`function f<TEvent extends SomeEventUnion>(event: TEvent)`), cuando `type` es unión de literales (`{ type: 'a' | 'b' }`), y conserva el prefijo desnudo en wildcards parciales. Antes compilaba pero todo acceso a propiedad posterior fallaba con "Property does not exist". Aplica a cualquier helper genérico del worker que estreche por `event.type`. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%405.33.4)`
 
-**Seguridad**: cero security advisories publicados en el repo de XState (consulta 2026-11-17). No hay CVE de runtime que justifique un upgrade de emergencia fuera del pin. `[fuente](https://github.com/statelyai/xstate/security/advisories)`
+> **Seguridad**: cero security advisories publicados para `xstate` en el ecosistema npm (consulta 2026-11-24). No hay CVE de runtime que justifique un upgrade de emergencia fuera del pin. `[fuente](https://api.github.com/advisories?ecosystem=npm&affects=xstate)`
 
-> **XState 6 beta** (`6.0.0-beta.3`, 2026-11-15): beta abierta, **NO migrar**. Según el criterio de adopción del repo, una beta no entra: `5.33.x` sigue siendo la ruta principal (worker, duel lifecycle, VRF, operator tx).
+> **XState 6 beta** (`6.0.0-beta.5`, 2026-11-23): beta abierta, **NO migrar**. Sin deprecation ni EOL de v5 anunciado; según el criterio de adopción del repo, una beta no entra: `5.33.x` sigue siendo la ruta principal (worker, duel lifecycle, VRF, operator tx). `[fuente](https://github.com/statelyai/xstate/releases)`
+>
+> **Cambio de semántica a vigilar (beta.5, SCXML)**: una transición entre regiones `parallel` ahora **salida y re-entra el estado `parallel` común** (alineación SCXML). **Impacto CryptoDuels: hoy NINGUNA máquina del repo usa `type: 'parallel'`** (verificado 2026-11-24 contra `apps/worker/src` y `packages/shared/src`), por lo que no es breaking inmediato — pero si el duel lifecycle crece con regiones paralelas (p. ej. VRF y timeout en paralelo), este es el cambio que invalida la migración: el evento inter-región reiniciaría ambas regiones. `[fuente](https://github.com/statelyai/xstate/releases)`
+>
+> **`xstate/fsm` (beta.3)**: los targets en `on`/`always` pasan a exigir objeto — consistente con la prohibición de targets de string en FSM ya anotada abajo. `[fuente](https://github.com/statelyai/xstate/releases)`
 >
 > Modelo inline-function: los action creators `assign`, `raise`, `sendTo`, `spawnChild` ya no existen en v6; los targets de string del FSM quedan prohibidos (`[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-beta.1)`). Existe `@xstate/codemod` (`0.1.0-beta.3`, 2026-11-15) para la migración futura — **no** lo ejecutes mientras sea beta (`[fuente](https://registry.npmjs.org/@xstate/codemod)`).
 >
@@ -423,7 +427,7 @@ Cierra el ciclo con [`references/cryptoduels-machines.md`](references/cryptoduel
 > | `tsTypes: []` (typegen) | `schemas` (Zod/Standard Schema) | Cambiar config; Zod 4 ya cubre esto (`zod-4`) |
 > | `@xstate/immer` | Eliminado | Remover si se usa |
 >
-> **`@xstate/effect` 1.0.0-beta.2** (2026-11-15) añade `causeFromError` para inspeccionar fallos de actor tipados — beta, no adoptar (`[fuente](https://github.com/statelyai/xstate/releases/tag/%40xstate/effect%401.0.0-beta.2)`).
+> **`@xstate/effect` 1.0.0-beta.3**: integración oficial de actors XState + Effect (`causeFromError` para inspeccionar fallos de actor tipados) — beta, no adoptar; solo señal de futuro para la frontera XState→Effect de este skill. `[fuente](https://github.com/statelyai/xstate/releases)`
 >
 > **Snapshots en Redis — estado del repo**: hoy no se persisten snapshots XState en Redis (solo aserciones en memoria: `apps/worker/src/vrf/vrf-request-machine.test.ts:206`). Cuando se persistan para recuperar tras restart, tres campos cambian nombre en v6 (`snapshot.nodes`, `registryKey`, prefijos `$`/`_`). Las *durable executions* (`durable.checkpoint/restore`, incluye inbox de eventos) siguen en beta (`[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-beta.2)`); la recuperación por replay de eventos on-chain (`duel-state-recovery`) cubre ese hueco hoy.
 >

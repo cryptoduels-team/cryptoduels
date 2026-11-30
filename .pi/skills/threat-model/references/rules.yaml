@@ -13,8 +13,8 @@ rules:
   - id: threat-model/trust-boundaries
     type: pattern
     target: "docs/security/threat-model.md"
-    expect: "trust.*boundar|boundar"
-    description: "Threat model must document trust boundaries (browser↔Next, browser↔worker WS, worker↔Redis, worker↔Ronin, user↔contracts, frontend↔on-chain)"
+    expect: "límites de confianza"
+    description: "Threat model must document trust boundaries (browser↔Next, browser↔worker WS, worker↔Redis, worker↔Ronin, user↔contracts, frontend↔on-chain). El doc está en español: 'Límites de confianza y STRIDE' (threat-model.md:22) — el regex anterior buscaba la frase inglesa."
     severity: error
 
   - id: threat-model/template-exists

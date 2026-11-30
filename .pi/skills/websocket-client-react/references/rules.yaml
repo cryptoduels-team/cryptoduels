@@ -15,13 +15,13 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "ws@^8.23.0"
-    description: "ws >= 8.23.0 — corrige el DoS de agotamiento de memoria por flood de Ping (maxPendingAutoPongs, default 60). El pin 8.22.2 del repo está en rango vulnerable; el cliente navegador no usa ws, el riesgo es del servidor del worker. https://github.com/websockets/ws/releases/tag/8.23.0"
+    description: "ws >= 8.23.0 — corrige el DoS de agotamiento de memoria por flood de Ping (maxPendingAutoPongs, default 60). RESUELTO 2026-11-24: apps/worker fija ^8.23.0; el cliente navegador no usa ws, el riesgo era del servidor del worker. https://github.com/websockets/ws/releases/tag/8.23.0"
     severity: error
 
   - id: websocket-client-react/max-pending-auto-pongs
     type: note
     target: "apps/worker/**/*.{ts,js}"
-    description: "Si el WebSocketServer se construye explícitamente, fijar maxPendingAutoPongs (default 60 en 8.23.0; 0 lo desactiva y reabre el DoS). Ver https://github.com/websockets/ws/blob/master/doc/ws.md — NO IMPLEMENTADO: apps/worker fija ws 8.22.2, que ni siquiera acepta la opción; la regla pasa a evaluable cuando el bump a >=8.23.0 entre."
+    description: "Si el WebSocketServer se construye explícitamente, fijar maxPendingAutoPongs (default 60 en 8.23.0; 0 lo desactiva y reabre el DoS). IMPLEMENTADO 2026-11-24: apps/worker/src/ws/server.ts:49 fija maxPendingAutoPongs: 10 (test DF.4 en server-dos-defense.test.ts). Ver https://github.com/websockets/ws/blob/master/doc/ws.md"
     severity: warn
 
   - id: websocket-client-react/viem-version
@@ -144,4 +144,11 @@ rules:
     target: "apps/web/**/*.{ts,tsx}"
     expect: "useSyncExternalStore"
     description: "Para per-selector subscriptions en Concurrent Mode, usar useSyncExternalStore"
+    severity: info
+
+  - id: websocket-client-react/ws-bfcache-close
+    type: note
+    target: "apps/web/src/ws/**/*.{ts,tsx}"
+    expect: "pageshow.*persisted|pagehide"
+    description: "bfcache (MDN 2026-11-12): un socket abierto puede bloquear el bfcache. Recomendación: cerrar WS en pagehide y reabrir en pageshow con event.persisted. NO IMPLEMENTADA — criterio de adopción: solo exigible cuando haya navegación back/forward medible con bfcache en producción real. https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API"
     severity: info

@@ -3,7 +3,8 @@ name: landing-page-patterns
 description: Landing page conversion patterns for Web3 gaming platforms. Hero sections, social proof, feature grids, CTA placement, and conversion copywriting. Use when building or improving landing pages, marketing pages, or product pages.
 trigger: "cuando construyas landing pages, paginas de marketing, o optimices conversion"
 scope: frontend
-last_verified: 2026-11-17
+version: 1.1.0
+last_verified: 2026-11-24
 auto_invoke:
   - "construir landing page"
   - "optimizar conversion/CTA"
@@ -26,7 +27,7 @@ Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy
 
 **web-vitals 6.2.3 (2026-10-05):** arregla el memory leak de INP y `resourceLoadDuration` negativo. Sigue en 6.x — la version "24.x" no existe ([registry](https://registry.npmjs.org/web-vitals), [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md)).
 
-**CrUX (diagnostico, no gate):** variantes experimentales soft-navigation de LCP/INP/CLS estan en BigQuery y las APIs CrUX (release sept-2026 publicado 2026-10-13; expansion oct-2026 publicada 2026-11-11). Inclusion oficial prevista desde mayo 2027 — hoy solo sirve para explicar por que el field data de la landing→dapp discrepa del lab ([CrUX release notes](https://developer.chrome.com/docs/crux/release-notes)).
+**CrUX (diagnostico, no gate):** variantes experimentales soft-navigation de LCP/INP/CLS estan en BigQuery y las APIs CrUX (release sept-2026 publicado 2026-10-13; expansion oct-2026 publicada 2026-11-11 **agrego FCP y Navigation Types** a las variantes soft-nav, disponibles en BigQuery al mes siguiente). Inclusion oficial prevista desde mayo 2027 — hoy solo sirve para explicar por que el field data de la landing→dapp discrepa del lab ([CrUX release notes](https://developer.chrome.com/docs/crux/release-notes)).
 
 ## Page Structure -- Above the Fold
 
@@ -70,7 +71,7 @@ Primera impresion = 5 segundos. Todo lo critico sin scroll.
 
 Estudios de conversion 2026 son consistentes: **"Connect Wallet" pide commitment antes de generar confianza**. Para visitor cold, el CTA primario debe ser de baja friccion ("Ver actividad", "Probar demo", "Como funciona"). Mete "Conectar Wallet" mas abajo, **despues del scroll**, cuando ya hay confianza acumulada.
 
-DappRadar Q1 2026: protocolos con onboarding moderno (smart wallet, passkey, gas sponsored) crecieron MAU **+28% QoQ** vs **+4%** los que dependen de wallet tradicional. La friccion del wallet connect es real y medible.
+**Heuristica editorial** (sin fuente primaria citable — el informe DappRadar aludido no se localizo; no usar cifras): protocolos con onboarding moderno (smart wallet, passkey, gas sponsored) tienden a crecer maus respecto a los que dependen de wallet tradicional. La friccion del wallet connect es real; validar con analytics propios antes de citar un numero.
 
 ### Hero Section Component
 
@@ -375,6 +376,8 @@ Endurecido por Vercel Web Interface Guidelines el 2026-08-18 ([commit 51af38a](h
 - **Loops decorativos muteados deben parar bajo `prefers-reduced-motion`.** Aplica tambien al auto-spin decorativo GSAP del hero de CryptoDuels — gatear con `gsap.matchMedia()` en `(prefers-reduced-motion: reduce)`.
 - **Media accesible**: captions/transcripciones/descripciones segun corresponda; controles keyboard-operable; media decorativa oculta a tecnologias de apoyo (`aria-hidden`) — [W3C Accessible Audio & Video](https://www.w3.org/WAI/media/av/).
 - **Gestos**: drag/swipe/pinch/path requieren alternativa tap/click + keyboard salvo que el gesto sea esencial — [WCAG 2.2 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html). En la landing CryptoDuels: un carrusel swipe entre los 3 juegos necesita botones anteriores/siguientes operables por teclado.
+
+**Adiciones WIG posteriores (2026):** tiempo minimo visible de spinner/skeleton (~300–500 ms, evita flash de contenido), supresion de rubber-band en desktop, y NUNCA `transition: all` — [commits](https://github.com/vercel-labs/web-interface-guidelines/commits/main). Relevante para el live activity feed (skeleton de carga) y los componentes UI de motion en la landing.
 
 ### Safari: video-as-image en `<picture>` (loops cortos)
 

@@ -48,13 +48,13 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-11-17.**
+> **Verificado: 2026-11-24.**
 >
-> - **Effect**: el worker pinna `effect: 4.1.2` (exacto, sin rango); última stable `4.1.4`. La línea `rc.115` ya está migrada — no queda nada que migrar ([dist-tags](https://registry.npmjs.org/-/package/effect/dist-tags), [CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). Semántica de concurrencia vigente: `Effect.race` interrumpe a los losers (lo que queremos en shutdown drain); `Effect.cached` interrumpido = abandono, no cancelación; `Queue.takeN` puede suspenderse hasta completar n. **4.1.0** añade `Semaphore.takeScoped`: el permiso se retiene hasta que cierre el scope, la espera es interrumpible y el permiso siempre se devuelve al cerrar ([CHANGELOG 4.1.0](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)) — es el reemplazo nativo del wrapper `acquireUsing` (§16) el día que el bounded parallelism migre a Effect.
+> - **Effect**: el worker pinna `effect: 4.1.4` (exacto desde el bump del 2026-11-19); última stable **`4.1.5`** (publicada 2026-11-20, patch-only) ([release 4.1.5](https://github.com/Effect-TS/effect/releases/tag/effect%404.1.5), [dist-tags](https://registry.npmjs.org/-/package/effect/dist-tags), [CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). La línea `rc.115` ya está migrada — no queda nada que migrar. Semántica de concurrencia vigente: `Effect.race` interrumpe a los losers (lo que queremos en shutdown drain); `Effect.cached` interrumpido = abandono, no cancelación; `Queue.takeN` puede suspenderse hasta completar n. **4.1.5** refuerza garantías que esta skill ya cita (#10796: `raceAll`/`raceAllFirst` ahora interrumpe al loser que resuelve en su primer paso síncrono; #10585: una fibra interrumpida no pierde su exit si un hijo tarda en parar — shutdown drain; #10737: el último item de una queue cerrada se entrega antes de despertar waiters). Notas de nivel de tipos del patch: #10704 field maps declarados con `interface` ya no se aceptan en `Order.Struct` (usar `type`); #10663 `Result.Success` serializa bajo `success` en vez de `value` en `toJSON`. **4.1.0** añade `Semaphore.takeScoped`: el permiso se retiene hasta que cierre el scope, la espera es interrumpible y el permiso siempre se devuelve al cerrar ([CHANGELOG 4.1.0](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)) — es el reemplazo nativo del wrapper `acquireUsing` (§16) el día que el bounded parallelism migre a Effect.
 > - **p-limit 7.3.3** = pin del worker. `rejectOnClear` y el objeto de opciones `pLimit({ concurrency })` entraron en **v7.3.0**, no en 7.3.2. `.map()` **no** acepta un tercer argumento de opciones: no existe override de concurrencia por lote (§7). [releases](https://github.com/sindresorhus/p-limit/releases)
-> - **ioredis 6.0.0** = última stable y pin del worker (RESP3 default, `protocol: 2` para wire v5, `replyMapping: "legacy"` por defecto). Existe `6.1.0-beta.1`; no se adopta beta en un path de fondos ([dist-tags](https://registry.npmjs.org/-/package/ioredis/dist-tags)). GCRA nativo cubre rate limiting sin Lua.
-> - **Redis server**: última stable **8.10.3** (8.12 sigue en RC). `INCREX` es window counter nativo desde 8.8 y sustituye el patrón `INCR`+`EXPIRE` en Lua ([INCREX](https://redis.io/docs/latest/commands/increx/)); compact hashes y `HIMPORT` son de 8.10 ([release 8.10.0](https://github.com/redis/redis/releases/tag/8.10.0)). Verifica la versión del Redis gestionado antes de apoyarte en ellos.
-> - **ws 8.23.0** corrige un DoS de agotamiento de memoria por flood de Ping con el peer pausado, y añade la opción `maxPendingAutoPongs`. El worker pinna `8.22.2` y **es vulnerable**: §9.1 ([release](https://github.com/websockets/ws/releases/tag/8.23.0)).
+> - **ioredis 6.0.0** = pin del worker; **6.1.0 estable (2026-11-23) resuelve desde `^6.0.0` en el próximo install** — sin breaking (RESP3 default, `protocol: 2` para wire v5, `replyMapping: "legacy"` por defecto); el fix #2150 decodifica doubles RESP3 como `Number`, matizando el check de `zscore` al mudar `replyMapping` ([release 6.1.0](https://github.com/redis/ioredis/releases/tag/v6.1.0)). GCRA nativo cubre rate limiting sin Lua.
+> - **Redis server**: última stable **8.12.0** (2026-11-22); producción corre `redis:8.2` → 8.2.11. `8.12` incorpora set member expiration (`SADDEX`/`SEXPIRE`) y `ZMOVE`, que solo tienen bindings client en ioredis 6.1.0: N/A para producción hasta upgrade del server ([8.12.0](https://github.com/redis/redis/releases/tag/8.12.0)). Verifica la versión del Redis gestionado antes de apoyarte en ellos.
+> - **ws 8.23.0** corrige un DoS de agotamiento de memoria por flood de Ping con el peer pausado, y añade la opción `maxPendingAutoPongs`. El worker pinna `^8.23.0` (bump del 2026-11-19 con `maxPendingAutoPongs: 10` en `ws/server.ts`) y **está mitigado**: §9.1 ([release](https://github.com/websockets/ws/releases/tag/8.23.0)).
 > - **async-mutex 0.5.0** (última) **no es dependencia del worker** — no está en `apps/worker/package.json`. Es el fallback in-process de §4, no la ruta principal; añadirla exige pasar por `evaluate-dependency`. Sigue sin implementar `Symbol.asyncDispose` ([paquete](https://registry.npmjs.org/async-mutex)).
 > - **ioredis-mock**: deprecated y sin mantenimiento. Tests de integración con testcontainers, unit tests con `vi.fn()`.
 > - **Node 24**: `AbortSignal.timeout()` / `AbortSignal.any()` estables ([Node globals](https://nodejs.org/api/globals.html)).
@@ -280,18 +280,24 @@ txLimit.clearQueue(); // pending tasks reject with AbortError → fast shutdown
 
 ## 7.5. Effect 4.1.x — Semántica de Concurrencia (pin actual)
 
-`apps/worker` pinna `effect: 4.1.2` (exacto); última stable `4.1.4`. La migración rc → stable ya
+`apps/worker` pinna `effect: 4.1.4` (exacto); última stable **`4.1.5`** (2026-11-20, patch-only —
+sin breaking, refuerzos de semántica race/queue). La migración rc → stable ya
 está hecha: lo que queda aquí es solo lo que cambia comportamiento concurrente.
 
 | API | Semántica vigente | Acción CryptoDuels |
 |---|---|---|
-| `Effect.race` | interrumpe a los losers — RPC/HTTP perdedores se cancelan de verdad | Ninguna: es exactamente lo que necesita el shutdown drain |
+| `Effect.race` | interrumpe a los losers — RPC/HTTP perdedores se cancelan de verdad; **4.1.5 #10796** extiende el corte al loser que resuelve la carrera en su primer paso síncrono (`raceAll`/`raceAllFirst`) | Ninguna: es exactamente lo que necesita el shutdown drain (`Effect.timeout` sobre RPC) |
 | `Effect.cached` | interrupción = abandono; el computation perdedor corre hasta el final | No usar `cached` en caminos que deban cancelarse al abortar |
 | `Queue.takeN` | puede suspenderse hasta completar n | No asumir n resultados inmediatos |
+| `Effect.raceAll` / `raceAllFirst` (4.1.5) | #10796: el loser que ganaba en el primer paso síncrono ya no escapaba de la interrupción | Verificar que los timeouts por race sobre RPC no dejen fibers huérfanas tras el bump |
+| Fibra interrumpida con hijos (4.1.5) | #10585: una fibra interrumpida no pierde su exit (p. ej. defect de finalizer) si un hijo no para de inmediato | Refuerza el drain de shutdown con fibers que lanzan hijos (RPC, WebSocket) |
+| Queue cerrada (4.1.5) | #10737: el último item se entrega antes de notificar a los waiters | Orden de entrega garantizado en drain de colas internas |
 | `Semaphore.takeScoped` (4.1.0) | permiso retenido hasta cerrar el scope, espera interrumpible, permiso siempre devuelto | Alternativa con release determinista el día que el bounded parallelism (§7) migre de `p-limit` a Effect |
 
-Antes de mover el pin a 4.1.4, lee el CHANGELOG: los 4.1.x son patch, pero un patch puede traer
-breaking changes en paquetes satélite.
+Antes de mover el pin a 4.1.5, lee el CHANGELOG: los 4.1.x son patch, pero un patch puede traer
+breaking changes en paquetes satélite. Las notas de 4.1.5 que tocan tipos (#10704 `Order.Struct`:
+declarar field maps con `type`, no `interface`; #10663 `Result.Success` serializa bajo `success`
+en `toJSON`) solo importan si el worker empieza a usar `Order`/`Result` JSON — hoy no lo hace.
 
 Source: [Effect CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md) · [dist-tags](https://registry.npmjs.org/-/package/effect/dist-tags)
 
@@ -343,7 +349,7 @@ Pongs auto-enviados hasta agotar memoria: el proceso muere por OOM con todas las
 No es un fallo de aplicación — es batalla contra el límite del propio `ws`.
 
 - **`ws` 8.23.0** corrige el vector y expone `maxPendingAutoPongs` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)).
-- **El worker pinna `8.22.2` → hoy es vulnerable.** Salida: subir a `8.23.0` y fijar
+- **El worker pinna `^8.23.0` → ya mitigado** (bump 2026-11-19 + `maxPendingAutoPongs: 10`).
   `maxPendingAutoPongs` en el `WebSocketServer` de `apps/worker/src/ws/server.ts`, junto a
   `maxPayload` / `maxFragments`.
 - Si el bump no es inmediato: `autoPong: false` + rate-limit por conexión + el barrido de heartbeat
@@ -437,7 +443,7 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | VRF callback arrives twice | Status double-check inside player mutex (§17d) |
 | Batch ops donde fallos parciales son tolerables | `Promise.allSettled` + classify ok/failed (§7) |
 | Boolean hot-path WS validation (sin errores) | `z.validate(schema, data)` 35x más rápido (ver `zod-4`) |
-| Upgradar Effect (pin `4.1.2` → 4.1.4) | Revisar CHANGELOG de 4.1.x antes del bump; `race` ya interrumpe losers (§7.5) |
+| Upgradar Effect (pin `4.1.4` → 4.1.5) | Revisar CHANGELOG de 4.1.x antes del bump; `race` ya interrumpe losers, 4.1.5 lo extiende a losers que resuelven en su primer paso síncrono (§7.5) |
 
 ## 15. Anti-Patterns
 
@@ -464,7 +470,7 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | VRF callback sin status re-check dentro del lock | Segunda entrega resuelve duel ya cerrado → double-spend potencial | Re-fetch status dentro del lock, verificar `=== 'awaiting_vrf'` (§17d) |
 | `operator.sendTx()` sin serializar por nonce | Nonce race → un tx reverts, fondos bloqueados temporalmente | Promise chain por operator address (§17a) |
 | `using` sin wrapper en async-mutex 0.5.0 | `Symbol.asyncDispose` undefined → TypeError en runtime | Usar `acquireUsing` wrapper hasta que lib lo implemente nativo (§16) |
-| `ws` sin `maxPendingAutoPongs` (≤8.22.2) | Peer que inunda Pings con reads pausados = Pong queue OOM → cae el worker entero | Subir a `ws` 8.23.0 y fijar el límite (§9.1) |
+| `ws` sin `maxPendingAutoPongs` (≤8.22.2) | Peer que inunda Pings con reads pausados = Pong queue OOM → cae el worker entero | Mitigado: pin `^8.23.0` + `maxPendingAutoPongs: 10` (§9.1) |
 | `limit.map(items, fn, { concurrency })` | El 3er argumento no existe: se ignora en silencio y el lote corre con el límite global | Segunda instancia `pLimit({ concurrency: N })` para ese lote (§7) |
 
 ## 16. ES2022: `await using` — Deterministic Mutex Release

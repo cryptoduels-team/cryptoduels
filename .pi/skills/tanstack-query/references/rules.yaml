@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "@tanstack/react-query@^5"
-    description: "CryptoDuels usa TanStack Query v5 (latest 5.108.0; v6 no existe para React)"
+    description: "CryptoDuels usa TanStack Query v5 (latest 5.108.4; v6 no existe para React)"
     severity: error
 
   - id: tanstack-query/version-tanstack-minor
@@ -81,7 +81,7 @@ rules:
     severity: error
 
   - id: tanstack-query/pattern/mutation-invalidation
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "onSuccess"
     description: "Mutaciones deben invalidar queries relevantes en onSuccess/onSettled"

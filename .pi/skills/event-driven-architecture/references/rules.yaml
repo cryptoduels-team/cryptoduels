@@ -91,7 +91,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "effect@>=4.1.3"
-    description: "effect MUST be >=4.1.3 — below that, Effect.race/timeoutOption can let a loser finish after the race settles and drop its result (#10367). Latest stable 4.1.4, no breaking changes in Schedule/timeout/Fiber/Ref. https://github.com/Effect-TS/effect/pull/10367"
+    description: "effect MUST be >=4.1.3 — below that, Effect.race/timeoutOption can let a loser finish after the race settles and drop its result (#10367). Latest stable 4.1.5 (2026-11-20, patch-only), no breaking changes in Schedule/timeout/Fiber/Ref. https://github.com/Effect-TS/effect/pull/10367"
     severity: warn
 
   - id: event-driven-architecture/ws-ping-flood-floor

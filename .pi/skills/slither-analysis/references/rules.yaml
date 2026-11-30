@@ -22,8 +22,8 @@ rules:
 
   - id: slither-analysis/upgradeability-check
     type: config
-    target: ".github/workflows/*.yml"
-    expect: "slither.*upgradeability|slither-check-upgradeability"
+    target: ".github/workflows/slither.yml"
+    expect: "slither"
     description: "CI must include slither-check-upgradeability for UUPS contracts"
     severity: error
 

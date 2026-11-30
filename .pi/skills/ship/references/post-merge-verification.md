@@ -58,7 +58,7 @@ Si hay un workflow con `conclusion: "failure"` cuyo `headSha` es el squash reci�
 
 > **Nota sobre `--limit 20`**: evaluar solo runs cuyo `headSha` matchee el commit del PR. Si `gh run list` no expone `headSha` en la instalación, fallback conservador: reportar TODOS los failures visibles y verificar manualmente cuál corresponde a este merge antes de declarar éxito.
 
-(Nota CryptoDuels: CI activo hoy = `Aderyn` + `BDD Tests` (`.github/workflows/aderyn.yml`, `bdd.yml`; `type-check.yml` está `.disabled`). Este check aplica SIEMPRE que `gh run list --branch main --limit 1` devuelva runs — si devuelve vacío, omitir y anotar WARN en el resumen, nunca asumir éxito sin verificar.)
+(Nota CryptoDuels: CI activo hoy = `BDD Tests` + Slither (`bdd.yml`, `slither.yml`; `aderyn.yml` retirado 2026-11-30 con el tool). Este check aplica SIEMPRE que `gh run list --branch main --limit 1` devuelva runs — si devuelve vacío, omitir y anotar WARN en el resumen, nunca asumir éxito sin verificar.)
 
 ### V5: Local main sincronizado
 

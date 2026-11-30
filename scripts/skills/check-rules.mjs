@@ -26,6 +26,15 @@
  * `note` and `anti-pattern` are out of scope (their pass state is not "the
  * pattern is present").
  *
+ * PRE-IMPLEMENTATION: a claim about an artifact the repo does not have yet must
+ * NOT be typed `pattern`/`config` — the grep can never match, so it reports
+ * STALE forever and buries the real drift (the 2026-11-30 skills review
+ * cleared ~90 such rules in one pass). `llm-eval` still requires `expect`
+ * (any regex; it is not grepped) and its `target` must exist — point it at
+ * the surrounding implemented tree, not at the missing artifact, with
+ * `note: "pre-impl"`. Retype it to `pattern` with the real target on the
+ * day the artifact lands.
+ *
  * REGEX SEMANTICS
  * verify-skills is line-oriented grep, so the regex runs with the `m` flag:
  * `^`/`$` anchor per line and `.` never crosses a newline.

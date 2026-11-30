@@ -1,11 +1,11 @@
 ---
 name: seo
-description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, PWA/Serwist crawlability, ARIA 1.3 impact on Core Vitals, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability, Google AI Optimization Guide (llms.txt de-emphasized), Preferred sources/image"
+description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, PWA/Serwist crawlability, ARIA 1.3 impact on Core Vitals, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability, Google AI Optimization Guide (llms.txt neutral: Google Search ignores it), Preferred sources/image"
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.12"
-  updated: "2026-11-17"
+  version: "2.13"
+  updated: "2026-11-24"
   stack: "Next.js 16.4.5 (project pin) / 16.4.6 (latest), React 19.3.1 (reactCompiler stable), App Router, TanStack Query 5.103.1 (project pin) / 5.104.x (latest), web-vitals 6.2.x, Tailwind CSS 4, GSAP 3.15, PWA (Serwist 9.5+), ARIA 1.3"
 scope: design
 auto_invoke:
@@ -43,7 +43,7 @@ NEVER use `next/head` or `next-seo` — use the built-in Metadata API exclusivel
 
 **Note**: `experimental.useCache` was the experimental gateway to Cache Components in early Next.js 16 betas — it was stabilized as `cacheComponents` (now default). `edgeRuntime` and `dynamicIO` are fully removed in 16.3.5; do not reference them in config.
 
-**Canonical docs (verified 2026-11-17)** — the old `/docs/app/building-your-application/seo` path **returns 404**; do not cite it in ADRs, PRs or skills:
+**Canonical docs (verified 2026-11-24)** — the old `/docs/app/building-your-application/seo` path **returns 404**; do not cite it in ADRs, PRs or skills:
 
 - Metadata + OG images: <https://nextjs.org/docs/app/getting-started/metadata-and-og-images>
 - `generateMetadata` reference (full field list, incl. `pagination`): <https://nextjs.org/docs/app/api-reference/functions/generate-metadata>
@@ -118,7 +118,9 @@ export default function robots(): MetadataRoute.Robots {
 
 ### AI crawler control (2026)
 
-Google's official AI Optimization Guide (2026-07-10) de-emphasizes special AI crawler handling. Standard robots.txt and meta robots remain the canonical mechanisms. The `htmlLimitedBots` config in Next.js remains relevant for HTML-level control of crawlers that don't parse robots.txt.
+Google's official [AI Optimization Guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) (published 2026-05-15, with later updates — [Google Search Updates](https://developers.google.com/search/updates)) is the primary source for AI search optimization. Standard robots.txt and meta robots remain the canonical mechanisms. **llms.txt**: Google's position, clarified 2026-06-15, is that it is "completely fine" to maintain an llms.txt — but Google Search **ignores it entirely** (no help, no harm): neutral SEO, not an optimization tactic. Full quote and crawler policy in [references/ai-search-2026.md](references/ai-search-2026.md).
+
+**Preferred sources** (AI Overviews + AI Mode, [2026-05-27](https://developers.google.com/search/updates)): readers can prioritize or exclude a site as an AI citation source; Google added an interactive custom button to steer users (2026-08-20). CryptoDuels action = keep the entity strategy (`Organization.sameAs`/`knowsAbout`) so we are eligible when cited — see [references/ai-search-2026.md](references/ai-search-2026.md).
 
 **Decision for CryptoDuels** (business/legal, not pure SEO):
 - Allow citation crawlers (PerplexityBot, OAI-SearchBot) — they surface your content in search results
@@ -194,7 +196,7 @@ Turbopack is the default bundler in production builds for Next.js 16.3.5+. It in
 
 ### Image and video sitemaps (Next.js 16)
 
-Add `images` and `videos` properties to sitemap entries for media-rich site indexing.
+Add `images` and `videos` properties to sitemap entries for media-rich site indexing. VideoObject structured data gained `creator` and updated `interactionStatistic` types (2026-09-24, [Google Search Updates](https://developers.google.com/search/updates)) — include `creator` on any video schema added later.
 
 ```tsx
 import type { MetadataRoute } from 'next'
@@ -257,6 +259,10 @@ Cache Components are **stable and enabled by default** in Next.js 16.3.5+ (previ
 If `generateMetadata` is marked `'use cache'`, its return value goes through Cache Function serialization and **`URL` instances are not supported**. `metadataBase` must then be returned as a string (`new URL(SITE_URL).toString()`). Verbatim from the reference: "When `generateMetadata` uses `'use cache'`, its return value must be serializable. `URL` instances are not supported by Cache Functions, so values such as `metadataBase` should be returned as strings (for example, `url.toString()`)" ([generateMetadata reference](https://nextjs.org/docs/app/api-reference/functions/generate-metadata)).
 
 That constraint does **not** apply to the current `apps/web/src/shared/lib/site-metadata.ts`: it exports a static `metadata` object with `metadataBase: new URL(SITE_URL)`, which is not a cached function. Re-check it the day a page adds `'use cache'` to `generateMetadata`.
+
+### `ensureStatic` and `navigation()`/`prefetch()` (Next.js 16.4)
+
+Next.js 16.4 adds `export const ensureStatic = 'shell' | 'prefetch' | 'navigation'` — the build **fails** if dynamic content leaks back into a page that must stay static ([Next.js 16.4 announcement](https://nextjs.org/blog/next-16-4)). For CryptoDuels this is the guarantee that public SEO pages (landing, games info, legal) keep their static SSR: adding a `headers()` or `cookies()` read on one of them breaks the build instead of silently degrading LCP/crawlability. `navigation()` and `prefetch()` from `next/cache` let you exclude cached content from prefetched shells so stale data does not render in the static layer.
 
 ### `pagination` metadata field (Next.js 16.4)
 
@@ -351,7 +357,7 @@ function JsonLd<T>({ data }: { data: T }) {
 
 ### FAQPage warning — definitivamente eliminado (mayo 2026)
 
-**FAQPage rich results fueron eliminados de Google Search el 7 mayo 2026** (fuente: [Google Search Central](https://developers.google.com/search/blog/2025/11/update-on-our-efforts)). Google retiró también el reporte en Search Console y el soporte en el Rich Results Test en junio 2026 — la documentación `/search/docs/appearance/structured-data/faqpage` fue eliminada de Search Central el 2026-06-15 ([Google Search Updates](https://developers.google.com/search/updates)); ya no es un destino citable: usar el post del blog enlazado arriba como fuente primaria.
+**FAQPage rich results fueron eliminados de Google Search el 7 mayo 2026** (fuente primaria: [Google Search Updates](https://developers.google.com/search/updates) — "Deprecating the FAQ rich result feature", 2026-05-08). Google retiró también el reporte en Search Console y el soporte en el Rich Results Test en junio 2026 — la documentación `/search/docs/appearance/structured-data/faqpage` fue eliminada de Search Central el 2026-06-15; ya no es un destino citable.
 
 El schema sigue siendo útil exclusivamente como señal de citación para AI Overviews y ChatGPT — los modelos lo extraen para componer respuestas directas. **Implementar para AI extraction**, nunca para rich snippets. No esperar ningún resultado visual en SERPs.
 
@@ -482,7 +488,7 @@ Googlebot always sees the "disconnected wallet" state. SEO-critical content MUST
 | Duel UI, deposit flow | No | `noindex` + `robots.txt` disallow |
 | Live stats (if public) | Conditional | SSR with ISR if needed |
 
-**noindex must be server-side** (Google clarified 2026): `noindex` applied only from JavaScript has **undefined behavior** — Google may or may not honor it. The `robots: { index: false }` emitted by `privateRouteMetadata` from `app/(interactive)/(app)/layout.tsx` and `app/(interactive)/(matchmaking)/layout.tsx` must ship in the original server-rendered HTML; NEVER gate indexing client-side on wallet detection (e.g., flipping `index: true` after connect). If the crawler sees one HTML response, that response's robots directive is what counts ([Google — JavaScript SEO basics](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)).
+**noindex must be server-side** (Google clarified: noindex + JavaScript behavior is "not well defined" — December 2025; robots meta tags outside `<head>` documented — March 2026; [Google Search Updates](https://developers.google.com/search/updates)): `noindex` applied only from JavaScript has **undefined behavior** — Google may or may not honor it. The `robots: { index: false }` emitted by `privateRouteMetadata` from `app/(interactive)/(app)/layout.tsx` and `app/(interactive)/(matchmaking)/layout.tsx` must ship in the original server-rendered HTML; NEVER gate indexing client-side on wallet detection (e.g., flipping `index: true` after connect). If the crawler sees one HTML response, that response's robots directive is what counts ([Google — JavaScript SEO basics](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)).
 
 ### Heavy Web3 libraries and performance
 
