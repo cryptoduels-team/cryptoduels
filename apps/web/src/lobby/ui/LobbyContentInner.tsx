@@ -151,10 +151,16 @@ function LobbyContentInner() {
   const { inactiveTierIds } = useActiveTiers();
 
   const gameType = selectedMode === 'chess' ? 3 : selectedMode === 'pong' ? 4 : 0;
-  /** lobby-one-button (S2-S5): "Buscar oponente" is the single door — it SIGNS
-   * the on-chain entry (escrow) and navigates ONLY after the receipt lands, or
-   * immediately when a live entry already exists (S5 reuse, no second
-   * signature — enterQueue would revert AlreadyQueued). */
+  /**
+   * lobby-one-button S2/S4/S5: navigation is gated on the write outcome.
+   * S5: a live entry skips the second signature — enterQueue would revert
+   * AlreadyQueued. S2/S4: sign the escrow entry; navigate ONLY when
+   * `enter()` reports 'confirmed'. A rejected/reverted write stays in the
+   * lobby with the mapped error visible (TxStatusNotice); a 'sent' outcome
+   * (tx left the wallet, receipt unverified) does not retry — a second call
+   * would revert if the first confirmed — so the notice offers the explorer
+   * link instead.
+   */
   const { entry, error: entryError, isLoading: entryLoading } = useQueueEntry();
   const enterQueue = useEnterQueue();
 
@@ -188,16 +194,28 @@ function LobbyContentInner() {
       return;
     }
     if (selectedTierId === null) return;
-    // S5: a live entry skips the second signature — enterQueue would revert.
-    if (entryError === null && !entryLoading && entry?.active) {
+    // S5-reuse / fail-forward: a read error means the entry state is unknown —
+    // the player may hold a live entry the read could not see, and signing
+    // again would burn a tx that reverts AlreadyQueued (JD-A-5). Fail forward:
+    // /matchmaking owns the entry-gated error screen. No signing here.
+    if (entryError !== null) {
       pushByMode(selectedTierId);
       return;
     }
-    // S2/S4: sign the escrow entry; navigate ONLY after the receipt confirms.
-    // A rejected/reverted write stays in the lobby with the mapped error
-    // visible (TxStatusNotice) — no navigation without a confirmed entry.
-    await enterQueue.enter(gameType, selectedTierId);
-    pushByMode(selectedTierId);
+    // S5: a live entry skips the second signature — enterQueue would revert.
+    if (!entryLoading && entry?.active) {
+      pushByMode(selectedTierId);
+      return;
+    }
+    // A previous write left the wallet unverified ('sent'): a second
+    // enterQueue reverts if the first confirmed, so retry is not offered.
+    if (enterQueue.step === 'sent') return;
+    // S2/S4: sign the escrow entry; navigate ONLY when the receipt confirms
+    // ('confirmed'). Anything else stays in the lobby with TxStatusNotice.
+    const outcome = await enterQueue.enter(gameType, selectedTierId);
+    if (outcome === 'confirmed') {
+      pushByMode(selectedTierId);
+    }
   }
 
   /** Same URL per mode the S3 spec pins (chess/pong carry the game). */

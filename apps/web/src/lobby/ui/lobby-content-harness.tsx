@@ -21,6 +21,7 @@ const hoisted = vi.hoisted(() => ({
   mockRouter: { push: vi.fn() },
   mockSearchParamGet: vi.fn(),
   mockUseActiveTiers: vi.fn(),
+  mockEnter: vi.fn(),
 }));
 
 // Explicit annotations: the inferred type of vi.fn() leaks a vitest-internal
@@ -28,6 +29,14 @@ const hoisted = vi.hoisted(() => ({
 export const mockRouter: { push: Mock } = hoisted.mockRouter;
 export const mockSearchParamGet: Mock = hoisted.mockSearchParamGet;
 export const mockUseActiveTiers: Mock = hoisted.mockUseActiveTiers;
+
+/**
+ * The enter call spy — the useEnterQueue mock resolves enter() with it, so a
+ * test asserts on the calls it received (called / not called / how many times)
+ * in addition to the router's push. The outcome it returns is scripted per
+ * test via setEnterQueueScripts ('confirm' → 'confirmed', 'reject' → 'failed').
+ */
+export const enterSpy: Mock = hoisted.mockEnter;
 
 /**
  * Scripted `queueEntryOf` read for the ADR-0036 T5 search gate. Read by the
@@ -42,12 +51,15 @@ export function setQueueEntryData(entry: [bigint, bigint, number, number] | null
   queueEntryData = entry;
 }
 
-/** Script the lobby's enterQueue write outcome for the sign-and-navigate flow:
- * 'confirm' = receipt success, 'reject' = user rejects / revert. Consumed by
- * the useEnterQueue mock's execute(). */
+/**
+ * Script the lobby's enterQueue write outcome for the sign-and-navigate flow:
+ * 'confirm' = receipt success ('confirmed'), 'reject' = user rejects / revert
+ * ('failed'). The enter mock RESOLVES with the outcome — it never throws, the
+ * production contract.
+ */
 let enterQueueScript: { mode: 'confirm' | 'reject' } = { mode: 'confirm' };
 
-/** Script how the next render's enterQueue write resolves. */
+/** Script how the next enter() resolves. */
 export function setEnterQueueScripts(mode: { mode: 'confirm' | 'reject' }): void {
   enterQueueScript = mode;
 }
@@ -94,32 +106,46 @@ import type { WalletContextValue } from '@/wallet/context/WalletContext';
 import { WalletContext } from '@/wallet/context/WalletContext';
 import { WsContext } from '@/ws/WebSocketProvider';
 
-const enterQueueRuntime = {
-  get mode() {
-    return enterQueueScript.mode;
-  },
-};
-
-vi.mock('@/queue/useEnterQueue', () => ({
-  useEnterQueue: () => {
-    const failed = enterQueueRuntime.mode === 'reject';
+vi.mock('@/queue/useEnterQueue', () => {
+  // The mock models the production contract: enter RESOLVES with the outcome
+  // ('confirmed' | 'failed' | 'sent') and never throws — a rejected signature
+  // is a resolvable outcome, not an exception. The step mirrors the real
+  // machine via per-instance React state: 'idle' until enter() is invoked, then
+  // 'failed' once the 'failed' outcome resolves — so the TxStatusNotice alert
+  // renders only AFTER the click's continuation (not pre-rendered, as a
+  // render-time computation would be). The spy lives in the hoisted block:
+  // stable across renders, created before this factory runs, reset per test
+  // in beforeEach.
+  const useEnterQueue = () => {
+    const [step, setStep] = useState<'idle' | 'failed'>('idle');
+    const enter = (gameType: number, tierId: number): Promise<'confirmed' | 'failed'> => {
+      setStep('idle');
+      return Promise.resolve(hoisted.mockEnter(gameType, tierId)).then(
+        (o: 'confirmed' | 'failed') => {
+          if (o === 'failed') {
+            setStep('failed');
+          } else {
+            // A confirmed entry shows up on the next queueEntryOf read.
+            setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 600n, 1, 0]);
+          }
+          return o;
+        },
+      );
+    };
     return {
-      step: failed ? 'failed' : 'idle',
-      error: failed ? 'Transacción cancelada.' : null,
+      step,
+      get error() {
+        return step === 'failed' ? 'Transacción cancelada.' : null;
+      },
       txHash: undefined,
       isBusy: false,
       canRetry: true,
-      enter: vi.fn(async (_gameType: number, _tierId: number) => {
-        if (enterQueueRuntime.mode === 'reject') {
-          setQueueEntryData(null);
-          return;
-        }
-        setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 600n, 1, 0]);
-      }),
+      enter,
       reset: vi.fn(),
     };
-  },
-}));
+  };
+  return { useEnterQueue };
+});
 
 // Each test sets the wallet it needs, then renders. The wrapper reads the current
 // overrides, so the real context carries the value — no module mock involved.
@@ -179,6 +205,13 @@ beforeEach(() => {
   queueEntryData = null;
   queueEntryReadState = 'settled';
   enterQueueScript = { mode: 'confirm' };
+  // The enter spy resolves with the production outcome for the scripted mode
+  // ('confirm' → 'confirmed', 'reject' → 'failed'); a test asserts on enterSpy,
+  // not on a side effect it cannot see (JD-A-1 vacuous-pass fix).
+  hoisted.mockEnter.mockReset();
+  hoisted.mockEnter.mockImplementation(async () =>
+    enterQueueScript.mode === 'reject' ? 'failed' : 'confirmed',
+  );
   walletOverrides = {
     isConnected: false,
     openConnectModal: vi.fn(),

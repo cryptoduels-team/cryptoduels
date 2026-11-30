@@ -3,8 +3,8 @@
  *
  * Traces WebSocket frames at the BROWSER level via Chrome DevTools Protocol
  * (Network.webSocketFrameSent / Network.webSocketFrameReceived) and mirrors
- * them into `window.__wsMessages` on every page, preserving the historical
- * read interface that 7 specs already consume.
+ * them into a Node-side buffer, read via `getWsMessages(context)` — the
+ * authoritative source (it sees every page/realm).
  *
  * WHY CDP (lobby-one-button e2e, 5 instrumented runs — engram
  * tech-debt/ws-delivery-resilience/lobby-one-button-e2e): the per-document
@@ -18,11 +18,11 @@
  * Keep-in-mind:
  *  - Events fan in from ALL sockets (RPC eth_subscribe over ws too). Filtering
  *    by JSON `type` field keeps specs working unchanged.
- *  - `page.evaluate(() => window.__wsMessages)` cannot READ a page-external
- *    store, so the harness polls the CDP stream into an in-memory Node-side
- *    buffer; `getWsMessages(context)` returns it. The `window.__wsMessages`
- *    declaration stays for backward-compat with specs that still read it
- *    (they receive what the init-script stub publishes).
+ *  - The CDP buffer lives in Node, so a page-local read cannot see it. The
+ *    init-script below only seeds `window.__wsMessages` as an empty array so
+ *    legacy page reads get `[]` instead of `undefined`; it does NOT carry the
+ *    CDP frames. `getWsMessages(context)` is the only source with the real
+ *    frame history — read WS protocol assertions from it, never from the page.
  *  - CDP is Chromium-only. All Saigon/hardhat configs launch Chromium.
  */
 
@@ -258,6 +258,14 @@ export async function interceptWebSocket(context: BrowserContext): Promise<void>
   contextBuffers.set(context, []);
   appSocketRequests.set(context, new Set());
 
+  // Legacy page reads (`window.__wsMessages`) get an empty array instead of
+  // `undefined`. The real frame history lives in the Node-side buffer
+  // (`getWsMessages(context)`) — this stub only prevents legacy reads from
+  // crashing; it carries no frames.
+  await context.addInitScript(() => {
+    if (!window.__wsMessages) window.__wsMessages = [];
+  });
+
   for (const page of context.pages()) {
     await attachToPage(context, page).catch(() => {
       // A page that closed before the CDP attach completes must not break the
@@ -273,11 +281,35 @@ export async function interceptWebSocket(context: BrowserContext): Promise<void>
 /**
  * Read the CDP-mirrored frame history for the context.
  *
- * The specs keep calling `page.evaluate(() => window.__wsMessages)`; those
- * reads return whatever the init-script stub published (page-local). New code
- * and updated call sites should use this accessor — it is the only source that
- * sees every page/realm.
+ * Authoritative source — the only one that sees every page/realm. `readContract`
+ * reads of `window.__wsMessages` on the page are NOT reliable (see the
+ * Keep-in-mind note above); specs read WS protocol assertions from this
+ * accessor instead.
  */
 export function getWsMessages(context: BrowserContext): WsMessage[] {
   return contextBuffers.get(context) ?? [];
+}
+
+/**
+ * Poll the Node-side CDP buffer until a message matching `predicate` appears,
+ * or reject after `timeoutMs`.
+ *
+ * Replaces the `page.waitForFunction(() => window.__wsMessages …)` pattern —
+ * that read was page-local (never saw the CDP frames). The Node-side buffer
+ * is the authoritative source, so the poll reads it directly.
+ */
+export async function waitForWsMessage(
+  context: BrowserContext,
+  predicate: (m: WsMessage) => boolean,
+  timeoutMs = 15_000,
+): Promise<WsMessage> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const hit = getWsMessages(context).find(predicate);
+    if (hit) return hit;
+    if (Date.now() >= deadline) {
+      throw new Error(`WS message not observed within ${timeoutMs}ms`);
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
 }

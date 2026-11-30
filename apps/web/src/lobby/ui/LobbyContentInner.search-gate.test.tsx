@@ -15,12 +15,13 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  enterSpy,
   mockRouter,
   mockSearchParamGet,
+  setEnterQueueScripts,
   setQueueEntryData,
   setQueueEntryReadState,
   setWalletOverrides,
-  setEnterQueueScripts,
   WalletWrapper,
 } from './lobby-content-harness';
 
@@ -34,33 +35,54 @@ const CONNECTED: Partial<WalletContextValue> = {
   isConnecting: false,
 };
 
+// The TxStatusNotice alert only renders once the write machine leaves 'idle',
+// which happens AFTER enter() resolves — so waiting for it is the
+// post-completion fact that makes the no-push assertions below meaningful.
+async function waitForWriteSettled(): Promise<void> {
+  await waitFor(() => {
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+}
+
 describe('LobbyContent — search signs and navigates (lobby-one-button)', () => {
-  it('LC.31 — click "Buscar oponente" SIGNS enterQueue (no pre-existing entry needed)', async () => {
+  it('LC.31 — click "Buscar oponente" SIGNS enterQueue exactly once and navigates on confirmed', async () => {
     setWalletOverrides(CONNECTED);
     mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1
     setEnterQueueScripts({ mode: 'confirm' });
     render(<LobbyContentBody />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
-    // The write fired (signing → confirmed): navigation happened.
+    // The write fired and the receipt confirmed: navigation happened, and the
+    // signature was exactly one call (gameType=instant→0, tierId=1).
+    await waitFor(() => {
+      expect(enterSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(enterSpy).toHaveBeenCalledWith(0, 1);
     await waitFor(() => {
       expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
     });
   });
 
-  it('LC.32 — REJECTED signature: no navigation, error visible, hangs in the lobby', async () => {
+  it('LC.32 — REJECTED signature: no navigation, alert appears AFTER the click, write resolves to failed', async () => {
     setWalletOverrides(CONNECTED);
     mockSearchParamGet.mockReturnValue('1');
     setEnterQueueScripts({ mode: 'reject' });
     render(<LobbyContentBody />, { wrapper: WalletWrapper });
-    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+    const button = screen.getByRole('button', { name: 'Buscar oponente' });
+    // Before the click no write has run and no alert is rendered (the mock
+    // step is 'idle' until enter() is invoked — production-faithful).
+    expect(enterSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(button);
+    // Wait for the post-completion fact — the mapped failure alert appearing
+    // AFTER the click — so the no-push assertion below is not a vacuous
+    // first-tick check that precedes the async continuation (JD-A-1).
+    await waitForWriteSettled();
     await waitFor(() => {
-      // The mapped revert/user-reject lands where the player can see it.
-      expect(mockRouter.push).not.toHaveBeenCalled();
+      expect(enterSpy).toHaveBeenCalledTimes(1);
     });
-    // The lobby does NOT navigate away on a failed write: the player stays
-    // put with the error visible (TxStatusNotice).
+    // The outcome resolved 'failed', not 'confirmed': no navigation.
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(mockRouter.push).not.toHaveBeenCalled();
     });
   });
 
@@ -75,6 +97,23 @@ describe('LobbyContent — search signs and navigates (lobby-one-button)', () =>
       // Straight to /matchmaking with the live entry — no enterQueue write.
       expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
     });
+    expect(enterSpy).not.toHaveBeenCalled();
+  });
+
+  it('LC.33b — entry read FAILED: fail forward to /matchmaking, NO signing (JD-A-5)', async () => {
+    setWalletOverrides(CONNECTED);
+    setQueueEntryReadState('error');
+    mockSearchParamGet.mockReturnValue('1');
+    setEnterQueueScripts({ mode: 'confirm' });
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+    await waitFor(() => {
+      // The read could not confirm the entry state: navigate without signing —
+      // /matchmaking owns the entry-gated error screen, and a second signature
+      // would revert AlreadyQueued if the player holds a live entry.
+      expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
+    });
+    expect(enterSpy).not.toHaveBeenCalled();
   });
 
   it('LC.34 — not connected: click opens the connect modal, no write, no push', () => {

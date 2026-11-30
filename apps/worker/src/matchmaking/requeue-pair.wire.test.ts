@@ -223,6 +223,10 @@ describeIfRedis(`Wire-level — requeue-pair Lua (run ${runId})`, () => {
       score1: 1_000,
       score2: 2_000,
     });
-    expect(PENDING_MATCH_TTL_MS).toBeLessThan(60_000);
+    // ADR-0040: the pending-proposal window is 90s — longer than the tier-1
+    // queue timeout, shorter than the 600s on-chain queue entry TTL.
+    expect(PENDING_MATCH_TTL_MS).toBe(90_000);
+    expect(PENDING_MATCH_TTL_MS).toBeLessThan(600_000);
+    expect(PENDING_MATCH_TTL_MS).toBeGreaterThan(30_000);
   });
 });

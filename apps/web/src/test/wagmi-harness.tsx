@@ -255,6 +255,8 @@ export type Harness = {
   sentTransactions: () => readonly SentTransaction[];
   /** Re-point the shared scripted answers back to this instance's (every harness() call re-points them). */
   restore: () => void;
+  /** The TanStack Query client — expose it so a test can pre-seed the wagmi read cache (e.g. a stale expired queueEntryOf) before mount. */
+  client: QueryClient;
 };
 
 /**
@@ -299,6 +301,7 @@ export function harness(answers: RpcAnswers = {}): Harness {
       }
     },
     sentTransactions: () => sentTransactions,
+    client: queryClient,
     restore() {
       currentAnswers = answers;
     },
