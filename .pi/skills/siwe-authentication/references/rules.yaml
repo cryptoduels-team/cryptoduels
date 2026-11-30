@@ -4,20 +4,20 @@
 
 rules:
   # --- Version rules ---
-  # Pins reales (2026-11-17): viem 2.57.16 exacto en los 5 package.json, jose 6.2.15 exacto,
-  # ws 8.22.2 exacto, ioredis ^6.0.0. Latest upstream: viem 2.58.0, jose 6.2.17, ws 8.22.2.
+  # Pins reales (2026-11-24): viem 2.57.16 exacto en los 5 package.json, jose 6.2.15 exacto,
+  # ws ^8.23.0 en apps/worker (8.22.2 en contracts), ioredis ^6.0.0. Latest upstream: viem 2.58.4, jose 6.2.17, ws 8.23.0.
   - id: siwe-authentication/viem-version
     type: version
     target: "apps/worker/package.json"
     expect: "viem@>=2.57.16"
-    description: "Floor viem 2.57.16 (pin exacto actual). Gap documentado: el hardening SIWE de 2.57.18 (#5440 nonce<8 alfanumerico y version != 1; #5468 zero address) no esta aplicado — se cubre localmente con el gate wellFormed + INV-NoBypass en apps/worker/src/auth/siwe.ts. Bump pendiente en PR propio. https://github.com/wevm/viem/blob/main/src/CHANGELOG.md"
+    description: "Floor viem 2.57.16 (pin exacto actual; latest 2.58.4). Gap documentado: el hardening SIWE de 2.57.18 (#5440 nonce<8 alfanumerico y version != 1; #5468 zero address) no esta aplicado — se cubre localmente con el gate wellFormed + INV-NoBypass en apps/worker/src/auth/siwe.ts. Bump pendiente en PR propio. https://github.com/wevm/viem/blob/main/src/CHANGELOG.md"
     severity: error
 
   - id: siwe-authentication/viem-hardening-floor
     type: version
     target: "apps/worker/package.json"
-    expect: "viem@>=2.57.18"
-    description: "Objetivo: 2.57.18 mueve a la libreria el rechazo de zero address y de version != 1 (defense in depth). Mientras no se alcance, el gate local es la unica defensa. DRIFT esperado hasta el bump."
+    expect: "viem@>=2.58.3"
+    description: "Objetivo: 2.58.3 (motivo honesto: #5580 requestId con salto de linea -> SiweInvalidMessageFieldError; #5609 CR/LF/U+2028/U+2029 en statements + DoS de tiempo cuadratico; #5621 scheme https por defecto per ERC-4361; ademas 2.57.18 #5440/#5468). Mientras no se alcance, los gates locales son la unica defensa. DRIFT esperado hasta el bump. https://github.com/wevm/viem/releases"
     severity: warn
 
   - id: siwe-authentication/jose-version
@@ -30,8 +30,8 @@ rules:
   - id: siwe-authentication/ws-version
     type: version
     target: "apps/worker/package.json"
-    expect: "ws@>=8.22.2"
-    description: "ws 8.22.2 (pin actual): incluye 8.22.1 (rechazo de client_max_window_bits < configurado, close() con args invalidos #2337, fix de path en IPC URLs) y el fix de percent-decoding de userinfo. https://github.com/websockets/ws/releases/tag/8.22.1"
+    expect: "ws@>=8.23.0"
+    description: "ws ^8.23.0 en apps/worker: 8.23.0 (ace7248f) fija el memory-exhaustion DoS por ping-flood (peer inunda Ping frames con la lectura pausada; Pong automaticos hasta OOM) y anade maxPendingAutoPongs. El worker corre WS publico: exigible. https://github.com/websockets/ws/releases/tag/8.23.0"
     severity: error
 
   - id: siwe-authentication/ioredis-version
@@ -52,6 +52,12 @@ rules:
     type: note
     target: "apps/worker/src/auth/*.ts"
     description: "El gate wellFormed debe comparar el valor de version contra '1', no solo su presencia: con viem < 2.57.18 un Version: 2 firmado pasa (EIP-4361 exige 1). https://github.com/wevm/viem/pull/5440 — NO IMPLEMENTADO hoy: el pin es 2.57.16 y siwe.ts no compara el valor, asi que la regla queda como nota hasta el bump."
+    severity: warn
+
+  - id: siwe-authentication/siwe-258-hardening-gaps
+    type: note
+    target: "apps/worker/src/auth/*.ts"
+    description: "Con el pin viem 2.57.16, parseSiweMessage no rechaza CR/LF/U+2028/U+2029 en statements ni ancla el sufijo al inicio de linea (DoS de tiempo cuadratico, #5609) y createSiweMessage acepta requestId con salto de linea (#5580). El worker solo PARSEA (createSiweMessage corre en el cliente, con requestId controlado por el repo), asi que el gap explotable es el de parse; cerrarlo con bump >= 2.58.2 (el PR propio apunta a >= 2.58.3). https://github.com/wevm/viem/pull/5609 https://github.com/wevm/viem/pull/5580"
     severity: warn
 
   # --- Anti-patterns ---
@@ -144,7 +150,7 @@ rules:
     type: pattern
     target: "apps/worker/src/auth/siwe.ts"
     expect: "verifySiweMessage"
-    description: "El camino EIP-1271 no es opcional: Ronin Stash (Privy) firma como smart wallet y Privy emite firmas ERC-1271. Sustituirlo por recoverMessageAddress (solo EOA) rompe el login keyless. https://docs.privy.io/recipes/evm/erc-1271-signatures"
+    description: "El camino EIP-1271 no es opcional: Ronin Stash (Privy) firma como smart wallet y el verificador pasa por verifySiweMessage -> verifyHash (ERC-1271 por eth_call si desplegado, ERC-6492 si counterfactual). Sustituirlo por recoverMessageAddress (solo EOA) rompe el login keyless. En el cliente, wallets Privy delegadas por 7702/gas-sponsorship usan signatureOptions {type:'erc1271'}. https://docs.privy.io/recipes/evm/erc-1271-signatures"
     severity: error
 
   - id: siwe-authentication/nonce-ttl

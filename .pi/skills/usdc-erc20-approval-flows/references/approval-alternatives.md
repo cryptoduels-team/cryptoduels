@@ -2,7 +2,7 @@
 
 > Lazy-load: only read this when evaluating alternatives to classic `approve`, designing batch flows, or assessing front-running risks beyond the CryptoDuels base flow.
 
-> Verified: 2026-11-17. CCIP Bridged USDC on Ronin has no `permit()`, no EIP-3009, no Permit2 deployment; EIP-2612 y EIP-3009 siguen sin estado Final (https://eips.ethereum.org/all). **EIP-5792 alcanzo estado Final** (https://eips.ethereum.org/EIPS/eip-5792), lo que NO cambia el soporte de wallets: Ronin Wallet/Tanto siguen sin anunciar `atomicBatch`, asi que la via por defecto sigue siendo el approve exacto de 2 pasos. Version pin, breaking changes y bump recomendado: `SKILL.md` (verificado 2026-11-17) — viem dist-tag `latest` = 2.58.0, `next` = 3.0.0-next.15 (https://registry.npmjs.org/viem), **repo fija `"viem": "2.57.16"` EXACTO sin caret** en los cinco `package.json`, bump manual. All viem imports in the codebase use `from "viem"` directly — no `viem/contract`, `viem/abi`, `viem/wallet`, `viem/public` entrypoints found.
+> Verified: 2026-11-24 (claims CCIP/permit/EIP-3009 sin cambio: docs.circle.com no resolvió DNS en la última verificación — regla vigente sin evidencia contraria). CCIP Bridged USDC on Ronin has no `permit()`, no EIP-3009, no Permit2 deployment; EIP-2612 y EIP-3009 siguen sin estado Final (https://eips.ethereum.org/all). **EIP-5792 alcanzo estado Final** (https://eips.ethereum.org/EIPS/eip-5792), lo que NO cambia el soporte de wallets: Ronin Wallet/Tanto siguen sin anunciar `atomicBatch`, asi que la via por defecto sigue siendo el approve exacto de 2 pasos. Version pin, breaking changes y bump recomendado: `SKILL.md` (verificado 2026-11-24) — viem dist-tag `latest` = 2.58.4 (https://github.com/wevm/viem/releases), `next` = 3.0.0-next.15 (https://registry.npmjs.org/viem), **repo fija `"viem": "2.57.16"` EXACTO sin caret** en los cinco `package.json`, bump manual. All viem imports in the codebase use `from "viem"` directly — no `viem/contract`, `viem/abi`, `viem/wallet`, `viem/public` entrypoints found.
 
 ---
 
@@ -42,7 +42,7 @@ Built into Circle's native FiatToken on Ethereum/L2s — eliminates the approval
 
 ERC-7674 proposes `temporaryApprove(spender, value)` using EIP-1153 transient storage. The allowance exists only for the current transaction and auto-clears after.
 
-**Status (May 2026):** Still draft. Circle's official blog now endorses temporary approvals as "a cheaper & safer way to do DeFi" — gas cost ~10% of classic approve. Combined with EIP-7702, an EOA can set a temp approval and execute the DeFi action atomically in the same transaction.
+**Status (May 2026; reconfirmado 2026-11-24: sigue en Review, NO Final — https://eips.ethereum.org/EIPS/eip-7674):** Still draft. Circle's official blog now endorses temporary approvals as "a cheaper & safer way to do DeFi" — gas cost ~10% of classic approve. Combined with EIP-7702, an EOA can set a temp approval and execute the DeFi action atomically in the same transaction.
 
 **CryptoDuels impact:** None for MVP. Monitor for post-EIP-7702 mainstream adoption — could simplify `useDepositFlow` to a single tx.
 
@@ -295,7 +295,7 @@ Re-open this skill when ANY of the following happens:
 | EIP-7702 + ERC-7674 mainstream | Single-tx atomic deposit becomes possible — rewrite `useDepositFlow` |
 | `wagmi/tempo` token hooks reach GA | Replace manual approve+wait choreography with hook abstraction |
 | viem 3.0 reaches `latest` (currently only `3.0.0-next.15` on dist-tag `next` — [source](https://registry.npmjs.org/viem)) | Audit `parseEventLogs`, `erc20Abi`, and Token Actions against the new major before bumping; the exact `2.57.16` pin will NOT auto-pull v3, so this is a deliberate migration. viem 2.57.0 `logIndex`/`transactionIndex` bigint→number change must be verified against v3 behavior |
-| viem 2.58.0 bump lands in the repo | Desbloquea `signal` en `waitForTransactionReceipt` (2.57.18) para abortar waits de approve/deposit en unmount, y las caches acotadas de 2.58.0; actualizar §1.5.5/§2.2 y `rules.yaml` |
+| viem 2.58.4 bump lands in the repo | Desbloquea `signal` en `waitForTransactionReceipt` (2.57.18) para abortar waits de approve/deposit en unmount, y las caches acotadas de 2.58.0; actualizar §1.5.5/§2.2 y `rules.yaml` |
 
 ---
 

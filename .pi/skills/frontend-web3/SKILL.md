@@ -48,9 +48,9 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-11-17** — refresh de versiones (wagmi 3.7.11, viem 2.58.0, TanStack Query 5.108.0) y semántica de `queryClient.query()`.
-> **Wagmi: v3 es la línea vigente** — dist-tag `latest` de npm = **3.7.11 (2026-11-03)**, patch que solo sube `@wagmi/core` 3.6.9 y `@wagmi/connectors` 8.2.4. Las docs de v2 siguen publicadas en `2.x.wagmi.sh/react`. **CryptoDuels sigue en `wagmi: ^2`** (latest v2 = 2.19.5) porque `@sky-mavis/tanto-widget@0.0.5` declara peer `wagmi: 2.x` **y** `viem: 2.x`: el bloqueo es de peer range de tanto-widget, no de estabilidad de v3. Los renames de v3 que sí tocan este repo están en §14. [fuente: wagmi releases](https://github.com/wevm/wagmi/releases), [fuente: npm dist-tags](https://registry.npmjs.org/-/package/wagmi/dist-tags), [fuente: migration guide v2→v3](https://wagmi.sh/react/guides/migrate-from-v2-to-v3)
-> **Viem: apps/web pin `2.57.16` (exacto)**; npm `latest` = **2.58.0 (2026-11-17)**, minor dentro de `^2` — mejoras de perf en ABI encode/decode, event logs, RLP, formatters, request batching, multicall y `prepareTransactionRequest`, y acota las caches de `withCache` y del network cache EIP-1559 de `prepareTransactionRequest` (crecían una entrada por cliente). Los breaking de 2.57.x siguen aplicando: entrypoints modulares REMOVED, `logIndex`/`transactionIndex` `bigint`→`number`, `prepareRequest`→`prepareTransactionRequest`. [fuente: viem 2.58.0 release](https://github.com/wevm/viem/releases/tag/viem%402.58.0), [fuente: package.json apps/web], [fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
+> **Verificado: 2026-11-24** — bump de viem npm `latest` 2.58.0 → **2.58.4** (sin breaking entre 2.57.16 y 2.58.4), framing legacy de wagmi v2, `iterateLogs` (viem 2.57.18). Refresh previo 2026-11-17 (wagmi 3.7.11, TanStack Query 5.108.0) y semántica de `queryClient.query()`.
+> **Wagmi: v3 es la línea vigente** — dist-tag `latest` de npm = **3.7.11 (2026-11-03)**, patch que solo sube `@wagmi/core` 3.6.9 y `@wagmi/connectors` 8.2.4. Las docs de v2 pasaron a **legacy** en `2.x.wagmi.sh/react`. **CryptoDuels sigue en `wagmi: ^2`** (latest v2 = 2.19.5) porque `@sky-mavis/tanto-widget@0.0.5` declara peer `wagmi: 2.x` **y** `viem: 2.x`: el bloqueo es de peer range de tanto-widget, no de estabilidad de v3. Los renames de v3 que sí tocan este repo están en §14. [fuente: wagmi releases](https://github.com/wevm/wagmi/releases), [fuente: npm dist-tags](https://registry.npmjs.org/-/package/wagmi/dist-tags), [fuente: migration guide v2→v3](https://wagmi.sh/react/guides/migrate-from-v2-to-v3)
+> **Viem: apps/web pin `2.57.16` (exacto)**; npm `latest` = **2.58.4 (2026-11-21)** — sin breaking changes entre 2.57.16 y 2.58.4 (todos minor/patch); 2.58.0 añade mejoras de perf en ABI encode/decode, event logs, RLP, formatters, request batching, multicall y `prepareTransactionRequest`, y acota las caches de `withCache` y del network cache EIP-1559 de `prepareTransactionRequest` (crecían una entrada por cliente). Los breaking de 2.57.x siguen aplicando: entrypoints modulares REMOVED, `logIndex`/`transactionIndex` `bigint`→`number`, `prepareRequest`→`prepareTransactionRequest`. [fuente: viem 2.58.0 release](https://github.com/wevm/viem/releases/tag/viem%402.58.0), [fuente: package.json apps/web], [fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
 > **TanStack Query: apps/web pin `^5.107.1`**, npm `latest` = **5.108.0**. `fetchQuery`/`prefetchQuery`/`fetchInfiniteQuery`/`prefetchInfiniteQuery`/`ensureQueryData` DEPRECATED → `queryClient.query()` / `queryClient.infiniteQuery()`; equivalente de `ensureQueryData` = `query({ ...options, staleTime: 'static' })`; de `prefetchQuery` = `query(...).catch(noop)`. `query()` resuelve con el **dato** (no un `Query`) y **desactiva retry por defecto**. Detalle y radio de impacto en §14. [fuente: QueryClient API](https://tanstack.com/query/latest/docs/reference/QueryClient), [fuente: query-core CHANGELOG 5.102.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
 > **Viem v3 en el horizonte**: dist-tag `next` = `3.0.0-next.15` — major v3 aún no estable. [fuente: viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags). Cuando estabilice, re-evaluar el peer `viem: 2.x` de tanto-widget junto con la migración de wagmi v3 (§14).
 > **Tempo Amount objects (wagmi core #5188)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
@@ -273,7 +273,7 @@ useWatchContractEvent({
 
 **Critical rule:** Verify duel result against on-chain `DuelResolved` event, NOT only the WS message.
 
-> **viem 2.57.17 parseEventLogs filter fix:** Antes, cuando event filters en JavaScript eran números (no bigint) y los valores decodeados eran bigints, `parseEventLogs` dropaba los matches. Esto afectaba el patrón de verificación on-chain (§6). apps/web fija `2.57.16`: **este fix entra con el próximo bump del pin** (`2.57.17+` o `2.58.0`). [fuente: viem 2.57.17 release — PR #5428](https://github.com/wevm/viem/releases)
+> **viem 2.57.17 parseEventLogs filter fix:** Antes, cuando event filters en JavaScript eran números (no bigint) y los valores decodeados eran bigints, `parseEventLogs` dropaba los matches. Esto afectaba el patrón de verificación on-chain (§6). apps/web fija `2.57.16`: **este fix entra con el próximo bump del pin** (`2.57.17+` o `2.58.4`). [fuente: viem 2.57.17 release — PR #5428](https://github.com/wevm/viem/releases)
 >
 > **viem 2.57.12 replacement detection:** `waitForTransactionReceipt` ahora acepta parámetro `replacement` para detectar cuando una tx fue reemplazada (dropped + rebroadcast con mayor gas) antes del primer poll. El `onReplaced` callback también dispara para confirmaciones > 1. Relevante para deposit/withdraw UX. [fuente: viem 2.57.12 release — PR #5284](https://github.com/wevm/viem/releases)
 >
@@ -393,11 +393,13 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem Updates (2026)
 
-> **Verificado 2026-11-17:** wagmi `^2` (v3 = línea vigente 3.7.11, bloqueado por peer `wagmi: 2.x` de tanto-widget), viem pin `2.57.16` (latest 2.58.0), tanto-widget `^0.0.5`, TanStack Query `^5.107.1` (latest 5.108.0).
+> **Verificado 2026-11-24:** wagmi `^2` (v3 = línea vigente 3.7.11, bloqueado por peer `wagmi: 2.x` de tanto-widget), viem pin `2.57.16` (latest 2.58.4), tanto-widget `^0.0.5`, TanStack Query `^5.107.1` (latest 5.108.0).
 
 ### Wagmi v3 — renames que tocan este repo
 
-v3 no es "inestable": es la línea actual de npm. Cuando tanto-widget publique peer v3, el diff mínimo en `apps/web/src` es este:
+v3 no es "inestable": es la línea actual de npm, y v2 es hoy la línea **legacy** (`2.x.wagmi.sh`): mantener el pin `^2` es **deuda conocida** mientras tanto-widget no publique peer v3 — el coste de migración ya está inventariado abajo y en §17, y migrar a v3 **no obliga a mover viem** (`@wagmi/core` 3.6.9 declara peer `viem: 2.x`). [fuente: @wagmi/core 3.6.9 en npm](https://registry.npmjs.org/@wagmi/core/3.6.9)
+
+Cuando tanto-widget publique peer v3, el diff mínimo en `apps/web/src` es este:
 
 | Uso actual en CryptoDuels | v3 |
 |---|---|
@@ -449,7 +451,9 @@ A 2026-11-17 no queda ningún `queryClient.fetchQuery`/`prefetchQuery`/`ensureQu
 
 Breaking changes 2.56.0 scoped a `viem/tempo` (no usado). [fuente](https://github.com/wevm/viem/releases/tag/viem%402.56.0)
 
-**2.58.0 (2026-11-17)** — minor sin breaking: perf en ABI encode/decode, event logs, RLP, hex/data utils, formatters, request batching, IPC, `multicall` y transaction preparation; las caches de `withCache` y del network cache EIP-1559 de `prepareTransactionRequest` quedan acotadas (antes crecían una entrada por cliente — fuga en sesiones largas de dashboard). Sigue dentro del peer `viem: 2.x` de tanto-widget y de wagmi v2. [fuente: viem 2.58.0 release](https://github.com/wevm/viem/releases/tag/viem%402.58.0)
+**2.58.0 (2026-11-17)** — minor sin breaking: perf en ABI encode/decode (incl. `parseEventLogs`/`decodeEventLog`), event logs, RLP, hex/data utils, formatters, request batching, IPC, `multicall` y transaction preparation; las caches de `withCache` y del network cache EIP-1559 de `prepareTransactionRequest` quedan acotadas (antes crecían una entrada por cliente — fuga en sesiones largas de dashboard). **2.58.1–2.58.4**: minor/patch sin breaking; latest = **2.58.4 (2026-11-21)**. [fuente: viem releases](https://github.com/wevm/viem/releases), [fuente: viem 2.58.0 release](https://github.com/wevm/viem/releases/tag/viem%402.58.0)
+
+**2.57.18:** `iterateLogs` + `blockRange` en `getLogs` — paginación automática de bloques y división de páginas que el RPC rechace; relevante para el límite Ronin de 200 bloques por `getLogs` (deep dive §6 y skill `on-chain-event-listener` en el worker). [fuente: viem 2.57.18 release](https://github.com/wevm/viem/releases)
 
 **Deep dive (changelog completo, version history, plan de migración):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
 

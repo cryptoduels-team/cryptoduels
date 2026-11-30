@@ -17,7 +17,7 @@ auto_invoke:
   - "AbortSignal con WebSocket"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  verified: 2026-11-17
+  verified: 2026-11-24
   filePattern:
     - "**/websocket/**"
     - "**/ws/**"
@@ -37,13 +37,13 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-11-17 — React 19.3.1 (pin del repo `^19.3.1`; [React 19.3.1 release](https://github.com/facebook/react/releases/tag/v19.3.1); [19.3.0 CHANGELOG](https://github.com/facebook/react/releases/tag/v19.3.0)), Next.js 16.4.5 (pin del repo en `apps/web/package.json`), **ws 8.23.0 — el pin del repo (`apps/worker`: 8.22.2) está en rango vulnerable, ver §0.1**, viem 2.57.16 exacto sin caret (los 5 `package.json`: un `pnpm update` no lo mueve; cero cambios en `viem/siwe` que afecten al hook), zod 4.6.7 ([zod 4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7); 4.6.x hardening), wagmi `^2` (bloqueado por el peer `wagmi 2.x / viem 2.x` de `@sky-mavis/tanto-widget` 0.0.5), TanStack Query `^5.107.1` ([TanStack query releases](https://github.com/TanStack/query/releases)). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-11-17 — React 19.3.1 (pin del repo `^19.3.1`; [React 19.3.1 release](https://github.com/facebook/react/releases/tag/v19.3.1); [19.3.0 CHANGELOG](https://github.com/facebook/react/releases/tag/v19.3.0)), Next.js 16.4.5 (pin del repo en `apps/web/package.json`), **ws ^8.23.0 en `apps/worker` con `maxPendingAutoPongs: 10` activo — DoS de Ping-flood resuelto, §0.1**, viem 2.57.16 exacto sin caret (los 5 `package.json`: un `pnpm update` no lo mueve; cero cambios en `viem/siwe` que afecten al hook), zod 4.6.7 ([zod 4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7); 4.6.x hardening), wagmi `^2` (bloqueado por el peer `wagmi 2.x / viem 2.x` de `@sky-mavis/tanto-widget` 0.0.5), TanStack Query `^5.107.1` ([TanStack query releases](https://github.com/TanStack/query/releases)). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 >
 > **El cliente del hook es la WebSocket API nativa del navegador, no el paquete `ws`.** Las versiones de `ws` aparecen aquí porque el peer de este hook es el servidor `apps/worker`.
 
 ## 0. Versions & Last Update
 
-> **Verificado 2026-11-17:** al día en el cliente (`react` ^19.3.1, `viem` 2.57.16 exacto, `zod` 4.6.7, `@tanstack/react-query` ^5.107.1, `next` 16.4.5). **Único punto rojo: `ws` en `apps/worker` (8.22.2) — rango vulnerable, §0.1.**
+> **Verificado 2026-11-24:** al día en el cliente (`react` ^19.3.1, `viem` 2.57.16 exacto, `zod` 4.6.7, `@tanstack/react-query` ^5.107.1, `next` 16.4.5) y en el servidor (`ws` ^8.23.0 + `maxPendingAutoPongs: 10`, §0.1). Nota nueva de plataforma: bfcache (§7.1).
 
 ### Deltas desde verificación previa (2026-11-10 → 2026-11-17)
 
@@ -55,13 +55,19 @@ metadata:
 | viem | 2.56.7 (en este doc) | **2.57.16 exacto** en los 5 `package.json` | Ninguno en `viem/siwe`; el pin sin caret elimina el riesgo de que un `pnpm update` traiga 2.58.x |
 | Next.js | 16.4.3 | 16.4.5 (pin del repo) | Ninguno — patch de la línea 16.4 |
 
+### Deltas desde 2026-11-17 → 2026-11-24
+
+- `ws` en `apps/worker`: subido de `8.22.2` a `^8.23.0` y se fija `maxPendingAutoPongs: 10` en el constructor de `WebSocketServer` (`apps/worker/src/ws/server.ts:49`; test DF.4 en `apps/worker/src/ws/server-dos-defense.test.ts`) → el servidor ya no está en rango vulnerable; §0.1 queda como documentación del límite.
+- MDN ([WebSockets API](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API), modificado 2026-11-12): recomendación nueva de bfcache — un socket abierto puede impedir que el navegador añada la página al bfcache → cerrar el WS al terminar la página y reabrirlo en `pageshow`. Salida documentada para backpressure: WebTransport (no `WebSocketStream`, que no es estándar) → §7.1 y §3.
+- `viem` latest 2.58.4: sin impacto (pin exacto 2.57.16 sin caret; los hardenings de SIWE de 2.58.1–3 pertenecen a `siwe-authentication`, no a esta skill).
+
 ### 0.1 `ws` < 8.23.0: DoS de memoria por flood de Ping (afecta al worker, no al navegador)
 
 [ws 8.23.0](https://github.com/websockets/ws/releases/tag/8.23.0) (2026-11-12) corrige un **remote memory exhaustion DoS**: un peer malicioso inunda con frames Ping mientras deja de leer, y el otro extremo acumula sin límite los Pong auto-generados hasta morir por OOM. Afecta a 8.x, 7.x, 6.x y 5.x.
 
 - **Fix**: nueva opción `maxPendingAutoPongs` (default **60**; al excederse, la conexión se termina por la fuerza; `0` desactiva el límite) — [doc/ws.md](https://github.com/websockets/ws/blob/master/doc/ws.md), disponible como opción de cliente y de `WebSocketServer`.
 - **Mitigación en versiones vulnerables** (según el propio release): rate-limiting + heartbeats, o `autoPong: false` donde exista.
-- **Estado del repo**: `apps/worker/package.json` fija `"ws": "8.22.2"` → el **servidor** está en rango vulnerable; el hook del navegador no usa `ws`, así que el cliente no cambia una línea. Subir a `8.23.0` es tarea de `ws-protocol` / `blockchain-game-security`, no de esta skill: aquí solo se documenta el límite y se registra la regla machine-checkable en `references/rules.yaml`.
+- **Estado del repo (resuelto 2026-11-24)**: `apps/worker/package.json` fija `"ws": "^8.23.0"` y `apps/worker/src/ws/server.ts:49` fija `maxPendingAutoPongs: 10` (por debajo del default 60; `0` lo desactivaría y reabriría el DoS) → el **servidor** está fuera de rango vulnerable y el ataque queda acotado a O(1) por socket. Cobertura de tests: DF.4 en `apps/worker/src/ws/server-dos-defense.test.ts`. El hook del navegador no usa `ws`, así que el cliente no cambia una línea.
 - **Por qué aguanta miles de concurrentes**: un worker con N conexiones y `maxPendingAutoPongs` acotado convierte un ataque de OOM (proceso caído = todos los duelos activos perdidos) en un cierre de la conexión abusiva, coste O(1) por socket.
 
 ## 1. Connection State Diagram
@@ -131,7 +137,7 @@ Key implementation details (evidence: `useWebSocket.ts`):
 - **State**: uses `useSyncExternalStore` via `useConnectionState()` hook in `connection-store.ts` — NOT `useState` (§4 below). Five states: `connecting | authenticating | connected | reconnecting | disconnected`.
 - **SIWE auth**: post-connect first message (EIP-4361). Fetches nonce → `useSignMessage` signs → sends to server. Resume token persistence via `ws-siwe-auth.ts`.
 - **Auto-reconnect**: exponential backoff with decorrelated jitter (`ws-backoff.ts`), max 10 attempts, circuit breaker (30s open cooldown).
-- **Message queue**: `ws-message-queue.ts` with TTL eviction, flush on reconnect, backpressure cap (64 KB bufferedAmount). El cap no es un lujo: la WebSocket API del navegador **no expone backpressure** y `WebSocketStream` sigue experimental y sin estandarizar — no es una opción de producción ([MDN WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket), [MDN WebSocketStream](https://developer.mozilla.org/en-US/docs/Web/API/WebSocketStream)). `bufferedAmount` + cola acotada es el único freno disponible, y es lo que impide que un tab lento acumule memoria por miles de mensajes.
+- **Message queue**: `ws-message-queue.ts` with TTL eviction, flush on reconnect, backpressure cap (64 KB bufferedAmount). El cap no es un lujo: la WebSocket API del navegador **no expone backpressure** y `WebSocketStream` sigue experimental y sin estandarizar — no es una opción de producción ([MDN WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSocket), [MDN WebSocketStream](https://developer.mozilla.org/en-US/docs/Web/API/WebSocketStream)). Si el backpressure llegase a ser un bottleneck real, la salida documentada por MDN (2026-11-12) es **WebTransport**, no `WebSocketStream` — para el volumen de mensajes de dominio de CryptoDuels (duelos P2P) la WS estándar sigue siendo correcta y no se cambia. `bufferedAmount` + cola acotada es el único freno disponible, y es lo que impide que un tab lento acumule memoria por miles de mensajes.
 - **Correlation IDs**: pending request tracking with 10s timeout (`CLIENT_REQUEST_TIMEOUT_MS`). F2 bug fix: resolved requests clear timeout immediately to prevent spurious timeout.
 - **Keepalive**: `useEffectEvent` for ping interval — no re-arm on deps change.
   - Límite documentado del API: la identidad de la función devuelta por `useEffectEvent` **cambia en cada render por diseño**, solo puede invocarse **desde dentro de un efecto**, y **no es un mecanismo para saltarse el array de dependencias** de un efecto ([react.dev](https://react.dev/reference/react/useEffectEvent)). Es correcto usarla para el handler estable y omitirla de deps (el linter la ignora); es un bug usarla para "arreglar" un efecto cuyas deps reales (p. ej. `url`, `address`) sí deben re-ejecutarlo.
@@ -202,6 +208,21 @@ Browsers throttle timers in background tabs, but **WebSockets and WebRTC are EXE
 - **Mobile**: Background tabs may have stricter throttling. The `visibilityDelayMs` should be lower on mobile (2s vs 5s desktop) to reconnect faster when the user returns.
 
 **Defaults:** `maxAttempts=10`, `circuitOpenMs=30_000`, `visibilityDelayMs=5_000`. Tuning checklist, interaction matrix, mobile considerations → `references/visibility-circuit.md`.
+
+### 7.1 bfcache — no bloquear la caché back/forward (MDN, 2026-11-12)
+
+[MDN — WebSockets API](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API) (modificado 2026-11-12) documenta: si la página tiene una conexión WebSocket **abierta**, el navegador **puede no añadirla al bfcache**; la práctica recomendada es cerrar la conexión cuando el usuario termina con la página.
+
+- El cierre actual por `visibilitychange` (§7) **no cubre esto**: al navegar atrás/adelante la página se congela de inmediato y el timer de `visibilityDelayMs` (5s) no llega a disparar, así que el socket vivo bloquea la entrada al bfcache.
+- **Recomendación práctica — PREVISTA, NO IMPLEMENTADA** en el código actual de `apps/web/src/ws/`: cerrar el WS en `pagehide` y reabrirlo en `pageshow` cuando `event.persisted` es `true`:
+
+```typescript
+// Patrón MDN — previsto, no implementado
+window.addEventListener('pagehide', (e) => { if (!e.persisted) ws.close(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) connect(); });
+```
+
+- **Criterio de adopción**: es documentación, no obligación — CryptoDuels no está en producción real todavía. Se adopta (o sube a patrón exigido en `references/rules.yaml`) cuando haya navegación back/forward medible con bfcache (p. ej. lobby → duel → lobby). No convertir esta nota en gate sin ese dato.
 
 ### React 19.3+ `browser()` API *(optional — not in codebase)*
 
@@ -359,4 +380,4 @@ Use when debugging WS handler perf: profile a render → see if `handleMessage` 
 
 El contenido de profundidad de este documento vive en [`references/10-connection-status-ui.md`](references/10-connection-status-ui.md): 10. Connection Status UI, 11. State Sync on Reconnect, 12. Common Pitfalls, 13. Layout in App Router, 14. Multi-Tab Coordination, 15. Reference Map, 16. TanStack Query Integration.
 
-> Verificado 2026-11-17. Advisory `ws` < 8.23.0 (§0.1) · React 19.3.1 · `viem` 2.57.16 exacto · `next` 16.4.5 · `@tanstack/react-query` ^5.107.1 · GGA: React Compiler (sin `useMemo`/`useCallback` para handlers WS), cero hex literals, `min-h-[100dvh]`.
+> Verificado 2026-11-24. `ws` ^8.23.0 + `maxPendingAutoPongs: 10` (§0.1, resuelto) · bfcache MDN 2026-11-12 (§7.1, previa) · React 19.3.1 · `viem` 2.57.16 exacto · `next` 16.4.5 · `@tanstack/react-query` ^5.107.1 · GGA: React Compiler (sin `useMemo`/`useCallback` para handlers WS), cero hex literals, `min-h-[100dvh]`.

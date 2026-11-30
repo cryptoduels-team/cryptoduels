@@ -70,15 +70,17 @@ rules:
 
   # --- Pattern rules ---
   - id: rns-integration/resolver-address-has-code
-    type: note
+    type: pattern
     target: "apps/web/src/shared/lib/rns.ts"
-    description: "El Public Resolver de mainnet es 0xadb077d236d9e81fb24b96ae9cb8089ab9942d48 (Saigon 0x803c459dcb8771e5354d1fc567ecc6885a9fd5e6). 0xa4cb3a48... no tiene codigo en ninguna red (eth_getCode = 0x) y deja batch + input resolution en fallback silencioso. Fuente: https://docs.skymavis.com/ronin/rns/reference/deployments — DEFECTO DE CODIGO ABIERTO: rns.ts sigue con 0xa4cb3a48, asi que esto es nota hasta que un PR de apps/web lo corrija."
+    expect: "@cryptoduels/shared/constants/addresses"
+    description: "El resolver RNS se lee del SSOT @cryptoduels/shared/constants/addresses (rnsResolver, con codigo verificado en ambas redes). Defecto de 0xa4cb3a48 sin codigo detectado 2026-11-17, corregido y verificado 2026-11-24. Fuente de las direcciones: https://docs.skymavis.com/ronin/rns/reference/deployments"
     severity: error
 
   - id: rns-integration/resolver-address-shared-constants
-    type: note
-    target: "packages/shared/src/constants/addresses.ts"
-    description: "Direcciones y chainIds viven en packages/shared/src/constants/addresses.ts (invariante de repo); rns.ts importa de ahi en vez de hardcodear. NO CUMPLIDO hoy: el resolver vive hardcodeado en apps/web/src/shared/lib/rns.ts, por eso es nota y no regla evaluable."
+    type: pattern
+    target: "apps/web/src/shared/lib/rns.ts"
+    expect: "ADDRESSES\\.mainnet\\.rnsResolver|ADDRESSES\\.saigon\\.rnsResolver"
+    description: "Direcciones y chainIds viven en packages/shared/src/constants/addresses.ts (invariante de repo); rns.ts importa de ahi y no hardcodea. Verificado contra el codigo 2026-11-24."
     severity: warn
 
   - id: rns-integration/playername-component
@@ -98,8 +100,8 @@ rules:
   - id: rns-integration/rns-input-resolution
     type: pattern
     target: "apps/web/src/wallet/ui/RnsAddressInput*"
-    expect: "namehash"
-    description: "Input fields con .ron names deben resolver con wagmi useReadContract + namehash (ADR-0036: display-only, no useRnsAddress — devuelve el owner del NFT, no la dirección)"
+    expect: "RNS_ADDR_ABI"
+    description: "Input fields con .ron names resuelven forward con useReadContract + RNS_ADDR_ABI (addr(bytes32)) de shared/lib/rns.ts con debounce + chainId — NO con useRnsAddress, que devuelve ownerOf del NFT (escrow en venta). ADR-0036: display-only."
     severity: warn
 
   - id: rns-integration/truncation-fallback
@@ -133,6 +135,6 @@ rules:
   - id: rns-integration/verified-date
     type: config
     target: ".pi/skills/rns-integration/SKILL.md"
-    expect: "verified: \"2026-11-17\""
-    description: "Ultima verificacion contra fuentes primarias: direcciones RNS, tarball tanto-widget 0.0.5, viem 2.58.0, TanStack Query 5.102+ deprecaciones, Ronin network/flashblocks"
+    expect: "verified: \"2026-11-24\""
+    description: "Ultima verificacion contra fuentes primarias: tanto-widget 0.0.5/0.0.6 (comparacion GitHub), viem 2.58.0, TanStack Query 5.102+ deprecaciones, Ronin network/flashblocks, drift codigo rns.ts/addresses.ts corregido"
     severity: warn

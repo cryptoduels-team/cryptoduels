@@ -1,9 +1,9 @@
 ---
 name: usdc-erc20-approval-flows
-description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs + decodeEventLog on-chain event verification, useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem (repo fija 2.57.16 exacto; latest 2.58.0). CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
-trigger: "cuando trabajes con aprobacion USDC, deposit flow, allowance, approve+transferFrom, ERC-20 approval, parseEventLogs, decodeEventLog on-chain verification, o bump de viem 2.57.16 -> 2.58.0"
+description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs + decodeEventLog on-chain event verification, useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem (repo fija 2.57.16 exacto; latest 2.58.4). CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
+trigger: "cuando trabajes con aprobacion USDC, deposit flow, allowance, approve+transferFrom, ERC-20 approval, parseEventLogs, decodeEventLog on-chain verification, o bump de viem 2.57.16 -> 2.58.4"
 scope: web3
-verified: 2026-11-17
+verified: 2026-11-24
 auto_invoke:
   - "implementar approve USDC"
   - "deposit flow con ERC-20 approval"
@@ -18,7 +18,7 @@ auto_invoke:
   - "verificar evento Approval on-chain"
   - "parseEventLogs verificacion deposito"
   - "getAllowance con token symbol"
-  - "bump viem 2.57.16 a 2.58.0"
+  - "bump viem 2.57.16 a 2.58.4"
   - "cancelar waitForTransactionReceipt con AbortSignal"
   - "que cambia en viem 2.57.18 / 2.57.20 / 2.58.0"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
@@ -46,9 +46,9 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-11-17 (Wagmi v2.x; viem dist-tag `latest` = **2.58.0** (2026-11-17; https://registry.npmjs.org/viem), `next` = 3.0.0-next.15; **el repo fija viem de forma EXACTA: `"viem": "2.57.16"` — sin caret — en los cinco `package.json` del workspace (`apps/web`, `apps/worker`, `contracts`, `packages/shared`, `specs`) y `pnpm-lock.yaml` resuelve 2.57.16**, asi que ningun rango puede auto-pullar un minor: subir viem es una edicion de version + `pnpm install` deliberada; `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` + `decodeEventLog` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; wagmi latest 3.7.11, wagmi v2 latest 2.19.5 con peer `viem: 2.x`; tanto-widget npm latest 0.0.5 (GitHub 0.0.6, sin publicacion en npm), proyecto pin `^0.0.5`). package.json pin: `"viem": "2.57.16"` (exacto), `"wagmi": "^2"`.
+> Verificado: 2026-11-24 (Wagmi v2.x; viem dist-tag `latest` = **2.58.4** (2026-11-21; https://github.com/wevm/viem/releases), `next` = 3.0.0-next.15; **el repo fija viem de forma EXACTA: `"viem": "2.57.16"` — sin caret — en los cinco `package.json` del workspace (`apps/web`, `apps/worker`, `contracts`, `packages/shared`, `specs`) y `pnpm-lock.yaml` resuelve 2.57.16**, asi que ningun rango puede auto-pullar un minor: subir viem es una edicion de version + `pnpm install` deliberada; `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` + `decodeEventLog` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; wagmi latest 3.7.11, wagmi v2 latest 2.19.5 con peer `viem: 2.x`; tanto-widget npm latest 0.0.5 (GitHub 0.0.6, sin publicacion en npm), proyecto pin `^0.0.5`). package.json pin: `"viem": "2.57.16"` (exacto), `"wagmi": "^2"`.
 >
-> **Breaking ya absorbidos — el repo YA corre 2.57.16: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0: ERC-20 token actions resuelven el token desde `Client.tokens[]`, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). viem 2.56.0 rompe SOLO en `viem/tempo` (§1.3.2). viem 2.57.0 elimino entrypoints modulares y cambio `logIndex`/`transactionIndex` de `bigint` a `number` (§1.5) — aplicado. El proyecto sigue en wagmi v2: NO actualizar a v3 sin evaluar breaking changes. Salto pendiente recomendado: 2.57.16 → **2.58.0**, sin breaking (§1.5.5).**
+> **Breaking ya absorbidos — el repo YA corre 2.57.16: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0: ERC-20 token actions resuelven el token desde `Client.tokens[]`, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). viem 2.56.0 rompe SOLO en `viem/tempo` (§1.3.2). viem 2.57.0 elimino entrypoints modulares y cambio `logIndex`/`transactionIndex` de `bigint` a `number` (§1.5) — aplicado. El proyecto sigue en wagmi v2: NO actualizar a v3 sin evaluar breaking changes. Salto pendiente recomendado: 2.57.16 → **2.58.4**, sin breaking 2.57.16→2.58.4 (§1.5.6; https://github.com/wevm/viem/releases).**
 
 # USDC ERC-20 Approval Flows — CryptoDuels
 
@@ -76,7 +76,7 @@ Wagmi 3 also changes `useReadContract` return shape (consolidates `data`/`isLoad
 
 **Veredicto para CryptoDuels:** Project has `"wagmi": "^2"`. Tanto Widget v0.0.5+ still targets Wagmi v2. Do NOT migrate to wagmi 3 until tanto-widget releases a v3-compatible version. Version gate tracked via `rules.yaml` version constraint.
 
-**Estado actual (2026-11-17):** El dist-tag `latest` de wagmi en npm es **3.7.11** (fuente: https://registry.npmjs.org/-/package/wagmi/dist-tags). La linea **v2 mas reciente sigue siendo 2.19.5** con peer `viem: 2.x` (fuente: https://registry.npmjs.org/wagmi), asi que el gate "no migrar a v3 hasta que tanto-widget soporte v3" **sigue vigente** y el pin `wagmi: ^2` de `apps/web/package.json` es correcto. Ademas, viem publico el prerelease **`3.0.0-next.15`** (dist-tag `next`; fuente: https://registry.npmjs.org/viem) — un major viem v3 esta en el horizonte pero aun **no es estable**; re-evaluar `useSimulateContract`/`parseEventLogs`/Token Actions cuando viem 3 llegue a `latest`.
+**Estado actual (2026-11-24):** El dist-tag `latest` de wagmi en npm es **3.7.11** (fuente: https://registry.npmjs.org/-/package/wagmi/dist-tags). La linea **v2 mas reciente sigue siendo 2.19.5** con peer `viem: 2.x` (fuente: https://registry.npmjs.org/wagmi), asi que el gate "no migrar a v3 hasta que tanto-widget soporte v3" **sigue vigente** y el pin `wagmi: ^2` de `apps/web/package.json` es correcto. Ademas, viem publico el prerelease **`3.0.0-next.15`** (dist-tag `next`; fuente: https://registry.npmjs.org/viem) — un major viem v3 esta en el horizonte pero aun **no es estable**; re-evaluar `useSimulateContract`/`parseEventLogs`/Token Actions cuando viem 3 llegue a `latest`. Nota v3 (relevante si `useDepositFlow` migra a v3 con `useSimulateContract` para pre-validar approvals): wagmi 3.7.10 / `@wagmi/core` 3.6.8 deshabilitaron la simulacion cuando se pasa una cuenta explícita sin wallet conectada (fix; fuente: https://github.com/wevm/wagmi/releases) — en v2 del repo esto no aplica. Sin advisories de seguridad abiertos para wagmi ni viem a 2026-11-24 (https://github.com/wevm/wagmi/security/advisories).
 
 ---
 
@@ -150,7 +150,7 @@ However, any direct `client.token.getBalance({ account, token: "usdc" })` call (
 | 2.55.19 | Morph Tachyon y YNX Testnet chain additions; multisig implementation update ([release](https://github.com/wevm/viem/releases/tag/viem%402.55.19)) | Patch — sin impacto en approval flows. Nuevas chains no relevantes para Ronin USDC workflow. |
 | 2.57.6 | `parseEventLogs` filter fix — no longer drops matches when integer filters are JS numbers while decoded values are bigints ([PR #5428](https://github.com/wevm/viem/pull/5428)) | **Impacto: directo.** Al filtrar Approval/Transfer por `value` (BigInt en decoded, JS Number en filter), versiones anteriores podian ignorar matches validos. Ahora `parseEventLogs({ args: { value: expectedAmount } })` con `expectedAmount` como JS Number funcionara correctamente. Recomendacion: si se usa `parseEventLogs` con `args` numericos, usar `bigint` para filtros de `value`/`amount` para ser explicito. |
 
-**Estado real de versiones (2026-11-17):** dist-tag `latest` de viem = **2.58.0** (2026-11-17; https://registry.npmjs.org/viem), `next` = 3.0.0-next.15. El repo **no usa caret**: `"viem": "2.57.16"` exacto en los cinco `package.json` del workspace y `pnpm-lock.yaml` resuelve 2.57.16, asi que `pnpm update` **no** mueve viem; el bump es editar la version + `pnpm install` (CI valida con `--frozen-lockfile`). Los breaking de 2.57.0 ya estan aplicados (§1.5). El salto 2.55 → 2.56 trae breaking **solo en `viem/tempo`** (§1.3.2), que CryptoDuels no importa: ninguna firma de `useSimulateContract`/`useWriteContract`/`useReadContract`, `erc20Abi` ni `parseEventLogs` cambia. Upgrade a ≥2.55.14 sigue siendo **seguro** (withRetry, SIWE RFC 3339, Isthmus GPO son mejoras internas). **Gota:** viem rompe `viem/tempo` en *minors* (2.54, 2.55.8, 2.56.0); el pin exacto ya protege, asi que si se adopta Tempo no cambiar el pin a caret.
+**Estado real de versiones (2026-11-24):** dist-tag `latest` de viem = **2.58.4** (2026-11-21; https://github.com/wevm/viem/releases), `next` = 3.0.0-next.15. El repo **no usa caret**: `"viem": "2.57.16"` exacto en los cinco `package.json` del workspace y `pnpm-lock.yaml` resuelve 2.57.16, asi que `pnpm update` **no** mueve viem; el bump es editar la version + `pnpm install` (CI valida con `--frozen-lockfile`). Los breaking de 2.57.0 ya estan aplicados (§1.5). El salto 2.55 → 2.56 trae breaking **solo en `viem/tempo`** (§1.3.2), que CryptoDuels no importa: ninguna firma de `useSimulateContract`/`useWriteContract`/`useReadContract`, `erc20Abi` ni `parseEventLogs` cambia. Upgrade a ≥2.55.14 sigue siendo **seguro** (withRetry, SIWE RFC 3339, Isthmus GPO son mejoras internas). **Gota:** viem rompe `viem/tempo` en *minors* (2.54, 2.55.8, 2.56.0); el pin exacto ya protege, asi que si se adopta Tempo no cambiar el pin a caret.
 
 **Entrypoints modulares eliminados:** viem 2.56.x removio `viem/abi`, `viem/contract`, `viem/wallet`, y 2.57.0 removio `viem/public` (§1.5.1) — todo se importa desde `'viem'` ([fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)). El proyecto ya usa el canon: `from "viem"` en todas las importaciones; cero impacto.
 
@@ -212,7 +212,7 @@ La funcion `prepareRequest` en `viem/actions` fue renombrada a `prepareTransacti
 | `logIndex`/`transactionIndex` → number | Bajo (siempre que no compares con `bigint`) | Revisar cualquier `.logIndex` comparison |
 | `prepareRequest` rename | Cero (no se usa) | Ninguna |
 
-**Recommendation (2026-11-17):** los tres cambios **ya estan absorbidos** en 2.57.16. El unico lugar de friccion son comparaciones de `logIndex` con `bigint`. Proximo bump: `2.57.16 → 2.58.0` (§1.5.6), sin breaking; editar el pin exacto en los cinco `package.json` y `pnpm install`.
+**Recommendation (2026-11-24):** los tres cambios **ya estan absorbidos** en 2.57.16. El unico lugar de friccion son comparaciones de `logIndex` con `bigint`. Proximo bump: `2.57.16 → 2.58.4` (§1.5.6), sin breaking; editar el pin exacto en los cinco `package.json` y `pnpm install`.
 
 ### 1.5.5. viem 2.57.6 → 2.57.20 (patch series del pin actual)
 
@@ -234,12 +234,12 @@ La funcion `prepareRequest` en `viem/actions` fue renombrada a `prepareTransacti
 
 **Nota sobre viem v3:** `3.0.0-next.15` (dist-tag `next`) sigue en prerelease. Un pin exacto `2.57.16` **no auto-pull v3** ni nada: el migration a v3 sera manual, como siempre.
 
-### 1.5.6. viem 2.58.0 (2026-11-17) — rendimiento y caches acotadas
+### 1.5.6. viem 2.58.0 → 2.58.4 (latest 2026-11-21) — rendimiento y caches acotadas
 
 - **Rendimiento** en ABI encode/decode, event logs, RLP, utilidades hex/data, formatters, request batching, `multicall` y transaction preparation ([commit](https://github.com/wevm/viem/releases/tag/viem%402.58.0)). Impacto directo aqui: cada deposito decodifica logs de receipt (§2.4) y cada render lee `allowance`/`balanceOf` por multicall — mas barato por operacion, sin cambio de API.
 - **Caches acotadas** ([PR #5543](https://github.com/wevm/viem/pull/5543)): `withCache` y el cache de red EIP-1559 en `prepareTransactionRequest` crecian una entrada por cliente — fuga de memoria. Importa en `apps/worker` (clientes por operacion) y en el navegador con sesiones largas: la memoria ya no crece con el numero de clientes.
 
-**Veredicto:** subir `2.57.16 → 2.58.0` es seguro para el flujo approve/deposit; arrastra los patches 2.57.18–2.57.20 y desbloquea `signal`.
+**Veredicto:** subir `2.57.16 → 2.58.4` es seguro para el flujo approve/deposit — sin breaking en 2.57.16→2.58.4 (https://github.com/wevm/viem/releases); arrastra los patches 2.57.18–2.57.20, los parches 2.58.1–2.58.4 y desbloquea `signal`.
 
 ---
 
@@ -353,7 +353,7 @@ export function useDepositFlow() {
 - `parseUnits(amount, 6)` para USDC (6 decimales). Ver money-decimal-handling skill.
 - Direcciones y chainId desde `@/contracts/addresses` (espejo del SSOT en `packages/shared`, §1.4) — nunca literales.
 - 2 pasos UI: Approving -> Depositing -> Confirming
-- `waitForTransactionReceipt` acepta `signal` desde viem 2.57.18 ([PR #5443](https://github.com/wevm/viem/pull/5443)): pasar un `AbortSignal` ligado al unmount del hook corta el polling del approve/deposit abandonado. El pin actual (2.57.16) no lo tiene — se desbloquea al subir a 2.58.0 (§1.5.6).
+- `waitForTransactionReceipt` acepta `signal` desde viem 2.57.18 ([PR #5443](https://github.com/wevm/viem/pull/5443)): pasar un `AbortSignal` ligado al unmount del hook corta el polling del approve/deposit abandonado. El pin actual (2.57.16) no lo tiene — se desbloquea al subir a 2.58.4 (§1.5.6).
 
 ## 2.3. Pre-Validation con useSimulateContract
 
@@ -502,7 +502,7 @@ const formatted = result.formatted;       // string
 | §1.4 | USDC constants (Ronin) |
 | §1.5 | viem 2.57.0 breaking (ya aplicado en 2.57.16) — entrypoints, logIndex/transactionIndex, prepareTransactionRequest |
 | §1.5.5 | viem 2.57.6–2.58.0 — `signal` en `waitForTransactionReceipt`, limite de decode, `checksumAddress` cacheada |
-| §1.5.6 | viem 2.58.0 — rendimiento ABI/logs/multicall y caches acotadas |
+| §1.5.6 | viem 2.58.0→2.58.4 — rendimiento ABI/logs/multicall, caches acotadas, sin breaking |
 | §2.1 | Exact approval rule |
 | §2.2 | Core `useDepositFlow` hook |
 | §2.3 | `useSimulateContract` pre-validation |
