@@ -22,12 +22,16 @@ import { PREFIX } from './redis-queue-keys.js';
 /**
  * How long a pair has to sign before the proposal is abandoned.
  *
- * Well below the on-chain queue entry TTL (`QUEUE_TTL` = 600 s in
- * CryptoDuelsVaultQueue.sol) on purpose: a stalled pairing must dissolve
- * first, so the sweeper can re-queue both players and re-match them while
- * their escrowed queue entries are still live.
+ * ADR-0040 raised this from 45s: the player-side flow reads the queue entry
+ * over the public RPC (read-after-write lag plus TanStack revalidation), and
+ * 45s let the proposal expire before a slow client could even see the
+ * "commit required" card — the lobby-one-button e2e lost that race 14 runs
+ * running. 90s is still well inside the on-chain queue entry TTL
+ * (`QUEUE_TTL` = 600 s in CryptoDuelsVaultQueue.sol): a stalled pairing
+ * dissolves first, so the sweeper re-queues both players and re-matches them
+ * while their escrowed queue entries are still live.
  */
-export const PENDING_MATCH_TTL_MS = 45_000;
+export const PENDING_MATCH_TTL_MS = 90_000;
 
 /**
  * Bound for the proposal read. A wedged Redis read must not stall the
