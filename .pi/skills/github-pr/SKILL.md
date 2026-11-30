@@ -5,9 +5,9 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.10"
+  version: "1.11"
   gh_cli: ">=2.105.0"
-verified: 2026-11-18
+verified: 2026-11-24
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
@@ -507,7 +507,14 @@ Desde el **2026-12-02** GitHub Actions bloquea por defecto los eventos `pull_req
 
 **CryptoDuels**: ninguno de los workflows de `.github/workflows` usa `pull_request_target` — mantenlo así. Si algún día hace falta comentar en PRs de forks, declara la excepción en la event policy y limita el alcance con workflow file targeting; no lo añadas "porque otros repos lo hacen".
 
-> Fuente: [GitHub Changelog — pull_request_target blocked by default December 2](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/).
+> **actions/checkout v7.0.0** (publicado 2026-06-18) bloquea el checkout de PRs de fork en `pull_request_target` y `workflow_run`: el guard de "unsafe PR" ya no se salte con `ref` — el fork-head no llega al job ni como fallback. Los workflows de este repo solo disparan por `schedule`, `workflow_dispatch` y `pull_request` a `main` (PRs del propio repo), así que v7 no rompe nada aquí; si migran workflows a eventos de forks, asumen que el código del fork NO se descarga.
+> Fuentes: [actions/checkout v7.0.0 — "block checking out fork pr for pull_request_target and workflow_run" (PR #2454)](https://github.com/actions/checkout/releases/tag/v7.0.0) · [GitHub Changelog — pull_request_target blocked by default December 2](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/).
+
+### SLSA v1.2 — Approved, con Source Track
+
+SLSA v1.2 está aprobado como especificación (Community Specification License 1.0) y añade el **Source Track**: niveles para el proceso de desarrollo de la fuente (L2 = historia y provenance; L3 = enforcement continuo de controles técnicos), además de los controles de build del Build Track. Afecta a quién verifica atestaciones en este repo: `gh attestation verify` es el punto de verificación del Build Track; las garantías de Source Track (historia, revisión, CI) son responsabilidad de las políticas del repo — branch protection, `hooks-guard`, `STATUS:` gate — y no de una tool.
+
+> Fuente: [SLSA v1.2 — What's new](https://slsa.dev/spec/v1.2/whats-new)
 
 ---
 

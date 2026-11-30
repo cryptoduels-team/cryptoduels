@@ -3,7 +3,7 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 # Config source: .railway/railway.ts (IaC, GA) — Config as Code (railway.json/railway.toml)
 # está deprecado con hard cutoff 2026-12-01. https://docs.railway.com/infrastructure-as-code
-# Verificado: 2026-11-18
+# Verificado: 2026-11-24
 
 rules:
   - id: railway-general-knowledge/config-builder

@@ -68,9 +68,19 @@ rules:
 
   - id: github-actions-templates/config-node-version
     type: config
+  - id: github-actions-templates/config-node-version
+    type: config
     target: "package.json|.github/workflows/unit-tests.yml"
     expect: "node-version-file"
-    description: "CI Node version comes from package.json (engines) via node-version-file: 'package.json' — single source of truth; the '22' literal was replaced by this indirection (PR #1761)"
+    description: "CI Node version comes from package.json (engines.node) via node-version-file — single source of truth, consumed by unit-tests/type-check/web-smoke/test-hygiene; the Node-free workflows (policy-guard, performance, secret-scan, workflows-lint) omit setup-node by design. The '22' literal per-workflow pin is retired (PR #1761 review)"
+    severity: error
+
+  - id: github-actions-templates/anti-unsafe-pr-checkout
+    type: anti-pattern
+    target: ".github/workflows/*.yml"
+    expect: "allow-unsafe-pr-checkout"
+    description: "NEVER opt out of checkout v7's fork-head blocking (pull_request_target/workflow_run); checkout v7 refuses fork PR code by default since 2026-07-20. Source: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/"
+    severity: error
     severity: error
 
   - id: github-actions-templates/anti-selfhosted-query
