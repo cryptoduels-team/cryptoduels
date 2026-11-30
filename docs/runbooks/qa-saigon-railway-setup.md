@@ -17,7 +17,7 @@
 | Redis (estado matchmaking + nonces SIWE) | **Railway** | servicio Redis privado (`redis.railway.internal`) |
 | Contratos (Vault/VRF/USDC) | Ronin **Saigon** (202601) | addresses abajo |
 
-El worker ya responde `healthz/readyz` (`https://worker-production-93ca.up.railway.app/healthz` → `{"status":"ok","state":"ready"}`). **Sin `REDIS_URL`, el worker es solo in-memory: el PR #1047 añadió fallback de nonces para que conecte, pero para QA multi-jugador + bot necesitas Redis.**
+El worker ya responde `healthz/readyz` (`https://worker-production-93ca.up.railway.app/healthz` → `{"status":"ok","state":"ready"}`). **Sin `REDIS_URL` el worker arranca fatal (NonceManager fail-closed) — Redis es obligatorio también para QA multi-jugador + bot.**
 
 ---
 
@@ -28,6 +28,24 @@ El worker ya responde `healthz/readyz` (`https://worker-production-93ca.up.railw
 - CLI Vercel autenticado (para web): `vercel login`.
 - Wallet **deployer** con RON + USDC en Saigon (para financiar al bot).
 - Scripts listos: `contracts/scripts/setup-bot-wallet.ts`.
+- **Redis local en `127.0.0.1:6379`** para el harness e2e de Saigon (ver abajo) —
+  no es el Redis de Railway.
+
+### Redis local para el harness `test:e2e:integration:saigon`
+
+`scripts/e2e-integration/lib/saigon-env.ts` escribe `REDIS_URL=redis://127.0.0.1:6379`
+en el `.env` del worker que lanza. Es obligatorio: el `NonceManager` es **fail-closed**
+(`apps/worker/src/auth/nonce.ts`) — sin Redis el worker arranca fatal, `/healthz`
+nunca responde y el pre-flight del harness muere por timeout antes del primer spec.
+
+```powershell
+pnpm wire:redis start     # Memurai local, espera a que responda
+pnpm wire:redis status    # ping + versión
+Test-NetConnection 127.0.0.1 -Port 6379   # probe TCP si sospechas que no escucha
+```
+
+> Requiere Memurai instalado localmente (`scripts/dev/redis-local.mjs` falla con
+> exit 2 si no está). Alternativa CI: un contenedor `redis:8-alpine` en 6379.
 
 ---
 
@@ -43,7 +61,7 @@ El worker ya responde `healthz/readyz` (`https://worker-production-93ca.up.railw
    REDIS_URL=${{Redis.REDIS_URL}}
    ```
    (o la URL privada escrita; Railway llena la referencia automáticamente al añadir Redis).
-   > Sin `REDIS_URL` el worker ya no crashea (fallback in-memory del nonce, PR #1047), pero auth SIWE y matchmaking vuelven a estar en memoria: **no apto para QA real**. Para el bot y las colas, `REDIS_URL` es obligatorio.
+   > Sin `REDIS_URL` el worker arranca **fatal** (NonceManager fail-closed — ver §2): auth SIWE, matchmaking y nonces requieren Redis obligatoriamente.
 
 ---
 
