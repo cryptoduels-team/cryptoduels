@@ -76,6 +76,15 @@ rules:
     description: Must use chess.js 1.4.0 — the active maintained library
     severity: error
 
+  - id: chess-anti-cheat/react-chessboard-version
+    type: config
+    target: "apps/web/package.json"
+    expect: 'react-chessboard.*5\.12'
+    description: >-
+      Board UI declares react-chessboard ^5.12.x (latest 5.12.4, 2026-11-22 — bug fix
+      off-board drop flagging, #238). Worker does not depend on this library.
+    severity: warn
+
   - id: chess-anti-cheat/coefficient-variation-threshold
     type: config
     target: "apps/worker/src/chess/**/*.{ts,js}"
