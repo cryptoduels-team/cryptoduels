@@ -28,7 +28,7 @@ rules:
     type: anti-pattern
     target: "contracts/**/*.sol"
     expect: 'require.*"[^"]+"'
-    description: "require with string messages is forbidden — use custom errors only"
+    description: "require with string messages is forbidden — use custom errors only. Vendored source (contracts/contracts/vendor/) is out of scope: VRF.sol is Chainlink verbatim and MUST keep its string requires (su valor es ser byte-idéntico al desplegado). Los requires string restantes del árbol viven en tests foundry."
     severity: error
 
   - id: solidity-ronin/no-selfdestruct

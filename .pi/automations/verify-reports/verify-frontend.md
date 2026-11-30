@@ -106,9 +106,9 @@ Run: `update-skills --deep --group frontend` en la rama
 
 ## Pendiente marcado para seguimiento
 
-- [x] LandingSmoothProvider: el LEAK (la mitad error) está resuelto en el review de skills 2026-11-30 — el cleanup ahora cancela ambos rAF y llama created.revert() (tests LS.7/LS.8, mutación verificada). La migración a useGSAP (mitad estilística) queda como deuda menor documentada en el propio archivo.
-- [ ] Decidir fuente de verdad del lint: Biome (skills/AGENTS.md) vs ESLint 9 (código) y alinear.skills + docs.
-- [ ] layout.tsx:146 `min-h-screen` → `min-h-[100dvh]` (regla h-screen).
+- [x] LandingSmoothProvider: el LEAK (la mitad error) está resuelto en el review de skills 2026-11-30 — el cleanup ahora cancela ambos rAF y llama created.revert() (tests LS.7/LS.8, mutación verificada). La migración a useGSAP (mitad estilística) queda como deuda menor: el provider maneja un ciclo de vida no estándar (retry loop + doble rAF) que gsap.context no simplifica sin reescribir el flujo — re-evaluar si la landing migrada a useGSAP en landing/ elimina este provider.
+- [ ] Decidir fuente de verdad del lint: Biome (skills/AGENTS.md) vs ESLint 9 (código) y alinear skills + docs.
+- [x] layout.tsx:146 `min-h-screen` → `min-h-[100dvh]` — aplicado en el review de skills 2026-11-30 (RG del repo ya no tiene min-h-screen).
 - [ ] manifest.ts `icons: []`: añadir iconos 192/512 maskable (instalabilidad PWA).
 - [ ] lighthouserc.cjs: medir contra build+start, no `pnpm dev`.
 - [ ] duel-columns.test.tsx: fusionar features como producción o retipar la regla para excluir tests.

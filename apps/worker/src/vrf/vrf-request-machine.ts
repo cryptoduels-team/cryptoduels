@@ -143,7 +143,6 @@ const duelStillActive: GuardFn = ({ context }) => {
  */
 const callbackTimedOut: GuardFn = ({ context, event }) => {
   if (event.type !== 'TIMEOUT') return false;
-  // Now required: event.nowMs is guaranteed by the type.
   return event.nowMs - context.requestedAtMs > context.vrfTimeoutMs;
 };
 

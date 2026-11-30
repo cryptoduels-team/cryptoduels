@@ -44,8 +44,8 @@ rules:
   - id: siwe-authentication/no-generate-siwe-nonce
     type: anti-pattern
     target: "apps/**/*.{ts,tsx}"
-    expect: "generateSiweNonce"
-    description: "Prohibido generateSiweNonce de viem: hasta 2.58.0 generaba nonces consecutivos que compartian 95 de 96 caracteres (fix en 2.58.0, PR #5543); el repo fija 2.57.16. Usar randomBytes(16).toString('hex') como apps/worker/src/auth/nonce.ts"
+    expect: "generateSiweNonce[(]"
+    description: "Prohibido generar nonces con generateSiweNonce() de viem: hasta 2.58.0 generaba nonces consecutivos que compartian 95 de 96 caracteres (fix en 2.58.0, PR #5543); el repo fija 2.57.16. Usar randomBytes como apps/worker/src/auth/nonce.ts y apps/web/app/api/auth/nonce/route.ts. El regex apunta a la LLAMADA — los comentarios que citan el nombre para prohibirlo no son violación."
     severity: error
 
   - id: siwe-authentication/siwe-version-field

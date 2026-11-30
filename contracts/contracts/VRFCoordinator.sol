@@ -59,10 +59,8 @@ contract VRFCoordinator is Ownable, VRF {
     /// @notice Register the oracle key. The committed `keyHash` lets anyone
     ///         verify which key may serve requests (S2).
     function setOracleKey(uint256[2] memory pk) external onlyOwner {
-        // Custom error (not a require string) per the file's own convention:
-        // every user-reachable guard reverts typed. VRF.sol keeps its string
-        // requires — it is vendored verbatim from Chainlink and must not be
-        // edited.
+        // VRF.sol keeps its string requires — vendored verbatim from
+        // Chainlink, do not edit.
         if (!isOnCurve(pk)) revert PkNotOnCurve();
         oraclePk = pk;
         keyHash = keccak256(abi.encode(pk));

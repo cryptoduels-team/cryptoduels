@@ -19,7 +19,7 @@ código ni skills durante la verificación.
 
 ## Checklist de hallazgos
 
-- [x] **VIOLATION (1, severity: error, PREEXISTENTE) — RESUELTA en el review de skills 2026-11-30** (commit fix(review): r1):
+- [x] **VIOLATION (1, severity: error, PREEXISTENTE) — RESUELTA en el review de skills 2026-11-30 (commit b03a0528d).
       `siwe-authentication/no-generate-siwe-nonce` — `apps/web/app/api/auth/nonce/route.ts:3,41` usa
       `generateSiweNonce` de `viem/siwe`. En el pin 2.57.16 genera nonces consecutivos que comparten
       95/96 caracteres (corregido por viem #5543 en 2.58.0). El worker sí usa `randomBytes`
@@ -29,8 +29,7 @@ código ni skills durante la verificación.
       — `apps/worker/package.json` fija viem 2.57.16 < 2.58.3. Bump pendiente en PR propio; las hardenings
       SIWE de 2.58.1–3 (incluido el DoS de parse cuadrático #5609) quedan cubiertas por gates locales en
       `siwe.ts` mientras tanto.
-- [x] **Nota de skill resuelta**: `siwe-version-field` — implementado en main (PR #1773):
-      hoy", pero `apps/worker/src/auth/siwe.ts` ya hace `fields.version === '1'`. El código superó a la
+- [x] **Nota de skill resuelta**: `siwe-version-field` — implementado en main (PR #1773): la nota decía "NO IMPLEMENTADO hoy", pero `apps/worker/src/auth/siwe.ts` ya hace `fields.version === '1'`. El código superó a la
       nota; la skill debe actualizarla en el próximo ciclo (no se editó en este run: verify es read-only).
 - [x] Porción 1: 0 violaciones, 0 NOT_IMPL, 100% coverage en las 4 skills.
 - [x] Falsos positivos descartados contra código real (verify, read-only): 4 en porción 1

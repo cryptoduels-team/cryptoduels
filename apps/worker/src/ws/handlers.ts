@@ -271,7 +271,13 @@ async function _handleMessageBody(
   // BufferLike as a module-private type (not exported). This mirror is exact
   // today and `send` itself is what the cast preserves — a future @types/ws
   // widening fails loudly here, not silently at runtime.
-  type SendBufferLike = string | Buffer | DataView | number | ArrayBufferView | ArrayBuffer;
+  type SendBufferLike =
+    | string
+    | Buffer
+    | number
+    | ArrayBufferView
+    | ArrayBuffer
+    | SharedArrayBuffer;
   ws.send = ((data: SendBufferLike): void => {
     try {
       const parsedMsg = JSON.parse(typeof data === 'string' ? data : String(data));

@@ -1,6 +1,5 @@
 'use client';
 
-import gsap from 'gsap';
 /**
  * LandingSmoothProvider — wraps landing page content in a ScrollSmoother.
  *
@@ -25,7 +24,6 @@ import gsap from 'gsap';
  *
  * @see https://gsap.com/docs/ScrollSmoother/
  */
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useEffect, useState } from 'react';
 import { getScrollSmoother, initGsap } from '@/landing/gsap-config';
 
@@ -45,7 +43,8 @@ interface ScrollSmootherInstance {
   revert: () => void;
 }
 
-gsap.registerPlugin(ScrollTrigger);
+// Plugin registration lives in gsap-config.ts (single GSAP entry point,
+// lazy-loaded: the static import here broke SSR/jsdom — gsap-core rules).
 
 export interface LandingSmoothProviderProps {
   children: React.ReactNode;
@@ -90,7 +89,9 @@ export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) 
     };
   }, [smoother]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // deps [smoother]: the only reactive value; prefersReduced is read once
+  // per effect run (intentional — a mid-session OS toggle re-evaluates on
+  // next mount, not live).
   useEffect(() => {
     if (!smoother) return;
     // Skip under reduced motion (gsap-core / gsap-performance).

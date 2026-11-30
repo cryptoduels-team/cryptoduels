@@ -3,7 +3,7 @@
 > **Clase: F (ficha técnica)**
 >
 > Fuente única de verdad para cada hook de enforcement en este repositorio.
-> Última verificación: 2026-10-27 (layer 3: staged token-budget gate añadido al
+> Última verificación: 2026-11-30 (Aderyn retirado: script + workflow + gate local; layer 3: staged token-budget gate añadido al
 > pre-commit; layer 1: ecc-adapted-rules — config-guard,
 > no-verify-guard y evidence-gate portados de ECC; layer 1: lockfile-edit-guard
 > desde 2026-09-30).
@@ -23,7 +23,7 @@ aquí en su lugar.
 
 | # | Layer | Ubicación | Se ejecuta para | Mecanismo |
 |---|-------|-----------|-----------------|-----------|
-| 1 | Guard de tool del agente | `.pi/extensions/hooks-guard.ts` | Sesiones del agente Pi en este repositorio | hook `tool_call` (bash, write, edit) |
+| 1 | Guard de tool del agente | `.pi/extensions/hooks-guard/index.ts` | Sesiones del agente Pi en este repositorio | hook `tool_call` (bash, write, edit) |
 | 2 | Tabla de permisos del agente | `~/.pi/agent/extensions/permission-guard.ts` (global) | Sesiones del agente Pi en cada proyecto | hook `tool_call` (bash ask-list, read deny-list) |
 | 2b | Guardrails del harness | extensión `gentle-pi` `gentle-ai.ts` (global, package-owned) | Sesiones del agente Pi en cada proyecto | hook `tool_call` (hard deny-list + 5 comandos guardados) |
 | 3 | Git hooks | `scripts/hooks/*.sh` vía `simple-git-hooks` | humanos **y** agentes | protocolo de hook de git |
@@ -482,6 +482,6 @@ pierde en el próximo reimage, que es cómo la primera versión desapareció:
 - Reinstalar git hooks: `node scripts/hooks/install-hooks.mjs` (también se ejecuta en
   `pnpm install`). Falla loudly si algún hook falta después.
 - Ejecutar los tests de hooks: `pnpm test:hooks`.
-- Añadir una regla de extensión de project editando `.pi/extensions/hooks-guard.ts` y
+- Añadir una regla de extensión de project editando `.pi/extensions/hooks-guard/index.ts` y
   cubriéndola en `.pi/extensions/hooks-guard.test.ts`; las extensiones de project cargan
   una vez que el project está trusteado.

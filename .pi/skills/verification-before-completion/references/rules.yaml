@@ -69,8 +69,8 @@ rules:
   - id: verification-before-completion/aderyn-static-analysis
     type: llm-eval
     target: "contracts/package.json"
-    expect: "security:aderyn"
-    description: "Contract changes run through Aderyn (pnpm --filter contracts security:aderyn, config contracts/aderyn.toml) before declaring complete"
+    expect: "RETIRADO — no verificar"
+    description: "RETIRED 2026-11-30: Aderyn (tool des-publicado 2026-11-13) fue eliminado del repo — sin script, sin workflow, sin gate local. La verificación estática que reemplaza esto es Slither (contracts/tests + slither.yml) + revisión de dominio. Ver .pi/skills/aderyn-analysis como referencia histórica."
     severity: warn
 
   - id: verification-before-completion/jscpd-dry-gate
