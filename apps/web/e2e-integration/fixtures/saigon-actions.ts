@@ -327,7 +327,7 @@ export async function leaveQueueAsPlayerSaigon(privateKey: Hex): Promise<void> {
     // the on-chain entry settling). NoQueueEntry at mining time means the goal
     // (clean queue) is already achieved — exit cleanly, never rethrow.
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('0xf91a8a88') || msg.includes('NoQueueEntry')) return;
+    if (msg.includes('NoQueueEntry')) return;
     throw err;
   }
 }

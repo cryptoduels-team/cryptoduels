@@ -60,7 +60,6 @@ export {
   receiptWithQueueEntered,
 } from './harness-receipts';
 
-/**
 /** The answers the current test declared. */
 let currentAnswers: RpcAnswers = {};
 
@@ -146,8 +145,8 @@ function answer(method: string, params: unknown): unknown {
   }
 }
 
-/** What the chain received, so a test asserts the payload instead of a call spy. */
-/** A transaction as it travelled: JSON-RPC quantities are hex strings on the wire. */
+/** A transaction as it travelled (JSON-RPC quantities are hex strings on the wire),
+ * captured so a test asserts the payload instead of a call spy. */
 export type SentTransaction = { to?: string; value?: bigint | string; data?: string };
 
 /**

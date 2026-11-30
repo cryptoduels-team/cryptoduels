@@ -92,6 +92,13 @@ async function injectSaigonWallet(
   // behavior: no Authorization header is sent when no token is configured.
   const authToken = process.env.BRIDGE_AUTH_TOKEN ?? '';
 
+  // Per-document identity stamp: init scripts run on EVERY document load, so
+  // the value changes iff the page fully reloaded — the WS-churn root-cause
+  // probe in spec 03 reads it ([docid] logs).
+  await context.addInitScript(() => {
+    (window as unknown as { __docId: string }).__docId = crypto.randomUUID();
+  });
+
   await context.addInitScript(
     ({ address, port, label, chainIdHex, token }) => {
       const listeners = new Map<string, Array<(...args: unknown[]) => void>>();

@@ -150,6 +150,8 @@ function LobbyContentInner() {
 
   const { inactiveTierIds } = useActiveTiers();
 
+  // Single source of the mode→game-type mapping (the on-chain gameType
+  // constants): consumed by the escrow write AND the /matchmaking URL.
   const gameType = selectedMode === 'chess' ? 3 : selectedMode === 'pong' ? 4 : 0;
   /**
    * lobby-one-button S2/S4/S5: navigation is gated on the write outcome.
@@ -220,13 +222,13 @@ function LobbyContentInner() {
 
   /** Same URL per mode the S3 spec pins (chess/pong carry the game). */
   function pushByMode(tierId: number) {
-    if (selectedMode === 'chess') {
-      push(`/matchmaking?game=3&tier=${tierId}`);
-    } else if (selectedMode === 'pong') {
-      push(`/matchmaking?game=4&tier=${tierId}`);
-    } else {
-      push(`/matchmaking?tier=${tierId}`);
-    }
+    // Same URL shape per mode the S3 spec pins (chess/pong carry the game),
+    // derived from the gameType mapping above — one source of truth (R2).
+    push(
+      gameType !== 0
+        ? `/matchmaking?game=${gameType}&tier=${tierId}`
+        : `/matchmaking?tier=${tierId}`,
+    );
   }
 
   const canSearch = selectedTierId !== null && !inactiveTierIds.has(selectedTierId);

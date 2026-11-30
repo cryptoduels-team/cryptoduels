@@ -47,7 +47,6 @@ const contextBuffers = new WeakMap<BrowserContext, WsMessage[]>();
 /** requestIds of sockets to trace (all sockets — see webSocketCreated handler). */
 const appSocketRequests = new WeakMap<BrowserContext, Set<string>>();
 
-const WS_URL_SUFFIXES = ['/ws'];
 
 function parseFrame(payload: string): { type: string | null; payload: unknown } | null {
   try {
@@ -137,12 +136,6 @@ async function attachToPage(context: BrowserContext, page: Page): Promise<void> 
  * those child targets and route their frame events into the same buffer with
  * the target's type recorded.
  */
-type RawSession = {
-  close: () => void;
-};
-
-const rawSessions = new WeakMap<BrowserContext, RawSession>();
-
 export async function startBrowserLevelWsTracing(context: BrowserContext): Promise<void> {
   const browser = context.browser();
   if (!browser?.browserType().name().includes('chromium')) return; // CDP only
@@ -150,22 +143,6 @@ export async function startBrowserLevelWsTracing(context: BrowserContext): Promi
   const buffer = contextBuffers.get(context) ?? [];
   const appSockets = appSocketRequests.get(context) ?? new Set<string>();
   const client = await browser.newBrowserCDPSession();
-
-  // Discover which target ids belong to THIS context (isolate from the second
-  // player's context, which shares the browser process).
-  const contextTargets = new Set<string>();
-  for (const page of context.pages()) {
-    const cdp = await context.newCDPSession(page);
-    const { targetInfo } = await cdp.send('Target.getTargetInfo');
-    if (targetInfo.targetId) contextTargets.add(targetInfo.targetId);
-    await cdp.detach().catch(() => {});
-  }
-
-  // Track child target ids as they attach under this context's pages via
-  // a per-page session (Playwright sets targetInfo.parentFrameId only for
-  // OOPIFs — instead we correlate every browser target's URL with the app's
-  // origin, and slice by page target ancestry on frame events).
-  const targetOrigin = new Map<string, string>(); // targetId -> pageTargetId
 
   await client.send('Target.setAutoAttach', {
     autoAttach: true,
@@ -179,44 +156,19 @@ export async function startBrowserLevelWsTracing(context: BrowserContext): Promi
   };
 
   client.on('Target.attachedToTarget', (event: AttachedEvent) => {
-    const { sessionId, targetInfo } = event;
+    const { targetInfo } = event;
     // The browser session only auto-attaches what it was told to — page
     // targets are already Playwright-managed, so treat every auto-attach
-    // here as a child of interest (prerender/worker/iframe).
+    // here as a child of interest (prerender/worker/iframe). Flatten mode
+    // delivers child-target frames through THIS session's Network events:
+    // the root-level frame mirrors below (one per event name, registered
+    // once) already see them — registering per attach would stack N+1
+    // listeners and multiply every frame into the buffer. The child's own
+    // Network domain cannot be enabled from here (Playwright's
+    // CDPSession.send has no sessionId routing — the inert cast the R2
+    // review flagged was removed); child coverage stays best-effort and
+    // per-page attach is the authoritative layer.
     console.log(`[cdp.target] ${targetInfo.type} ${targetInfo.url?.slice(0, 80) ?? ''}`);
-
-    // Enable Network on the child — flatten routing: send with sessionId.
-    void client
-      .send(
-        'Network.enable',
-        {},
-        { sessionId } as unknown as { timeout?: number; signal?: AbortSignal },
-      )
-      .catch(() => {});
-
-    const mirror = (direction: 'sent' | 'received') => (params: {
-      requestId: string;
-      sessionId?: string;
-      timestamp: number;
-      response?: { payloadData?: string };
-    }) => {
-      appSockets.add(params.requestId);
-      const data = params.response?.payloadData;
-      if (!data) return;
-      const parsed = parseFrame(data);
-      buffer.push({
-        direction,
-        type: parsed?.type ?? null,
-        payload: parsed?.payload ?? null,
-        timestamp: params.timestamp * 1000,
-      });
-    };
-
-    client.on('Network.webSocketCreated', (p: { requestId: string }) => {
-      appSockets.add(p.requestId);
-    });
-    client.on('Network.webSocketFrameSent', mirror('sent'));
-    client.on('Network.webSocketFrameReceived', mirror('received'));
   });
 
   client.on('Network.webSocketCreated', (params: { requestId: string; url?: string }) => {
@@ -243,7 +195,8 @@ export async function startBrowserLevelWsTracing(context: BrowserContext): Promi
   client.on('Network.webSocketFrameSent', mirror('sent'));
   client.on('Network.webSocketFrameReceived', mirror('received'));
 
-  rawSessions.set(context, { close: () => void client.detach().catch(() => {}) });
+  // The browser-level CDP session stays attached for the context lifetime —
+  // Playwright reaps it when the context closes; no teardown hook exists.
 }
 
 /**

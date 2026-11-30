@@ -100,6 +100,29 @@ describe('LobbyContent — search signs and navigates (lobby-one-button)', () =>
     expect(enterSpy).not.toHaveBeenCalled();
   });
 
+  it('LC.31b — previous sent write: door stays shut, no second signature (JD-B-1)', async () => {
+    setWalletOverrides(CONNECTED);
+    mockSearchParamGet.mockReturnValue('1');
+    setEnterQueueScripts({ mode: 'sent' });
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
+    // First click: the write leaves the wallet but the receipt never verifies —
+    // the machine lands in 'sent' (status notice, no retry).
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+    await waitFor(() => {
+      expect(screen.getByText(/transacción enviada/i)).toBeInTheDocument();
+    });
+    expect(enterSpy).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    // Second click on the re-enabled CTA: the 'sent' door guard refuses the
+    // retry — a second enterQueue would revert AlreadyQueued if the first
+    // write confirmed on-chain while its receipt was being fetched.
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
+    await waitFor(() => {
+      expect(enterSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
   it('LC.33b — entry read FAILED: fail forward to /matchmaking, NO signing (JD-A-5)', async () => {
     setWalletOverrides(CONNECTED);
     setQueueEntryReadState('error');

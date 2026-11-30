@@ -51,10 +51,11 @@ export function useQueueEntry() {
     // /matchmaking before the refetch landed (lobby-one-button e2e root
     // cause, obs 6990 series).
     isFetching: readFetching,
-    // isSuccess: true once THIS query instance has resolved at least one
-    // read. A remount serves the previous instance's cache BEFORE the fresh
-    // read resolves — a bounce allowed before the first fresh read answered
-    // evicted the player on a stale snapshot (confirm-run 6, obs 6990).
+    // isSuccess is QUERY-scoped TanStack state (true from the first resolved
+    // read until the next invalidation), NOT per-mount: inside the 5s
+    // staleTime window a remount serves the previous read with no refetch at
+    // all. The remount guard is !entryFetching (below); settled only
+    // distinguishes "a read has answered for this key" (R2 docblock fix).
     isSuccess: readSettled,
     refetch,
   } = useReadContract({
@@ -141,7 +142,7 @@ export function useQueueEntry() {
     isLoading: readLoading,
     /** True while any entry revalidation is in flight (incl. cached reads). */
     isFetching: readFetching,
-    /** True once this mount's query resolved its first read (fresh sample). */
+    /** Query-scoped: a read has answered for this key since last invalidation. */
     settled: readSettled,
     refetch,
   };

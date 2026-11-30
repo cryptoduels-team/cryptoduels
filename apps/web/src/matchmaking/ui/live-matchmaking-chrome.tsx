@@ -22,7 +22,7 @@ export function LiveMatchmakingFallback() {
   );
 }
 
-export function BackToLobbyButton({ onClick }: { onClick: () => void }) {
+export function AccentBackToLobbyButton({ onClick }: { onClick: () => void }) {
   return (
     <m.button
       type="button"

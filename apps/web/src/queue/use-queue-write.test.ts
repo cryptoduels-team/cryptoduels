@@ -46,6 +46,46 @@ describe('useQueueWrite — receipt status gate', () => {
     expect(result.current.txHash).toBe(HARNESS_TX_HASH);
   });
 
+  it('UQW.6 — a concurrent second enter resolves "failed" and mutates nothing (R2 pin)', async () => {
+    // The in-flight guard is part of the outcome contract now: the caller
+    // gates navigation on it, so a concurrent write must resolve 'failed'
+    // (no usable write landed) WITHOUT dispatching state — the first write
+    // still owns the machine and still resolves 'confirmed'. A phantom
+    // navigation or a stuck CTA is the regression class here.
+    let releaseSend: (hash: `0x${string}`) => void = () => {};
+    const sendGate = new Promise<`0x${string}`>((resolve) => {
+      releaseSend = resolve;
+    });
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_sendTransaction: () => sendGate,
+      // Receipt answers so the released first write CONFIRMS (RESET +
+      // scheduleEntryInvalidation) instead of timing out into 'sent'.
+      eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x1'),
+    });
+    const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
+    await settle();
+    let firstOutcome: QueueWriteOutcome | undefined;
+    let secondOutcome: QueueWriteOutcome | undefined;
+    await act(async () => {
+      void result.current.enter(0, 1).then((o) => {
+        firstOutcome = o;
+      });
+      // The second call starts while the first is gated in flight.
+      secondOutcome = await result.current.enter(0, 1);
+    });
+    expect(secondOutcome).toBe('failed');
+    // The machine state still belongs to the FIRST write (its dispatch
+    // landed first; the guard returned before any dispatch of its own).
+    expect(['signing', 'pending']).toContain(result.current.step);
+    // Release the first write: it resolves 'confirmed' and navigates.
+    await act(async () => {
+      releaseSend(HARNESS_TX_HASH);
+    });
+    await waitFor(() => {
+      expect(firstOutcome).toBe('confirmed');
+    });
+  });
+
   it("UQW.2 — a retry does not carry a reverted attempt's hash into a pre-send failure", async () => {
     // Attempt 1: mined-but-reverted receipt → failed, hash kept (UQW.1).
     // Attempt 2: rejected signature (pre-send). The signing step must clear

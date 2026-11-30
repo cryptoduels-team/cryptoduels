@@ -54,13 +54,14 @@ export function setQueueEntryData(entry: [bigint, bigint, number, number] | null
 /**
  * Script the lobby's enterQueue write outcome for the sign-and-navigate flow:
  * 'confirm' = receipt success ('confirmed'), 'reject' = user rejects / revert
- * ('failed'). The enter mock RESOLVES with the outcome — it never throws, the
+ * ('failed'), 'sent' = the tx left the wallet but the receipt never verified
+ * ('sent'). The enter mock RESOLVES with the outcome — it never throws, the
  * production contract.
  */
-let enterQueueScript: { mode: 'confirm' | 'reject' } = { mode: 'confirm' };
+let enterQueueScript: { mode: 'confirm' | 'reject' | 'sent' } = { mode: 'confirm' };
 
 /** Script how the next enter() resolves. */
-export function setEnterQueueScripts(mode: { mode: 'confirm' | 'reject' }): void {
+export function setEnterQueueScripts(mode: { mode: 'confirm' | 'reject' | 'sent' }): void {
   enterQueueScript = mode;
 }
 
@@ -106,6 +107,9 @@ import type { WalletContextValue } from '@/wallet/context/WalletContext';
 import { WalletContext } from '@/wallet/context/WalletContext';
 import { WsContext } from '@/ws/WebSocketProvider';
 
+/** The tx hash the harness 'sent' mode reports (valid shape, deterministic). */
+const SENT_TX_HASH = '0x1111111111111111111111111111111111111111111111111111111111111111' as const;
+
 vi.mock('@/queue/useEnterQueue', () => {
   // The mock models the production contract: enter RESOLVES with the outcome
   // ('confirmed' | 'failed' | 'sent') and never throws — a rejected signature
@@ -117,13 +121,17 @@ vi.mock('@/queue/useEnterQueue', () => {
   // stable across renders, created before this factory runs, reset per test
   // in beforeEach.
   const useEnterQueue = () => {
-    const [step, setStep] = useState<'idle' | 'failed'>('idle');
-    const enter = (gameType: number, tierId: number): Promise<'confirmed' | 'failed'> => {
+    const [step, setStep] = useState<'idle' | 'failed' | 'sent'>('idle');
+    const enter = (gameType: number, tierId: number): Promise<'confirmed' | 'failed' | 'sent'> => {
       setStep('idle');
       return Promise.resolve(hoisted.mockEnter(gameType, tierId)).then(
-        (o: 'confirmed' | 'failed') => {
+        (o: 'confirmed' | 'failed' | 'sent') => {
           if (o === 'failed') {
             setStep('failed');
+          } else if (o === 'sent') {
+            // The tx left the wallet but the receipt never verified: the real
+            // machine lands in 'sent' and offers no retry (UQW.5).
+            setStep('sent');
           } else {
             // A confirmed entry shows up on the next queueEntryOf read.
             setQueueEntryData([1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 600n, 1, 0]);
@@ -135,9 +143,12 @@ vi.mock('@/queue/useEnterQueue', () => {
     return {
       step,
       get error() {
-        return step === 'failed' ? 'Transacción cancelada.' : null;
+        if (step === 'failed') return 'Transacción cancelada.';
+        if (step === 'sent')
+          return 'Transacción enviada: verifica su confirmación en el explorador.';
+        return null;
       },
-      txHash: undefined,
+      txHash: step === 'sent' ? SENT_TX_HASH : undefined,
       isBusy: false,
       canRetry: true,
       enter,
@@ -206,12 +217,14 @@ beforeEach(() => {
   queueEntryReadState = 'settled';
   enterQueueScript = { mode: 'confirm' };
   // The enter spy resolves with the production outcome for the scripted mode
-  // ('confirm' → 'confirmed', 'reject' → 'failed'); a test asserts on enterSpy,
-  // not on a side effect it cannot see (JD-A-1 vacuous-pass fix).
+  // ('confirm' → 'confirmed', 'reject' → 'failed', 'sent' → 'sent'); a test
+  // asserts on enterSpy, not on a side effect it cannot see (JD-A-1 fix).
   hoisted.mockEnter.mockReset();
-  hoisted.mockEnter.mockImplementation(async () =>
-    enterQueueScript.mode === 'reject' ? 'failed' : 'confirmed',
-  );
+  hoisted.mockEnter.mockImplementation(async () => {
+    if (enterQueueScript.mode === 'reject') return 'failed';
+    if (enterQueueScript.mode === 'sent') return 'sent';
+    return 'confirmed';
+  });
   walletOverrides = {
     isConnected: false,
     openConnectModal: vi.fn(),

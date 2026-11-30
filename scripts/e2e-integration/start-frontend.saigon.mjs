@@ -45,9 +45,27 @@ const FRONTEND_PORT = 3000;
     if (listening) pids.add(Number(pidStr));
   }
   for (const pid of pids) {
+    // Identity check before the tree kill: only reap a process whose command
+    // line matches the frontend server. An unrelated app the developer left
+    // on :3000 must fail the run loudly, not be silently killed (R2).
+    const identity = spawnSync('wmic', ['process', 'where', `ProcessId=${pid}`, 'get', 'CommandLine'], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    const cmdLine = (identity.stdout ?? '').toLowerCase();
+    if (!cmdLine.includes('next')) {
+      throw new Error(
+        `[start-frontend.saigon] :${FRONTEND_PORT} is held by pid=${pid} which is not a next server ` +
+          `(command line: ${cmdLine.slice(0, 120) || 'unavailable'}). Free the port or stop that process — ` +
+          'the guard refuses to kill unknown processes.',
+      );
+    }
     // biome-ignore lint/suspicious/noConsole: setup trace
     console.log(`[start-frontend.saigon] reaping orphan pid=${pid} holding :${FRONTEND_PORT}`);
-    spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)], { windowsHide: true });
+    const kill = spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)], { windowsHide: true });
+    if (kill.status !== 0) {
+      throw new Error(`[start-frontend.saigon] taskkill failed for pid=${pid} (status ${kill.status}).`);
+    }
   }
 })();
 

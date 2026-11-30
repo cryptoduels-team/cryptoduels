@@ -802,12 +802,19 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     const now = Math.floor(Date.now() / 1000);
     const activeAnswer = queueEntryOfAnswer(1_000_000n, BigInt(now + 300), 1, 0);
     const expiredEntry: [bigint, bigint, number, number] = [1_000_000n, BigInt(now - 10), 1, 0];
+    // The revalidation is HELD behind a test-controlled gate, not a wall-clock
+    // timeout: a 100ms-assert-vs-250ms-resolve window can invert on a loaded
+    // CI machine (the fresh read lands before the assert and the test passes
+    // for the wrong reason — R2 finding, pr-test-analyzer). The gate keeps the
+    // in-flight window open until the in-flight assertion has run.
+    let releaseRevalidation: (answer: string) => void = () => {};
+    const revalidationGate = new Promise<string>((resolve) => {
+      releaseRevalidation = resolve;
+    });
     const h = harness({
-      // The single revalidation the stale cache triggers resolves to the
-      // ACTIVE entry after a short delay, keeping the in-flight window
-      // (entryFetching=true, noLiveEntry=true) observable.
-      eth_call: () =>
-        new Promise<string>((resolve) => setTimeout(() => resolve(activeAnswer), 250)),
+      // The single revalidation the stale cache triggers stays in flight until
+      // the test releases it (entryFetching=true, noLiveEntry=true held open).
+      eth_call: () => revalidationGate,
     });
     h.client.setQueryData(staleKey, expiredEntry, { updatedAt: Date.now() - 6_000 });
 
@@ -816,18 +823,21 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     mockWs.matchPhase = 'searching';
     render(<LiveMatchmaking />, { wrapper: withHarness(h) });
 
-    // In-flight window (~t=100ms, fresh read still pending): the stale expired
-    // snapshot must NOT bounce the player. With `!entryFetching` removed the
-    // predicate is noLiveEntry=true here and replace('/lobby') fires immediately.
+    // In-flight window (held open by the gate): the stale expired snapshot
+    // must NOT bounce the player. With `!entryFetching` removed the predicate
+    // is noLiveEntry=true here and replace('/lobby') fires immediately.
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await Promise.resolve();
     });
     expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
 
-    // After the fresh ACTIVE read settles the player stays in matchmaking:
-    // the queue:join ships (the entry is live again) and the searching state
-    // is rendered. (The in-flight window is the differential the clause pins;
-    // a post-settle replace count is a separate entry-state lag concern.)
+    // Release the fresh ACTIVE read: the player stays in matchmaking, the
+    // queue:join ships (the entry is live again) and the searching state
+    // renders. (The in-flight window is the differential the clause pins; a
+    // post-settle replace count is a separate entry-state lag concern.)
+    await act(async () => {
+      releaseRevalidation(activeAnswer);
+    });
     await waitFor(
       () => {
         expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
@@ -852,8 +862,16 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     const now = Math.floor(Date.now() / 1000);
     const activeEntry: [bigint, bigint, number, number] = [1_000_000n, BigInt(now + 300), 1, 0];
     const emptyAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    // The stale-empty revalidation is gated (see LM.S5-stale): the join must
+    // ship from the cached live entry BEFORE the empty answer can land, or a
+    // fast machine inverts the ordering and the test passes for the wrong
+    // reason (R2, pr-test-analyzer).
+    let releaseRevalidation: (answer: string) => void = () => {};
+    const revalidationGate = new Promise<string>((resolve) => {
+      releaseRevalidation = resolve;
+    });
     const h = harness({
-      eth_call: () => new Promise<string>((resolve) => setTimeout(() => resolve(emptyAnswer), 250)),
+      eth_call: () => revalidationGate,
     });
     h.client.setQueryData(staleKey, activeEntry, { updatedAt: Date.now() - 6_000 });
 
@@ -862,17 +880,23 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     mockWs.matchPhase = 'searching';
     render(<LiveMatchmaking />, { wrapper: withHarness(h) });
 
-    // The join fired from the cached live entry.
+    // The join fired from the cached live entry (while the revalidation is
+    // still gated in flight — joinedRef.current is true from here on).
     await waitFor(
       () => {
         expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
       },
       { timeout: 5_000 },
     );
-    // Let the stale empty revalidation settle; the joinedRef pin must hold the
-    // player on /matchmaking despite noLiveEntry flipping true.
+    // Release the stale EMPTY read: noLiveEntry flips true, but the
+    // !joinedRef.current clause must hold the player on /matchmaking despite
+    // it — flipping the unmount cleanup into a bounce-leave-rejoin loop is
+    // exactly what the clause exists to prevent.
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      releaseRevalidation(emptyAnswer);
+    });
+    await act(async () => {
+      await Promise.resolve();
     });
     expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
     h.restore();

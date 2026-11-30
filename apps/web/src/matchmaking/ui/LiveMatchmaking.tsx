@@ -33,7 +33,7 @@ import { wsLog } from '@/ws/lib/ws-log';
 import { ERROR_DESCRIPTIONS } from '@/ws/state/game-state';
 import { useWsContext } from '@/ws/WebSocketProvider';
 import {
-  BackToLobbyButton,
+  AccentBackToLobbyButton,
   FADE_PROPS,
   LiveMatchmakingFallback,
   PENDING_TIMEOUT_MS,
@@ -112,10 +112,11 @@ function LiveMatchmakingInner() {
     !joinedRef.current &&
     !entryLoading &&
     !entryFetching &&
-    // The bounce may only trust a read THIS mount performed: a remount
-    // serves the previous mount's cache before the fresh read resolves,
-    // and evicting on that snapshot re-created the bounce-leave-rejoin
-    // loop (confirm-run 6, obs 6990 series — option B).
+    // settled is query-scoped (see useQueueEntry): inside the 5s staleTime
+    // window a remount serves the previous read with no refetch, so the
+    // !entryFetching clause above is the real remount guard; settled only
+    // excludes the never-resolved state. Belt-and-braces on a fund-adjacent
+    // eviction path (confirm-run 6, obs 6990 series — option B).
     entrySettled &&
     noLiveEntry &&
     phase === 'searching' &&
@@ -269,7 +270,7 @@ function LiveMatchmakingInner() {
         <p role="alert" className="font-body text-[15px] text-text-secondary">
           {entryError}
         </p>
-        <BackToLobbyButton onClick={() => push('/lobby')} />
+        <AccentBackToLobbyButton onClick={() => push('/lobby')} />
         <m.button
           type="button"
           onClick={() => void refetchEntry()}
@@ -294,7 +295,7 @@ function LiveMatchmakingInner() {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
         <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
-        <BackToLobbyButton onClick={() => push('/lobby')} />
+        <AccentBackToLobbyButton onClick={() => push('/lobby')} />
       </div>
     );
   }
@@ -351,7 +352,7 @@ function LiveMatchmakingInner() {
                 {(ws.lastError && ERROR_DESCRIPTIONS[ws.lastError]) ??
                   'No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'}
               </p>
-              <BackToLobbyButton onClick={() => push('/lobby')} />
+              <AccentBackToLobbyButton onClick={() => push('/lobby')} />
             </m.div>
           ) : isFound ? (
             <m.div key="found" {...FADE_PROPS}>
