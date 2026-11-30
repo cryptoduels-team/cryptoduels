@@ -92,6 +92,8 @@ function LiveMatchmakingInner() {
     entry,
     error: entryError,
     isLoading: entryLoading,
+    isFetching: entryFetching,
+    settled: entrySettled,
     refetch: refetchEntry,
   } = useQueueEntry();
   const hasLiveEntry = entry?.active === true; // `entry === null` = read pending
@@ -118,11 +120,35 @@ function LiveMatchmakingInner() {
     forceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
 
+  const joinedRef = useRef(false);
+  // Tracks the previous WS state so the join effect detects the rising edge into 'connected' (reconnect) vs. first connect.
+  const prevWsStateRef = useRef<WsConnectionState>('disconnected');
+
   // S5 predicate (effect + render): no live entry while still searching.
   // New gate clauses go HERE, once. The join gate mirrors the phase
   // clauses via hasLiveEntry (opposite polarity).
+  // !entryFetching: a cached read revalidates in the background on mount —
+  // bouncing on the stale snapshot evicted the player to /lobby before the
+  // fresh read (showing the just-signed entry) landed (obs 6990 series).
+  // !joinedRef: a player whose queue:join already shipped (or lives as an
+  // acked match:commit_required) must never be evicted back to /lobby by a
+  // stale read — the unmount cleanup would send queue:leave and destroy the
+  // pending pairing (director option B, 2026-11-29). The stale read
+  // converges via useQueueEntry's refetch; evicting flips that into a
+  // bounce-leave-rejoin loop the server side pays for.
   const noLiveEntrySearching =
-    address && !entryLoading && noLiveEntry && phase === 'searching' && ws.commitRequired === null;
+    address &&
+    !joinedRef.current &&
+    !entryLoading &&
+    !entryFetching &&
+    // The bounce may only trust a read THIS mount performed: a remount
+    // serves the previous mount's cache before the fresh read resolves,
+    // and evicting on that snapshot re-created the bounce-leave-rejoin
+    // loop (confirm-run 6, obs 6990 series — option B).
+    entrySettled &&
+    noLiveEntry &&
+    phase === 'searching' &&
+    ws.commitRequired === null;
 
   // Pending timeout: a one-shot timer while ws.matchPhase='pending' flips pendingTimedOut
   // → phase re-derived as 'confirming'. Dep is ws.matchPhase (not the derived phase) so
@@ -149,10 +175,6 @@ function LiveMatchmakingInner() {
   const assignedGameId = ws.matchedGameType ?? preselectedGameId;
   const assignedGameName = assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
-
-  const joinedRef = useRef(false);
-  // Tracks the previous WS state so the join effect detects the rising edge into 'connected' (reconnect) vs. first connect.
-  const prevWsStateRef = useRef<WsConnectionState>('disconnected');
 
   // Countdown drives navigation to /duel; redirect in onComplete (not useEffect) per
   // nextjs-no-client-side-redirect; fires `duel_created` once on match.
@@ -257,8 +279,13 @@ function LiveMatchmakingInner() {
   ]);
 
   // S5 bounce: no live entry while still searching → /lobby.
+  // joinedRef read INSIDE the effect, not at render time: effects run after
+  // the render pass, so the join effect (queued in the same commit) may have
+  // already flipped it — evicting on the render-time snapshot bounced the
+  // player out before the join effect ever ran (obs 6990 series, option-B
+  // runs: send-side ok, browser bounced by the same-commit race).
   useEffect(() => {
-    if (noLiveEntrySearching) {
+    if (noLiveEntrySearching && !joinedRef.current) {
       replace('/lobby');
     }
   }, [noLiveEntrySearching, replace]);
@@ -286,7 +313,8 @@ function LiveMatchmakingInner() {
   }
 
   // No live entry → the S5 redirect owns this URL: render nothing.
-  if (noLiveEntrySearching) {
+  // Same ref-time gate as the bounce effect above (first-render race).
+  if (noLiveEntrySearching && !joinedRef.current) {
     return null;
   }
 

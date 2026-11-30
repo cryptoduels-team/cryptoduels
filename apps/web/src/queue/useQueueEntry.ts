@@ -44,6 +44,18 @@ export function useQueueEntry() {
     data: entryRaw,
     isError: readError,
     isLoading: readLoading,
+    // isFetching (not isLoading): with a cached value present, isLoading is
+    // false while a background revalidation is in flight — gating the S5
+    // bounce on isLoading alone let a STALE entry (a previous, expired one
+    // for the same deterministic wallet) bounce the player out of
+    // /matchmaking before the refetch landed (lobby-one-button e2e root
+    // cause, obs 6990 series).
+    isFetching: readFetching,
+    // isSuccess: true once THIS query instance has resolved at least one
+    // read. A remount serves the previous instance's cache BEFORE the fresh
+    // read resolves — a bounce allowed before the first fresh read answered
+    // evicted the player on a stale snapshot (confirm-run 6, obs 6990).
+    isSuccess: readSettled,
     refetch,
   } = useReadContract({
     address: VAULT_ADDRESS,
@@ -127,6 +139,10 @@ export function useQueueEntry() {
     entry: entry ?? null,
     error,
     isLoading: readLoading,
+    /** True while any entry revalidation is in flight (incl. cached reads). */
+    isFetching: readFetching,
+    /** True once this mount's query resolved its first read (fresh sample). */
+    settled: readSettled,
     refetch,
   };
 }
