@@ -18,11 +18,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const UNDER_FLOOR = /text-\[\d+(?:\.\d+)?(?:rem|px)(?:\/[^"]*)?\]/;
-const PX_REM_FLOOR_PX = 11;
+export const UNDER_FLOOR = /text-\[\d+(?:\.\d+)?(?:rem|px)(?:\/[^"]*)?\]/;
+export const PX_REM_FLOOR_PX = 11;
 
 /** Extract the numeric size of a text-[Npx|Nrem] arbitrary value in px. */
-function underFloor(match) {
+export function underFloor(match) {
   const slash = match.indexOf('/');
   const core = slash === -1 ? match.slice(6, -1) : match.slice(6, slash);
   const value = parseFloat(core);

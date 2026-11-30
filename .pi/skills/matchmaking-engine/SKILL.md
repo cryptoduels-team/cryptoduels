@@ -83,7 +83,7 @@ cryptoduels:mm:player:{address}             HASH    tierId, gameType, joinedAt  
 cryptoduels:mm:induel                      SET     address whose pairing/duel is live
 cryptoduels:mm:duel:{address}              HASH    partner, tierId, gameType        (written by the pairing Lua)
 cryptoduels:mm:grace:{address}              STRING  JSON { tierId, gameType, joinedAt }  TTL 15s
-cryptoduels:mm:pending:{address}            HASH    partner, tierId, gameType, role (creator|joiner), roleSince  TTL 45s
+cryptoduels:mm:pending:{address}            HASH    partner, tierId, gameType, role (creator|joiner), roleSince  TTL 90s
 cryptoduels:mm:pending:sweep                ZSET    addr1:addr2:tier:game:p1Score:p2Score, score = proposal expiry
 ```
 
@@ -237,15 +237,15 @@ Flow (`RedisMatchmakingQueue.tryMatch` → `createDuelSaga` in `apps/worker/src/
    - operator `createDuel` tx behind a circuit breaker (`threshold: 3`, `cooldownMs: 30_000`, `halfOpenMax: 1`) with an abort timeout.
    - Materialize the duel from the receipt (`materialize-duel-from-receipt.ts`) — only a confirmed `DuelCreated` claims the duel.
 3. Any failure → compensation, in this order (`create-duel-compensate.ts`): receipt-check guard first (if the tx actually landed, do **not** requeue it as a failure), then `clearDuel` with retry, then `requeuePair`.
-4. Nobody signs → `PENDING_MATCH_TTL_MS = 45_000` expires the proposal and `pending-sweeper.ts` runs every `PENDING_SWEEP_INTERVAL_MS = max(1_000, TTL/3)` (15 s), `SWEEP_BATCH = 50`, restoring both players at their original score.
+4. Nobody signs → `PENDING_MATCH_TTL_MS = 90_000` expires the proposal (ADR-0040) and `pending-sweeper.ts` runs every `PENDING_SWEEP_INTERVAL_MS = max(1_000, TTL/3)` (30 s), `SWEEP_BATCH = 50`, restoring both players at their original score.
 
 **Reglas no negociables:**
 - The proposal is written in the same atomic step as the pop; a player can never be popped without a proposal nor hold two (§3).
-- Requeue happens **as a pair** (`requeue-pair.ts`, one Lua script over 9 keys): proposal hash, `induel` marks, duel hashes and both queue entries change together. The per-player version left a window where one player returned and the other waited 45 s.
+- Requeue happens **as a pair** (`requeue-pair.ts`, one Lua script over 9 keys): proposal hash, `induel` marks, duel hashes and both queue entries change together. The per-player version left a window where one player returned and the other waited a full proposal window (90 s).
 - The requeue Lua compares the duel hash's `partner` against the proposal partner and **skips** a player genuinely in another duel — a stale proposal must never drag somebody out of a real match.
 - Notify WS **after** the Redis write (the Lua already wrote it), so a reconnect cannot see a `match:pending` with no state behind it.
 - Lock release is compare-and-delete Lua, never a blind `DEL` (§4). The player lock is not held across tx confirmation.
-- Proposal TTL (45 s) is deliberately **below** the contract's 60 s intent TTL: the creator spends that TTL waiting for the joiner, so the proposal must expire first and leave room for the joiner's tx to land.
+- Proposal TTL (90 s) is deliberately **below** the on-chain queue entry TTL (`QUEUE_TTL = 600` s, `contracts/contracts/CryptoDuelsVaultQueue.sol:35`) and **above** the 30 s tier-1 queue timeout (ADR-0040): a stalled pairing dissolves first and the sweeper re-queues both players while their escrowed entries are still live.
 
 Ver `references/matchmaking-examples.md` §1-2 para implementacion completa con types y `defineCommand`.
 
@@ -389,7 +389,7 @@ Metrics that matter per queue (wire them to the observability pipeline, they are
 |---|---|---|
 | `ZRANGE` + `ZREM`, or a bare `ZPOPMIN`/`ZMPOP` | Pop is atomic per command but the pairing is not — no `induel` mark, no proposal, player in limbo | One script: `atomic-pair.lua` via `atomicPair` (§3) |
 | Queue join without `PlayerMutex` | Two concurrent `queue:join` handlers race; the second sees the first's half-written state | `mutex.acquire(addr)` in `join-queue.ts`, release in `finally` (§4) |
-| Requeue one player at a time | One half returns, the other waits 45s; if the worker dies between them the pair is split | `requeuePair` (one script, 9 keys) restores both, skipping anyone genuinely in another duel |
+| Requeue one player at a time | One half returns, the other waits the full 90s window; if the worker dies between them the pair is split | `requeuePair` (one script, 9 keys) restores both, skipping anyone genuinely in another duel |
 | Proposal written but no sweep entry | `induel` survives the proposal TTL → player can never rejoin | Sweep `ZADD` is in the same script as the pop; sweeper restores the original FIFO score |
 | Role inverted in the proposal | Creator is the *longer-waiting* player (`score1 < score2`), not "whoever called first" | Derive role from the pop order, never from timestamps taken after it |
 | Holding player lock across full tx confirmation | Lock held ~3s per block → 10s TTL expires | Release after the join/submit, track confirmation separately |

@@ -14,8 +14,9 @@ import { useQueueWrite } from './use-queue-write';
 export function useEnterQueue() {
   const { state, execute, reset, isBusy, canRetry } = useQueueWrite('enterQueue');
 
-  // Binds the player's choice to the shared write flow; the outcome lives in
-  // the `step` state, not in a return value.
+  // Binds the player's choice to the shared write flow and passes through the
+  // outcome: 'confirmed' only when the receipt mined successfully — the caller
+  // gates navigation on it, so a rejected or reverted signature stays put.
   const enter = (gameType: number, tierId: number) => execute(gameType, tierId);
 
   return {

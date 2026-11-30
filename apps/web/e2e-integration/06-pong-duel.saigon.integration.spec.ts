@@ -24,7 +24,7 @@
 // Live coverage: apps/web/e2e-integration/06-pong-duel.saigon.integration.spec.ts
 import { expect, saigonUITest } from './fixtures/saigon-players-ui';
 import { connectWalletUI } from './fixtures/wallet-mock';
-import type { WsMessage } from './fixtures/ws-interceptor';
+import { getWsMessages } from './fixtures/ws-interceptor';
 
 saigonUITest.describe('Saigon · Pong UI flow (skill game, gameType=4)', () => {
   saigonUITest.skip(
@@ -129,21 +129,21 @@ saigonUITest.describe('Saigon · Pong UI flow (skill game, gameType=4)', () => {
       await saigonUITest.step(
         'WS protocol: queue:join → match:found → pong:game_start → pong:game_over',
         async () => {
-          const messagesA = (await playerA.page.evaluate(() => window.__wsMessages)) as
-            | WsMessage[]
-            | undefined;
-          expect(messagesA).toBeDefined();
+          // Authoritative CDP frame history (Node-side buffer), not the
+          // page-local stub — the buffer sees the live socket across realms.
+          const messagesA = getWsMessages(playerA.context);
+          expect(messagesA.length).toBeGreaterThan(0);
 
-          const joined = messagesA!.filter(
+          const joined = messagesA.filter(
             (m) => m.direction === 'sent' && m.type === 'queue:join',
           );
-          const matched = messagesA!.filter(
+          const matched = messagesA.filter(
             (m) => m.direction === 'received' && m.type === 'match:found',
           );
-          const gameStarted = messagesA!.filter(
+          const gameStarted = messagesA.filter(
             (m) => m.direction === 'received' && m.type === 'pong:game_start',
           );
-          const gameOver = messagesA!.filter(
+          const gameOver = messagesA.filter(
             (m) => m.direction === 'received' && m.type === 'pong:game_over',
           );
 

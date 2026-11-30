@@ -17,6 +17,20 @@ import { parseQueueError, QUEUE_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './e
 export type QueueWriteFnName = 'enterQueue' | 'leaveQueue' | 'renewEntry';
 
 /**
+ * The observable outcome of one queue write.
+ *
+ * `execute` had no return value on purpose when the flow's only consumer was
+ * the `state` machine below (TxStatusNotice renders it). That stopped holding
+ * the moment the lobby door (handleSearch) had to navigate ONLY after a
+ * confirmed entry: `execute` resolved on every path, so a rejected or reverted
+ * signature still triggered navigation. The outcome is now the contract:
+ * 'confirmed' = receipt mined successfully; 'failed' = no usable write landed
+ * (pre-send rejection, revert, missing wallet/RPC); 'sent' = the write left
+ * the wallet but its confirmation could not be verified (receipt timeout).
+ */
+export type QueueWriteOutcome = 'confirmed' | 'failed' | 'sent';
+
+/**
  * Delay before invalidating the entry read after a confirmed write: the Ronin
  * public RPC has a ~3s read-after-write lag, so an immediate refetch would
  * serve the stale value again (same constant useDepositFlow uses).
@@ -123,6 +137,9 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
    */
   const scheduleEntryInvalidation = (playerAddress: `0x${string}`) => {
     const timer = setTimeout(() => {
+      // Self-removal: the array holds only still-pending timers, so the
+      // unmount cleanup stays exactly the pending set (R3 senior gate).
+      pendingInvalidations.current = pendingInvalidations.current.filter((t) => t !== timer);
       void invalidateContractRead(
         queryClient,
         {
@@ -138,16 +155,16 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
     pendingInvalidations.current.push(timer);
   };
 
-  // Void on purpose: the outcome is the `state` machine below (success resets
-  // to 'idle', a failure lands in 'failed'/'sent'); a boolean return had no consumer.
-  const execute = async (...args: QueueWriteArgs<FnName>): Promise<void> => {
-    if (inFlightRef.current) return;
+  // The state machine below is the UI's view; the RETURN value is the door's
+  // view — the caller (the lobby's handleSearch) gates navigation on it.
+  const execute = async (...args: QueueWriteArgs<FnName>): Promise<QueueWriteOutcome> => {
+    if (inFlightRef.current) return 'failed';
     inFlightRef.current = true;
 
     if (!address || !VAULT_ADDRESS || !publicClient) {
       dispatch({ type: 'SET_FAILED', error: 'Billetera no conectada o RPC no disponible.' });
       inFlightRef.current = false;
-      return;
+      return 'failed';
     }
 
     // wagmi 2.19 infers the per-function args from a LITERAL function name;
@@ -200,19 +217,22 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
       // swallow the mapped error hint.
       if (receipt.status !== 'success') {
         dispatch({ type: 'SET_FAILED', error: TX_REVERTED_MESSAGE });
-        return;
+        return 'failed';
       }
       dispatch({ type: 'RESET' });
       scheduleEntryInvalidation(address);
+      return 'confirmed';
     } catch (err) {
       // A throw after the hash exists means the write left the wallet: the
       // confirmation failed to verify, not the write itself (it may still
       // confirm on-chain), so a retry is not offered.
+      const outcome: QueueWriteOutcome = txHash === undefined ? 'failed' : 'sent';
       dispatch(
         txHash === undefined
           ? { type: 'SET_FAILED', error: parseQueueError(err) }
           : { type: 'SET_SENT', txHash },
       );
+      return outcome;
     } finally {
       inFlightRef.current = false;
     }

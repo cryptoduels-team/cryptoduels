@@ -324,6 +324,16 @@ const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ ha
 // isSuccess -> "Transaction confirmed!"
 ```
 
+**Un hook de escritura debe exponer un resultado tipado — no `void`.** El patrón del
+repo es `QueueWriteOutcome = 'confirmed' | 'failed' | 'sent'`
+(`apps/web/src/queue/use-queue-write.ts`): `confirmed` = recibo minado y verificado,
+`failed` = no hay escritura utilizable (rechazo previo al envío, recibo minado con
+revert, o falta de wallet/RPC), `sent` = el hash existe y la confirmación no pudo
+verificarse (reintentar revierte si el primero confirmó). El llamador navega solo con `confirmed`
+(`apps/web/src/lobby/ui/LobbyContentInner.tsx`) y nunca reintenta `sent` (un segundo
+`enterQueue` revierte si el primero confirmó). Un write que devuelve `void` hace la
+puerta vacua: un reject o un revert navegan igual (defecto JD-A-1, PR #1775).
+
 
 ## 10. Gas Estimation (EIP-1559 on Ronin — post-L2)
 

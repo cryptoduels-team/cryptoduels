@@ -246,6 +246,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0037-refund-window-and-deterministic-queue-cleanup.md](adr/0037-refund-window-and-deterministic-queue-cleanup.md) | **D** — reembolso a los 15 min con comisión retenida; ningún duelo jugado se reembolsa; `releaseExpiredEntry` limpia la cola | 2026-11-17 |
 | [adr/0038-chess-disconnect-clock-no-grace.md](adr/0038-chess-disconnect-clock-no-grace.md) | **D** — la desconexión no pausa el reloj del ajedrez: sin gracia paralela; el handler muerto se elimina | 2026-11-18 |
 | [adr/0039-ci-speed-strategy.md](adr/0039-ci-speed-strategy.md) | **D** — una sola pasada instrumentada por paquete en ci:local; sin Bun ni shards (cuota congelada) | 2026-11-21 |
+| [adr/0040-pending-proposal-window-90s.md](adr/0040-pending-proposal-window-90s.md) | **D** — la ventana de firma del emparejamiento sube de 45 s a 90 s; sigue dentro del TTL de 600 s de la entrada on-chain | 2026-11-30 |
 
 ## Runbooks — `docs/runbooks/`
 

@@ -43,7 +43,7 @@
 
 import { expect, test } from './fixtures/two-players';
 import { connectWalletUI } from './fixtures/wallet-mock';
-import type { WsMessage } from './fixtures/ws-interceptor';
+import { getWsMessages } from './fixtures/ws-interceptor';
 
 test.describe('F2-P0 RED-3 · two-player match', () => {
   test('A + B match → MockVRF resolves → exactly one winner', async ({ playerA, playerB }) => {
@@ -149,16 +149,16 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
     });
 
     await test.step('WS protocol: queue:join → match:found → duel:resolved (exactly-once)', async () => {
-      const messagesA = (await playerA.page.evaluate(() => window.__wsMessages)) as
-        | WsMessage[]
-        | undefined;
-      expect(messagesA).toBeDefined();
+      // Authoritative CDP frame history (Node-side buffer), not the page-local
+      // stub — the buffer sees the live socket across realms.
+      const messagesA = getWsMessages(playerA.context);
+      expect(messagesA.length).toBeGreaterThan(0);
 
-      const sent = messagesA!.filter((m) => m.direction === 'sent' && m.type === 'queue:join');
-      const matched = messagesA!.filter(
+      const sent = messagesA.filter((m) => m.direction === 'sent' && m.type === 'queue:join');
+      const matched = messagesA.filter(
         (m) => m.direction === 'received' && m.type === 'match:found',
       );
-      const resolved = messagesA!.filter(
+      const resolved = messagesA.filter(
         (m) => m.direction === 'received' && m.type === 'duel:resolved',
       );
 

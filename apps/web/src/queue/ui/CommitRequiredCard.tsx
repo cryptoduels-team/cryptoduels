@@ -20,7 +20,7 @@ import { GAME_META } from '@cryptoduels/shared/constants/games';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { CheckCircleIcon, ClockIcon } from '@phosphor-icons/react';
 import { CommitCountdown, truncateAddress, useRemainingSeconds } from '@/queue/ui/QueueCountdown';
-import { TxStatusNotice } from '@/queue/ui/QueueIdleCard';
+import { TxStatusNotice } from '@/queue/ui/TxStatusNotice';
 import { useCreateDuelFromQueue } from '@/queue/useCreateDuelFromQueue';
 import { cn } from '@/shared/lib/cn';
 import { useWallet } from '@/wallet/context/WalletContext';

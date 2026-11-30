@@ -10,8 +10,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { receiptWithoutEvents } from '@/test/harness-receipts';
 import { HARNESS_TX_HASH, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWalletWrapper } from '@/test/wallet-context';
-import { TX_REVERTED_MESSAGE } from './errors';
-import { useQueueWrite } from './use-queue-write';
+import { QUEUE_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './errors';
+import { type QueueWriteOutcome, useQueueWrite } from './use-queue-write';
 import { useEnterQueue } from './useEnterQueue';
 import { useQueueEntry } from './useQueueEntry';
 
@@ -44,6 +44,46 @@ describe('useQueueWrite — receipt status gate', () => {
     // A reverted tx is on-chain: the hash is kept so the failed branch can
     // offer the explorer link to verify the revert.
     expect(result.current.txHash).toBe(HARNESS_TX_HASH);
+  });
+
+  it('UQW.6 — a concurrent second enter resolves "failed" and mutates nothing (R2 pin)', async () => {
+    // The in-flight guard is part of the outcome contract now: the caller
+    // gates navigation on it, so a concurrent write must resolve 'failed'
+    // (no usable write landed) WITHOUT dispatching state — the first write
+    // still owns the machine and still resolves 'confirmed'. A phantom
+    // navigation or a stuck CTA is the regression class here.
+    let releaseSend: (hash: `0x${string}`) => void = () => {};
+    const sendGate = new Promise<`0x${string}`>((resolve) => {
+      releaseSend = resolve;
+    });
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_sendTransaction: () => sendGate,
+      // Receipt answers so the released first write CONFIRMS (RESET +
+      // scheduleEntryInvalidation) instead of timing out into 'sent'.
+      eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x1'),
+    });
+    const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
+    await settle();
+    let firstOutcome: QueueWriteOutcome | undefined;
+    let secondOutcome: QueueWriteOutcome | undefined;
+    await act(async () => {
+      void result.current.enter(0, 1).then((o) => {
+        firstOutcome = o;
+      });
+      // The second call starts while the first is gated in flight.
+      secondOutcome = await result.current.enter(0, 1);
+    });
+    expect(secondOutcome).toBe('failed');
+    // The machine state still belongs to the FIRST write (its dispatch
+    // landed first; the guard returned before any dispatch of its own).
+    expect(['signing', 'pending']).toContain(result.current.step);
+    // Release the first write: it resolves 'confirmed' and navigates.
+    await act(async () => {
+      releaseSend(HARNESS_TX_HASH);
+    });
+    await waitFor(() => {
+      expect(firstOutcome).toBe('confirmed');
+    });
   });
 
   it("UQW.2 — a retry does not carry a reverted attempt's hash into a pre-send failure", async () => {
@@ -85,6 +125,72 @@ describe('useQueueWrite — receipt status gate', () => {
  * queueEntryOf read lands there, delayed past the Ronin RPC read cache
  * (useDepositFlow pattern).
  */
+describe('useQueueWrite — outcome mapping (the navigation gate contract)', () => {
+  it('UQW.3 — confirmed: a success receipt resolves execute() with "confirmed"', async () => {
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x1'),
+    });
+    const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
+    await settle();
+    let outcome: QueueWriteOutcome | undefined;
+    await act(async () => {
+      outcome = await result.current.enter(0, 1);
+    });
+    expect(outcome).toBe('confirmed');
+    expect(result.current.step).toBe('idle');
+  });
+
+  it('UQW.4 — failed: a pre-send rejection resolves execute() with "failed"', async () => {
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_sendTransaction: () => {
+        throw new Error('User rejected the request.');
+      },
+    });
+    const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
+    await settle();
+    let outcome: QueueWriteOutcome | undefined;
+    await act(async () => {
+      outcome = await result.current.enter(0, 1);
+    });
+    expect(outcome).toBe('failed');
+    expect(result.current.step).toBe('failed');
+  });
+
+  it('UQW.5 — sent: a post-send receipt failure resolves execute() with "sent" (no retry)', async () => {
+    // The tx left the wallet (a hash exists), but the receipt could not be
+    // verified: viem's receipt wait keeps retrying the stalled RPC until its
+    // 120s bound, which lands in 'sent' (not 'failed'). Fake the clock to
+    // advance past the bound instead of sleeping it out.
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_sendTransaction: () => HARNESS_TX_HASH,
+      eth_getTransactionReceipt: () => {
+        // A stalled RPC: the receipt wait times out via its 120s bound.
+        throw new Error('rpc stall');
+      },
+    });
+    const { result } = renderHook(() => useEnterQueue(), { wrapper: Wrapper });
+    await settle();
+    // Fake only the receipt wait's clock so the 120s bound is crossed without
+    // a 120s sleep; settle already completed on real timers. viem retries the
+    // stalled receipt poll until the bound, so we advance the clock (async, so
+    // the real fetch promises between polls can settle) past it.
+    vi.useFakeTimers();
+    let outcome: QueueWriteOutcome | undefined;
+    const running = result.current.enter(0, 1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(130_000);
+    });
+    await act(async () => {
+      outcome = await running;
+    });
+    vi.useRealTimers();
+    expect(outcome).toBe('sent');
+    expect(result.current.step).toBe('sent');
+    expect(result.current.error).toBe(QUEUE_TX_SENT_MESSAGE);
+    expect(result.current.txHash).toBe(HARNESS_TX_HASH);
+  });
+});
+
 describe('useQueueWrite — post-write invalidation of the entry read', () => {
   it('RQ.1 — a confirmed renew re-reads queueEntryOf: the renewed expiry reaches the entry read', async () => {
     // Production edit under test: the delayed invalidateQueries of the
