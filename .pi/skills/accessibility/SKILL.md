@@ -4,13 +4,13 @@ description: Audit and improve web accessibility following WCAG 2.2 guidelines f
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.8"
+  version: "2.9"
   stack: Next.js 16.4.5, React 19.3.1, Tailwind v4.2.4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13, Playwright 1.65.0
-  updated: "2026-11-17"
-  verified: "2026-11-17"
-  wcag_baseline: "WCAG 2.2 — REC 12 Dec 2024; ISO/IEC 40500:2025; ISO/IEC 40500:2026 expected late 2026"
-  wcag3_watch: "WCAG 3.0 Working Draft + Explainer March 2026 (no adoptable yet — final ~2028-2030; WCAG 2 no se deprecara hasta anos despues de WCAG 3)"
-  aria_watch: "WAI-ARIA 1.3 Working Draft (4 Jun 2026)"
+  updated: "2026-11-24"
+  verified: "2026-11-24"
+  wcag_baseline: "WCAG 2.2 — REC 5 Oct 2023 (actualización 12 Dec 2024, errata); ISO/IEC 40500:2025; ISO/IEC 40500:2026 expected late 2026"
+  wcag3_watch: "WCAG 3.0 drafts + Explainer September 2026 (conformance approach: nivel único + tags — Physical harm, Risk, Barrier, Friction — y Reporting Tiers 1–6, Tier 3 = conformidad completa; no adoptable yet — final ~2028-2030; WCAG 2 no se deprecara hasta anos despues de WCAG 3)"
+  aria_watch: "WAI-ARIA 1.3 Working Draft (4 Jun 2026, sin cambio de estatus; Latest Recommendation = ARIA 1.2)"
   axe_watch: "axe-core 4.14.1 (2026-11-16) / @axe-core/playwright 4.14.0 — repo pin ^4.14.0 en apps/web (su rango ~4.14.0 resuelve axe-core 4.14.1 al reinstalar)"
 scope: frontend
 auto_invoke:
@@ -26,8 +26,8 @@ Playwright 1.65.0.
 Target: WCAG 2.2 AA compliance.
 
 **Standards baseline (2026)**:
-- WCAG 2.2 (REC 12 Dec 2024, errata aplicada) — formalmente **ISO/IEC 40500:2025** (ISO/IEC 40500:2026 esperada late 2026). SC **4.1.1 Parsing fue removida** en 2.2. EN 301 549:2026 ahora referencia **directamente WCAG 2.2** (antes decia "en proceso de actualización a WCAG 2.2; hoy referencia WCAG 2.1"). Source: https://www.w3.org/WAI/standards-guidelines/wcag/
-- ARIA 1.2 (stable) + ARIA 1.3 **Working Draft (4 Jun 2026)** — adopcion selectiva donde AT support existe. Source: https://www.w3.org/TR/wai-aria-1.3/
+- WCAG 2.2 (REC 5 Oct 2023; **12 Dec 2024 es la actualización**, no el REC original — errata aplicada) — formalmente **ISO/IEC 40500:2025** (ISO/IEC 40500:2026 esperada late 2026). SC **4.1.1 Parsing fue removida** en 2.2. EN 301 549:2026 ahora referencia **directamente WCAG 2.2** (antes decia "en proceso de actualización a WCAG 2.2; hoy referencia WCAG 2.1"). No habrá WCAG 2.3 (FAQ W3C actualizado mayo 2026). Source: https://www.w3.org/WAI/standards-guidelines/wcag/ y https://www.w3.org/WAI/standards-guidelines/wcag/faq/
+- ARIA 1.2 (stable, Latest Recommendation) + ARIA 1.3 **Working Draft (4 Jun 2026)** — sin cambio de estatus; adopcion selectiva donde AT support existe. Source: https://www.w3.org/TR/wai-aria-1.3/
 - WCAG 2.2 REC estable — SC 2.5.8 Target Size eligio 24px como minimo (no 44px); ver [WCAG issue #5402](https://github.com/w3c/wcag/issues/5402). CryptoDuels usa 44px como estandar mobile-first (paw-friendly), que cubre el minimo de 24px.
 - axe-core **4.14.1** (2026-11-16) como version de referencia del toolchain de tests (repo: `@axe-core/playwright ^4.14.0`, cuyo rango `~4.14.0` resuelve 4.14.1 al reinstalar). Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
 - Next.js **16.4.5** (pin real en `apps/web/package.json`): los dos advisories mas recientes (CVE-2026-119351 en GHSA-vc7v-qv4w-wrv8 y CVE-2026-119790 en GHSA-mfr8-8qww-v76h) parchean en `>= 16.4.5`, asi que el pin no arrastra ninguno. 16.4.6 es la latest en npm; el bump no es requisito de a11y. Sources: https://github.com/advisories/GHSA-vc7v-qv4w-wrv8 · https://github.com/advisories/GHSA-mfr8-8qww-v76h
@@ -58,12 +58,14 @@ incluso si la app técnicamente es accesible.
 
 ### WCAG 3.0 — horizonte 2028-2030
 
-El Working Draft + Explainer de marzo 2026 (timeline abril 2026) renombró "outcomes" →
-"requirements" (174 ítems) y "Foundational" → "Core Requirements". El modelo de conformidad
-cambió: ya no usa Bronze/Silver/Gold, sino **Reporting Tiers (Tier 1-6)** con tags
-(Physical harm, Risk, Barrier, Friction). **No adoptable aún** — ningún regulador lo
-exige, y WCAG 2 no será deprecado hasta años después de la publicación de WCAG 3. Todo lo que se
-haga en WCAG 2.2 AA rollforward automáticamente.
+Los drafts + Explainer actualizados en **septiembre 2026** confirman el conformance approach
+cambiado: ya no usa Bronze/Silver/Gold, sino **nivel único + tags** (Physical harm, Risk,
+Barrier, Friction) y **Reporting Tiers (Tier 1–6)** — **Tier 3 = conformidad completa**.
+El rename "outcomes" → "requirements" (174 ítems) y "Foundational" → "Core Requirements"
+del draft anterior se mantiene. **No adoptable aún** — ningún regulador lo
+exige, y WCAG 2 no será deprecado hasta años después de la publicación de WCAG 3: "the best
+way to prepare for WCAG 3 in the future is to meet WCAG 2.2 success criteria now". Todo lo que se
+hace en WCAG 2.2 AA rollforward automáticamente.
 Source: https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/
 
 > **Nota (corregido en v2.5)**: no existe ningún "WCAG 2.3 Working Draft" —
