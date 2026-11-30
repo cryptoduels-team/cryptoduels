@@ -9,26 +9,27 @@ auto_invoke:
   - "disenar test pyramid"
   - "configurar test infrastructure"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-verified: 2026-11-17
+verified: 2026-11-24
 ---
 
-> Verificado: 2026-11-17 contra `package.json` de raíz, `apps/web`, `apps/worker` y `pnpm-lock.yaml`
+> Verificado: 2026-11-24 contra `package.json` de raíz, `apps/web`, `apps/worker` y `pnpm-lock.yaml`
 > (cada claim con fuente primaria; lo no confirmado se omitió, no se adivinó).
 >
 > | Dependencia | Pin en repo | Resuelto (lock) | Upstream latest | Fuente |
 > |---|---|---|---|---|
-> | `vitest` | `^5.1.0` (web, worker) | **5.1.0** | 5.1.0 | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+> | `vitest` | `^5.1.0` (web, worker) | **5.1.0** | 5.1.1 | [npm](https://registry.npmjs.org/vitest/latest) |
 > | `@vitest/coverage-v8` | `^5.1.0` | 5.1.0 | 5.1.0 | [npm](https://registry.npmjs.org/@vitest/coverage-v8) |
 > | `@playwright/test` | `1.65.0` (web) | 1.65.0 | 1.65.1 | [v1.65.0](https://github.com/microsoft/playwright/releases/tag/v1.65.0) |
 > | `jsdom` | `30.1.3` (web) | 30.1.3 | **31.0.1** | [v31.0.0](https://github.com/jsdom/jsdom/releases/tag/v31.0.0) |
-> | `fast-check` | `^4.10.2` (web, worker) | 4.10.2 | 4.10.2 | [v4.10.0](https://github.com/dubzzz/fast-check/releases/tag/v4.10.0) |
+> | `fast-check` | `^4.10.2` (web, worker) | 4.10.2 | 4.11.0 | [v4.11.0](https://github.com/dubzzz/fast-check/releases/tag/v4.11.0) |
 > | `@stryker-mutator/core` + `vitest-runner` | `^10.1.1` (web, worker) | 10.1.1 | 10.1.1 | [v10.1.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0) |
 > | `@biomejs/biome` | `2.6.6` (raíz) | 2.6.6 | 2.6.8 | [2.6.8](https://github.com/biomejs/biome/releases) |
 > | `@cucumber/cucumber` | `^13.3.0` (raíz) | 13.3.0 | — | [13.3.0](https://github.com/cucumber/cucumber-js/releases) |
 >
-> Lo que cambia respecto a la verificación 2026-11-10: Vitest ya está en **5.1.0** y Playwright en **1.65.0**,
-> así que las features y los cambios de comportamiento de esas versiones **están activos hoy** (antes se
-> describían como "no activos hasta bump"). Ver §8d y §8e.
+> Lo que cambia respecto a la verificación 2026-11-17: upstream publicó **vitest 5.1.1** (patch; el lock
+> resuelve 5.1.0, el rango `^5.1.0` lo cubre sin breaking) y **fast-check 4.11.0** (el lock resuelve
+> 4.10.2; 4.11.0 prepara la migración a v5 y no trae feature relevante para este repo). Sin cambios en
+> el código: solo el drift del §8f y dos notas de supply chain. Ver §8d, §8e y §8f.
 
 # Testing Patterns
 
@@ -455,11 +456,17 @@ por ahí no está confirmado y no entra aquí.
 
 | Dependencia | Repo | Upstream | Qué implica |
 |---|---|---|---|
+| `vitest` | 5.1.0 (resuelto) | **5.1.1** | Patch sin breaking; el rango `^5.1.0` del repo lo cubre en el próximo `pnpm install` con resolución nueva. No hay feature nueva documentada en 5.1.1 que cambie patrones de esta skill ([npm](https://registry.npmjs.org/vitest/latest)) |
 | `jsdom` | 30.1.3 | **31.0.1** | 31.0.0 es mayor con ruptura: CSS reescrito (cascade layers, nesting, `@scope`, `@property`) y valores computados pueden diferir; canvas pasa de `canvas` a `@napi-rs/canvas` (v1.0.13+); `JSDOM.fromURL()`/`fromFile()` pueden devolver documentos **parcialmente parseados** (esperar `DOMContentLoaded`/`load`). Engines: `^22.22.2 \|\| ^24.15.0 \|\| >=26`. No hacer bump sin pasar la suite de `apps/web` ([v31.0.0](https://github.com/jsdom/jsdom/releases/tag/v31.0.0)) |
 | `@biomejs/biome` | 2.6.6 | 2.6.8 | Solo reglas **nursery** nuevas (`noBufferConstructor`, `noConfusingArraySplice`, `noDynamicRequire`, `noAsyncPromiseFinally`, `noDuplicateTypeConstituents`, entre otras): no activas por defecto, sin breaking ([2.6.8](https://github.com/biomejs/biome/releases)) |
 | `@playwright/test` | 1.65.0 | 1.65.1 | Patch: fix de `useDefineForClassFields: false` con clases decoradas y de locations bajo Bun ([v1.65.1](https://github.com/microsoft/playwright/releases/tag/v1.65.1)) |
-| `fast-check` | 4.10.2 | 4.10.2 | Al día. 4.10.0 introduce la **Plugin API** y deprecó el ciclo de vida por parámetros: `reporter`/`asyncReporter`, `timeout`, `onFinished`/`beforeRun`, `onPropertyFailure`/`afterFailure` → migrar a plugins (`beforeEach`, `afterEach`, `timeout`) ([v4.10.0](https://github.com/dubzzz/fast-check/releases/tag/v4.10.0)) |
-| `@stryker-mutator/*` | 10.1.1 | 10.1.1 | Al día. 10.1.0: el `vitest-runner` reporta fallos de recolección de mutantes en vez de contarlos como *survived* (antes inflaba el score) y deja de seleccionar tests cuyo nombre solo empieza por el filtrado; timing por fase opt-in vía reporter sidecar ([v10.1.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0)) |
+| `fast-check` | 4.10.2 (resuelto) | **4.11.0** | 4.11.0 prepara la migración a v5; sin breaking documentado en v4 para los patrones de property tests del repo. 4.10.0 introduce la **Plugin API** y deprecó el ciclo de vida por parámetros: `reporter`/`asyncReporter`, `timeout`, `onFinished`/`beforeRun`, `onPropertyFailure`/`afterFailure` → migrar a plugins (`beforeEach`, `afterEach`, `timeout`) ([v4.11.0](https://github.com/dubzzz/fast-check/releases/tag/v4.11.0), [v4.10.0](https://github.com/dubzzz/fast-check/releases/tag/v4.10.0)) |
+| `@stryker-mutator/*` | 10.1.1 | 10.1.1 | Al día (latest 10.x). 10.1.0: el `vitest-runner` reporta fallos de recolección de mutantes en vez de contarlos como *survived* (antes inflaba el score) y deja de seleccionar tests cuyo nombre solo empieza por el filtrado; timing por fase opt-in vía reporter sidecar ([v10.1.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0)) |
+
+**Seguridad y supply chain (Nov 2026):**
+
+- `vitest` GHSA-82fw-gwwq-j7x9 (mocker, medium): corregido en 4.1.11 / 5.0.0-rc.2 — el repo resuelve **5.1.0**, parcheado; no hace falta acción ([advisory](https://github.com/advisories/GHSA-82fw-gwwq-j7x9))
+- Stryker **10.1.1** es un re-release de 10.1.0 por un incidente de provenance de sigstore: la versión instalada en el repo es la definitiva, pero al hacer cualquier `pnpm install` nuevo con Stryker, verificar que resuelve a **10.1.1** (no 10.1.0) ([releases](https://github.com/stryker-mutator/stryker-js/releases))
 
 ## 9. Best Practices
 
@@ -560,7 +567,7 @@ it('client handler accepts every shape allowed by the contract', () => {
 
 ## Material de referencia
 
-> Actualizado 2026-11-17: §8d Vitest 5.1.0 activo, §8e Playwright 1.65 verificado (y corregido), §8f drift del toolchain. En las referencias: 14b Biome test rules, 14d jsdom 31, 14f Playwright 1.65.
+> Actualizado 2026-11-24: §8f drift vitest 5.1.1 / fast-check 4.11.0 + notas supply chain (GHSA-82fw-gwwq-j7x9 parcheado, Stryker 10.1.1 re-release). En las referencias: 14b Biome test rules, 14d jsdom 31, 14f Playwright 1.65.
 
 El contenido de profundidad de este documento vive en [`references/12-mutation-testing-property-based-testi.md`](references/12-mutation-testing-property-based-testi.md): 12. Mutation Testing & Property-Based Testing, 13. AI-assisted test generation (con caveats), 14b. Biome Testing Lint (pin: `@biomejs/biome@2.6.6`), 14c. Tailwind 4.3.x — Updates & Deprecations, 14d. jsdom 30→31 (Node engines y rupturas), 14e. Mutation Testing Trends (2026), 14f. Playwright 1.65 (pin `1.65.0`), 15. Resources, Cross-References por capa.
 

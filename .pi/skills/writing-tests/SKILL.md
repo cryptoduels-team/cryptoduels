@@ -211,9 +211,12 @@ Pipeline real:
 Si quieres que Biome cubra también lo estructural, la palanca es añadir `"test": "recommended"` a
 `linter.domains` — cambio de configuración, fuera del alcance de esta skill, y aparecerán violaciones nuevas.
 
-## 9. Vitest 5.1.0 (2026-11)
+## 9. Vitest 5.1 (stable 5.1.1, Nov 2026)
 
-Vitest 5.1.0 introduce features relevantes para las convenciones de CryptoDuels:
+Vitest 5.1.0 introduce features relevantes para las convenciones de CryptoDuels. La stable actual
+es [5.1.1](https://github.com/vitest-dev/vitest/releases/tag/v5.1.1) (2026-11-17), parche sobre 5.1.0 sin
+cambios de comportamiento que afecten a esta skill; el repo fija `^5.1.0` en los tres paquetes, que
+resuelve a 5.1.x.
 
 ### `--last-failed` y `--since-last-run`
 
@@ -247,6 +250,17 @@ await vi.waitFor(
 ```
 
 **Uso en CryptoDuels**: siempre que `vi.waitFor` se usa para esperar un efecto observable (balance, estado WS, frame), incluir un `message` claro describe el *por qué* del espera.
+
+### `attempts()` por test
+
+Vitest 5.1.0 añade `test.attempts(n)` (y `it.attempts`) para reintentar un test fallido hasta `n`
+attempts ([v5.1.0 release](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)).
+
+**Uso en CryptoDuels**: no usar `attempts` para volver verde un test que falla — contradice el §6.5
+(test que no puede fallar / fallo silenciado): un test que falla en el intento 1 y pasa en el 2 está
+ocultando un flake o un bug. T9 (romper el producto a mano) exige rojo en el **primer** intento. Si una
+suite legítima lo necesita (no determinismo ajeno al producto, p. ej. orden de eventos en wire tier),
+documentarlo en el test y nunca subir `n` para amortiguar un fallo real.
 
 ### Fake timers para `node:timers` y `node:timers/promise`
 

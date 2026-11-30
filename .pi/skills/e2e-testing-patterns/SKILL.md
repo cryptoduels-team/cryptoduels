@@ -3,7 +3,7 @@ name: e2e-testing-patterns
 description: Master end-to-end testing with Playwright to build reliable test suites that catch bugs, improve confidence, and enable fast deployment. Use when implementing E2E tests, debugging flaky tests, or establishing testing standards.
 trigger: "cuando implementes tests E2E con Playwright, debuggees tests flaky, o establezcas estandares"
 scope: shared
-verified: 2026-11-17
+verified: 2026-11-24
 auto_invoke:
   - "implementar tests E2E Playwright"
   - "debuggear tests flaky"
@@ -380,11 +380,11 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 | v1.49–v1.53 | Nov 2024 – Jun 2025 | `toMatchAriaSnapshot()`, `toContainClass()`, `failOnFlakyTests`, AI prompt en fallos, `locator.filter({ visible })`, `testProject.workers`, `locator.describe()` |
 | v1.54 | Jul 2025 | Aria snapshot refs. **Breaking**: `page.route()` glob no soporta `?`/`[]` — usar regex |
 | v1.55 | Ago 2025 | Codegen genera `toBeVisible()`, `testStepInfo.titlePath` |
-| v1.56 | Nov 2025 | `page.consoleMessages()`, `page.pageErrors()`, `page.requests()` |
+| v1.56 | Nov 2025 | `page.consoleMessages()`, `page.pageErrors()`, `page.requests()`. **Playwright Agents** (planner/generator/healer — `npx playwright init-agents`, https://github.com/microsoft/playwright/releases/tag/v1.56.0) |
 | v1.57 | Dic 2025 | Chrome for Testing, `webServer.wait` regex. **`page.accessibility` ELIMINADO** — usar axe |
-| v1.58 | Ene 2026 | `playwright-cli` mode (token-efficient), Playwright Agents (planner/generator/healer) |
+| v1.58 | Ene 2026 | `playwright-cli` mode (token-efficient) |
 | v1.59 | Abr 2026 | `page.screencast` (overlays + streaming), `browser.bind()`, `--debug=cli`, `init-agents`, html `mergeFiles`. v1.59.1 fixea regresion Windows (codegen/--ui/show) |
-| v1.60 | May 2026 | `tracing.startHar()`/`stopHar()` (HAR como tracing API + `await using`), `locator.drop()`, `test.abort()`, ARIA `boxes` para AI, `--test-list`/`--test-list-invert`. **BREAKING**: `Locator.ariaRef()`, `handle` en `exposeBinding()`, `logger` en `connect()`, `videosPath`/`videoSize` removed |
+| v1.60 | May 2026 | `tracing.startHar()`/`stopHar()` (HAR como tracing API + `await using`), `locator.drop()`, `test.abort()`, ARIA `boxes` para AI, `--test-list`/`--test-list-invert`. **BREAKING**: `Locator.ariaRef()`, `handle` en `exposeBinding()`, `logger` en `connect()`, `videosPath`/`videoSize` removed. **DEPRECADO**: `consoleMessage.lineNumber`/`columnNumber` → usar `line`/`column` |
 | v1.61 | Jun 2026 | WebAuthn passkeys (`browserContext.credentials`), WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`), `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `testInfo.errors`, `-G` shorthand, HAR+trace WS requests. v1.61.1: Bug fixes (Expect.Extend, trace WS, Node 22.15+, pnpm ESM) |
 | v1.62 | Jul 2026 | AbortSignal en operaciones/asseriones, WebP screenshots (`.webp` extension), `Reporter.preprocess()`, `testConfig.retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, `credentials` en storage state, `scroll` option, `mergeFiles` reporter, `playwright-cli`, component testing estable con stories/galería |
 | v1.62.1 | Jul 2026 | tsconfig "extends" bare specifier resolution fix, directory-form project references fix, accessibility snapshot button name fix, `page.evaluate()` branded type-checking fix, image-type actionable elements in snapshots |
@@ -465,7 +465,7 @@ const storageState = await context.storageState({ credentials: [] });
 - **`locator.waitForFunction()`** — espera hasta que una funcion sobre el elemento retorne truthy. Reemplazo directo de `waitForTimeout()` para Framer Motion (AnimatePresence necesita un paint frame). `timeout: undefined` = retry infinito.
 - **`testConfig.retryStrategy: 'isolated'`** — retries al final en un worker, no distribuidos. Para `duel-lifecycle` con VRF mock timing variable: evita que 2 retries compitan por el mismo VRF mock.
 - **`apiResponse.timing()`** — perf testing de APIroutes. Medir TTFB del worker WS endpoint y on-chain cache layer.
-- **`playwright-cli` y `pnpm exec playwright mcp`** — CLI y MCP bundled. `--debug=cli` permite que un agente ataque tests fallidos. `playwright-cli attach sessionId` para debugging interactivo.
+- **`playwright-cli` y `pnpm exec playwright mcp`** — CLI y MCP bundled. `--debug=cli` permite que un agente ataque tests fallidos. `playwright-cli attach sessionId` para debugging interactivo. **Pipeline agéntico recomendado por Playwright**: `getByRole` + `toMatchAriaSnapshot` + `locator.normalize()` (fuente: https://playwright.dev/docs/release-notes).
 - **Component testing estable** — stories/galería reemplaza `@playwright/experimental-ct-react`. El gallery es una pagina servida por el dev server del proyecto. Cada named export en `*.story.tsx` es un story. `mount()`, `component.update()`, `component.unmount()`. Ver Component Testing section abajo.
 - **`scroll` option** — `scroll: 'none'` en acciones para Skip auto-scroll-into-view de Playwright.
 - **`credentials` en storage state** — persistir WebAuthn passkeys entre contextos (para tests de Waypoint/SIWE flow).
@@ -513,6 +513,7 @@ const storageState = await context.storageState({ credentials: [] });
 - **Node.js 20 ya no se testea** — usar 22, 24 o 26 (https://playwright.dev/docs/intro#system-requirements). CryptoDuels fija `engines.node: 24.x`: sin accion.
 - **Imagenes Docker oficiales pasan a Node 26** — irrelevante para este repo: CI instala browsers con `pnpm exec playwright install --with-deps chromium` sobre `ubuntu-latest`, no usa la imagen.
 - **1.65.1 (2026-11-13)** — patch de 2 bugfixes (clase decorada con `static` + `useDefineForClassFields: false`; columna de test location bajo Bun 1.4.4). Sin features ni breaking: el pin `1.65.0` del repo sigue siendo correcto. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.1
+- **GHSA-7mvr-c777-76hp / CVE-2025-59288** (high, `curl -k` en reinstall mac) afecta Playwright `< 1.55.1` — no alcanza al pin `1.65.0`; sin advisory abierto para `@playwright/test` en esta versión (https://github.com/advisories/GHSA-7mvr-c777-76hp).
 
 ### v1.64 highlights
 

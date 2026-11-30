@@ -8,7 +8,7 @@ rules:
     type: version
     target: package.json
     expect: "vitest@^5.1.0"
-    description: "CryptoDuels usa Vitest ^5.1.0 (resuelto a 5.1.0 en pnpm-lock.yaml, igual a la última estable upstream). Las features de 5.1.0 están activas: --last-failed, --since-last-run, fake timers para node:timers y node:timers/promise, resultado por intento de retry/repeat, vi.setSystemTime con Temporal. Breaking changes v4→v5: clearMocks default true, vi.when() stable, --repeats CLI. Config en references/vitest-v5-config.md. Fuentes: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0"
+    description: "CryptoDuels usa Vitest ^5.1.0 (resuelto a 5.1.0 en pnpm-lock.yaml). Upstream latest 5.1.1 (patch sin breaking; el rango ^5.1.0 lo cubre). Las features de 5.1.0 están activas: --last-failed, --since-last-run, fake timers para node:timers y node:timers/promise, resultado por intento de retry/repeat, vi.setSystemTime con Temporal. GHSA-82fw-gwwq-j7x9 (mocker) corregido en 5.0.0-rc.2: el repo está parcheado. Breaking changes v4→v5: clearMocks default true, vi.when() stable, --repeats CLI. Config en references/vitest-v5-config.md. Fuentes: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0, https://registry.npmjs.org/vitest/latest, https://github.com/advisories/GHSA-82fw-gwwq-j7x9"
     severity: warn
 
   - id: testing-patterns/version/biome
@@ -129,14 +129,14 @@ rules:
     type: version
     target: package.json
     expect: "fast-check@^4.10.2"
-    description: "CryptoDuels usa fast-check ^4.10.2 (resuelto 4.10.2, igual a upstream latest). 4.10.0 introdujo la Plugin API y deprecó el ciclo de vida por parámetros: reporter/asyncReporter, timeout, onFinished/beforeRun, onPropertyFailure/afterFailure y pathBuilder → sustituir por plugins (beforeEach, afterEach, timeout, interruptAfterTimeLimit). PBT con @fast-check/vitest. Fuentes: https://github.com/dubzzz/fast-check/releases/tag/v4.10.0"
+    description: "CryptoDuels usa fast-check ^4.10.2 (resuelto 4.10.2). Upstream latest 4.11.0 (prepara la migración a v5; sin breaking documentado en v4). 4.10.0 introdujo la Plugin API y deprecó el ciclo de vida por parámetros: reporter/asyncReporter, timeout, onFinished/beforeRun, onPropertyFailure/afterFailure y pathBuilder → sustituir por plugins (beforeEach, afterEach, timeout, interruptAfterTimeLimit). PBT con @fast-check/vitest. Fuentes: https://github.com/dubzzz/fast-check/releases/tag/v4.11.0, https://github.com/dubzzz/fast-check/releases/tag/v4.10.0"
     severity: info
 
   - id: testing-patterns/version/stryker
     type: version
     target: package.json
     expect: "@stryker-mutator/core@^10.1.1"
-    description: "CryptoDuels usa @stryker-mutator/core + vitest-runner ^10.1.1 (resuelto 10.1.1, igual a upstream latest). 10.1.0 corrige dos formas de inflar el score: los fallos de recolección de mutantes se reportan en vez de contarse como survived, y no se seleccionan tests cuyo nombre solo empieza por el filtrado. Timing por fase opt-in vía reporter sidecar. Node 22+ (repo usa Node 24). Fuentes: https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0"
+    description: "CryptoDuels usa @stryker-mutator/core + vitest-runner ^10.1.1 (resuelto 10.1.1, latest 10.x). 10.1.1 es un re-release de 10.1.0 por incidente de provenance sigstore: verificar que pnpm install resuelve a 10.1.1, no a 10.1.0. 10.1.0 corrige dos formas de inflar el score: los fallos de recolección de mutantes se reportan en vez de contarse como survived, y no se seleccionan tests cuyo nombre solo empieza por el filtrado. Timing por fase opt-in vía reporter sidecar. Node 22+ (repo usa Node 24). Fuentes: https://github.com/stryker-mutator/stryker-js/releases"
     severity: info
 
   - id: testing-patterns/version/jsdom

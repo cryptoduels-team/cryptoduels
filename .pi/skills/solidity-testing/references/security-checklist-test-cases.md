@@ -209,7 +209,7 @@ rpc: { retry: 3, backoff: 2 }
 ## Foundry 1.9.0 (instalado: 1.8.3) — Features para CryptoDuels
 
 > Verificado: 2026-11-17 — **instalado y pinneado en CI: 1.8.3** (`forge --version`;
-> `contracts-tests.yml` → `version: v1.8.3`). Última estable: **1.9.0** (2026-11-02).
+> `contracts-tests.yml` → `version: v1.8.3`). Última estable: **1.10.0** (2026-11-19; 1.9.0 también stable, 2026-11-02).
 > v1.8.3: Glamsterdam, nested broadcast nonce fix, dynamic test linking, `forge reinit`; v1.8.2 no se
 > publicó (RUSTSEC-2026-0285). v1.9.0: SolDB, `gasTotalUsed` isolate, `getRecordedLogs` sin logs revertidos,
 > fork reuse 26×, invariant shrinking 35×. Delta completo y cheatcodes: skill `foundry-fuzz-testing`.

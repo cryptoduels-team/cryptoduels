@@ -10,10 +10,11 @@ description: >-
   Triggers on invariant, fuzz, property-based, Echidna, forge invariant,
   stateful testing, accounting invariant, INV-Accounting, balance check, handler.
 trigger: "cuando se implementan invariant tests o property-based tests"
-verified: 2026-11-17
-version: "2.1.0"
-foundry_version: "1.8.3 (CI pin) / 1.9.0 latest"
-forge_std_version: "bf647bd6 (repo pin) / v1.17.0 latest"
+verified: 2026-11-24
+version: "2.2.0"
+foundry_version: "1.8.3 (CI pin) / 1.10.0 latest"
+forge_std_version: "bf647bd6 (= v1.16.2, repo pin) / v1.17.0 latest"
+solidity_version: "0.8.38 (repo pin) / 0.8.39 latest"
 hardhat_version: "3.22.0 latest / 3.21.2 installed"
 echidna_version: "2.4.0 latest (maintenance mode)"
 medusa_version: "1.5.1 latest"
@@ -32,7 +33,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-11-17** -- Foundry **v1.9.0** sigue siendo la ultima estable (2026-11-02, https://github.com/foundry-rs/foundry/releases/tag/v1.9.0); **el CI y la maquina local corren v1.8.3** (`contracts-tests.yml`: `version: v1.8.3`). Breaking v1.9.0: solc 0.8.28→0.8.38 (#17743), `--debug` abre SolDB, gas snapshots a regenerar (#17732), `vm.getRecordedLogs` ya no devuelve logs de reverts (#17866), `Vm.Gas.gasTotalUsed` (isolate) separa `gasRefunded`, flamegraph/evm-profile excluyen refunds (#17728). forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0): `Vm.Gas` gana `gasStateUsed`. Hardhat **3.22.0** nueva ultima estable (2026-11-12, https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.22.0); el lockfile fija **3.21.2**. Echidna **v2.4.0** (2026-11-04, https://github.com/crytic/echidna/releases/tag/v2.4.0) sigue en maintenance mode con MCP experimental. Medusa **v1.5.1** sin cambios. OZ v5.7.0: `at()`→`pos()` deprecation (#6494).
+> **Verificado: 2026-11-24** -- Foundry **v1.10.0** es la ultima estable (2026-11-19, https://github.com/foundry-rs/foundry/releases); **el CI y la maquina local corren v1.8.3** (`contracts-tests.yml`: `version: v1.8.3`) — 2 releases de drift. Breaking 1.10.0 relevante para el suite: snapshot fuzzing ON por defecto en invariantes (las campanas reanudan desde el estado anterior), test discovery limitado a `src|test|script` (la raiz del repo es `foundry`), `evm2` sustituye a revm (§3g). Solidity **0.8.39** (2026-11-19, https://github.com/ethereum/solidity/releases) corrige storage corruption en structs recursivos; el repo sigue en **0.8.38** (§3h). forge-std **v1.17.0** sigue siendo el tag latest; el pin del repo `bf647bd6` es **v1.16.2**. Hardhat **3.22.0** sigue siendo la ultima estable (no existe 3.23); el lockfile fija **3.21.2**. Echidna **v2.4.0** y Medusa **v1.5.1** sin cambios.
 
 ## Context Economy
 
@@ -162,89 +163,47 @@ forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/relea
 
 ### Repo pin note: bf647bd6 is pre-v1.17.0
 
-El repo fija forge-std al SHA **bf647bd6** en `contracts/package.json` (`github:foundry-rs/forge-std#bf647bd6...`), que es **pre-v1.17.0**. Ese pin no incluye lo anterior. **No tocar `foundry.toml` ni `package.json` desde esta skill:** el bump del pin es tarea de infraestructura y va en el mismo commit que la revision de remappings (`libs = ["../node_modules", ...]` resuelve forge-std desde node_modules; no hay submódulos, asi que `forge reinit` no aplica).
+El repo fija forge-std al SHA **bf647bd6** en `contracts/package.json` (`github:foundry-rs/forge-std#bf647bd6...`), que corresponde a **v1.16.2** (2026-06-30, https://github.com/foundry-rs/forge-std/tags): dos tags atras de v1.17.0. Ese pin no incluye lo anterior. **No tocar `foundry.toml` ni `package.json` desde esta skill:** el bump del pin es tarea de infraestructura y va en el mismo commit que la revision de remappings (`libs = ["../node_modules", ...]` resuelve forge-std desde node_modules; no hay submódulos, asi que `forge reinit` no aplica).
 
 ---
 
 ## 3f. Breaking -- Foundry v1.9.0 (2026-11-02)
 
-Foundry **v1.9.0** is a major release with several breaking changes that affect invariant testing ([v1.9.0](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0), 2026-11-02).
+Foundry **v1.9.0** es estable ([release](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0)); el CI sigue en v1.8.3 (ver §3g). Lo que toca al suite de invariantes:
 
-### Solidity Compiler: 0.8.28 → 0.8.38 (#17743)
+| Cambio | Impacto CryptoDuels |
+|---|---|
+| solc default 0.8.28 → 0.8.38 (#17743) | El repo ya usa 0.8.38: sin acción |
+| Gas snapshots a regenerar (#17732) | `forge snapshot --reset` al subir; las `assertEq` no cambian |
+| `vm.getRecordedLogs` no devuelve logs de llamadas revertidas (#17866) | Tests de VRF idempotencia (S6): usar `vm.expectRevert` directamente |
+| `gasTotalUsed` (isolate) excluye refunds; flamegraph/evm-profile igual (#17728) | Solo números de gas |
+| `--debug` abre SolDB; remappings relativos al root cambian metadatos del bytecode (#17507) | Infra |
 
-Foundry 1.9.0 updates the default Solidity compiler from 0.8.28 to 0.8.38. This is a **BREAKING** change for any invariant tests that rely on compiler-specific behavior:
+Detalle completo (SolDB, `forge properties`/`forge exploit`, fork reuse, transient storage, `--report gaps`): `references/foundry-notes.md` §«Foundry v1.9.0».
 
-```toml
-# foundry.toml -- if pinning to 0.8.28:
-[profile.default]
-solc_version = "0.8.28"
-```
+---
 
-**Impact para CryptoDuels:** si el vault o los handlers usan features que cambiaron entre 0.8.28 y 0.8.38, los invariants pueden fallar con diferentes compilation errors. Verificar remappings y solc_version en `foundry.toml`. El proyecto CryptoDuels usa 0.8.38, así que esta es la version correcta.
+## 3g. Breaking -- Foundry v1.10.0 (2026-11-19) -- el pin de CI no ha llegado
 
-### Gas Snapshots Must Be Regenerated (#17732)
+Foundry **v1.10.0** es la ultima estable (2026-11-19, [release](https://github.com/foundry-rs/foundry/releases)); el CI y la maquina local corren **v1.8.3** — 2 releases de drift. No escribir tests que dependan de comportamiento de 1.10.0: pasan local y fallan en CI (o al reves) hasta que infra suba el pin. Lo que afecta directamente al suite de invariantes:
 
-`dynamic_test_linking` now charges creation gas. This means:
+- **Snapshot fuzzing ON por defecto en invariantes.** La campana reanuda desde el estado de campanas anteriores en vez de empezar limpio desde `setUp()`. Handlers y invariantes que asumen estado fresco (`invariant_accountingBalance`, `invariant_vrfIdempotency` — INV-Accounting e INV-VRFIdempotency) pueden fallar con estado residual, o ocultar fallos reales. Al subir el pin: validar cada suite con corpus limpio y, si un handler no es idempotente, desactivarlo en `[invariant]`.
+- **Test discovery solo en suites bajo `src|test|script`.** La raiz de tests del repo es `foundry` (`test = "foundry"` en `foundry.toml`): verificar que `forge test --match-path "foundry/invariant/**"` sigue discovering el suite antes de subir el pin — terminar en verde sin ejecutar un invariante es el fallo silencioso conocido de este repo (§3.0).
+- **`evm2` sustituye a revm:** regenerar gas snapshots.
+- **`vm.setArbitraryStorage` deja los slots frios** (sin gas).
+- **Halting call bajo `vm.expectRevert` consume todo el gas forwarding** (salvo en isolate): los checks de revert con sensibilidad a gas en el handler pueden comportarse distinto.
 
-- `forge snapshot` totals for tests that deploy contracts will change
-- Tests using `startSnapshotGas`/`stopSnapshotGas` must be **regenerated**
-- The baseline numbers will differ from v1.8.x
+Novedades sin breaking: counterexamples minimizados en fuzz/invariant fallidos (#18195), `invariant.call_gas_limit`, `forge equivalence`. El libro oficial de Foundry se mudó de `book.getfoundry.sh` a `www.getfoundry.sh/reference/` (las redirecciones siguen vivas).
 
-```bash
-# After upgrading to v1.9.0:
-forge snapshot --reset   # regenera baseline
-```
+---
 
-**Impact para CryptoDuels:** Los tests de gas del handler (`VaultHandler`) deploy deben ser regenerados. Los invariant assertions (`assertEq`) no se ven afectados — solo los números de gas cambian.
+## 3h. Solidity 0.8.39 (2026-11-19) -- fix de storage corruption; el repo sigue en 0.8.38
 
-### `Vm.Gas.gasTotalUsed` (isolate mode) — Gas Refunds Separated
+Solidity **0.8.39** (2026-11-19, [release](https://github.com/ethereum/solidity/releases)) corrige un **bug de seguridad**: storage corruption al sobreescribir (copy) un struct recursivo en storage — ahora hay runtime overlap check. Ademas: fix de tuple assignments y warnings para los limites de tamano de codigo EVM Amsterdam (64 KiB runtime / 128 KiB initcode, EIP-7954).
 
-In isolate mode, `Vm.Gas.gasTotalUsed` now reports regular gas **before** refunds. The `gasRefunded` field is reported separately. This changes how gas measurements are interpreted in invariant tests that track gas state.
+**Impacto CryptoDuels:** el repo pinnea **0.8.38** (`solc_version` en `foundry.toml` y `hardhat.config.ts`, ADR-0028), asi que el vault sigue expuesto a este bug mientras no se suba el pin. Antes del bump, revisar en `CryptoDuelsVault*.sol` las asignaciones de structs anidados en storage (el `struct Duel` de 12 campos, la config de tiers). El bump es de infraestructura y pasa por `pnpm --filter contracts storage:check` + `pnpm check:abi-parity`.
 
-### `vm.getRecordedLogs` No Longer Returns Logs from Reverted Calls (#17866)
-
-```solidity
-// ANTES (v1.8.x) -- returne logs de calls/creations revertidos
-// AHORA (v1.9.0+) -- NO retorna logs de llamadas revertidas
-// incluyendo expectRevert
-```
-
-**Impacto para CryptoDuels:** si los tests usan `vm.getRecordedLogs()` para verificar eventos de contratos que revertieron (e.g. VRF callback fallback), el log ya no aparecerá. Para tests de VRF idempotencia (S6, invariant 4), usar `vm.expectRevert` directamente en vez de `getRecordedLogs`.
-
-### Gas Reporting: flamegraph + evm-profile Exclude Refunds (#17728)
-
-Gas reports in flamegraph and evm-profile output now exclude gas refunds. This is a **BREAKING** change — previously refunds were included.
-
-### `--debug` → SolDB
-
-`--debug` now opens SolDB debugger instead of the old debugger. Memory usage drops from ~27.6 GiB to 0.92 GiB. `--dump` now writes a SolDB bundle instead of JSON.
-
-### `forge properties` + `forge exploit` (New)
-
-- **`forge properties`**: swarm of agents that generate tests to find bugs
-- **`forge exploit`**: model in Tempo Gateway that finds and tests bugs
-
-These are complementary tools — not replacements for manual invariant tests, but useful for discovering edge cases.
-
-### Other v1.9.0 Features (Relevant to CryptoDuels)
-
-| Feature | Relevance |
-|---------|----------|
-| Fork reuse: 26x faster | Faster fork-based tests (Ronin Saigon testnet) |
-| Invariant shrinking: 35x faster | Faster failure minimization for broken invariants |
-| Transient storage cheatcodes (`vm.storeTransient`, `vm.loadTransient`) | Useful if testing contracts with transient storage patterns |
-| `fork_prefetch` (opt-in) | Warms fork blocks in background for faster forked tests |
-| `forge coverage --report gaps` | Writes every uncovered item as JSON |
-
-### Remappings Absolute (#17507)
-
-Remappings relative to the project root now change bytecode metadata. If using absolute remappings in `foundry.toml`, verify bytecode is consistent.
-
-### CI Pin Update
-
-```bash
-foundryup --version v1.9.0   # Actualizar CI workflow
-```
+**Movida de org:** `github.com/ethereum/solidity` redirige ahora a `github.com/argotorg/solidity`; actualizar links directos del repo.
 
 ---
 
@@ -700,10 +659,10 @@ Hardhat **3.22.0** es la nueva ultima estable (2026-11-12, fuente: https://githu
 Foundry release pipeline inmutable (#14496). Para CI:
 
 ```bash
-foundryup --version v1.9.0   # v1.9.0 es la ultima; el CI instala v1.8.3 (ver abajo)
+foundryup --version v1.10.0   # v1.10.0 es la ultima; el CI instala v1.8.3 (ver abajo)
 ```
 
-**Realidad del CI (verificada 2026-11-17):** `.github/workflows/contracts-tests.yml` usa `foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2` con `with: version: v1.8.3`. El step se llama «Run invariant tests (Foundry)» y ejecuta `forge test` dentro de `contracts/`. Consecuencia: los invariantes se validan con **v1.8.3**, no con v1.9.0. Un test que dependa de algo de 1.9.0 (SolDB, `--report gaps`, defaults nuevos) pasa en local y falla — o no compila — en CI. Subir el pin es tarea de infraestructura, no de esta skill.
+**Realidad del CI (verificada 2026-11-24):** `.github/workflows/contracts-tests.yml` usa `foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2` con `with: version: v1.8.3`. El step se llama «Run invariant tests (Foundry)» y ejecuta `forge test` dentro de `contracts/`. Consecuencia: los invariantes se validan con **v1.8.3**, no con v1.10.0 — 2 releases de drift. Un test que dependa de algo de 1.9.0/1.10.0 (SolDB, snapshot fuzzing, `--report gaps`, defaults nuevos) pasa en local y falla — o no compila — en CI. Subir el pin es tarea de infraestructura, no de esta skill (y exige validar discovery y snapshot fuzzing, §3g).
 
 Pin la SHA del release para evitar breakage por nightly features. `foundryup` sin `--version` ok para dev-local.
 
@@ -786,5 +745,5 @@ El contenido de profundidad de este documento vive en:
 - [`references/invariant-examples.md`](references/invariant-examples.md): `foundry.toml`, `MockVRFCoordinator.sol` y `VaultHandler.sol` completos.
 - [`references/invariant-test-and-echidna-examples.md`](references/invariant-test-and-echidna-examples.md): `VaultInvariantTest.t.sol`, ghost variables de fee y property file de Echidna.
 - [`references/medusa-halmos.md`](references/medusa-halmos.md): config de Medusa, mapping Echidna→Medusa, patrones Halmos `check_*`.
-- [`references/foundry-notes.md`](references/foundry-notes.md): notas de versiones Foundry/Hardhat, anti-patrones de config.
+- [`references/foundry-notes.md`](references/foundry-notes.md): notas de versiones Foundry (v1.10.0, v1.9.0, v1.8.x) y Hardhat, anti-patrones de config.
 - [`references/rules.yaml`](references/rules.yaml): reglas machine-checkable (rutas, versiones, forma de los 4 invariantes).

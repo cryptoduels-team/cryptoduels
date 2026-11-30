@@ -6,9 +6,9 @@ rules:
   - id: agent-browser/declared-version
     type: pattern
     target: ".pi/skills/agent-browser/SKILL.md"
-    expect: "0\\.43\\.0"
-    description: "La skill debe declarar la ultima stable de agent-browser (0.43.0, 2026-11-12)"
-    note: "El CLI no es dependencia del repo, asi que no hay package.json que comparar: se verifica que el doc nombre la version vigente. Fuente: https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0"
+    expect: "0\\.44\\.0"
+    description: "La skill debe declarar la ultima stable de agent-browser (0.44.0, 2026-11-23)"
+    note: "El CLI no es dependencia del repo, asi que no hay package.json que comparar: se verifica que el doc nombre la version vigente. Fuente: https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0"
     severity: warn
 
   - id: agent-browser/no-dead-flow-commands

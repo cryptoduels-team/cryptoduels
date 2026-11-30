@@ -6,7 +6,7 @@ description: >
   requiring live browser control. Triggers: agent-browser, ab, screenshot
   annotation, browser automation, visual QA, smoke test, e2e visual check.
 scope: root
-verified: 2026-11-17
+verified: 2026-11-24
 auto_invoke:
   - "Use agent-browser for browser automation, visual QA, screenshot verification, smoke tests, or responsive testing"
 ---
@@ -19,13 +19,14 @@ no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwr
 
 **Requisitos (0.42+)**: Node 22+ mínimo, TypeScript 7. `@agent-browser/eve` requiere eve ≥ 0.84.0.
 
-`agent-browser --version` → latest stable es **0.43.0** (2026-11-12). Changelog: https://github.com/vercel-labs/agent-browser/releases
+`agent-browser --version` → latest stable es **0.44.0** (2026-11-23). Changelog: https://github.com/vercel-labs/agent-browser/releases
 
 > **Verifica la versión instalada antes de usar comandos recientes**: `agent-browser --version`.
 > En esta máquina el binario que resuelve el PATH puede ser el empaquetado por el harness
 > (p.ej. `AppData/Local/pi-node/...`) y no el global de npm; si es viejo, comandos de 0.30+ (`read`,
 > `vitals`, `a11y`) no existen. Reinstala con `npm install -g agent-browser` si falta algo.
 
+**0.44.0** — Hardening de seguridad: el stream server exige same-origin + loopback Host, el WebSocket exige Origin==Host, los argumentos MCP ya no se leen como flags globales (fix de la inyección #2681), allowlist vacía es error (fail-closed) y los session locks son owner-only. Nuevo: `webmcp invoke`, provider Ladybird, control de tabs en background. Comportamientos: **flags desconocidos se rechazan** (los comandos con flags antiguos fallan a la vista en vez de ignorarlas), refs post-navegación fallan con `no longer loaded` y `fill` valida precondiciones (fallo explícito si el elemento no es editable). → https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
 **0.43.0** — Snapshot hints para controles con nombre accesible vacío/compartido, skill `modern-web-guidance`, binarios nativos por plataforma, comando sobre pestaña cerrada falla con `Target closed` en vez de timeout, recording con device scale emulado captura a densidad completa. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0
 **0.42.0** — Saved flows (exp), Node 22 mínimo + drop `engines.pnpm`, repo en TypeScript 7, la skill core pasa a preferir snapshot sobre screenshot. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0
 **0.41.2** — `skills get <name> --ref <ref>`, Chrome security warnings (`AGENT_BROWSER_NO_VERSION_CHECK=1`), fixes de sesión y `open` bare. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.2
@@ -103,7 +104,9 @@ open → snapshot → interact → re-snapshot → interact → ...
 
 Refs (`@e1`, `@e2`...) se **invalidan** tras navegación. Sobreviven a cambios same-document (React
 re-render, actualización de estado) desde 0.38.0. Siempre re-snapshot tras navegar antes de usar refs
-nuevos.
+nuevos. Desde 0.44.0 un ref post-navegación falla con un error claro `no longer loaded` en vez de
+actuar contra un elemento stale, y `fill` valida precondiciones (fallo explícito si el elemento no
+es editable): ambos fallan a la vista. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
 > Fuente: https://raw.githubusercontent.com/vercel-labs/agent-browser/main/skill-data/core/references/snapshot-refs.md
 > **0.35.1+**: Snapshot diff resetea numeración por diff y invalida refs cross-navegación → https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.1
 
@@ -544,6 +547,9 @@ Características WebMCP:
 > **CryptoDuels**: relevante para QA automatizado donde la página expone actions internas
 > (e.g. mock de wallet connection para tests). Deshabilitar con `--no-webmcp` si
 > genera ruido en el output.
+
+**0.44.0+**: `agent-browser webmcp invoke <tool> [args]` ejecuta un tool WebMCP expuesto
+por la página directamente por CLI. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
 
 ### MCP Tool Catalog (0.41.0+, `@agent-browser/eve`)
 

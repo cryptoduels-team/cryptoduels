@@ -9,10 +9,11 @@ description: >-
   mock, fixture, describe, it, expect, emits, mine, blocks, snapshot,
   CI, property-based, fuzz, .test.ts, .t.sol, test-profiles, Gambit, mutation.
 trigger: "cuando escribas tests de Hardhat, coverage, gas reports, o tests de upgrades"
-verified: 2026-11-17
+verified: 2026-11-24
 hardhat_version: "3.22.0 latest (2026-11-12) / 3.21.2 installed"
-foundry_version: "1.8.3 installed + CI pin / 1.9.0 latest stable"
-forge_std_version: "bf647bd6 (repo pin) / v1.17.0 (init templates)"
+foundry_version: "1.8.3 installed + CI pin / 1.10.0 latest stable (2026-11-19); 1.9.0 también stable"
+solc_version: "0.8.38 repo pin (ADR-0028) / 0.8.39 latest (2026-11-19)"
+forge_std_version: "bf647bd6 = v1.16.2 (repo pin, 2026-06-30) / v1.17.0 latest (2026-09-30)"
 echidna_version: "2.4.0 latest, sin config en contracts/"
 medusa_version: "1.5.1"
 scope: contracts
@@ -63,11 +64,11 @@ La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la o
 - Los caminos de dinero se fijan además con invariantes (contabilidad, `inDuel`, exactitud del fee, idempotencia de VRF), no solo con casos.
 - Gate: `pnpm test:hygiene` (aplica a los tests en `.ts`; los `.t.sol` de Foundry siguen sus propias reglas).
 
-> **Verificado: 2026-11-17** — tres estados que no se mezclan:
+> **Verificado: 2026-11-24** — tres estados que no se mezclan:
 > **instalado / CI** = Hardhat **3.21.2** (`^3.21.2` en `contracts/package.json`), `hardhat-node-test-runner` **^3.1.2**, `hardhat-viem` **^3.1.0**, rocketh **^0.26.2**, `hardhat-deploy` ^2.3.0, fast-check **^4.10.1**, `@openzeppelin/contracts` **^5.7.0**, viem **2.57.16**, TypeScript **7.0.2**;
 > **última estable** = Hardhat **3.22.0** (2026-11-12, [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.22.0)) — delta abajo;
 > **no instalado** = `@openzeppelin/hardhat-upgrades`, `ethers` y chai: este repo no los usa ni en tests ni en config (verificado 2026-11-17).
-> Foundry **1.8.3** instalado y pinneado en CI / **1.9.0** estable; Echidna **2.4.0** estable (no hay config de Echidna en `contracts/`); Medusa **1.5.1**. Historial de HH 3.9→3.21: [references/hardhat-changelog.md](references/hardhat-changelog.md).
+> Foundry **1.8.3** instalado y pinneado en CI / **1.10.0** última estable (2026-11-19, [release](https://github.com/foundry-rs/foundry/releases); 1.9.0 también stable). solc: el repo pinnea **0.8.38** (ADR-0028); **0.8.39** (2026-11-19, [release](https://github.com/ethereum/solidity/releases)) añade un **fix de seguridad de storage corruption al copiar un struct recursivo en storage** — sin impacto hoy: el struct `Duel` del vault tiene campos planos (sin anidación); relevante si se añade un struct anidado. El repo de solc se movió `ethereum/solidity` → `argotorg/solidity`. Echidna **2.4.0** estable (no hay config de Echidna en `contracts/`); Medusa **1.5.1**. Historial de HH 3.9→3.21: [references/hardhat-changelog.md](references/hardhat-changelog.md).
 
 ## Foundry en este repo — configuración real y reparto de responsabilidades
 
@@ -87,8 +88,9 @@ para las 4 invariantes y Medusa/Echidna); aquí solo lo que afecta a escribir y 
 
 **Versiones (tres estados, no mezclar)**: instalado y pinneado en CI = Foundry **1.8.3**
 (`forge --version`; `.github/workflows/contracts-tests.yml` → `version: v1.8.3`). Última estable =
-**1.9.0** (2026-11-02, [release](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0); no existe
-1.9.1). `forge-std` = pin `bf647bd6` en `contracts/package.json`, v1.17.0 como template de init.
+**1.10.0** (2026-11-19, [release](https://github.com/foundry-rs/foundry/releases); 1.9.0 también stable).
+`forge-std` = pin `bf647bd6` (= **v1.16.2**, 2026-06-30, [tags](https://github.com/foundry-rs/forge-std/tags))
+en `contracts/package.json`; v1.17.0 (2026-09-30) es el tag latest y el template de init.
 
 ### Comandos que corren en este repo
 
@@ -112,11 +114,20 @@ gate**: no hay step de coverage en CI y forge 1.8.3 no tiene `--fail-under`.
 - Compilador por defecto 0.8.28 → 0.8.38; el repo ya fija 0.8.38, sin impacto.
 - Experimental, no usado aquí: `forge properties`, `forge exploit`, symbolic, `--brutalize`.
 
+### Delta Foundry 1.10.0 — lo que toca al subir el pin de CI
+
+**1.10.0** (2026-11-19, [release](https://github.com/foundry-rs/foundry/releases)): `evm2` sustituye a
+`revm` (cambio de contabilidad de gas → **regenerar gas snapshots** al subir el pin); `setArbitraryStorage`
+deja los slots fríos (el gas SLOAD/SSTORE cambia en tests que los usen); **snapshot fuzzing ON por
+defecto en invariantes** (las campañas cambian); test discovery se amplía a `src|test|script`.
+**Sin impacto hoy**: CI pinneado en 1.8.3. Al migrar el pin, aplicar junto con la regeneración de gas
+snapshots (1.9.0) y revisar el corpus de invariantes.
+
 ### forge-std v1.17.0 — `gasStateUsed` en `Vm.Gas`
 
 `Vm.Gas{}` con initializers explícitos exige ahora el campo `gasStateUsed`
-([v1.17.0](https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0)). El repo pinnea `bf647bd6`,
-anterior al breaking: hoy no aplica, pero al subir el pin hay que migrar los tests que construyen el
+([v1.17.0](https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0)). El repo pinnea `bf647bd6`
+(= **v1.16.2**, 2026-06-30, [tags](https://github.com/foundry-rs/forge-std/tags)), anterior al breaking: hoy no aplica, pero al subir el pin hay que migrar los tests que construyen el
 struct a mano. Detalle por cheatcode: `foundry-fuzz-testing`.
 
 ### OZ Contracts 5.7.0 y Echidna 2.4.0 — efecto en tests
@@ -126,6 +137,8 @@ OZ **5.7.0**: `initialize()` obligatorio al construir el proxy y el nombre/versi
 ([v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)). Echidna **2.4.0**
 (2026-11-04) es la última: `seed` y `timeout` ya no se combinan, `--server` pasa a MCP
 ([release](https://github.com/crytic/echidna/releases/tag/v2.4.0)). Medusa **1.5.1** sin cambios.
+OZ GHSA-9rcw-c2f9-2j55 (Low, afecta ≥5.2.0, parche en 5.4.0): el repo está en ^5.7.0, sin impacto
+([advisory](https://github.com/openzeppelin/openzeppelin-contracts/security/advisories/GHSA-9rcw-c2f9-2j55)).
 
 ## Testing Stack
 
@@ -142,7 +155,7 @@ OZ **5.7.0**: `initialize()` obligatorio al construir el proxy y el nombre/versi
 | Gas | `forge test --gas-report`; HH3 `--gas-stats`/`--snapshot` (BigInt) | Sin baseline commiteado en CI |
 | Property testing | `fast-check` **^4.10.1** | Tests TS (`test/invariants/*.property.test.ts`) |
 | Mutation testing | **Gambit** vía `scripts/mutation/cli.ts` (`gambit-config-vault.json`, `gambit-config-resolver.json`) | ≥75 % en Vault/GameResolver (GGA `rules/testing.md`). Stryker es del worker, **no** de contratos |
-| Fuzzing (Solidity) | Foundry **1.8.3** instalado / 1.9.0 estable | 10k runs; config en `foundry.toml` |
+| Fuzzing (Solidity) | Foundry **1.8.3** instalado / 1.10.0 estable | 10k runs; config en `foundry.toml` |
 | Medusa | **1.5.1** | Sin uso en este repo; ver `contract-invariant-testing` |
 | Language | TypeScript strict | 7.0.2 (pin en `contracts/package.json`) |
 
@@ -537,6 +550,7 @@ HH 3.20.0 actualiza EDR a v0.23.0; HH 3.21.2 a v0.25.0. Mejoras internas de perf
   `vm.selectFork` / `vm.rollFork`; conservan el hardfork configurado o el `evm_version` inline.
 - **Fix**: `--snapshot-check` fallaba con **HHE803** cuando `.gas-snapshot` tiene line endings CRLF
   (checkouts Windows) — relevante en este repo.
+- **Error**: `--coverage --no-compile` ahora falla; si algún script local lo usaba, regenerar antes.
 - Amsterdam experimental: EIP-8038 (state-access gas repricing), EIP-8037 en `debug_trace*`.
 
 ### 3.21.x — lo que corre hoy el repo
