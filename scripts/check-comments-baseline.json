@@ -5,6 +5,18 @@
       "max": 27,
       "why": "D+R 2026-11-29: the parse comment was upgraded from tautology to a decision record (duelId comes from our own tx because the worker WS notification can race past it) during the comment audit."
     },
+    "apps/web/src/queue/useQueueEntry.ts": {
+      "max": 23,
+      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the isFetching/settled docblocks are decision records — they pin WHY the S5 bounce must not trust a cached/stale entry read (the read-while-revalidating and remount-cache cases), a distinction the code cannot express."
+    },
+    "apps/web/src/matchmaking/ui/LiveMatchmaking.tsx": {
+      "max": 56,
+      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the three-bounce-gate docblock (isFetching/joinedRef/settled) and the S5 comment are decision records — they document the first-commit race that evicted players with a join already in flight, reproducible only on real Saigon runs."
+    },
+    "apps/web/src/shared/hooks/useRoutePrefetch.ts": {
+      "max": 9,
+      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the E2E early-return docblock is a decision record — prerender targets are invisible to Playwright sessions and per-page CDP, the blind spot that cost 14 debug runs."
+    },
     "apps/web/src/shared/ui/button.tsx": {
       "max": 3,
       "why": "D+R 2026-11-29 (PR #1773 R2): the ghost-variant comment is a decision record — hover bg is solid accent, not /50, because the --accent-foreground ink swap made the 50%-alpha composite ~2:1 (sub-AA). Autofix policy would drop this why and the sub-AA regression could be reintroduced; without the why the choice reads like an arbitrary style change."
@@ -15,7 +27,7 @@
     },
     "apps/web/src/wallet/withdraw/WithdrawPage.tsx": {
       "max": 53,
-      "why": "D+R 2026-11-29 (PR #1773 R2): same done-state contrast decision (1 line, +1) referencing DepositPageInner." 
+      "why": "D+R 2026-11-29 (PR #1773 R2): same done-state contrast decision (1 line, +1) referencing DepositPageInner."
     }
   }
 }
