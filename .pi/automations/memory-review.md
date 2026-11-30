@@ -185,12 +185,14 @@ comparan solo dentro del mismo cluster.
 
 ```bash
 # Escanear en modo dry-run primero para ver qué se detectaría
-# Runner verificado: ENGRAM_AGENT_CLI=opencode (W49, #1777). El CLI `claude` está
-# instalado pero NO autenticado en modo headless ("Not logged in · Please run
-# /login", exit 1 con stderr vacío) — el scan falla 20/20 con él.
-# El timeout por llamada por defecto es ~4s: cada juicio real tarda 10-60s y el
-# runner mata el proceso a mitad del stream ("no text event found in NDJSON
-# stream" / exit 1). --timeout-per-call 120 y --concurrency 2 son obligatorios.
+# Runner verificado (W49, #1777): `opencode` es un shim local en
+# ~/AppData/Local/engram/bin que ejecuta **Pi headless** (pi -p --mode json
+# --no-session --no-tools --no-extensions --no-mcp --no-skills, prompt por
+# stdin) y sintetiza el NDJSON que el parser de engram espera.
+# Motivo: `claude` no está autenticado headless; opencode >= 2.x eliminó el
+# flag --pure y emite timestamps NUMÉRICOS que el parser v3.6.0 descarta como
+# línea malformada ("no text event found"). El timeout y la concurrencia son
+# obligatorios (juicios reales: 10-60s).
 printf 'y\n' | ENGRAM_AGENT_CLI=opencode engram conflicts scan --project cryptoduels --semantic --dry-run --max-insert 50 --max-semantic 20 --timeout-per-call 120 --concurrency 2 2>&1
 ```
 
