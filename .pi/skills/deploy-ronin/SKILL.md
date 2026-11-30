@@ -82,7 +82,7 @@ Tests 100% → Slither clean → .env configured → Deployer funded →
 | 1 | All tests pass | `pnpm --filter contracts test` — zero failures |
 | 2 | Coverage > 95% on Vault | `pnpm --filter contracts run test:coverage` |
 | 3 | Gas budgets OK | `pnpm --filter contracts run test:gas` |
-| 4 | Slither/Aderyn clean (no high/medium) | `pnpm --filter contracts run security:aderyn` — see `defi-security` skill |
+| 4 | Slither clean (no high/medium) — Aderyn retirado 2026-11-30 | `pnpm exec slither .` (local) o `slither.yml` (CI) |
 | 4a | Storage layout intact (si tocas storage o ABI) | `pnpm --filter contracts run storage:check` · `pnpm check:abi-parity` |
 | 4b | Reglas de deploy (`.env`, allowlist, gas) | `pnpm --filter contracts run test:guard` |
 | 5 | Deployer address funded with RON | Saigon: faucet. Mainnet: buy RON |
