@@ -21,6 +21,12 @@ Fuente primaria: https://github.com/TanStack/query/releases · https://registry.
 
 **5.107.1 → 5.108.0** (2026-11-17): sin breaking changes ni deprecaciones nuevas; solo patches y bumps de dependencias. ([fuente](https://github.com/TanStack/query/releases))
 
+**5.108.1 – 5.108.4** (2026-11-23):
+- **5.108.1** (`query-core`): #12636 — los tipos exigen `getNextPageParam` en `queryClient.infiniteQuery`, los métodos deprecated y `usePrefetchInfiniteQuery`; sin `pages`, una query stale puede refetchar varias páginas cacheadas y necesita el callback. Reutiliza la misma `infiniteQueryOptions` que pasas a `useInfiniteQuery`.
+- **5.108.2** (`query-devtools`): #12628 — abandono de goober, estilos como hoja de estilos estática (funciona con CSP que bloquea `<style>` inline; `styleNonce` deprecado; sin `shadowDOMTarget` para shadow roots); #12643 — opción `trustedTypesPolicy` para páginas con `require-trusted-types-for 'script'`; #12629 — la ventana picture-in-picture ya no usa `innerHTML` (Trusted Types).
+- **5.108.3** (`query-core`): #12649 — sin render loops cuando placeholder data o un selector producen resultado nuevo cada render; #12575 — placeholder memoizado cuando `select` lo mapea a `undefined` con `keepPreviousData` (sin oscilar `pending`↔`success`); #12633 — `QueriesObserver` ya no devuelve `combine` stale tras update parcial; #12658 — `setQueries` (useQueries) ya no retiene en memoria los queries reemplazados; #12651 — `partialMatchKey` ya no matchea un elemento de array contra un objeto; #12677 — bundle menor (helper de páginas compartido).
+- **5.108.4** (`query-core`): #12683 — se limpian los timers de GC al borrar entradas del cache; ya no se rearman desde fetch/observer cleanup. [fuente](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md) · [fuente](https://github.com/TanStack/query/blob/main/packages/query-devtools/CHANGELOG.md)
+
 ---
 
 **5.104.1 – 5.104.5** (2026-10-19): release simultáneo de todos los paquetes TanStack.
@@ -40,7 +46,7 @@ Fuente primaria: https://github.com/TanStack/query/releases · https://registry.
 > **5.104.5** (2026-10-19): sin cambios adicionales sobre 5.104.1 — release simultáneo de los mismos fixes (#12131, #12117) en la línea 5.104.x. ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Freact-query%405.104.5))
 
 **v5.103.2** (2026-09-21): fix(query-core) ignore stale query removals — `QueryCache.remove()` ya no destruye instancias stale / emite removed events cuando el query pasado no es la instancia cached actual. PR [#11524](https://github.com/TanStack/query/pull/11524). Relevante para races donde un query es reemplazado antes de que removal complete — común en Wagmi v2 coordination cuando queries refetch mientras son invalidados.
-> Latest stable: **5.108.0**. ([fuente](https://github.com/TanStack/query/releases))
+> Latest stable: **5.108.4** (release 2026-11-23). ([fuente](https://github.com/TanStack/query/releases) · https://registry.npmjs.org/-/package/@tanstack/react-query/dist-tags)
 
 ---
 
