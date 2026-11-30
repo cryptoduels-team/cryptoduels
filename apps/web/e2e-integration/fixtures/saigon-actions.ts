@@ -15,6 +15,7 @@
 import { type Address, createWalletClient, formatUnits, type Hex, http, nonceManager } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { erc20Abi, vaultBalancesAbi, vaultDepositAbi, vaultWithdrawAbi } from './chain-abis';
+import { VAULT_QUEUE_READ_FRAGMENTS, VAULT_QUEUE_WRITE_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import {
   getFeeReceiversFromVault,
   getSaigonAddresses,
@@ -280,5 +281,53 @@ export async function assertInvariantPreservedSince(
         `!= Δ USDC.balanceOf(vault) = ${formatUnits(deltaVault, 6)} ` +
         `(diff: ${formatUnits(diff, 6)} USDC, baseline block ${baseline.blockNumber}, current block ${current.blockNumber})`,
     );
+  }
+}
+
+/**
+ * Leaves any live queue entry the player may hold, deterministically cleaning
+ * the shared queue between tests (lobby-one-button e2e isolation).
+ *
+ * If there is no entry (NoQueueEntry), this is already clean — the caller does
+ * not care which. A live entry MUST be left (leaveQueue is never pausable,
+ * VAULT-CONSTITUTION) so the next test's pairing is not polluted by this
+ * player's stake.
+ *
+ * Note: an EXPIRED entry cannot be left by the owner (NoQueueEntry) — the
+ * permissionless `releaseExpiredEntry` covers it, but without a referral it
+ * reverts NoQueueEntry too. Leaving the assertion at 'either clean or freed'
+ * keeps the harness honest without needing the bounty path.
+ */
+export async function leaveQueueAsPlayerSaigon(privateKey: Hex): Promise<void> {
+  const { vault } = getSaigonAddresses();
+  const walletClient = buildSaigonWalletClient(privateKey);
+  const account = privateKeyToAccount(privateKey, { nonceManager });
+
+  // Read the entry first — leaveQueue reverts NoQueueEntry when there is none.
+  const entry = (await saigonPublicClient.readContract({
+    address: vault,
+    abi: VAULT_QUEUE_READ_FRAGMENTS,
+    functionName: 'queueEntryOf',
+    args: [account.address],
+  })) as unknown as readonly [bigint, bigint, number, number];
+
+  if (entry[0] === 0n) return; // no entry — nothing to clean
+
+  try {
+    await saigonPublicClient.waitForTransactionReceipt({
+      hash: await walletClient.writeContract({
+        address: vault,
+        abi: VAULT_QUEUE_WRITE_FRAGMENTS,
+        functionName: 'leaveQueue',
+      }),
+    });
+  } catch (err) {
+    // The read-then-write window can race a permissionless release of an
+    // expired entry (releaseExpiredEntry from the previous test's cleanup, or
+    // the on-chain entry settling). NoQueueEntry at mining time means the goal
+    // (clean queue) is already achieved — exit cleanly, never rethrow.
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('0xf91a8a88') || msg.includes('NoQueueEntry')) return;
+    throw err;
   }
 }

@@ -31,7 +31,7 @@ import { type BrowserContext, test as base, type Page } from '@playwright/test';
 import type { Address, Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { resetBridgeApproval } from './wallet-mock';
-import { interceptWebSocket } from './ws-interceptor';
+import { interceptWebSocket, startBrowserLevelWsTracing } from './ws-interceptor';
 
 export type SaigonUIPlayer = {
   readonly label: 'A' | 'B';
@@ -147,6 +147,7 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
     // in two-players.ts. Engram tech-debt/integration-bridge-hasuserapproved-persistence (#1669).
     await resetBridgeApproval(BRIDGE_PORT_A);
     await interceptWebSocket(context);
+    await startBrowserLevelWsTracing(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_A);
     const page = await context.newPage();
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -159,6 +160,7 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
     const context = await browser.newContext();
     await resetBridgeApproval(BRIDGE_PORT_B);
     await interceptWebSocket(context);
+    await startBrowserLevelWsTracing(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_B);
     const page = await context.newPage();
     // eslint-disable-next-line react-hooks/rules-of-hooks

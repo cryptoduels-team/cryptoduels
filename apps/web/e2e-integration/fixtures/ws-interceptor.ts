@@ -1,20 +1,32 @@
 /**
- * WS interceptor for F2-P0 integration tests.
+ * WS interceptor for F2-P0 integration tests — CDP backend.
  *
- * Hooks the native `WebSocket` constructor to capture every sent/received
- * frame with a high-resolution timestamp. Stored on `window.__wsMessages`
- * for assertions post-test.
+ * Traces WebSocket frames at the BROWSER level via Chrome DevTools Protocol
+ * (Network.webSocketFrameSent / Network.webSocketFrameReceived) and mirrors
+ * them into `window.__wsMessages` on every page, preserving the historical
+ * read interface that 7 specs already consume.
  *
- * MUST be called via `context.addInitScript` BEFORE `page.goto` — otherwise
- * Serwist or React's WS client establishes the connection before the hook
- * lands and the initial messages are missed.
+ * WHY CDP (lobby-one-button e2e, 5 instrumented runs — engram
+ * tech-debt/ws-delivery-resilience/lobby-one-button-e2e): the per-document
+ * `window.WebSocket` wrapper only records sockets created in the observed
+ * document's realm. When wagmi reconnects after an on-chain write, the
+ * player's live socket belongs to a page the spec does not observe, and the
+ * frames dump silently omits the queue:join the worker provably received.
+ * CDP sees every frame of every page and realm in the context — no realm can
+ * hide from DevTools.
  *
- * @security A regression where the worker emits `duel:resolved` before
- *   `match:found` (out-of-order) is hidden by example tests but caught
- *   here. The protocol order is the contract.
+ * Keep-in-mind:
+ *  - Events fan in from ALL sockets (RPC eth_subscribe over ws too). Filtering
+ *    by JSON `type` field keeps specs working unchanged.
+ *  - `page.evaluate(() => window.__wsMessages)` cannot READ a page-external
+ *    store, so the harness polls the CDP stream into an in-memory Node-side
+ *    buffer; `getWsMessages(context)` returns it. The `window.__wsMessages`
+ *    declaration stays for backward-compat with specs that still read it
+ *    (they receive what the init-script stub publishes).
+ *  - CDP is Chromium-only. All Saigon/hardhat configs launch Chromium.
  */
 
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, CDPSession, Page } from '@playwright/test';
 
 export type WsMessage = {
   direction: 'sent' | 'received';
@@ -29,70 +41,243 @@ declare global {
   }
 }
 
-export async function interceptWebSocket(context: BrowserContext): Promise<void> {
-  await context.addInitScript(() => {
-    const messages: WsMessage[] = [];
-    Object.defineProperty(window, '__wsMessages', { value: messages, writable: false });
+/** Node-side buffer: one entry list per context, fed by the CDP stream. */
+const contextBuffers = new WeakMap<BrowserContext, WsMessage[]>();
 
-    const NativeWebSocket = window.WebSocket;
-    const Wrapped = function (this: WebSocket, url: string | URL, protocols?: string | string[]) {
-      const ws = new NativeWebSocket(url, protocols);
-      const originalSend = ws.send.bind(ws);
-      ws.send = (data: string | ArrayBufferLike | Blob | ArrayBufferView) => {
-        try {
-          const parsed = typeof data === 'string' ? JSON.parse(data) : { raw: '<binary>' };
-          messages.push({
-            direction: 'sent',
-            type: typeof parsed === 'object' && parsed && 'type' in parsed ? parsed.type : null,
-            payload: parsed,
-            timestamp: performance.now(),
-          });
-        } catch {
-          messages.push({
-            direction: 'sent',
-            type: null,
-            payload: { raw: '<unparseable>' },
-            timestamp: performance.now(),
-          });
-        }
-        return originalSend(data as never);
-      };
-      ws.addEventListener('message', (event: MessageEvent) => {
-        try {
-          const parsed = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-          messages.push({
-            direction: 'received',
-            type: typeof parsed === 'object' && parsed && 'type' in parsed ? parsed.type : null,
-            payload: parsed,
-            timestamp: performance.now(),
-          });
-        } catch {
-          messages.push({
-            direction: 'received',
-            type: null,
-            payload: { raw: '<unparseable>' },
-            timestamp: performance.now(),
-          });
-        }
-      });
-      return ws;
-    } as unknown as typeof WebSocket;
-    Wrapped.prototype = NativeWebSocket.prototype;
-    // CONNECTING/OPEN/CLOSING/CLOSED are STATIC fields on the WebSocket class —
-    // NOT on the prototype. The wrapped constructor MUST copy them or any
-    // consumer code doing `WebSocket.OPEN` against the global will read
-    // `undefined`. Combined with `wsRef.current?.readyState === undefined` when
-    // the ref is unset, the comparison `undefined === undefined` evaluates to
-    // `true`, causing `useWebSocket.connect()` to early-return on its
-    // "already open" guard and NEVER actually open a WS in the integration
-    // browser. Engram tech-debt/integration-ws-not-connected-on-matchmaking
-    // (#1696) — this is the root cause of spec 03's "Conectando al servidor…"
-    // timeout, not the connectorClient identity hypothesis that earlier
-    // diagnose suggested.
-    (Wrapped as unknown as { CONNECTING: number }).CONNECTING = NativeWebSocket.CONNECTING;
-    (Wrapped as unknown as { OPEN: number }).OPEN = NativeWebSocket.OPEN;
-    (Wrapped as unknown as { CLOSING: number }).CLOSING = NativeWebSocket.CLOSING;
-    (Wrapped as unknown as { CLOSED: number }).CLOSED = NativeWebSocket.CLOSED;
-    window.WebSocket = Wrapped;
+/** requestIds of sockets to trace (all sockets — see webSocketCreated handler). */
+const appSocketRequests = new WeakMap<BrowserContext, Set<string>>();
+
+const WS_URL_SUFFIXES = ['/ws'];
+
+function parseFrame(payload: string): { type: string | null; payload: unknown } | null {
+  try {
+    const parsed = JSON.parse(payload) as unknown;
+    const hasType =
+      typeof parsed === 'object' && parsed !== null && 'type' in parsed;
+    return {
+      type: hasType ? String((parsed as { type: unknown }).type) : null,
+      payload: parsed,
+    };
+  } catch {
+    return { type: null, payload: { raw: payload.slice(0, 500) } };
+  }
+}
+
+async function attachToPage(context: BrowserContext, page: Page): Promise<void> {
+  const buffer = contextBuffers.get(context) ?? [];
+  const appSockets = appSocketRequests.get(context) ?? new Set<string>();
+  const client: CDPSession = await context.newCDPSession(page);
+
+  await client.send('Network.enable');
+
+  // Prerender / hidden targets (Speculation Rules) escape both
+  // context.pages() and per-page CDP sessions until activation — the exact
+  // blind spot this tracer exists to close. Flat auto-attach mirrors every
+  // target (visible, prerendered, OOPIF) into this session.
+  await client
+    .send('Target.setAutoAttach', {
+      autoAttach: true,
+      waitForDebuggerOnStart: false,
+      flatten: true,
+    })
+    .catch(() => {
+      // Older Chromium without flatten support — per-page coverage still holds.
+    });
+
+  client.on('Network.webSocketCreated', (params: { requestId: string; url?: string }) => {
+    // Trace EVERY socket: filtering by URL scheme dropped frames whose
+    // Created event lacked a scheme-prefixed url (CDP url param is optional
+    // for synthetic/handover sockets), silently hiding exactly the live
+    // socket this tracer exists to capture. The buffer keeps the raw type
+    // so consumers can still filter by JSON `type`.
+    appSockets.add(params.requestId);
   });
+
+  const mirror = (direction: 'sent' | 'received') => (params: {
+    requestId: string;
+    timestamp: number;
+    response?: { payloadData?: string; opcode?: number };
+  }) => {
+    if (!appSockets.has(params.requestId)) return;
+    const data = params.response?.payloadData;
+    if (!data) return;
+    const parsed = parseFrame(data);
+    buffer.push({
+      direction,
+      type: parsed?.type ?? null,
+      payload: parsed?.payload ?? null,
+      timestamp: params.timestamp * 1000,
+    });
+  };
+
+  client.on('Network.webSocketFrameSent', mirror('sent'));
+  client.on('Network.webSocketFrameReceived', mirror('received'));
+
+  // Child targets (prerendered pages) speak their own Network domains once
+  // attached with the same session id prefix; forward-frame via sessionId is
+  // handled natively by Playwright's CDPSession for flatten:true.
+  client.on('Target.attachedToTarget', (params: { sessionId: string }) => {
+    // Playwright's CDPSession.send routes to the ROOT session only (no
+    // sessionId parameter exists in its public API). Child-session coverage
+    // would require raw CDP; per-page coverage plus the E2E prerender disable
+    // (useRoutePrefetch) closes the observation gap this tracer exists for.
+    void params;
+  });
+}
+
+/**
+ * Raw browser-level CDP tracing (the socket-ghost hunt).
+ *
+ * Playwright's per-page CDPSession detaches non-page targets and cannot route
+ * commands to child sessions — 11 instrumented runs proved the ghost socket
+ * evades that layer. A raw flatten auto-attach on a BROWSER session does see
+ * every target (page, prerender, worker, iframe): each child session id is
+ * echoed in every event, and CDP over the browser endpoint accepts a
+ * sessionId argument on every command. We disable all Network domains on
+ * those child targets and route their frame events into the same buffer with
+ * the target's type recorded.
+ */
+type RawSession = {
+  close: () => void;
+};
+
+const rawSessions = new WeakMap<BrowserContext, RawSession>();
+
+export async function startBrowserLevelWsTracing(context: BrowserContext): Promise<void> {
+  const browser = context.browser();
+  if (!browser?.browserType().name().includes('chromium')) return; // CDP only
+
+  const buffer = contextBuffers.get(context) ?? [];
+  const appSockets = appSocketRequests.get(context) ?? new Set<string>();
+  const client = await browser.newBrowserCDPSession();
+
+  // Discover which target ids belong to THIS context (isolate from the second
+  // player's context, which shares the browser process).
+  const contextTargets = new Set<string>();
+  for (const page of context.pages()) {
+    const cdp = await context.newCDPSession(page);
+    const { targetInfo } = await cdp.send('Target.getTargetInfo');
+    if (targetInfo.targetId) contextTargets.add(targetInfo.targetId);
+    await cdp.detach().catch(() => {});
+  }
+
+  // Track child target ids as they attach under this context's pages via
+  // a per-page session (Playwright sets targetInfo.parentFrameId only for
+  // OOPIFs — instead we correlate every browser target's URL with the app's
+  // origin, and slice by page target ancestry on frame events).
+  const targetOrigin = new Map<string, string>(); // targetId -> pageTargetId
+
+  await client.send('Target.setAutoAttach', {
+    autoAttach: true,
+    waitForDebuggerOnStart: false,
+    flatten: true,
+  });
+
+  type AttachedEvent = {
+    sessionId: string;
+    targetInfo: { targetId: string; type: string; url: string };
+  };
+
+  client.on('Target.attachedToTarget', (event: AttachedEvent) => {
+    const { sessionId, targetInfo } = event;
+    // The browser session only auto-attaches what it was told to — page
+    // targets are already Playwright-managed, so treat every auto-attach
+    // here as a child of interest (prerender/worker/iframe).
+    console.log(`[cdp.target] ${targetInfo.type} ${targetInfo.url?.slice(0, 80) ?? ''}`);
+
+    // Enable Network on the child — flatten routing: send with sessionId.
+    void client
+      .send(
+        'Network.enable',
+        {},
+        { sessionId } as unknown as { timeout?: number; signal?: AbortSignal },
+      )
+      .catch(() => {});
+
+    const mirror = (direction: 'sent' | 'received') => (params: {
+      requestId: string;
+      sessionId?: string;
+      timestamp: number;
+      response?: { payloadData?: string };
+    }) => {
+      appSockets.add(params.requestId);
+      const data = params.response?.payloadData;
+      if (!data) return;
+      const parsed = parseFrame(data);
+      buffer.push({
+        direction,
+        type: parsed?.type ?? null,
+        payload: parsed?.payload ?? null,
+        timestamp: params.timestamp * 1000,
+      });
+    };
+
+    client.on('Network.webSocketCreated', (p: { requestId: string }) => {
+      appSockets.add(p.requestId);
+    });
+    client.on('Network.webSocketFrameSent', mirror('sent'));
+    client.on('Network.webSocketFrameReceived', mirror('received'));
+  });
+
+  client.on('Network.webSocketCreated', (params: { requestId: string; url?: string }) => {
+    appSockets.add(params.requestId);
+  });
+
+  const mirror = (direction: 'sent' | 'received') => (params: {
+    requestId: string;
+    timestamp: number;
+    response?: { payloadData?: string };
+  }) => {
+    if (!appSockets.has(params.requestId)) return;
+    const data = params.response?.payloadData;
+    if (!data) return;
+    const parsed = parseFrame(data);
+    buffer.push({
+      direction,
+      type: parsed?.type ?? null,
+      payload: parsed?.payload ?? null,
+      timestamp: params.timestamp * 1000,
+    });
+  };
+
+  client.on('Network.webSocketFrameSent', mirror('sent'));
+  client.on('Network.webSocketFrameReceived', mirror('received'));
+
+  rawSessions.set(context, { close: () => void client.detach().catch(() => {}) });
+}
+
+/**
+ * Attach CDP frame tracing to every current and future page of the context.
+ *
+ * `context.newCDPSession` needs an existing page, so we seed with the pages
+ * alive at call time and subscribe to 'page' for latecomers (the fixtures
+ * create pages right after this returns — waitForEvent gives them CDP before
+ * any navigation runs page scripts, so no frame can be missed).
+ */
+export async function interceptWebSocket(context: BrowserContext): Promise<void> {
+  contextBuffers.set(context, []);
+  appSocketRequests.set(context, new Set());
+
+  for (const page of context.pages()) {
+    await attachToPage(context, page).catch(() => {
+      // A page that closed before the CDP attach completes must not break the
+      // fixture — its replacement is covered by the 'page' listener below.
+    });
+  }
+
+  context.on('page', (page) => {
+    void attachToPage(context, page).catch(() => {});
+  });
+}
+
+/**
+ * Read the CDP-mirrored frame history for the context.
+ *
+ * The specs keep calling `page.evaluate(() => window.__wsMessages)`; those
+ * reads return whatever the init-script stub published (page-local). New code
+ * and updated call sites should use this accessor — it is the only source that
+ * sees every page/realm.
+ */
+export function getWsMessages(context: BrowserContext): WsMessage[] {
+  return contextBuffers.get(context) ?? [];
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { E2E } from '@/config/env';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 type SpecRules = Record<string, unknown>;
@@ -72,6 +73,15 @@ export function useRoutePrefetch(): void {
   const pathname = usePathname();
 
   useMountEffect(() => {
+    // E2E harness: Chrome's prerender targets are invisible to both
+    // Playwright's context.pages() and per-page CDP sessions (playwright-core
+    // detaches non-iframe/worker targets; see ws-interceptor.ts docblock). A
+    // prerendered /matchmaking opens its own WS, re-authenticates against the
+    // worker, and sends queue:join from a socket the test cannot observe —
+    // the exact blind spot that cost the lobby-one-button e2e five
+    // instrumented runs (engram tech-debt/ws-delivery-resilience). Speculation
+    // rules remain ON in production; tests run without them.
+    if (E2E) return;
     const rules = RULES[pathname];
     if (rules) injectSpecRules(rules);
   });
