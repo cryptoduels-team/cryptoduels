@@ -188,7 +188,10 @@ comparan solo dentro del mismo cluster.
 # Runner verificado: ENGRAM_AGENT_CLI=opencode (W49, #1777). El CLI `claude` está
 # instalado pero NO autenticado en modo headless ("Not logged in · Please run
 # /login", exit 1 con stderr vacío) — el scan falla 20/20 con él.
-printf 'y\n' | ENGRAM_AGENT_CLI=opencode engram conflicts scan --project cryptoduels --semantic --dry-run --max-insert 50 --max-semantic 20 2>&1
+# El timeout por llamada por defecto es ~4s: cada juicio real tarda 10-60s y el
+# runner mata el proceso a mitad del stream ("no text event found in NDJSON
+# stream" / exit 1). --timeout-per-call 120 y --concurrency 2 son obligatorios.
+printf 'y\n' | ENGRAM_AGENT_CLI=opencode engram conflicts scan --project cryptoduels --semantic --dry-run --max-insert 50 --max-semantic 20 --timeout-per-call 120 --concurrency 2 2>&1
 ```
 
 **Interpretación del output**:
@@ -204,7 +207,7 @@ printf 'y\n' | ENGRAM_AGENT_CLI=opencode engram conflicts scan --project cryptod
 **Gate de calidad** (solo si hay candidatos):
 1. Si hay ≤ 5 candidatos y todos tienen score alto → aplicar auto:
    ```bash
-   printf 'y\n' | ENGRAM_AGENT_CLI=opencode engram conflicts scan --project cryptoduels --semantic --apply --max-insert 50 --max-semantic 20 2>&1
+   printf 'y\n' | ENGRAM_AGENT_CLI=opencode engram conflicts scan --project cryptoduels --semantic --apply --max-insert 50 --max-semantic 20 --timeout-per-call 120 --concurrency 2 2>&1
    ```
 2. Si hay > 5 candidatos → NO aplicar automáticamente. Incluir la lista
    de candidatos en el issue final como "Propuestos por conflicts scan"
