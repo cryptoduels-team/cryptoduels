@@ -14,7 +14,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.1"
-  last_verified: "2026-11-16"
+  last_verified: "2026-11-30"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -27,9 +27,9 @@ references:
       - "references/rules.yaml"
 ---
 
-> Actualizado 2026-11-16: gsap **3.15.1** es el latest estable (no existe 3.16) [verified] https://registry.npmjs.org/gsap; `@gsap/react` **2.1.2** estable, `peerDep react >=17` [verified] https://registry.npmjs.org/@gsap/react. Proyecto: `gsap ^3.15.1`, `@gsap/react ^2.1.2` (`apps/web/package.json`). `yoyoEase` queda deprecado a favor de `easeReverse` [verified] https://gsap.com/blog/3-15/.
+> Actualizado 2026-11-30 (beta re-verificado): gsap **3.15.1** es el latest estable (no existe 3.16) [verified] https://registry.npmjs.org/gsap; `@gsap/react` **2.1.2** estable, `peerDep react >=17` [verified] https://registry.npmjs.org/@gsap/react. Proyecto: `gsap ^3.15.1`, `@gsap/react ^2.1.2` (`apps/web/package.json`). `yoyoEase` queda deprecado a favor de `easeReverse` [verified] https://gsap.com/blog/3-15/.
 >
-> **No migrar a GSAP 4.** `gsap@4.0.0-beta.4` y `@gsap/react@4.0.0-beta.3` existen en el tag `next` y son un rewrite incompatible (layout/exit animations, gestures, drag, reorder) [verified] https://registry.npmjs.org/gsap · https://registry.npmjs.org/@gsap/react. El repo pinea major 3 a propósito: `pnpm add gsap@next` rompe toda la landing.
+> **No migrar a GSAP 4.** `gsap@4.0.0-beta.5` y `@gsap/react@4.0.0-beta.5` existen en el dist-tag `beta` — NO en `next`: `next` apunta a `3.0.0-beta.11`, tag antiguo de 2019 [verified] https://registry.npmjs.org/gsap · https://registry.npmjs.org/@gsap/react (dist-tags, consultados 2026-11-30). Son un rewrite incompatible (layout/exit animations, gestures, drag, reorder). El repo pinea major 3 a propósito: `pnpm add gsap@beta` rompe toda la landing.
 
 # GSAP Core API Reference
 
@@ -393,7 +393,7 @@ gsap.to(".box", { x: "*=2" });    // multiply by 2
 
 `"@gsap/react": "^2.1.2"` has zero direct dependencies and peer-dep on `react >= 17` / `gsap ^3.12.5` [verified] https://registry.npmjs.org/@gsap/react. No breaking changes since 2.1.2; `useGSAP()` sigue siendo la vía oficial para React y es SSR-safe vía `useIsomorphicLayoutEffect` [verified] https://gsap.com/resources/React/. Compatible con el stack real del repo: React 19.3.1, Next.js 16.4.5 (`apps/web/package.json`).
 
-> Regla operativa: GSAP 4 (`beta.4`) y `@gsap/react` 4 (`beta.3`) **no se adoptan** — beta no es «vigente» aunque sea más nuevo.
+> Regla operativa: GSAP 4 (`4.0.0-beta.5`, dist-tag `beta`) y `@gsap/react` 4 (`4.0.0-beta.5`) **no se adoptan** — beta no es «vigente» aunque sea más nuevo.
 > Security: 0 advisories en el repo upstream [verified] https://github.com/greensock/GSAP/security/advisories
 > Sources: https://registry.npmjs.org/gsap · https://registry.npmjs.org/@gsap/react · https://gsap.com/resources/React/ · https://webflow.com/blog/gsap-becomes-free
 > Nota de honestidad: el repo upstream no publica CHANGELOG accesible (404); los detalles de parche 3.14→3.15 no se documentan aquí porque no hay fuente primaria.
@@ -418,7 +418,7 @@ gsap.to(".box", { x: "*=2" });    // multiply by 2
 ❌ Don't mix GSAP and Framer Motion in the same component tree
 ❌ Don't nest timelines that contain a ScrollTrigger
 ❌ Don't create tweens in render body — always inside `useGSAP` or `contextSafe`
-❌ Don't `pnpm add gsap@next` / migrar a GSAP 4 — rewrite incompatible, la landing entera cae
+❌ Don't `pnpm add gsap@beta` / migrar a GSAP 4 — rewrite incompatible, la landing entera cae (`next` apunta a `3.0.0-beta.11` de 2019, no al beta v4)
 
 ---
 

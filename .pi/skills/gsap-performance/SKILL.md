@@ -17,7 +17,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "GSAP 3.15.1 / @gsap/react 2.1.2 / React 19.3.1 / Next.js 16.4.5"
-  last_verified: "2026-11-18"
+  last_verified: "2026-11-30"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -28,10 +28,10 @@ metadata:
   priority: 55
 ---
 
-> Actualizado 2026-11-18. gsap **3.15.1** (`latest` en npm), `@gsap/react` **2.1.2** (peerDeps `gsap ^3.12.5`, `react >=17`) [verified] https://registry.npmjs.org/gsap · https://registry.npmjs.org/@gsap/react.
+> Actualizado 2026-11-30. gsap **3.15.1** (`latest` en npm), `@gsap/react` **2.1.2** (peerDeps `gsap ^3.12.5`, `react >=17`) [verified] https://registry.npmjs.org/gsap · https://registry.npmjs.org/@gsap/react.
 > 3.15.1 corrige el ticker: en 3.15.0 con `overlap >= _gap` se sumaban 4ms extra al siguiente frame; 3.15.1 los elimina (`? 4 :` -> `? 0 :` en `_nextTime`) [verified] diff de `gsap-core.js` entre los tarballs 3.15.0 y 3.15.1 (https://registry.npmjs.org/gsap/-/gsap-3.15.1.tgz).
 > `easeReverse` reemplaza a `yoyoEase`, deprecado en 3.15.0 (GSAP lo traduce internamente, es retrocompatible) [verified] https://gsap.com/blog/3-15/.
-> **No migrar a 4.0.0-beta.4** (dist-tag `beta`): el peer `gsap ^3.12.5` de `@gsap/react` 2.1.2 no lo admite. Pin del repo: `gsap ^3.15.1` (`apps/web/package.json`).
+> **No migrar a 4.0.0-beta.5** (dist-tag `beta`; verificado 2026-11-30 contra https://registry.npmjs.org/gsap — el dist-tag `next` es obsoleto y apunta a 3.0.0-beta.11 de 2019): el peer `gsap ^3.12.5` de `@gsap/react` 2.1.2 no lo admite. Pin del repo: `gsap ^3.15.1` (`apps/web/package.json`).
 
 # GSAP Performance
 

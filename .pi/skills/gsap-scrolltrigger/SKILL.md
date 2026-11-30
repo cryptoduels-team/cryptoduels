@@ -14,6 +14,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.1"
+  last_verified: "2026-11-30"
   filePattern:
     - "**/landing/**"
     - "**/scroll*"
@@ -24,7 +25,7 @@ metadata:
   priority: 65
 ---
 
-> Actualizado 2026-11-16: gsap **3.15.1** stable current; `4.0.0-beta.4` existe y **no se migra** [verified] https://registry.npmjs.org/gsap. 3.15.1 corrige `ScrollTrigger.refresh()` que restauraba una posicion de scroll obsoleta [verified] https://github.com/greensock/GSAP/tags. Registrar ScrollTrigger despues del `<body>`: hacerlo en `<head>` dispara un listener de `DOMContentLoaded` [verified] mismo enlace.
+> Actualizado 2026-11-30: gsap **3.15.1** stable current (dist-tag `latest`); `4.0.0-beta.5` es la beta vigente (dist-tag `beta`, NO `next`) y **no se migra** [verified] https://registry.npmjs.org/gsap. 3.15.1 corrige `ScrollTrigger.refresh()` que restauraba una posicion de scroll obsoleta [verified] https://github.com/greensock/GSAP/tags. Registrar ScrollTrigger despues del `<body>`: hacerlo en `<head>` dispara un listener de `DOMContentLoaded` [verified] mismo enlace.
 >
 > En CryptoDuels el `refresh()` inicial lo programa `apps/web/src/landing/gsap-config.ts` una sola vez sobre `document.fonts.ready` — no anadas timers propios ni `ScrollTrigger.refresh()` en cada componente.
 
@@ -34,7 +35,7 @@ metadata:
 
 Current stable: **GSAP 3.15.1** — `apps/web/package.json` fija `^3.15.1`. GSAP es 100% free para uso comercial desde la adquisicion por Webflow (2024): https://webflow.com/blog/gsap-becomes-free
 
-**`gsap@4.0.0-beta.4` es pre-release: NO migrar.** No hay changelog de breaking changes publicado para 4.x y el camino estable sigue siendo 3.15.x [verified] https://registry.npmjs.org/gsap
+**`gsap@4.0.0-beta.5` es pre-release (dist-tag `beta`): NO migrar.** El tag `next` apunta a un `3.0.0-beta.11` obsoleto — no usarlo. No hay changelog de breaking changes publicado para 4.x y el camino estable sigue siendo 3.15.x [verified] https://registry.npmjs.org/gsap
 
 **Breaking change (3.12.7 → 3.13.0):** ScrollTriggers that fire when the bottom of the page reaches the bottom of the viewport may fire earlier than expected — test after upgrading.
 
@@ -335,6 +336,6 @@ Firefox 151. Ver `tailwind-v4-shadcn`.
 - Common mistakes & tips: https://gsap.com/resources/st-mistakes
 - GSAP & React: https://gsap.com/resources/React
 - 3.15.0 changelog: https://github.com/greensock/GSAP/releases/tag/3.15.0
-- Versions (3.15.1 stable / 4.0.0-beta.4 pre-release): https://registry.npmjs.org/gsap
+- Versions (`latest` 3.15.1 / `beta` 4.0.0-beta.5; `next` = 3.0.0-beta.11 obsoleto): https://registry.npmjs.org/gsap
 - Free for commercial use (Webflow, 2024): https://webflow.com/blog/gsap-becomes-free
 - Security advisories (none open): https://github.com/greensock/GSAP/security/advisories

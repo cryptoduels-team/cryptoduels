@@ -20,7 +20,7 @@ shadcn/ui is **not a component library** — it's a collection of reusable compo
 
 > Actualizado 2026-11-16: shadcn CLI **4.23.0** (2026-10-27) [verified] https://github.com/shadcn-ui/ui/releases. 4.22.0 migro `shadcn/schema` y `@shadcn/registry/schema` a Zod 4: usar los tipos exportados (`RegistryItem`, `RegistryItemFile`, `Config`) en vez de `z.infer` sobre los schemas [verified] PR #12298. 4.21.4 elimino `ts-morph` de `@shadcn/registry` (todos los transformers reescritos) [verified] mismo enlace. 4.23.0 migro el MCP server a MCP TypeScript SDK v2: `shadcn/mcp` exporta `McpServer` y se usa `server.registerTool(...)` [verified] PR #12296. 4.22.1: `shadcn add --all` y el picker filtran bloques por estilo del proyecto [verified] PR #12360.
 
-> Verificado: 2026-11-16 (ventana 2026-10-01 → 2026-11-16).
+> Verificado: 2026-11-30 (ventana 2026-10-01 → 2026-11-30).
 > CLI: **shadcn@4.23.0** — `dist-tags.latest` de npm, publicado 2026-10-27 [verified] https://registry.npmjs.org/shadcn.
 > **Estilos y bases (2026, desde 4.23.0):** los estilos están namespaced `<base>-<estilo>` (`radix-*`, `base-*`, `aria-*`) sobre ocho estilos (`vega`, `nova`, `maia`, `lyra`, `mira`, `luma`, `sera`, `rhea`). `new-york` es el estilo legacy = Radix. Ya **no existe la clave `base`** en `components.json` [verified] https://ui.shadcn.com/schema.json + https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default.
 > **Catálogo 2026-10:** `Trace` y `Code Block` (para base, radix y aria, en los ocho estilos) y **AI Elements** — 21 patrones de interfaz agéntica, sin paquete que instalar [verified] https://ui.shadcn.com/docs/changelog.
@@ -97,6 +97,7 @@ This creates `components.json`:
 
 - **React** (19+)
 - **Tailwind CSS** (4.x — CSS-first via `@theme inline`)
+  - **Pin CryptoDuels: `tailwindcss` 4.2.4 + `@tailwindcss/postcss` ^4.3.5** (desalineo conocido e intencional). Upstream: 4.3.5 es latest (2026-11-06); **sin breaking 4.2.4→4.3.5**; 4.3.4 añadió `@tailwindcss/turbopack` (loader oficial para Next.js con Turbopack) [verified] https://github.com/tailwindlabs/tailwindcss/releases. Sin advisories publicados en el repo tailwindcss [verified] https://github.com/tailwindlabs/tailwindcss/security/advisories.
 - **Primitives**: Radix UI, Base UI, or React Aria (three options since 4.13.1, chosen during `init` con `-b`)
   - **Radix = paquete unificado `radix-ui`** desde 2026-02-02: el estilo `new-york` importa `import { Dialog as DialogPrimitive } from "radix-ui"`, no `@radix-ui/react-*`. Migración: `pnpm dlx shadcn@latest migrate radix` [verified] https://ui.shadcn.com/docs/changelog/2026-02-radix-ui
 - **class-variance-authority** (cva)

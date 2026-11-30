@@ -16,7 +16,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "gsap 3.15.1 / @gsap/react 2.1.2"
-  lastUpdated: "2026-11-17"
+  lastUpdated: "2026-11-30"
   filePattern:
     - "**/*animation*"
     - "**/*gsap*"
@@ -28,7 +28,7 @@ metadata:
   priority: 70
 ---
 
-> Actualizado 2026-11-17: `gsap` **3.15.1** y `@gsap/react` **2.1.2** son los estable current (peer de `@gsap/react`: `gsap ^3.12.5`, `react >=17`) [verified] https://registry.npmjs.org/gsap · https://registry.npmjs.org/@gsap%2freact. Existen pre-releases `gsap 4.0.0-beta.4` y `@gsap/react 4.0.0-beta.4` (reescritura con componentes `<Timeline>`/`<Spring>`/`<Gesture>`/`<Drag>`) — **no migrar**: beta no entra en produccion [verified] mismos enlaces. 0 security advisories en el repo oficial [verified] https://github.com/greensock/GSAP/security/advisories.
+> Actualizado 2026-11-30: `gsap` **3.15.1** y `@gsap/react` **2.1.2** son los estable current (peer de `@gsap/react`: `gsap ^3.12.5`, `react >=17`) [verified] https://registry.npmjs.org/gsap · https://registry.npmjs.org/@gsap%2freact. Existen pre-releases `gsap 4.0.0-beta.5` y `@gsap/react 4.0.0-beta.5` en el dist-tag `beta` — **no migrar**: beta no entra en produccion [verified] https://registry.npmjs.org/gsap (dist-tags). Ojo: el dist-tag `next` apunta a `3.0.0-beta.11` de 2019 (huérfano), NO a la beta 4 — no usar `next` para sondear la línea GSAP 4. Método `useGSAP` (scope obligatorio, `contextSafe`, `registerPlugin(useGSAP)` antes de usar, SSR-safe) confirmado vigente sin cambios por las skills oficiales del vendor [verified] https://github.com/greensock/gsap-skills. 0 security advisories en el repo oficial [verified] https://github.com/greensock/GSAP/security/advisories.
 
 # GSAP + React / Next.js Integration
 

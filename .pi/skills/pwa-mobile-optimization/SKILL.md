@@ -30,7 +30,7 @@ metadata:
     - "**/serwist.config*"
     - "**/ServiceWorkerProvider*"
   priority: 50
-  last_verified: 2026-11-16
+  last_verified: 2026-11-30
 ---
 
 # PWA & Mobile Optimization — CryptoDuels
@@ -82,17 +82,17 @@ No añadas hex al manifest para «arreglar» el tema: `theme_color` y `backgroun
 
 | Item | Value | Source |
 |---|---|---|
-| Latest stable | `@serwist/next` **9.5.15** | https://registry.npmjs.org/-/package/@serwist/next/dist-tags |
+| Latest stable | `@serwist/next` **9.6.0** | https://registry.npmjs.org/-/package/@serwist/next/dist-tags |
 | Project pin | `^9.5.13`, lockfile resuelve 9.5.13 | `apps/web/package.json`, `pnpm-lock.yaml` |
 | Preview | `10.0.0-preview.14` — no adoptar | dist-tags anteriores |
 | Modo en el repo | classic `withSerwist` (solo webpack) | `apps/web/next.config.mjs` |
 | Modo objetivo | configurator mode | https://serwist.pages.dev/docs/next/config |
 
-Cambios 9.5.13 → 9.5.15, patch-only, sin cambio de API: 9.5.14 sube `zod` a `~4.6.7`, 9.5.15 sube `glob` a `~14.0.6`. Fuente: https://github.com/serwist/serwist/blob/main/packages/next/CHANGELOG.md
+Cambios 9.5.13 → 9.6.0, patch-only, sin cambio de API: 9.5.14 sube `zod` a `~4.6.7`, 9.5.15 sube `glob` a `~14.0.6`, 9.6.0 solo sube las dependencias al core `serwist` 9.6.0. Fuente: https://github.com/serwist/serwist/blob/main/packages/next/CHANGELOG.md
 
 > El changelog de 9.5.14 atribuye la subida de `zod` a CVE-2023-54404, pero NVD marca ese CVE como **rechazado** (https://nvd.nist.gov/vuln/detail/CVE-2023-54404). Actualiza por higiene de dependencias, no porque haya un advisory vivo que explotar.
 
-**Serwist 10 = `10.0.0-preview.14`, sigue en preview.** Breaking para nosotros: Node >= 20, pierde el peer dependency de `@serwist/cli` y **elimina los exports `./react` y `./config`** — eso rompe a la vez `SerwistProvider` y `serwist.config.js`. Fuente: https://registry.npmjs.org/@serwist/next/10.0.0-preview.14. Hasta que salga estable y haya guía de migración, no se toca.
+**Serwist 10 = `10.0.0-preview.14`, sigue en preview y el maintainer lo da por «seriously prolonged»** (https://github.com/serwist/serwist/issues/54). Breaking para nosotros: Node >= 20, pierde el peer dependency de `@serwist/cli` y **elimina los exports `./react` y `./config`** — eso rompe a la vez `SerwistProvider` y `serwist.config.js`. Fuente: https://registry.npmjs.org/@serwist/next/10.0.0-preview.14. Compatibilidad futura: "Serwist 10 and newer will only support Next.js 15.0.0 and above" (https://serwist.pages.dev/docs/next/turbo) — CryptoDuels corre 16.4.5, así que ese peer no es restricción. Hasta que salga estable y haya guía de migración, no se toca.
 
 ### 4.1 The Turbopack trap (leer antes de tocar next.config)
 
@@ -116,7 +116,7 @@ Regla: cualquier capacidad nueva de PWA (push, precache de rutas, fallback) va p
 
 Configurator mode es la integración recomendada desde Serwist 9.4: saca el build del ciclo de webpack, corre **después** de que Next haya prerenderizado (precache exacto de rutas SSG) y es agnóstico de bundler — *"it works with Turbopack as well, eliminating the need for a separate implementation like `@serwist/turbopack`"*. Fuente: https://serwist.pages.dev/docs/next/config
 
-`@serwist/turbopack` existe (9.5.12) pero no hace falta en configurator mode; no añadirlo.
+`@serwist/turbopack` existe (9.6.0, paquete independiente con `createSerwistRoute()` para un route handler `app/serwist/[path]/route.ts`) pero no hace falta en configurator mode; no añadirlo. Fuente: https://serwist.pages.dev/docs/next/turbo
 
 Comandos (`pnpm add -D`, sin `npx`), `serwist.config.js`, `next.config.mjs` sin wrapper, scripts `serwist build --watch`, prereqs, `public/sw*` en gitignore y la decisión de tipos: `references/configurator-mode.md`.
 
@@ -228,6 +228,6 @@ Move to RN when: push notifications (iOS < 16.4), native Ronin Wallet deep links
 
 ---
 
-**Verificado 2026-11-16.** Serwist: `@serwist/next` latest 9.5.15 (https://registry.npmjs.org/-/package/@serwist/next/dist-tags), changelog 9.5.14/9.5.15 (https://github.com/serwist/serwist/blob/main/packages/next/CHANGELOG.md), migración a tsdown en 9.5.9 (mismo changelog), preview 10.0.0-preview.14 con `./react` y `./config` eliminados (https://registry.npmjs.org/@serwist/next/10.0.0-preview.14), 0 security advisories en el repo (https://github.com/serwist/serwist/security/advisories). Configurator mode y `~offline` (https://serwist.pages.dev/docs/next/config), límite Turbopack del modo clásico (https://serwist.pages.dev/docs/next/getting-started y https://github.com/serwist/serwist/blob/main/packages/next/src/index.ts). CVE-2023-54404 rechazado por NVD (https://nvd.nist.gov/vuln/detail/CVE-2023-54404). Viewport y zoom (https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport), target size 24×24 (https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html). Estado del repo: `apps/web/next.config.mjs`, `apps/web/src/sw.ts`, `apps/web/src/shared/providers/ServiceWorkerProvider.tsx`, `apps/web/app/manifest.ts`, `apps/web/app/~offline/page.tsx`, `pnpm-lock.yaml`.
+**Verificado 2026-11-30.** Serwist: `@serwist/next` latest 9.6.0 (https://registry.npmjs.org/-/package/@serwist/next/dist-tags), changelog 9.5.14/9.5.15/9.6.0 (https://github.com/serwist/serwist/blob/main/packages/next/CHANGELOG.md), migración a tsdown en 9.5.9 (mismo changelog), preview 10.0.0-preview.14 con `./react` y `./config` eliminados (https://registry.npmjs.org/@serwist/next/10.0.0-preview.14), Serwist 10 «seriously prolonged» y peer Next ≥ 15.0.0 (https://github.com/serwist/serwist/issues/54 y https://serwist.pages.dev/docs/next/turbo), 0 security advisories en el repo (https://github.com/serwist/serwist/security/advisories). Configurator mode y `~offline` (https://serwist.pages.dev/docs/next/config), límite Turbopack del modo clásico (https://serwist.pages.dev/docs/next/getting-started y https://github.com/serwist/serwist/blob/main/packages/next/src/index.ts). CVE-2023-54404 rechazado por NVD (https://nvd.nist.gov/vuln/detail/CVE-2023-54404). Viewport y zoom (https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport), target size 24×24 (https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html). Estado del repo: `apps/web/next.config.mjs`, `apps/web/src/sw.ts`, `apps/web/src/shared/providers/ServiceWorkerProvider.tsx`, `apps/web/app/manifest.ts`, `apps/web/app/~offline/page.tsx`, `pnpm-lock.yaml`.
 
 Retirado de esta skill por falta de fuente primaria: iOS 26 «todo sitio se abre como web app», Declarative Web Push en Safari 18.4, porcentaje de cobertura de `dvh`, criterios de instalabilidad 2026, SDK RN de Waypoint con versión. Si vuelven, con enlace al release oficial.

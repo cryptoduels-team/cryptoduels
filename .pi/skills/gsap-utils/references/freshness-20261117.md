@@ -27,4 +27,4 @@
 ### Fuera de alcance (pertenece a otras skills GSAP)
 
 - `ScrollTrigger.refresh()` anclado a `document.fonts.ready` → gsap-scrolltrigger / gsap-performance.
-- `4.0.0-beta.4` pre-release: no migrar, sin fecha estable publicada.
+- `4.0.0-beta.5` pre-release (era beta.4 el 2026-11-17): no migrar, sin fecha estable publicada.
