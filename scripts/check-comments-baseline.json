@@ -6,8 +6,8 @@
       "why": "D+R 2026-11-29: the parse comment was upgraded from tautology to a decision record (duelId comes from our own tx because the worker WS notification can race past it) during the comment audit."
     },
     "apps/web/src/queue/useQueueEntry.ts": {
-      "max": 23,
-      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the isFetching/settled docblocks are decision records — they pin WHY the S5 bounce must not trust a cached/stale entry read (the read-while-revalidating and remount-cache cases), a distinction the code cannot express."
+      "max": 24,
+      "why": "D+R 2026-11-30 (review 1775): the query-scoped isSuccess docblock (+1) corrects the settled semantics the S5 bounce gate leans on — R2 refuter-confirmed."
     },
     "apps/web/src/matchmaking/ui/LiveMatchmaking.tsx": {
       "max": 56,
@@ -28,6 +28,22 @@
     "apps/web/src/wallet/withdraw/WithdrawPage.tsx": {
       "max": 53,
       "why": "D+R 2026-11-29 (PR #1773 R2): same done-state contrast decision (1 line, +1) referencing DepositPageInner."
+    },
+    "apps/web/src/lobby/ui/LobbyContentInner.tsx": {
+      "max": 39,
+      "why": "D+R 2026-11-30 (enterprise-review 1775): handleSearch gate comments (sent-door, fail-forward, outcome-gated nav) are decision records of the fund-adjacent signing contract pinned by LC.31b/32/33b — the code cannot express why a rejected write must not navigate."
+    },
+    "apps/web/src/lobby/ui/lobby-content-harness.tsx": {
+      "max": 25,
+      "why": "D+R 2026-11-30 (review 1775): the mock contract docblocks (enter resolves, step stateful, never throws) pin the production write contract the tests exercise — deleting them loses the why the mock must mirror use-queue-write."
+    },
+    "apps/web/src/queue/use-queue-write.ts": {
+      "max": 26,
+      "why": "D+R 2026-11-30 (review 1775): the QueueWriteOutcome mapping docblocks (confirmed/failed/sent semantics, in-flight guard) are the contract the lobby door navigates on — fund-adjacent decision records."
+    },
+    "apps/web/src/queue/useEnterQueue.ts": {
+      "max": 3,
+      "why": "D+R 2026-11-30 (review 1775): the pass-through outcome docblock (1 line over) pins that enter resolves with the write outcome — the JD-A-1 contract."
     }
   }
 }
