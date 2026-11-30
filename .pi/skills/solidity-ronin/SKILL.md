@@ -358,7 +358,7 @@ test/
 
 ## Static Analysis — Slither 0.11.x
 
-Usar Slither como analisis estatico principal. **Aderyn está retirado**: upstream [README](https://github.com/cyfrin/aderyn) indica literalmente "Aderyn is retired and no longer maintained. There are no supported installation or upgrade paths." — sin nuevas releases ni soporte. El repo sigue teniendo el script `security:aderyn` (en `contracts/package.json`) y el workflow `.github/workflows/aderyn.yml` (cron, no bloqueante en PRs); es deuda declarada. Retirar script + workflow es decision del director, no de un refresh de skills.
+Usar Slither como analisis estatico principal. **Aderyn está retirado**: upstream [README](https://github.com/cyfrin/aderyn) indica literalmente "Aderyn is retired and no longer maintained. There are no supported installation or upgrade paths." — sin nuevas releases ni soporte. **El retiro se completó en el review de skills 2026-11-30**: el script `security:aderyn`, el workflow `.github/workflows/aderyn.yml` y el gate local del pre-commit fueron eliminados. La opinión estática es Slither + revisión de dominio (ver `aderyn-analysis` skill como referencia histórica).
 
 | Herramienta | Version | Proposito | Comando base |
 |-------------|---------|-----------|-------------|

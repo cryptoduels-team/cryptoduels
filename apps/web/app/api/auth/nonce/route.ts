@@ -40,8 +40,9 @@ export async function GET(): Promise<Response> {
 
   // Fresh entropy, never viem's generateSiweNonce: under the 2.57.x pin its
   // uid(96) produced consecutive nonces sharing 95/96 characters (fixed
-  // upstream in 2.58.0). Same construction the worker's NonceManager uses
-  // (siwe-authentication rule: Nunca generateSiweNonce).
+  // upstream in 2.58.0). Same pattern as the worker's NonceManager —
+  // randomBytes(16) there, 32 bytes here for the HTTP surface — per the
+  // siwe-authentication rule: Nunca generateSiweNonce.
   const nonce = randomBytes(32).toString('hex');
 
   return NextResponse.json({ nonce });

@@ -121,5 +121,5 @@ rules:
     type: anti-pattern
     target: ".github/workflows/*.yml"
     expect: "aderyn"
-    description: "Aderyn está RETIRADO (2026-11-13): npm publisher eliminado. NO agregar aderyn a CI nuevo. `.github/workflows/aderyn.yml` sigue existiendo: es deuda preexistente, su retiro es decisión del director, no de este refresh. Ver `aderyn-analysis` skill como referencia histórica."
+    description: "Aderyn está RETIRADO (2026-11-13): npm publisher eliminado. NO agregar aderyn a CI nuevo. El workflow y el script fueron ELIMINADOS en el review de skills 2026-11-30 (R1). Ver `aderyn-analysis` skill como referencia histórica."
     severity: warn

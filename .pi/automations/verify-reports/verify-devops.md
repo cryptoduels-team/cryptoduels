@@ -38,13 +38,13 @@ Totales: 55 reglas en porción 2 (51 OK), grupo ~167 reglas, 162 OK, 1 violation
 
 ## DRIFT (2)
 
-- [ ] `deploy-ronin/saigon-vrf-self-operated` — la regla espera `vrf: '0x997021d7…'` (ADR-0034) pero `packages/shared/src/constants/addresses.ts:56` tiene `0x68c8ff69…` ("Redeployed 2026-11-21"). El `expect` de la skill quedó obsoleto tras el redeploy genérico; actualizarlo en el próximo refresh (no se toca aquí para no acoplarse a una dirección durante el run).
+- [x] `deploy-ronin/saigon-vrf-self-operated` — RESUELTO en el review de skills 2026-11-30: el `expect` de la regla y los 8 sitios de la skill ahora citan `0x68c8ff69…` (redeploy 2026-11-21) con puntero a la fuente única addresses.ts.
 - [ ] `github-actions-templates/config-dependabot-actions` (warn) — `dependabot.yml:67` usa `interval: "daily"` vs "weekly" esperado; más agresivo que la regla, semánticamente superado.
 - [ ] `performance-load-testing/version-lhci` (info) — drift documentado por la propia regla (LHCI huérfano desde 2026-11-18).
 
 Traspasado del run 2026-11-18 (pendiente de residir en la skill, no en el reporte):
 
-- [ ] (run anterior) `deploy-ronin/saigon-vrf-self-operated` — igual finding, persiste.
+- [x] (run anterior) `deploy-ronin/saigon-vrf-self-operated` — resuelto (ver arriba).
 
 ## UNKNOWN (1)
 

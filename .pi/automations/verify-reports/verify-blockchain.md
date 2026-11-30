@@ -14,9 +14,9 @@ Verificación ejecutada por sub-agente con `verify-skills --no-agents --group bl
 
 ## VIOLATION
 
-- [ ] Violación 1 — `solidity-ronin/custom-errors` (severity: **error**): `contracts/contracts/VRFCoordinator.sol:61` usa `require(isOnCurve(pk), "pk not on curve")` en código first-party (`setOracleKey`); el resto del archivo usa custom errors. **Preexistente, ajeno a este refresh** — es un defecto de código de producción, no de la skill. Bloqueo aparte: convertir a custom error en un cambio de contrato propio (requiere gate `storage:check`/`check:abi-parity` si toca ABI).
+- [x] Violación 1 — `solidity-ronin/custom-errors` — RESUELTA en el review de skills 2026-11-30: `setOracleKey` ahora reverts con el custom error `PkNotOnCurve` (+ test forge `testSetOracleKeyRejectsOffCurvePk`; storage:check y abi-parity en verde — un custom error no toca storage ni ABI de funciones).
 - [x] Descartado como falso positivo: `contracts/contracts/vendor/VRF.sol` (20+ matches) es vendored verbatim de chainlink v2.0.0, header "Do not edit"; matches en `foundry/*.t.sol` y `contracts/test/*` son tests, fuera del alcance de la regla.
-- [ ] Violación 2 — `solidity-ronin/aderyn-ci` (severity: **warn**): `.github/workflows/aderyn.yml` existe. Deuda preexistente documentada en la propia skill (Aderyn retirado 2026-11-13); retirar el workflow es decisión del director, no de este refresh.
+- [x] Violación 2 — `solidity-ronin/aderyn-ci` — RESUELTA en el review de skills 2026-11-30: `aderyn.yml` eliminado (con el script `security:aderyn` y el gate local del pre-commit).
 
 ## NOT_IMPL (descartados como falsos positivos tras verificar contra código real)
 

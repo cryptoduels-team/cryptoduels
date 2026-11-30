@@ -106,7 +106,7 @@ Run: `update-skills --deep --group frontend` en la rama
 
 ## Pendiente marcado para seguimiento
 
-- [ ] LandingSmoothProvider: migrar ScrollSmoother a useGSAP con kill() en cleanup (violation real, error).
+- [x] LandingSmoothProvider: el LEAK (la mitad error) está resuelto en el review de skills 2026-11-30 — el cleanup ahora cancela ambos rAF y llama created.revert() (tests LS.7/LS.8, mutación verificada). La migración a useGSAP (mitad estilística) queda como deuda menor documentada en el propio archivo.
 - [ ] Decidir fuente de verdad del lint: Biome (skills/AGENTS.md) vs ESLint 9 (código) y alinear.skills + docs.
 - [ ] layout.tsx:146 `min-h-screen` → `min-h-[100dvh]` (regla h-screen).
 - [ ] manifest.ts `icons: []`: añadir iconos 192/512 maskable (instalabilidad PWA).
