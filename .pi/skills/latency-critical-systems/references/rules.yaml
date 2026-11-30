@@ -49,7 +49,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "\"ws\":\\s*\"(8\\.2[3-9]|8\\.[3-9]|9\\.)"
-    description: "`ws` debe estar en >= 8.23.0: por debajo, un peer que inunda Ping frames sin leer hace crecer la cola de Pongs auto-enviados hasta agotar la memoria del proceso. El pin 8.22.2 esta en la ventana vulnerable; mientras siga ahi la unica defensa es rate limit + heartbeat o `autoPong: false` (https://github.com/websockets/ws/releases/tag/8.23.0)."
+    description: "`ws` debe estar en >= 8.23.0: por debajo, un peer que inunda Ping frames sin leer hace crecer la cola de Pongs auto-enviados hasta agotar la memoria del proceso. El pin del repo ya es ^8.23.0 con `maxPendingAutoPongs: 10` (bumped el 2026-11-19); esta regla impide regresiones por debajo del piso (https://github.com/websockets/ws/releases/tag/8.23.0)."
     severity: error
 
   - id: latency-critical-systems/version-effect-race-interrupt

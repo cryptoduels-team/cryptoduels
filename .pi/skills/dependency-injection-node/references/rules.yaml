@@ -75,7 +75,7 @@ rules:
     description: Domain code MUST NOT use service locator pattern (Container.get(...)) — hidden dependencies, untestable in isolation
     severity: error
 
-  # ── Versiones (refresh 2026-11-17) ─────────────────────────────────
+  # ── Versiones (refresh 2026-11-24) ─────────────────────────────────
   # Deltas verificados en https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md
   # y https://github.com/websockets/ws/releases/tag/8.23.0
 
@@ -83,14 +83,14 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "effect@>=4.1.2"
-    description: "effect pinned at 4.1.2 in the worker; latest stable is 4.1.4 (2026-11-11) with no breaking changes in the injected API surface (CircuitBreaker, Schedule, timeout, Fiber, Layer, Ref). Effect is NOT the DI mechanism (ADR 0009) — only the RPC resilience layer. https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md"
+    description: "effect pinned at 4.1.4 exact in apps/worker/package.json; latest stable is 4.1.5 (2026-11-20, patch-only) with no breaking changes in the injected API surface (CircuitBreaker, Schedule, timeout, Fiber, Layer, Ref). Effect is NOT the DI mechanism (ADR 0009) — only the RPC resilience layer. https://github.com/Effect-TS/effect/releases/tag/effect%404.1.5 https://registry.npmjs.org/-/package/effect/dist-tags"
     severity: warn
 
   - id: dependency-injection-node/ws-min-version
     type: version
     target: "apps/worker/package.json"
     expect: "ws@>=8.23.0"
-    description: "ws >= 8.23.0 required. ws is an injected dependency of WsServer (options built in ws/server.ts). >=8.0.0 <8.23.0 is vulnerable to memory-exhaustion DoS via Ping flood; 8.23.0 adds maxPendingAutoPongs. Fix: bump the pin + set maxPendingAutoPongs; interim workaround autoPong:false + the 30s heartbeat in ws/heartbeat.ts. https://github.com/websockets/ws/releases/tag/8.23.0"
+    description: "ws ^8.23.0 in the worker; maxPendingAutoPongs: 10 set in ws/server.ts (DF.4 test). ws is an injected dependency of WsServer (options built in ws/server.ts). >=8.0.0 <8.23.0 was vulnerable to memory-exhaustion DoS via Ping flood; 8.23.0 adds maxPendingAutoPongs. https://github.com/websockets/ws/releases/tag/8.23.0"
     severity: error
 
   - id: dependency-injection-node/xstate-pin

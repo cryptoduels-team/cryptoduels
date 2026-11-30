@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: message-protocol-design
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Actualizado 2026-11-17: códigos de error, códigos de cierre, heartbeat y defaults de ws alineados con el código.
+# Actualizado 2026-11-24: piso de `ws` (GHSA-37g9-w4hg-h9qr) y pin `^8.23.0` alineados con apps/worker/package.json.
 
 rules:
   - id: message-protocol-design/envelope-fields
@@ -123,6 +123,17 @@ rules:
     target: "apps/worker/src/ws/**/*.ts"
     expect: "maxFragments"
     description: "ws 8.21.0+ — WebSocketServer MUST set maxFragments to prevent fragmented frame DoS (ws default is 16384, above what a 4KB JSON protocol needs)"
+    severity: error
+
+  - id: message-protocol-design/ws-min-version
+    type: config
+    target: "apps/worker/package.json"
+    expect: "\"ws\": \"^8.23.0\""
+    description: >-
+      The worker's `ws` dependency MUST stay >= 8.23.0 — GHSA-37g9-w4hg-h9qr
+      (ping-flood auto-Pong memory DoS, fixed in 8.23.0). Lowering the floor
+      reopens the window
+    note: "Pin `^8.23.0` == latest 8.23.0 as of 2026-11-24; see .pi/skills/message-protocol-design/SKILL.md § Control frames"
     severity: error
 
   - id: message-protocol-design/compression-disabled
