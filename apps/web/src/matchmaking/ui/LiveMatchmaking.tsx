@@ -162,15 +162,12 @@ function LiveMatchmakingInner() {
     const targetTier = tierId ?? 0;
     const duelId = ws.activeDuelId;
     if (!duelId || assignedGameId === null) {
-      console.error(
-        JSON.stringify({
-          action: 'matchmaking:countdown_no_target',
-          activeDuelId: duelId,
-          matchedGameType: ws.matchedGameType,
-          preselectedGameId,
-          matchPhase: ws.matchPhase,
-        }),
-      );
+      wsLog.error('matchmaking:countdown_no_target', {
+        activeDuelId: duelId,
+        matchedGameType: ws.matchedGameType,
+        preselectedGameId,
+        matchPhase: ws.matchPhase,
+      });
       push('/lobby');
       return;
     }

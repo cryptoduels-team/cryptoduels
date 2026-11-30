@@ -112,16 +112,12 @@ async function attachToPage(context: BrowserContext, page: Page): Promise<void> 
   client.on('Network.webSocketFrameSent', mirror('sent'));
   client.on('Network.webSocketFrameReceived', mirror('received'));
 
-  // Child targets (prerendered pages) speak their own Network domains once
-  // attached with the same session id prefix; forward-frame via sessionId is
-  // handled natively by Playwright's CDPSession for flatten:true.
-  client.on('Target.attachedToTarget', (params: { sessionId: string }) => {
-    // Playwright's CDPSession.send routes to the ROOT session only (no
-    // sessionId parameter exists in its public API). Child-session coverage
-    // would require raw CDP; per-page coverage plus the E2E prerender disable
-    // (useRoutePrefetch) closes the observation gap this tracer exists for.
-    void params;
-  });
+  // Child targets (prerendered pages): Playwright's CDPSession.send routes to
+  // the ROOT session only — no sessionId parameter exists in its public API,
+  // so a child's Network domain cannot be enabled from here. Child-session
+  // coverage would require raw CDP; per-page coverage plus the E2E prerender
+  // disable (useRoutePrefetch) closes the observation gap this tracer
+  // exists for.
 }
 
 /**

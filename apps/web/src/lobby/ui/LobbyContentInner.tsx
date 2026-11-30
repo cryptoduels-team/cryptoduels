@@ -163,7 +163,13 @@ function LobbyContentInner() {
    * would revert if the first confirmed — so the notice offers the explorer
    * link instead.
    */
-  const { entry, error: entryError, isLoading: entryLoading } = useQueueEntry();
+  const {
+    entry,
+    error: entryError,
+    isLoading: entryLoading,
+    isFetching: entryFetching,
+    settled: entrySettled,
+  } = useQueueEntry();
   const enterQueue = useEnterQueue();
 
   useEffect(() => {
@@ -205,7 +211,11 @@ function LobbyContentInner() {
       return;
     }
     // S5: a live entry skips the second signature — enterQueue would revert.
-    if (!entryLoading && entry?.active) {
+    // Same stale-read gates as /matchmaking's S5 (isFetching + settled): a
+    // cached EXPIRED entry revalidating in the background must not read as
+    // "reuse" — signing again would revert AlreadyQueued (R3 senior gate:
+    // both doors encode the same invariant).
+    if (!entryLoading && !entryFetching && entrySettled && entry?.active) {
       pushByMode(selectedTierId);
       return;
     }
@@ -222,8 +232,7 @@ function LobbyContentInner() {
 
   /** Same URL per mode the S3 spec pins (chess/pong carry the game). */
   function pushByMode(tierId: number) {
-    // Same URL shape per mode the S3 spec pins (chess/pong carry the game),
-    // derived from the gameType mapping above — one source of truth (R2).
+    // Derived from the gameType mapping above — one source of truth (R2).
     push(
       gameType !== 0
         ? `/matchmaking?game=${gameType}&tier=${tierId}`

@@ -137,6 +137,9 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
    */
   const scheduleEntryInvalidation = (playerAddress: `0x${string}`) => {
     const timer = setTimeout(() => {
+      // Self-removal: the array holds only still-pending timers, so the
+      // unmount cleanup stays exactly the pending set (R3 senior gate).
+      pendingInvalidations.current = pendingInvalidations.current.filter((t) => t !== timer);
       void invalidateContractRead(
         queryClient,
         {

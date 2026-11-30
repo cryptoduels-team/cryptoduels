@@ -83,6 +83,13 @@ export async function readPendingMatch(
  * It takes the expected partner because a proposal may already have been
  * replaced: if the pair timed out and the same player was re-paired, deleting
  * blindly would erase the new proposal and leave that pair unable to commit.
+ *
+ * NOTE (senior gate R3, PR #1775): this is NOT the production clearing path —
+ * the sweeper clears proposals inside the atomic `requeuePair` Lua step, so
+ * the read-then-del here is a residual primitive with zero production
+ * callers. Do not wire new code to it: the read→del window is not atomic
+ * (a sweeper re-pair landing between the two calls would be erased). New
+ * clearing belongs in requeue-pair.ts.
  */
 export async function clearPendingMatch(
   redis: Redis,

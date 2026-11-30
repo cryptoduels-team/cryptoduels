@@ -90,10 +90,33 @@ vi.mock('wagmi', () => ({
   useReadContract: (opts: { functionName?: string }) =>
     opts?.functionName === 'queueEntryOf'
       ? queueEntryReadState === 'pending'
-        ? { data: undefined, isError: false, isLoading: true, refetch: () => {} }
+        ? // In-flight: the fresh read is fetching (a cached remount would show
+          // isFetching with isLoading false — the lobby gate consumes both).
+          {
+            data: undefined,
+            isError: false,
+            isLoading: true,
+            isFetching: true,
+            isSuccess: false,
+            refetch: () => {},
+          }
         : queueEntryReadState === 'error'
-          ? { data: undefined, isError: true, isLoading: false, refetch: () => {} }
-          : { data: queueEntryData, isError: false, isLoading: false, refetch: () => {} }
+          ? {
+              data: undefined,
+              isError: true,
+              isLoading: false,
+              isFetching: false,
+              isSuccess: false,
+              refetch: () => {},
+            }
+          : {
+              data: queueEntryData,
+              isError: false,
+              isLoading: false,
+              isFetching: false,
+              isSuccess: true,
+              refetch: () => {},
+            }
       : { data: 10_000_000_000_000_000n },
   useAccount: () => ({ address: null, isConnected: false }),
   useWriteContract: () => ({}),
