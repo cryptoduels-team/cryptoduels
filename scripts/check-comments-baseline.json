@@ -62,8 +62,8 @@
       "why": "D+R 2026-12-01 (matchmaking fix): the prerender-silence docblock pins why document.prerendering suppresses the degraded warn — the code cannot express the Speculation-Rules prefetch behavior it guards. + 2026-12-01 (JD fix round 1): the R1-L1 accepted-gap note (activated prerender reuses the cached empty result) is a residual-risk decision record."
     },
     "apps/web/src/wallet/config/wagmi.ts": {
-      "max": 50,
-      "why": "D+R 2026-12-01: the saigonNoMulticall kept-off rule (with re-activation evidence) and the fallback-transport comment are decision records of the client RPC contract."
+      "max": 51,
+      "why": "D+R 2026-12-01: the saigonNoMulticall kept-off rule (with re-activation evidence) and the fallback-transport comment are decision records of the client RPC contract. + JD-A-1806-03 (re-judgment round 2): the scheme guard comment pins why only http(s) passes the filter (URL() accepts ftp:/javascript: that would fail opaquely at request time) — a decision record on the boundary validation."
     },
     "apps/web/src/wallet/WalletShell.tsx": {
       "max": 3,

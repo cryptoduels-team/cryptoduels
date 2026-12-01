@@ -79,14 +79,17 @@ describe('WalletErrorBoundary', () => {
     // jsdom's window.location is unforgeable (not spiable), so the window
     // binding is stubbed around the click.
     const reloadSpy = vi.fn();
-    vi.stubGlobal('window', { location: { reload: reloadSpy } });
-    render(
-      <WalletErrorBoundary>
-        <ThrowingChild message="config build failed" />
-      </WalletErrorBoundary>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
-    expect(reloadSpy).toHaveBeenCalledTimes(1);
-    vi.unstubAllGlobals();
+    try {
+      vi.stubGlobal('window', { location: { reload: reloadSpy } });
+      render(
+        <WalletErrorBoundary>
+          <ThrowingChild message="config build failed" />
+        </WalletErrorBoundary>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

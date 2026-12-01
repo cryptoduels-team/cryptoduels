@@ -193,7 +193,15 @@ function createWagmiConfig() {
       // config build and take down every route behind the wallet boundary.
       // Drop + warn: the primary and the valid siblings survive.
       try {
-        new URL(url);
+        const parsed = new URL(url);
+        // JD-A-1806-03: new URL() accepts ftp:/javascript:/data: schemes that
+        // would fail opaquely at request time — only http(s) is an RPC endpoint.
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+          console.warn(
+            `[env] NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS: dropping non-http(s) endpoint ${url}`,
+          );
+          return false;
+        }
         return true;
       } catch {
         console.warn(

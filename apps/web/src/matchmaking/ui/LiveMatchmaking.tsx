@@ -274,7 +274,7 @@ function LiveMatchmakingInner() {
     const timer = setTimeout(() => {
       // .finally, not then/catch (JD-M-1806): a refetch that settles with
       // changed-but-inactive data (expired struct, post-releaseExpiredEntry
-      // zero) or rejects must also release — the old identity discriminator
+      // zero) or errors must also release — refetch() never rejects (TanStack attaches promise.catch(noop)) — the old identity discriminator
       // latched recoveryPending forever. The re-judgement is the S5 gate:
       // the parse reflects the raw (entryRaw===entryRawAtCommit) and the
       // stamp is past its window.
