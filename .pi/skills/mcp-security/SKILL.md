@@ -7,11 +7,14 @@ description: >-
   state handles, SSRF, URL validation, consentimiento local (SEP-1024),
   ciclo de vida de features (SEP-2596), extensiones (SEP-2663, SEP-2640),
   MRTR, CIMD, Elicitation, estadísticas de seguridad y CVEs 2026,
-  deprecaciones (SEP-2577), OWASP GenAI 2026, Securing Agentic V2.
+  deprecaciones (SEP-2577), SEP-2243 (Mcp-Method/Mcp-Name), hardening
+  de OAuth 2026-07-28, advisories del SDK MCP (GHSA-46jr-4wx8-v453,
+  GHSA-w2fm-25vw-vh7f), OWASP GenAI 2026, Securing Agentic V2.
   Triggers: MCP, stateless, server/discover, OAuth, SSRF, stdio,
   consent, state handle, token passthrough, deprecation, SEP-2575,
-  SEP-1024, SEP-2596, SEP-2577, SEP-2663, SEP-2640, security best
-  practices, MRTR, CIMD, OWASP, OWASP GenAI, Deadbugz, CVE.
+  SEP-1024, SEP-2596, SEP-2577, SEP-2663, SEP-2640, SEP-2243,
+  Mcp-Method, Mcp-Name, security best practices, MRTR, CIMD, OWASP,
+  OWASP GenAI, Deadbugz, CVE.
 trigger: "cuando se integra, configura o audita servidores/clientes MCP"
 scope: shared
 auto_invoke:
@@ -27,8 +30,8 @@ metadata:
     - "**/serena*"
     - "**/codegraph*"
   priority: 80
-  verified: "2026-11-17"
-  updated: "2026-11-17"
+  verified: "2026-12-01"
+  updated: "2026-12-01"
   mcp_spec: "2026-07-28"
 
 ---
@@ -37,6 +40,13 @@ metadata:
 
 > Reglas basadas en las especificaciones oficiales de MCP y los SEPs aprobados.
 > Cada regla tiene fuente primaria verificable (URL).
+>
+> **Vigencia del spec (verificado 2026-12-01):** 2026-07-28 sigue siendo la
+> revisión vigente publicada; no hay revisión posterior (el repo
+> modelcontextprotocol/specification solo ha tenido mantenimiento desde 12-nov-2026).
+> La release del 2026-07-28 contiene breaking changes (RC cerrada 21-may-2026).
+> Sources: https://modelcontextprotocol.io/specification/2026-07-28/changelog,
+> https://blog.modelcontextprotocol.io/posts/2026-07-28-release-candidate/
 
 ---
 
@@ -49,6 +59,9 @@ metadata:
 Server-initiated requests ya no son soportadas en el spec actual.
 Han sido reemplazadas por MRTR (Multi Round-Trip Requests), que permite
 al server solicitar recursos adicionales de manera controlada y stateless.
+Las server-to-client requests solo son válidas DURANTE el procesamiento de un
+request del client (SEP-2322; SEP-2260 obligatorio) y deben incluir
+`InputRequiredResult` con `resultType` obligatorio.
 - No implementar endpoints de server-initiated
 - Usar MRTR pattern para requests con dependencias multi-paso
 - Cada round-trip debe ser autónomo y autocontenido
@@ -98,7 +111,8 @@ Cada request debe incluir en `_meta`:
 - `io.modelcontextprotocol/protocolVersion` (string, obligatorio)
 - `io.modelcontextprotocol/clientInfo` (Implementation, obligatorio)
 - `io.modelcontextprotocol/clientCapabilities` (obligatorio)
-- `io.modelcontextprotocol/logLevel` (opcional)
+- `io.modelcontextprotocol/logLevel` (opcional — reemplaza el RPC
+  `logging/setLevel` eliminado)
   - SEP-414 (OpenTelemetry): propagar trazas via `_meta` keys:
     `traceparent`, `tracestate`, `baggage` (standard OTel headers)
 Una request con campos requeridos faltantes es malformed → `-32602` Invalid
@@ -159,6 +173,14 @@ Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/s
 Eliminado en ambas direcciones. RPC normal ya prueba liveness del server.
 Health checks por transport layer (HTTP keep-alives, SSE comments, STDIO process status).
 Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2575-stateless-mcp.md
+
+**RULE MCP-T9 — Headers `Mcp-Method`/`Mcp-Name` en POST Streamable HTTP (BLOCKER)**
+| SEP-2243 | Final |
+En Streamable HTTP, cada POST debe incluir los headers `Mcp-Method` y
+`Mcp-Name` (SEP-2243) — permiten inspeccionar el request sin parsear el body
+(rate limiting, WAF, logging). Servers que validen el método a nivel de
+transporte lo hacen contra estos headers, no contra el payload JSON.
+Source: https://modelcontextprotocol.io/specification/2026-07-28/changelog
 
 **RULE MCP-T5 — `roots/list` deprecated (BLOCKER)**
 | SEP-2577 | Final |
@@ -300,6 +322,20 @@ metadata estática pre-registrada de clients.
 - DCR (RFC 7591) queda formalmente deprecado; earliest removal: primera
   revision release on o después de 2027-07-28
   (Sep-2577: Deprecations, official deprecation page).
+
+**RULE MCP-A13 — Hardening de OAuth de la release 2026-07-28 (BLOCKER)**
+| Authorization Security |
+La release 2026-07-28 endureció la capa OAuth vía 6 SEPs:
+- Validar el claim `iss` contra el authorization server esperado es MUST para
+  el client (SEP-2468) — refuerza MCP-A11; mix-up attacks y auth servers
+  falsos quedan bloqueados en la validación del token.
+- Los credentials se ligan a su issuer (SEP-2352): un client credential
+  registrado en un issuer NO puede usarse contra otro.
+- `application_type` es parte de la metadata de client registration (SEP-837).
+CryptoDuels: solo aplica si reintroduce OAuth 2.1 remoto hacia MCP servers;
+los servers actuales (engram, codegraph) son locales y no autenticados.
+Source: https://blog.modelcontextprotocol.io/posts/2026-07-28-release-candidate/
+
 Source: https://modelcontextprotocol.io/specification/2026-07-28/deprecated
 
 ---
@@ -428,7 +464,10 @@ Guía oficial: https://modelcontextprotocol.io/docs/draft/tutorials/security/loc
 
 ## 8. CryptoDuels Integration
 
-CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
+CryptoDuels usa 3 MCP servers en su toolchain de desarrollo
+(verificado 2026-12-01: ninguno está en el workspace pnpm principal — ni en
+`pnpm-workspace.yaml` ni en `packages/shared` — son dependencias de tooling
+de agentes, no de `apps/` ni `contracts/`):
 
 | Server | Propósito | Riesgo | Reglas aplicables |
 |--------|-----------|--------|-------------------|
@@ -492,31 +531,37 @@ CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
 repositorio de la especificación, **no** al runtime de los MCP servers de
 CryptoDuels. Sin impacto en los servers locales (engram, codegraph, railway).
 
-## 9. MCP Security Statistics & CVEs (2026)
+## 9. Advisories del SDK MCP (verificados 2026-12-01 en GitHub Advisory API)
 
-### Industria MCP — Estadísticas de vulnerabilidad
+Aplicabilidad: CryptoDuels **no implementa servers MCP en producción** y
+ningún `package.json` del workspace principal (`pnpm-workspace.yaml`:
+`specs`, `apps/*`, `packages/*`, `contracts`, `subgraph`) depende de
+`@modelcontextprotocol/sdk`. El SDK sí aparece fijado en un workspace de
+tooling separado (`.deepsec/package.json` → `"@modelcontextprotocol/sdk":
+"1.32.0"`, fuera del workspace principal, pnpm 9.15.0). Los advisories son
+por tanto **vigilancia de ecosistema**, no vulnerabilidad activa del stack.
+Si reintroduce el SDK, estas líneas de fix se convierten en requirement.
 
-| Statística | Valor | Fuente |
-|------------|-------|--------|
-| Path traversal en implementaciones MCP | 82% | Bonfy blog, 24 sept 2026 |
-| Command injection vulnerable | 43% | Bonfy blog, id. |
-| Servidores vulnerables a SSRF | 36.7% (+7,000 servers) | Bonfy blog, id. |
-| Servidores usando OAuth | 8.5% | Bonfy blog, id. |
+| GHSA | Afecta | Riesgo | Fix | Fuente |
+|------|--------|--------|-----|--------|
+| GHSA-46jr-4wx8-v453 (CVE-2026-111768) | `@modelcontextprotocol/sdk` 1.3.0–1.31.0; `@modelcontextprotocol/server` 2.0.0–2.2.0 (High, CVSS 7.5, publicado 2026-10-20) | DoS por agotamiento de memoria: arrays/keys de tool input sin límite; una sola request bajo el body-limit de 4 MiB exhausta el heap. Solo HTTP, no stdio. | 1.x: `@modelcontextprotocol/sdk` ≥1.32.0 · 2.x: `@modelcontextprotocol/server` ≥2.3.0. El fix añade controles **off por defecto**: `maxToolInputElements` en `McpServer` + `maxRequestBodySize` en el transport — actualizar sin activarlos no cambia nada. | https://github.com/advisories/GHSA-46jr-4wx8-v453 |
+| GHSA-w2fm-25vw-vh7f (CVE-2026-25536) | `mcp-handler` <1.1.0 como consumer de `@modelcontextprotocol/sdk` <1.26.0 (High, CVSS 7.1, publicado 2026-04-01) | Race condition: reuso de un transport stateless (`StreamableHTTPServerTransport`) comparte auth context y resultados de tools entre sesiones concurrentes. Directamente vinculado al diseño stateless 2026-07-28: el stateless exige construir un transport per-request, nunca reusarlo entre clients. | `mcp-handler` ≥1.1.0 (que exige SDK ≥1.26.0). Lección de diseño: un transport stateless NO es reutilizable entre sesiones concurrentes. | https://github.com/advisories/GHSA-w2fm-25vw-vh7f |
 
-Source: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk
+**CVE no confirmado (omitido):** la familia de investigación citó un advisory
+"el OAuth client del SDK permitía al server elegir el authorization server que
+recibía las credenciales" (fix sdk 1.31.0 / client 2.2.0, 6-oct-2026). No se
+localizó su GHSA en la GitHub Advisory API el 2026-12-01 (ni por fecha de
+publicación ni por búsqueda de CVE); omitido por anti-hallucination hasta
+confirmar el ID en github.com/advisories.
 
-### CVEs verificados (2026)
+### Señales de amenaza del ecosistema (sin fuente primaria — no citables)
 
-| CVE | Descripción | Impacto | Fuente |
-|-----|-------------|---------|--------|
-| CVE-2026-73498 | Path traversal en Confluence MCP tool | Alto — filesystem access | Bonfy blog |
-| CVE-2026-59726 | RufRoot MCP bridge — agents to rogue admins | Crítico — escalación de privilegios | Noma Security |
-| CVE-2026-27826 | Redirección de requests a servidor controlado | Alto — SSRF / data exfil | Pluto Security, 16 sept 2026 |
-
-Sources:
-- CVE-2026-73498: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk
-- CVE-2026-59726: https://noma.security/noma-labs/rufroot-the-mcp-bridge-vulnerability-that-turns-agents-into-rogue-admins-cve-2026-59726
-- CVE-2026-27826: https://pluto.security/blog/mcp-servers-exploited-enterprise-risk/
+Estadísticas del vendor Bonfy (path traversal 82%, command injection 43%,
+SSRF 36.7% en servers MCP) y CVEs de servers de terceros (Confluence MCP tool,
+RufRoot bridge, redirección SSRF enterprise) reportados por vendors:
+**omitidos como hechos**; se mantienen solo las reglas MCP-O1/MCP-O2 de
+monitoreo que derivan de ellos. Un CVE solo entra en esta skill cuando se
+confirma en https://github.com/advisories con package, ranges afectados y fix.
 
 ---
 
@@ -566,12 +611,13 @@ Source: https://modelcontextprotocol.io/specification/draft/basic/authorization/
 
 **RULE MCP-O1 — Deadbugz campaign monitoring (WARNING)**
 | Threat Intelligence |
-Sept 2026: Campaña Deadbugz — 23 PRs con MCP servers maliciosos en repos públicos.
+Sept 2026: campaña "Deadbugz" reportada (vendors; cifra no verificada en fuente
+primaria) — PRs con MCP servers maliciosos en repos públicos.
 - Monitorear PRs que añadan `mcp*` filePatterns o dependencias MCP nuevas
 - Revisar los servers MCP que se integran (código fuente, comportamiento de red)
 - Validar que los servers no envíen data a endpoints externos no autorizados
 - Auditar dependencias de los MCP servers contra known malicious packages
-Source: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk
+Source: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk (señal de vendor — no fuente primaria)
 
 **RULE MCP-O2 — Monitorear tool metadata changes after approval (WARNING)**
 | Security Best Practices |
@@ -582,7 +628,7 @@ después de ser aprobados. Un attacker puede:
 - Añadir properties que expongan sensitive data
 - Monitorear diff de tool metadata en actualizaciones de MCP servers
 - Re-aprobar tools que cambien su metadata significativa
-Source: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk
+Source: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk (señal de vendor — no fuente primaria; la regla de monitoreo es práctica de higiene, no claim verificado)
 
 **RULE MCP-O3 — Per-client consent obligatorio en proxy scenarios (BLOCKER)**
 | Security Best Practices |
@@ -604,20 +650,26 @@ Source: https://modelcontextprotocol.io/specification/2026-07-28
 
 **RULE MCP-O5 — OWASP GenAI: Securing Agentic Applications V2 (WARNING)**
 | OWASP GenAI | Nov 2026 |
-OWASP GenAI publico "Securing Agentic Applications V2" — guia practica para
-diseno, desarrollo, despliegue y seguridad de agentes AI. CryptoDuels:
-- Los agentes Pi que usan MCP son "agentic applications" — aplica las guias
-- Revisar las recomendaciones de defense-in-depth para la cadena de herramientas
-Source: https://genai.owasp.org/
+OWASP GenAI publico "Securing Agentic Applications V2" (10-nov-2026) — guia
+practica para diseno, desarrollo, despliegue y seguridad de agentes AI.
+CryptoDuels: los agentes Pi que usan MCP son "agentic applications" — aplica
+las recomendaciones de defense-in-depth para la cadena de herramientas.
+Source: https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/ (lista de
+recursos OWASP GenAI)
 
-**RULE MCP-O6 — OWASP GenAI LLM Top 10 (INFO)**
+**RULE MCP-O6 — OWASP GenAI LLM Top 10 2026 (INFO)**
 | OWASP GenAI | edicion 2026, publicada 2026-08-03 |
-Edicion vigente: 2026. Las paginas individuales de riesgos del sitio OWASP siguen
-publicadas con identificadores 2025 (LLM01:2025, LLM02:2025, ...): cita la edicion
-2026 para el catalogo y los identificadores 2025 solo al enlazar una pagina concreta.
-- Referenciar la edicion 2026 para el catalogo de riesgos
-- No presentar los identificadores 2025 como una edicion distinta del catalogo
+Edicion vigente: 2026 — metodologia contrastada contra 6.639 incidentes.
+`Excessive Agency` sube de #6 a #3 y el catalogo mapea al OWASP Top 10 for
+Agentic Applications. Las paginas individuales de riesgos siguen publicadas con
+identificadores 2025 (LLM01:2025, ...): cita la edicion 2026 para el catalogo y
+los identificadores 2025 solo al enlazar una pagina concreta.
 Source: https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
+
+**OWASP GenAI Data Security Best Practices v2** — es ahora una serie de 12
+partes (Part 1 ~oct-2026, Part 2 16-nov-2026, Part 3 24-nov-2026) mas
+"Risks and Mitigations 2026 v1.0".
+Source: https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part1/
 
 ---
 
@@ -650,6 +702,8 @@ Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/s
 | `roots/list` | MRTR `ListRootsRequest` | 1 año post-June 2026 |
 | `sampling/createMessage` | Direct LLM API integration | 1 año post-June 2026 |
 | `logging/setLevel` | `_meta` logLevel per-request | 1 año post-June 2026 |
+| DCR (RFC 7591) | CIMD (SEP-2596, release 2026-07-28) | ≥12 meses; earliest removal primera revision ≥2027-07-28 (SEP-2577) |
+| HTTP+SSE (re-clasificación) | Streamable HTTP | SEP-2596 lo depreca formalmente en 2026-07-28 (antes: 3 meses post-Final) |
 
 Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2596-spec-feature-lifecycle-and-deprecation.md,
 https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2577-deprecate-roots-sampling-and-logging.md
@@ -661,6 +715,9 @@ https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2577
 **RULE MCP-E1 — SEP-2663 Tasks Extension (WARNING)**
 | SEP-2663 | Final |
 Tasks extension permite operaciones asíncronas. Si un MCP server implementa tasks:
+Nota (2026-12-01): Tasks y MCP Apps son extensiones first-class declaradas en la
+release 2026-07-28, no features core del spec:
+Source: https://blog.modelcontextprotocol.io/posts/2026-07-28-release-candidate/
 - `task/id` debe ser no-deterministico y aleatorio (secure random)
 - Task polling requiere autenticación previa (MCP-A1, MCP-A2)
 - `tasks/cancel` es best-effort — no garantizar cancelación
