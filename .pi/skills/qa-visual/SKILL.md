@@ -1,8 +1,8 @@
 ---
 name: qa-visual
 description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths, with PPR/Cache Components awareness
-version: 2.7.0
-verified: 2026-11-24
+version: 2.7.1
+verified: 2026-12-01
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -30,12 +30,13 @@ cross-references:
   - next-cache-components
 ---
 
-> Verificado: 2026-11-24. Playwright **1.65.1** (2026-11-13 — https://github.com/microsoft/playwright/releases/tag/v1.65.1); el repo pinea `@playwright/test: 1.65.0` exacto (`apps/web/package.json`). agent-browser **0.44.0** (2026-11-23 — https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0); el 0.43.0 (2026-11-12) sigue vigente para la tabla de comandos. axe-core **4.14.1** (2026-11-16 — https://github.com/dequelabs/axe-core/releases/tag/v4.14.1); el wrapper `@axe-core/playwright` va por **4.14.0** (2026-10-15 — https://github.com/dequelabs/axe-core-npm/releases/tag/v4.14.0) y el motor que corre es el que resuelva el lockfile, no la version del wrapper.
+> Verificado: 2026-12-01. Playwright **1.65.1** (2026-11-13 — https://github.com/microsoft/playwright/releases/tag/v1.65.1); el repo pinea `@playwright/test: 1.65.0` exacto (`apps/web/package.json`). agent-browser **0.45.0** (2026-11-25, latest npm — https://registry.npmjs.org/agent-browser/latest; release: https://github.com/vercel-labs/agent-browser/releases/tag/v0.45.0); el 0.44.0 (2026-11-23 — https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0) sigue vigente para las breaking conductas de la tabla de comandos y el 0.43.0 (2026-11-12) para los snapshot hints. axe-core **4.14.1** (2026-11-16 — https://github.com/dequelabs/axe-core/releases/tag/v4.14.1); el wrapper `@axe-core/playwright` va por **4.14.0** (2026-10-15 — https://github.com/dequelabs/axe-core-npm/releases/tag/v4.14.0) y el motor que corre es el que resuelva el lockfile, no la version del wrapper.
 >
 > Solo lo que mueve el QA visual (el changelog completo vive en `playwright-best-practices`):
 > - **axe-core 4.14.0**: `label-content-name-mismatch` pasa a estar activa por defecto (tag `wcag21a`, https://github.com/dequelabs/axe-core/blob/develop/doc/rule-descriptions.md) — el conteo de violaciones sube sin tocar la UI cuando el texto visible no es parte del nombre accesible calculado: botones de icono con `aria-label` distinto al texto, tipico en castellano. `target-size` recibe los tags EN 301 549 v4 (`EN-301-549v4`, `EN-9.2.5.8`). URL: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
 > - **axe-core 4.14.1** (2026-11-16): corrige falsos positivos y mueve resultados en ambas direcciones — elementos `position: absolute`/`fixed` se apilan correctamente (`color-contrast`, `target-size`), `meta-viewport-scale` marca `user-scalable`/`maximum-scale` invalidos, `target-size` ignora el widget hijo unico. URL: https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
 > - **Playwright 1.65.0** (2026-11-05): sin cambios en `toHaveScreenshot`, pero afecta al QA visual por tres vias — las acciones esperan `not inert` (un dialogo que marca el fondo `inert` hace que el click dentro agote el timeout), el texto que el navegador no renderiza sale de los nombres accesibles y de `ariaSnapshot()`/`toMatchAriaSnapshot()`, y `test.skip/fixme/fail/slow` solo aceptan descripcion (un `test.skip(true)` deja de compilar). 1.65.1 solo trae bugfixes. URL: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+> - **agent-browser 0.45.0** (2026-11-25, latest npm — https://registry.npmjs.org/agent-browser/latest): iframes cross-origin por selector o `@ref` (los modales de wallet de Tanto Widget viven en iframes) y `screenshot --annotate` dibuja sus cajas en coordenadas de pagina — sintaxis de `frame` y el engine Firefox extra en [`references/agent-browser-045.md`](references/agent-browser-045.md). https://github.com/vercel-labs/agent-browser/releases/tag/v0.45.0
 > - **agent-browser 0.44.0** (2026-11-23): breaking conductas en Track A — los refs `@eN` de un snapshot caducan al navegar (usarlos tras una navegacion falla con `no longer loaded` en vez de resolver contra el nuevo arbol), `fill` valida precondiciones antes de escribir, y los flags desconocidos se rechazan al instante (antes se ignoraban: si un comando empieza a fallar con unknown flag, la CLI cambio de version). Hardening de seguridad: allowlist vacia es fail-closed (sin allowlist no se permite nada, con `--allowed-domains` el comportamiento del skill no cambia), session locks owner-only, Host loopback y `Origin==Host` en WS. Menos relevante aqui: `webmcp invoke`, provider Ladybird, tabs en background. URL: https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
 > - **agent-browser 0.43.0** (2026-11-12): snapshot hints para controles con nombre accesible vacio o compartido (muestra icono, imagen, `data-testid`, `name`/`id` y el texto de la fila o item mas cercano), un comando sobre pestaña ya cerrada falla al instante con `Target closed` en vez de esperar el timeout, y las grabaciones con device scale emulado capturan a densidad completa. Ojo con la atribucion: los renames del tool catalog (navigate→open, evaluate→eval) son de **0.41.0**; **0.42.0** aporta saved flows y el minimo de Node 22. URLs: https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0, https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0, https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.0
 > - `page.accessibility` esta eliminado desde **1.57** — a11y automatizada va por `@axe-core/playwright` o `agent-browser a11y`. `toHaveScreenshot` es built-in desde **1.27** y `.webp` se autodetecta por extension desde esa misma version.
@@ -102,7 +103,7 @@ silencioso detecta; si la respuesta es "se ve raro", la revision humana lo cubre
 ### Prerequisites
 
 - Dev server running (do NOT auto-start — verify with user)
-- `agent-browser` CLI available (latest stable 0.44.0; `npm install -g agent-browser`, NEVER `npm i -g` inside workspace). Verifica la instalada con `agent-browser --version` antes de usar comandos recientes — desde 0.44.0 los flags desconocidos fallan al instante, asi que un `unknown flag` es senal de CLI desfasada, no un error de sintaxis. Instalacion (incluido build desde fuente: Node.js 24+, pnpm 11+, Rust): https://agent-browser.dev/installation
+- `agent-browser` CLI available (latest stable 0.45.0; `npm install -g agent-browser`, NEVER `npm i -g` inside workspace; instalacion: https://agent-browser.dev/installation). Verifica la instalada con `agent-browser --version` antes de usar comandos recientes — desde 0.44.0 los flags desconocidos fallan al instante, asi que un `unknown flag` es senal de CLI desfasada, no un error de sintaxis.
 - Chrome running on CDP 9222 (user preference, see `feedback_use_agent_browser`)
 - Node 22+ en el host desde 0.42.0 — el repo ya corre Node 24, sin accion. Ver [0.42.0 release](https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0).
 - For Web3 checks: app must have mock/demo mode (wallet extensions cannot be automated)
@@ -119,14 +120,14 @@ silencioso detecta; si la respuesta es "se ve raro", la revision humana lo cubre
 
 1. `agent-browser snapshot` — compact a11y tree with refs `@e1`, `@e2` (~200-400 tokens vs ~3-5k full DOM)
 2. For icons/canvas/visual not capturable by a11y tree: `agent-browser screenshot --annotate` (caches refs for immediate interaction). **Refs caducan al navegar**: desde 0.44.0 usar un `@eN` de un snapshot anterior a una navegacion falla con `no longer loaded` — re-snapshot (o `screenshot --annotate`) despues de cada navegacion antes de interactuar. https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
-3. For controls the tree collapses (nombre accesible vacio o compartido entre dos refs): en 0.43.0 el snapshot ya añade un hint con icono, `data-testid`, `name`/`id` y el texto de la fila mas cercana; si aun asi no distingues el control, `agent-browser snapshot -i` (solo interactivos) o `agent-browser find <texto|label|role> <accion>`
+3. For controls the tree collapses (nombre accesible vacio o compartido): `agent-browser snapshot -i` (solo interactivos) o `agent-browser find <texto|label|role> <accion>` — el snapshot ya añade hints de 0.43.0 en adelante
 4. Check browser console for errors/warnings
 5. Identify all navigable links/routes
 6. Detect framework (Next.js 16.4.5 App Router, React 19.3.1)
 7. Note: record baseline state for comparison
-8. Optional: `agent-browser flow` (0.42+, saved flows, experimental) — record/replay de smoke tests. El release solo documenta la capacidad, no los subcomandos: empieza por `agent-browser flow --help`. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0
+8. Optional: `agent-browser flow` (0.42+, experimental) — record/replay de smoke tests. Subcomandos: `agent-browser flow --help`.
 
-### Key commands (agent-browser >= 0.43.0; verificado con 0.44.0)
+### Key commands (agent-browser >= 0.43.0; verificado con 0.45.0)
 
 | Command | Use |
 |---------|-----|
@@ -141,8 +142,11 @@ silencioso detecta; si la respuesta es "se ve raro", la revision humana lo cubre
 | `agent-browser --content-boundaries` | Output delimiters (prompt injection defense) |
 | `agent-browser --allowed-domains *.cryptoduels.team` | Domain allowlist (CryptoDuels mainnet/testnet) |
 | `agent-browser a11y [url]` | Native WCAG accessibility audit with axe-core (`--tags`, `--selector`, `--json`) |
+| `agent-browser frame <@ref|selector>` | Target iframe cross-origin/anidado; `find`/`wait`/`check`/`eval` actuan dentro — sintaxis completa en [`references/agent-browser-045.md`](references/agent-browser-045.md) |
 
 `diff`/`a11y` documentados en https://agent-browser.dev/diffing y https://agent-browser.dev/commands; opciones de snapshot en https://agent-browser.dev/snapshots.
+
+**Decision iframes (0.45.0)**: usa `frame` cuando el control esta dentro de un iframe — el caso tipico es el modal del Tanto Widget (y cualquier iframe de terceros del flujo de wallet): sin `frame` el `@ref` no resuelve. Sintaxis y detalle: [`references/agent-browser-045.md`](references/agent-browser-045.md).
 
 **Track A con diff (antes de PR, sin tocar baselines):** captura el estado conocido bueno, haz el cambio,
 repite y compara. Reemplaza el ojo por una cifra; no sustituye a Track B porque el baseline es de tu
@@ -193,11 +197,11 @@ For each discovered page:
   - **2.4.11 Focus Not Obscured (Min)**: focus ring must not be covered by sticky headers/modals — critical in lobby with sticky nav
   - **2.5.7 Dragging Movements**: all drag actions must have single-pointer alternative — relevant for tier sliders or reorder
   - **2.5.8 Target Size (Min)**: 24x24 CSS px minimum — verify game buttons on mobile (375px). La regla `target-size` de axe-core lleva los tags `wcag22aa, wcag258, EN-301-549v4` y **ninguno** de los genericos `wcag2aa`/`wcag21aa`: si el `withTags()` de la spec no incluye `wcag22aa`, la regla no corre y el verde no significa nada (https://github.com/dequelabs/axe-core/blob/develop/doc/rule-descriptions.md). En `apps/web/e2e` las specs hoy usan `['wcag2a','wcag2aa','wcag21a','wcag21aa']`, asi que 2.5.8 no esta cubierta por esa via; al declarar cobertura WCAG 2.2 hay que añadir el tag.
-- `label-content-name-mismatch` esta activa por defecto desde axe-core 4.14.0 (tag `wcag21a`, o sea dentro del filtro actual): falla cuando el texto visible no es parte del nombre accesible — el caso tipico es un boton cuyo `aria-label` no contiene el texto visible. https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
+- `label-content-name-mismatch` (activa por defecto desde axe-core 4.14.0, tag `wcag21a`): dentro del filtro actual del repo; el resto de detalles, arriba en el changelog.
 - Inject axe-core via agent-browser:
-  - Prefer: `agent-browser a11y [url]` (native axe-core audits; `--tags wcag2a,wcag22aa` para incluir 2.2, `--selector` para acotar, `--json` para parsear)
-  - Fallback (inline): `agent-browser exec "axe.run().then(r => r.violations)"` (requires axe-core in window or inject via `--script`)
-  - Native `a11y` detecta automaticamente solo una parte de los WCAG issues (los que tienen rule automatica); el resto sigue requiriendo revision manual. No se cita un porcentaje: Deque no publica una cifra de cobertura. Sin inline script necesario.
+  - Prefer: `agent-browser a11y [url]` (`--tags wcag2a,wcag22aa` para incluir 2.2, `--selector`, `--json`)
+  - Fallback: `agent-browser exec "axe.run().then(r => r.violations)"` (requiere axe-core in window o `--script`)
+  - El resto de los issues no automaticos sigue requiriendo revision manual; Deque no publica cifra de cobertura.
 - `agent-browser find` matches implicit ARIA roles (`<h2>` → heading, `<ul>` → list) — mirrors Playwright's `getByRole`
 - Normative references: WCAG 2.0/2.1/2.2 A/AA/AAA, Section 508, EN 301 549, RGAA, ADA
 
@@ -233,7 +237,6 @@ Visual-only — cannot interact with real wallet extensions (MetaMask, Ronin Wal
 | RNS display | `.ron` names in lobby/duel screens (not truncated addresses when name exists) |
 | CSS tokens | Zero hex literals; all via Tailwind v4 `@theme` tokens |
 | PPR render | No partial-render artifacts from `use cache` — no skeleton loading visible on static pages |
-| Dialogos `inert` | Playwright 1.65+ espera `not inert` antes de actuar: si el modal marca el fondo `inert` y el click cae dentro, agota el timeout en vez de fallar como "elemento no encontrado" (https://github.com/microsoft/playwright/releases/tag/v1.65.0) |
 
 ---
 
@@ -243,4 +246,3 @@ El contenido de profundidad de este documento vive en [`references/track-b-autom
 
 **Estado real en el repo (2026-11-17)**: existe un solo snapshot visual, `apps/web/e2e/landing-screenshot.spec.ts` (`landing-desktop.png`, `maxDiffPixels: 300`), y aun no hay `__screenshots__/` commiteado; `apps/web/playwright.config.ts` solo fija `expect.toHaveScreenshot = { animations: 'disabled' }`. No describas Track B como si estuviera completo: lo que hay es un primer baseline pendiente, y el job `visual-baselines` de `.github/workflows/e2e.yml` (solo en `schedule`) es quien lo genera — en CI, nunca en Windows.
 
-**0.42 saved flows**: record/replay de smoke tests (experimental, grupo "Agents and integrations" del CLI). Ideal para regression suites de Track A. Los subcomandos no estan documentados en el release: consulta `agent-browser flow --help`. → [0.42.0 release](https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0).

@@ -1,70 +1,68 @@
-# Verify-skills — Grupo testing (2026-11-24)
+# Verify-skills — Grupo testing (2026-12-01)
 
-Run de update-skills --deep --group testing (automatización semanal). Verificación con verify-skills (--no-agents, inline, read-only) en 3 porciones, contra el código real del repo tras el refresh.
+Run de update-skills --deep --group testing (automatización semanal). Verificación inline (--no-agents, read-only) en 3 porciones contra el código real del repo, tras el refresh de hoy. Gates del run: `pnpm validate:skills` OK (131 skills, 0 dead targets) · `pnpm test:skills` 93 pass / 0 fail · `pnpm lint` OK (Biome, 1878 files) · `pnpm check:rules` 0 stale.
 
 ## Resumen por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| agent-browser | 6 | 0 | 2 | 0 | 0 | 75% | Parcial |
+| agent-browser | 8 | 0 | 0 | 0 | 0 | 100% | Completo |
 | bdd-gherkin | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
-| contract-invariant-testing | 22 | 0 | 2 | 0 | 0 | 92% | Completo |
-| e2e-testing-patterns | 17 | 0 | 0 | 0 | 0 | 100% | Completo |
-| foundry-fuzz-testing | 27 | 0 | 2 | 0 | 0 | 93% | Completo |
+| contract-invariant-testing | 23 | 0 | 1 | 0 | 0 | 96% | Completo (NImpl info: formato de versión) |
+| e2e-testing-patterns | 16 | 0 | 0 | 1 | 0 | 94% | Completo (drift info: decisión documentada) |
+| foundry-fuzz-testing | 29 | 0 | 0 | 0 | 0 | 100% | Completo |
 | playwright-best-practices | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
 | qa-visual | 14 | 0 | 0 | 0 | 0 | 100% | Completo |
-| react-component-testing | 21 | 2 | 1 | 0 | 1 | 88% | Violation! (2× info — deuda documentada) |
-| solidity-testing | 21 | 1 | 0 | 0 | 0 | 95% | Violation! (1× warn) |
-| test-driven-development | 10 | 2 | 0 | 0 | 0 | 80% | Violation! (deuda ratchet-gerida) |
-| testing-patterns | 20 | 1 | 0 | 0 | 0 | 95% | Violation! (regex over-broad) |
-| vitest-worker-testing | 27 | 1 | 0 | 1 | 0 | 96% | Completo (1 drift de lista heredada) |
-| writing-tests | 14 | 3 | 0 | 0 | 0 | 79% | Violation! (deuda ratchet-gerida) |
+| react-component-testing | 16 | 1 | 2 | 0 | 7 | 80% | Violation (info / deuda documentada) |
+| solidity-testing | 21 | 1 | 0 | 0 | 0 | 95% | Violation (warn) |
+| test-driven-development | 7 | 3 | 0 | 0 | 0 | 70% | Violation (deuda ratchet) |
+| testing-patterns | 14 | 1 | 2 | 0 | 3 | 82% | Violation (regex over-broad) |
+| vitest-worker-testing | 25 | 0 | 0 | 0 | 0 | 100% | Completo |
+| writing-tests | 12 | 1 | 0 | 0 | 1 | 93% | Violation (deuda ratchet) |
 
-Gates del repo en este run: `pnpm validate:skills` OK · `pnpm test:skills` 93/93 PASS · `pnpm lint` (Biome) sin errores.
+Las 3 skills actualizadas este run (agent-browser, playwright-best-practices, qa-visual): 0 violaciones, 0 NOT_IMPL, 0 drift. Ningún hallazgo fue introducido por este refresh.
 
-## NOT_IMPL (detallado)
+## Hallazgos abiertos
 
-1. agent-browser/screenshot-in-tests (info) — `toHaveScreenshot` vive en Playwright (`apps/web/playwright.config.ts`), fuera del target `apps/web/**/*.test.ts` de la regla. Falso negativo de scope, no deuda real.
-2. agent-browser/responsive-breakpoints (info) — proyecto e2e "mobile" (iPhone 14) existe en `apps/web/playwright.config.ts`, fuera del target del grep. Idem.
-3. contract-invariant-testing/expectemit-preserve-reverts (info) — 0 `expectEmit` en `contracts/test/**`; el patrón existe en `contracts/foundry/ExpectEmitRevertTest.t.sol:68-87` (fuera del target de la regla).
-4. contract-invariant-testing/expectrevert-evm-errors (info) — 0 matches en `contracts/test/**`; la suite Foundry vive en `contracts/foundry/`.
-5. foundry-fuzz-testing/fuzz-bound-pattern (error-severity de regla, evaluado no-defecto) — sin parámetros fuzz con rango que boundear hoy (`VRFCallback.t.sol:51` usa seed sin rango). `bound()` sería código muerto; mecánicamente no cumplida.
-6. foundry-fuzz-testing/coverage-fuzz-seed (info) — sin `--fuzz-seed` en `contracts/foundry.toml`; seed fija `0x1` declarada en config.
-7. react-component-testing/pattern-test-tags (info) — test tags no adoptados; la propia regla declara "pre-impl — not yet adopted".
+- [ ] `test-driven-development/anti-pattern/own-module-vi-mock` (error) — apps/web/src/config/flags.test.ts:3 (+100 sitios) — deuda heredada bajo ratchet (test-hygiene-baseline.json); cerrar migrando dobles al borde de transporte o a wire tests
+- [ ] `test-driven-development/anti-pattern/as-any-mocks` (error) — apps/worker/src/duels/creator.test.ts:103 (+50) — tolerado por override biome en tests; requiere decisión de tipado
+- [ ] `test-driven-development/anti-pattern/no-unconditional-skip` (warn) — apps/web/e2e-integration/04-lifecycle-invariant.integration.spec.ts:41 — test.skip(true) sin marcador BLOCKED-BY
+- [ ] `testing-patterns/toBeDefined-tautology` (error mecánico) — apps/worker/tests/bdd-testable-duel-state.test.ts:23 (+10) — regex over-broad; afinar regla o limpiar aserciones
+- [ ] `testing-patterns/contract-testing-zod` (warn, NOT_IMPL) — apps/worker/tests/ — sin *.contract.test.ts con Schema.parse; documentar pre-impl en la regla o implementar
+- [ ] `testing-patterns/regex-rotos` (info) — discarded-response y fake-mock-fields no capturan el caso real actual; afinar regex
+- [ ] `react-component-testing/anti-pattern-assert-tailwind` (info) — apps/web/src/duels/ui/PrizeDisplay.test.tsx:14 (+9 archivos) — deuda medida declarada en la regla
+- [ ] `react-component-testing/anti-pattern-module-mock-wagmi` (info) — apps/web/src/ws/hooks/useWebSocket.test.ts:11 — deuda heredada documentada en la nota de la regla
+- [ ] `react-component-testing/pattern-test-tags` (info, NOT_IMPL) — sin test tags Vitest en apps/web; pre-impl declarado
+- [ ] `writing-tests/own-source-mock` (error) — apps/web/src/config/flags.test.ts:3 (+10) — deuda ratchet; random-seed como costura es el único caso defendible
+- [ ] `solidity-testing/no-magic-indices` (warn) — contracts/test/duel-from-queue.test.ts:64-65 — duel[0]/duel[1] sin DUEL_FIELD
+- [ ] `contract-invariant-testing/echidna-version` (info) — .pi/skills/contract-invariant-testing/SKILL.md:467 — la regla espera "Echidna **v2.4.0**" con negritas; contenido correcto, afinar regex
+- [ ] `e2e-testing-patterns/config/trace-on-first-retry` (info) — apps/web/playwright.config.ts:27 — la regla espera on-first-retry; el repo decidió retain-on-failure/off; actualizar el expect de la regla
+- [ ] config: 13 reglas verify-skills apuntan a package.json raíz en vez del workspace
 
-## VIOLATION (detallado, con veredicto)
+## Traspasado desde el run anterior (2026-11-24)
 
-| # | Skill | Regla | Severidad | Evidencia | Veredicto |
-|---|-------|-------|-----------|-----------|-----------|
-| 1 | react-component-testing | anti-pattern-module-mock-wagmi | info | 21 archivos con `vi.mock('wagmi')` + 2 con `vi.mock('viem')` (p.ej. `apps/web/src/wallet/hooks/useDepositFlow.test.tsx:26`) | Deuda documentada por la propia regla; bajó de 27/10 (2026-11-17) a 21/2 |
-| 2 | react-component-testing | anti-pattern-assert-tailwind | info | 9 archivos domain (`ScrollToButton.test.tsx:64`, `DiceVisual.test.tsx:31`, etc.) | "measured follow-up" declarado en la regla; exactamente los 9 esperados |
-| 3 | solidity-testing | no-magic-indices | warn | `contracts/test/duel-from-queue.test.ts:64-65` (`duel[0]`, `duel[1]` sin `DUEL_FIELD`) | Real; deuda localizada, única ocurrencia |
-| 4 | test-driven-development | own-module-vi-mock | error | ≥100 `vi.mock` de módulos propios (`apps/worker/src/ws/sessions.test.ts:13`, etc.) | Deuda heredada bajo ratchet (`scripts/test-hygiene-baseline.json`, forbidden-mock) |
-| 5 | test-driven-development | as-any-mocks | error | ≥100 test files con `as any` | Tolerado deliberadamente (`biome.json` override `noExplicitAny: off` en tests) |
-| 6 | testing-patterns | toBeDefined-tautology | error(mecánico) | ≥100 matches `toBeDefined()` — mayoría sobre valores, no la tautología RTL | Regex over-broad; parte es over-flagging |
-| 7 | writing-tests | storage-mock | error | `vi.mock('viem')` ×4, `vi.mock('ioredis')` ×3, `vi.mock('wagmi')` ×5+ | En baseline `forbidden-mock`, ratchet activo |
-| 8 | writing-tests | logger-mock | error | ≥10 `vi.mock('../logger.js')` en worker ws tests | Ratchet-gerido |
-| 9 | writing-tests | own-source-mock | error | `vi.mock('@/...')` masivo web/worker | Ratchet-gerido |
-| 10 | vitest-worker-testing | no-ioredis-module-mock (drift) | warn | Tercer archivo no listado: `apps/worker/src/ws/request-id-registry.test.ts:86` | Único drift real de este run; en baseline, no deuda nueva |
+- [x] `vitest-worker-testing/no-ioredis-module-mock` (drift) — RESUELTO: run 2026-12-01, 25 OK / 0 drift / coverage 100%; la lista heredada ya no produce drift
+- [x] `writing-tests/storage-mock` (error) — RESUELTO: 0 instancias nuevas; heredadas bajo baseline ratchet (check-test-hygiene)
+- [x] `writing-tests/logger-mock` (error) — RESUELTO: 0 matches en 2026-12-01
+- [x] `qa-visual/zero-hex-literals` (regex over-broad) — RESUELTO: 0 matches en 2026-12-01, sin over-flagging
+- [x] `agent-browser` NOT_IMPL screenshot-in-tests / responsive-breakpoints — RESUELTO: falsos negativos de scope confirmados (el patrón vive en playwright.config.ts, fuera del target)
+- [x] `contract-invariant-testing` NOT_IMPL expectemit/expectrevert — RESUELTO: el patrón vive en contracts/foundry/ (fuera del target); confirmado 2026-12-01
+- [x] `foundry-fuzz-testing` fuzz-bound-pattern / coverage-fuzz-seed — RESUELTO: sin parámetros a boundear hoy; seed fija 0x1 declarada en foundry.toml
+- [ ] `test-driven-development/own-module-vi-mock` — SIGUE ABIERTO desde 2026-11-24: deuda masiva bajo ratchet; requiere migración de dobles
+- [ ] `test-driven-development/as-any-mocks` — SIGUE ABIERTO desde 2026-11-24: tolerado por override; decisión de tipado pendiente
+- [ ] `testing-patterns/toBeDefined-tautology` — SIGUE ABIERTO desde 2026-11-24: regex over-broad sin afinar
+- [ ] `react-component-testing/anti-pattern-assert-tailwind` — SIGUE ABIERTO desde 2026-11-24: 9 archivos, seguimiento medido
+- [ ] `react-component-testing/pattern-test-tags` — SIGUE ABIERTO desde 2026-11-24: pre-impl, sin adopción
+- [ ] `solidity-testing/no-magic-indices` — SIGUE ABIERTO desde 2026-11-24: único archivo, deuda localizada
+- [ ] config targets package.json raíz vs workspace — SIGUE ABIERTO desde 2026-11-24: sin evidencia de cierre
+- [ ] Flag snapshot fuzzing Foundry 1.10 antes de subir pin CI 1.8.3 — SIGUE ABIERTO desde 2026-11-24: delta 2026-12-01 confirma v1.10.1 (26-nov) revierte parte de 1.10.0; evaluar upgrade a 1.10.1 (fixes RUSTSEC, redact de calldata) antes de tocar el pin
+- [ ] Bump Solidity 0.8.38 → 0.8.39 — SIGUE ABIERTO desde 2026-11-24: Foundry 1.10.1 ya soporta 0.8.39; decisión de repo pendiente
 
-Ninguna violación fue introducida por este refresh: todas corresponden a deuda preexistente gestionada por ratchet o a regex de reglas over-broad. El delta real contra la documentación es 1 drift (lista ioredis desactualizada en vitest-worker-testing).
+## Reglas STALE nuevas
 
-## Falsos positivos descartados
+0 — ninguna. Fuente: `pnpm check:rules` (958 evaluadas, 0 stale, 0 unresolved, 962 skipped non-grep). Solo cuenta lo que estaba verde en el run anterior.
 
-- e2e/wait-for-timeout: solo comentario explicando que se eliminó (`03-two-player-match.integration.spec.ts:78`)
-- e2e/single-browser-context: 2 contextos para 2 jugadores = patrón prescrito (`pong-duel.spec.ts:57-58`)
-- e2e/wallet-real-funds-ci: wallets efímeras desde seed, nunca fondos reales (`e2e/fixtures/web3.ts:51`)
-- bdd/anti-pattern-enum: solo texto en comentario (`specs/step-definitions/shared/when-the-saga-creates-a-duel.ts:40`)
-- react/fire-event: solo en comentario (`AmountInput.test.tsx:19`)
-- qa-visual/zero-hex-literals: matches son `bg-[var(--…)]`, no `bg-[#…`
-- qa-visual/no-casino-terminology: matches son substring de "between"/"beta"
-
-## Preguntas abiertas para seguimiento (fuera del alcance de este run)
-
-- [ ] Definir el flag/config exacto para desactivar snapshot fuzzing por defecto en Foundry 1.10 antes de subir el pin de CI de 1.8.3 (skills contract-invariant-testing / foundry-fuzz-testing ya documentan el riesgo)
-- [ ] Evaluar bump de Solidity 0.8.38 → 0.8.39 (fix de seguridad para structs recursivos en storage; el vault uso structs planos hoy, verificado)
-- [ ] Reglas con regex over-broad a afinar: testing-patterns/toBeDefined-tautology, react-component-testing/anti-pattern-render-async-rsc (needs llm-eval), qa-visual/zero-hex-literals
-- [ ] Actualizar lista heredada de `no-ioredis-module-mock` en vitest-worker-testing (añadir request-id-registry.test.ts:86)
-- [ ] 13 verify-skills rules target `package.json` raíz pero la dependencia vive en workspace — corregir target en rules.yaml
+---
 
 Verify-skills es read-only: no se editó código ni skills durante esta verificación.
+Falsos positivos descartados este run: waitForTimeout (solo comentario), single-browser-context (2 contextos = patrón prescrito), wallet-real-funds-ci (seed efímera), bdd/enum (comentario), casino-terminology (substring "between"), fire-event (comentario), h-screen (0 matches), bdd/import-bridge (los imports 2-nivel viven en specs/support/, fuera del target).
