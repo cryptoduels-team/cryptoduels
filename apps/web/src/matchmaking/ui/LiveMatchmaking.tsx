@@ -1,13 +1,13 @@
 'use client';
 
+// `type GameType` import intentionally absent: assignedGameId is already narrowed by
+// validateGameId / GameState.matchedGameType, so no `as GameType` cast appears below.
 import { GAME_META } from '@cryptoduels/shared/constants/games';
 // `type GameType` import intentionally absent: assignedGameId is already narrowed by
 // validateGameId / GameState.matchedGameType, so no `as GameType` cast appears below.
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
-import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { CancelledState } from '@/duels/ui/CancelledState';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
@@ -15,14 +15,12 @@ import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { derivePhase, PENDING_TIMEOUT_CODE } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
-import { BotOfferCard } from '@/matchmaking/ui/BotOfferCard';
-import { ConfirmingState } from '@/matchmaking/ui/ConfirmingState';
-import { FoundState } from '@/matchmaking/ui/FoundState';
-import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
-import { SearchingState } from '@/matchmaking/ui/SearchingState';
-import { CommitRequiredCard } from '@/queue/ui/CommitRequiredCard';
-import { clearEntryConfirmed, entryConfirmedRecently } from '@/queue/use-queue-write';
+import {
+  clearEntryConfirmed,
+  entryConfirmedRecently,
+  entryGraceRemainingMs,
+} from '@/queue/use-queue-write';
 import { useQueueEntry } from '@/queue/useQueueEntry';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { trackEvent } from '@/shared/lib/analytics';
@@ -34,11 +32,11 @@ import { wsLog } from '@/ws/lib/ws-log';
 import { ERROR_DESCRIPTIONS } from '@/ws/state/game-state';
 import { useWsContext } from '@/ws/WebSocketProvider';
 import {
-  AccentBackToLobbyButton,
   EntryErrorScreen,
-  FADE_PROPS,
   LiveMatchmakingFallback,
   PENDING_TIMEOUT_MS,
+  StateContent,
+  WalletRequiredScreen,
 } from './live-matchmaking-chrome';
 
 /**
@@ -204,6 +202,10 @@ function LiveMatchmakingInner() {
       if (joinedRef.current) {
         ws.send({ type: 'queue:leave' });
         ws.dispatch({ type: 'RESET_MATCH' });
+        // Same leave-intent contract as handleCancel: the stamp must not
+        // outlive a real leave (R1 dedupe — symmetry, not fund risk: the
+        // entry is on-chain alive ≤30s, but the contract is cleaner true).
+        clearEntryConfirmed();
       }
     };
   });
@@ -266,6 +268,18 @@ function LiveMatchmakingInner() {
     }
   }, [noLiveEntrySearching, replace]);
 
+  // Grace recovery (R1-H1, refuter-confirmed): nothing else re-renders this
+  // page after a confirmed signature (focus off, ponons, no join timer), so the
+  // one refetch at window-close is the recovery — the S5 bounce takes over if
+  // the read is still zero, the join fires if a node converged. One-shot.
+  useEffect(() => {
+    if (!entrySettled || !noLiveEntry || phase !== 'searching') return;
+    const remaining = entryGraceRemainingMs();
+    if (remaining === 0) return;
+    const timer = setTimeout(() => void refetchEntry(), remaining);
+    return () => clearTimeout(timer);
+  }, [entrySettled, noLiveEntry, phase, refetchEntry]);
+
   if (tierId === null) return null;
 
   if (entryError !== null) {
@@ -286,12 +300,7 @@ function LiveMatchmakingInner() {
 
   // Block access without connected wallet
   if (!address) {
-    return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
-        <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
-        <AccentBackToLobbyButton onClick={() => push('/lobby')} />
-      </div>
-    );
+    return <WalletRequiredScreen onBack={() => push('/lobby')} />;
   }
 
   function handleCancel() {
@@ -341,55 +350,30 @@ function LiveMatchmakingInner() {
 
       {/* State content */}
       <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
-        <AnimatePresence mode="wait">
-          {isError ? (
-            <m.div key="error" {...FADE_PROPS} className="flex flex-col items-center gap-4">
-              <p className="font-body text-[15px] text-text-secondary text-center max-w-[320px]">
-                {(ws.lastError && ERROR_DESCRIPTIONS[ws.lastError]) ??
-                  'No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'}
-              </p>
-              <AccentBackToLobbyButton onClick={() => push('/lobby')} />
-            </m.div>
-          ) : isFound ? (
-            <m.div key="found" {...FADE_PROPS}>
-              <FoundState
-                countdown={countdown}
-                gameName={assignedGameName}
-                gameId={assignedGameId ?? undefined}
-              />
-            </m.div>
-          ) : isConfirming ? (
-            <m.div key="confirming" {...FADE_PROPS}>
-              <ConfirmingState onCancel={handleCancel} />
-            </m.div>
-          ) : isMatching ? (
-            <m.div key="matching" {...FADE_PROPS}>
-              <MatchingState onCancel={handleCancel} />
-            </m.div>
-          ) : isCancelled ? (
-            <m.div key="cancelled" {...FADE_PROPS}>
-              <CancelledState
-                reason={ws.forceCancelledDuel?.reason ?? 'emergency'}
-                onPlayAgain={() =>
-                  push(`/matchmaking?game=${assignedGameId ?? preselectedGameId}&tier=${tierId}`)
-                }
-                onBackToLobby={() => push('/lobby')}
-              />
-            </m.div>
-          ) : isCommitting && ws.commitRequired !== null ? (
-            <m.div key="commit" {...FADE_PROPS} className="flex justify-center">
-              <CommitRequiredCard commitRequired={ws.commitRequired} />
-            </m.div>
-          ) : isOffering ? (
-            <m.div key="bot-offer" {...FADE_PROPS} className="flex justify-center">
-              <BotOfferCard />
-            </m.div>
-          ) : (
-            <m.div key="searching" {...FADE_PROPS}>
-              <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
-            </m.div>
-          )}
-        </AnimatePresence>
+        <StateContent
+          isError={isError}
+          errorDescription={
+            (ws.lastError && ERROR_DESCRIPTIONS[ws.lastError]) ??
+            'No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'
+          }
+          isFound={isFound}
+          isConfirming={isConfirming}
+          isMatching={isMatching}
+          isCancelled={isCancelled}
+          isCommitting={isCommitting}
+          isOffering={isOffering}
+          countdown={countdown}
+          assignedGameName={assignedGameName}
+          assignedGameId={assignedGameId}
+          onCancel={handleCancel}
+          onPlayAgain={() =>
+            push(`/matchmaking?game=${assignedGameId ?? preselectedGameId}&tier=${tierId}`)
+          }
+          onBackToLobby={() => push('/lobby')}
+          commitRequired={ws.commitRequired}
+          reason={ws.forceCancelledDuel?.reason ?? 'emergency'}
+          elapsedMs={elapsedMs}
+        />
       </div>
     </div>
   );

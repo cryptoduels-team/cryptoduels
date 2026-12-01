@@ -60,9 +60,12 @@ export async function fetchHistory(callerSignal?: AbortSignal): Promise<HistoryP
   }
   const base = historyApiBase();
   if (!base) {
-    // Observable except in a Speculation-Rules prerender: the hidden
-    // prefetch fired the warn on pages that never visit /history; the real
-    // visit re-runs fetchHistory and reports it then (director, 2026-12-01).
+    // Observable except in a Speculation-Rules prerender: the hidden prefetch
+    // fired the warn on pages that never visit /history (director, 2026-12-01).
+    // Known gap (R1-L1, accepted): if the prerender is ACTIVATED the cached
+    // empty result is reused without re-running fetchHistory — the degradation
+    // goes unreported for that visit. The base URL is a build artifact, not a
+    // per-visit state, so the gap costs one unlogged visit, not data.
     if (typeof document === 'undefined' || !document.prerendering) {
       console.warn(
         '[history] degraded: no API base configured (NEXT_PUBLIC_API_URL unset) — returning empty history',

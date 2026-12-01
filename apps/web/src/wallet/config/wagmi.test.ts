@@ -24,6 +24,7 @@
  * branch in `IS_INTEGRATION` must keep them green.
  */
 
+import type { Transport } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock tanto-widget getDefaultConfig for configuration tests.
@@ -145,32 +146,80 @@ describe('createIntegrationConfig chain selection', () => {
       'NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS',
       'https://ronin-saigon.drpc.org, https://backup.example/rpc',
     );
-    const { getDefaultConfig } = await import('@sky-mavis/tanto-widget');
     const { getWagmiConfig } = await import('./wagmi');
-    getWagmiConfig();
-    // The fallback() transport is opaque to assertions; pin the CONTRACT: the
-    // transports map still carries both chains (the previous config-shape
-    // guarantee) and getDefaultConfig received transports (the sunset guard).
-    // The fallback wiring itself is pinned functionally by viem's own tests —
-    // here we pin that the env parsing accepted the two endpoints and the
-    // transport object changed identity from the plain-http build.
-    expect(getDefaultConfig).toHaveBeenCalledWith(
-      expect.objectContaining({
-        transports: expect.objectContaining({ 2020: expect.anything(), 202601: expect.anything() }),
+    const config = getWagmiConfig();
+
+    // Functional pin (R1 dedupe — the previous expect.anything() assertion
+    // could not fail on any meaningful edit): instantiate the saigon transport
+    // against a scripted fetch where the PRIMARY endpoint 400s and the fallback
+    // answers 200. The response must come from the fallback URL — that is the
+    // whole point of the wiring; viem's own tests cover fallback internals,
+    // this pins that OUR config actually builds one.
+    const transport = (config as unknown as { transports: Record<number, Transport> })
+      .transports[202601];
+    const seenUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const target = typeof url === 'string' ? url : url.toString();
+        seenUrls.push(target);
+        const body = JSON.parse(String(init?.body ?? '{}')) as { id: number; method: string };
+        if (target.includes('roninchain.com')) {
+          return new Response('bad gateway', {
+            status: 400,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (body.method === 'eth_chainId') {
+          return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: '0x7e2' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('unhandled', { status: 500 });
       }),
     );
+    const { request } = transport({ chain: undefined });
+    const chainId = (await request({ method: 'eth_chainId' })) as string;
+    expect(chainId).toBe('0x7e2');
+    expect(seenUrls.some((u) => u.includes('ronin-saigon.drpc.org'))).toBe(true);
+    vi.unstubAllGlobals();
   }, 60_000);
 
   it('CFG-1e — an empty/whitespace fallback env leaves the plain http transport (no degenerate fallback)', async () => {
     vi.resetModules();
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
     vi.stubEnv('NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS', ' , ');
-    const { getDefaultConfig } = await import('@sky-mavis/tanto-widget');
     const { getWagmiConfig } = await import('./wagmi');
-    getWagmiConfig();
-    expect(getDefaultConfig).toHaveBeenCalledWith(
-      expect.objectContaining({ transports: expect.anything() }),
+    const config = getWagmiConfig();
+    // Functional pin (was tautological expect.anything() — R1 dedupe): with an
+    // empty parse result the transport must be the PLAIN primary http — a
+    // fallback([]) wrapper would be degenerate (nothing to fail over to).
+    // Same wire seam as CFG-1d: the primary answers 200, and that must be the
+    // only endpoint touched.
+    const transport = (config as unknown as { transports: Record<number, Transport> })
+      .transports[202601];
+    const seenUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const target = typeof url === 'string' ? url : url.toString();
+        seenUrls.push(target);
+        const body = JSON.parse(String(init?.body ?? '{}')) as { id: number; method: string };
+        if (body.method === 'eth_chainId') {
+          return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: '0x7e2' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('unhandled', { status: 500 });
+      }),
     );
+    const { request } = transport({ chain: undefined });
+    await request({ method: 'eth_chainId' });
+    expect(seenUrls.length).toBeGreaterThan(0);
+    expect(seenUrls.every((u) => u.includes('roninchain.com'))).toBe(true);
+    vi.unstubAllGlobals();
   }, 60_000);
 
   it('CFG-2 — chain id 202601 selects Saigon Testnet (no multicall)', async () => {

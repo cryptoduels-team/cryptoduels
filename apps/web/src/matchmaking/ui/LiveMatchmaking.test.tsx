@@ -73,6 +73,7 @@ vi.mock('next/navigation', () => ({
 import type { ReactNode } from 'react';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { ENTRY_CONFIRMED_AT_KEY } from '@/queue/use-queue-write';
 import { type Harness, harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
@@ -303,10 +304,15 @@ describe('LiveMatchmaking — handleCancel during searching', () => {
     // stamp survived a cancel, the next /matchmaking visit within 30s would
     // show "Buscando" with the read (correctly) reporting no entry.
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    sessionStorage.setItem('cryptoduels:entryConfirmedAt', String(Date.now() - 1_000));
-    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
-    expect(sessionStorage.getItem('cryptoduels:entryConfirmedAt')).toBeNull();
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 1_000));
+    try {
+      render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
+      expect(sessionStorage.getItem(ENTRY_CONFIRMED_AT_KEY)).toBeNull();
+    } finally {
+      // R1-N7: a failing assertion must not leak the stamp into later tests.
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+    }
   });
 });
 
@@ -931,30 +937,74 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     // AFTER the read settled — entryFetching=false, entrySettled=true,
     // entry={active:false} — with the confirmation stamp fresh in storage.
     const h = harness({ eth_call: () => zeroAnswer });
-    sessionStorage.setItem('cryptoduels:entryConfirmedAt', String(Date.now() - 3_000));
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 3_000));
 
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
     mockWs.matchPhase = 'searching';
     try {
       render(<LiveMatchmaking />, { wrapper: withHarness(h) });
-      await waitFor(
-        () => {
-          // The zero read has fully resolved (not fetching anymore): the bounce
-          // window the guard would normally fire in is open, and the stamp is
-          // the only thing holding the player.
-          expect(mockWs.send).not.toHaveBeenCalledWith(
-            expect.objectContaining({ type: 'queue:join' }),
-          );
-        },
-        { timeout: 2_000 },
-      );
-      await act(async () => {
-        await Promise.resolve();
+      // T10: the player must be visibly IN matchmaking, not bounced and not
+      // blank — a regression that suppresses the bounce AND renders nothing
+      // (the worst fund-adjacent state) must fail here.
+      await waitFor(() => {
+        expect(
+          screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
+        ).toBeInTheDocument();
       });
       expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
     } finally {
-      sessionStorage.removeItem('cryptoduels:entryConfirmedAt');
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+      h.restore();
+    }
+  });
+
+  it('LM.S5-just-signed-recovery — a fresh stamp expiring while mounted triggers exactly ONE bounce (R1-H1 fix)', async () => {
+    // The HIGH the refuter confirmed: with a fresh stamp + settled zero read,
+    // NOTHING re-evaluated the bounce predicate after the 30s window expired
+    // (no refetch interval, focus off, pong returns same state, balance poll
+    // notifies nothing) — the player sat on "Buscando" with escrowed funds and
+    // no join until manual cancel. The component now owns its recovery: one
+    // refetch at window close. Real timers (no fake timers: they contaminate
+    // react-query's internal scheduling and the pin would pass for the wrong
+    // reason — found the hard way in R2). The stamp is 28.5s old at mount, so
+    // the recovery lands ~1.5s in; the bounce is the observable outcome.
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    let entryReads = 0;
+    const h = harness({
+      eth_call: () => {
+        entryReads += 1;
+        return zeroAnswer;
+      },
+    });
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 28_500));
+
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      // The window is still open: no bounce yet (bounded wait, well under the
+      // 30s the stamp has left... 1.5s left, to be exact).
+      await new Promise((r) => setTimeout(r, 500));
+      expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+      // The window expires WHILE MOUNTED: the recovery refetch is the
+      // mechanism's observable signature (a SECOND eth_call counts it); the
+      // bounce alone can also arrive via other drivers, so the wire count is
+      // what pins THIS fix — found the hard way when the break-by-hand kept
+      // passing on an unattributed re-render driver.
+      await waitFor(
+        () => {
+          expect(entryReads).toBeGreaterThan(1);
+        },
+        { timeout: 5_000 },
+      );
+      expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
+      // Exactly one bounce: the recovery is a fallback, not a polling loop.
+      await new Promise((r) => setTimeout(r, 1_500));
+      expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    } finally {
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
       h.restore();
     }
   });
@@ -965,7 +1015,7 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     // S5 bounce must keep working there — the guard may not disable S5.
     const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
     const h = harness({ eth_call: () => zeroAnswer });
-    sessionStorage.setItem('cryptoduels:entryConfirmedAt', String(Date.now() - 60_000));
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 60_000));
 
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
@@ -979,7 +1029,7 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
         { timeout: 5_000 },
       );
     } finally {
-      sessionStorage.removeItem('cryptoduels:entryConfirmedAt');
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
       h.restore();
     }
   });

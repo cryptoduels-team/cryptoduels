@@ -79,19 +79,8 @@ if (!process.env.VERCEL) {
     // Official @serwist/next offline pattern: precache the fallback page with a
     // build revision (git SHA, so a changed offline page is re-fetched). A stale
     // revision is safe; a git failure must not disable the whole service worker.
-    let revision = 'offline-1';
-    try {
-      const envSha = (process.env.VERCEL_GIT_COMMIT_SHA ?? '').trim();
-      const resolvedSha =
-        envSha.length > 0
-          ? envSha
-          : require('node:child_process')
-              .execSync('git rev-parse HEAD', { encoding: 'utf-8' })
-              .trim();
-      if (resolvedSha.length > 0) revision = resolvedSha;
-    } catch {
-      // keep the static fallback revision
-    }
+    // Same resolver as the env-context inlining above (R1 DRY dedupe).
+    const revision = resolveBuildSha() || 'offline-1';
     configWithSerwist = withSerwist({
       swSrc: 'src/sw.ts',
       swDest: 'public/sw.js',

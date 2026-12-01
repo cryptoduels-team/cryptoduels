@@ -197,11 +197,27 @@ function createWagmiConfig() {
   const saigonFallbacks = (process.env.NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS ?? '')
     .split(',')
     .map((url) => url.trim())
-    .filter((url) => url.length > 0);
+    .filter((url) => {
+      if (url.length === 0) return false;
+      // Boundary check (R1-L2): a malformed entry would surface as an opaque
+      // viem TypeError at wallet-provider mount — break loudly here instead.
+      try {
+        new URL(url);
+        return true;
+      } catch {
+        throw new Error(`[env] NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS: invalid endpoint '${url}'`);
+      }
+    });
   const saigonTransport =
     saigonFallbacks.length > 0
       ? fallback([http(saigonRpc), ...saigonFallbacks.map((url) => http(url))])
       : http(saigonRpc);
+  // Known limitation (R1-L2, accepted): viem's fallback exposes onResponse only
+  // on the INSTANTIATED transport, and wagmi instantiates factories internally —
+  // there is no extension point without wrapping the transport ourselves. The
+  // switch to a fallback endpoint is therefore not logged client-side; the
+  // provider's own dashboards carry the per-endpoint failure signal. Revisit
+  // only if a Saigon outage needs client-side attribution.
 
   return getDefaultConfig({
     appMetadata: {

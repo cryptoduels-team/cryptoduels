@@ -46,11 +46,12 @@ const RPC_CACHE_DELAY_MS = 4_000;
  */
 export const ENTRY_CONFIRMED_AT_KEY = 'cryptoduels:entryConfirmedAt';
 
-/** Grace window: 30s ≈ a handful of RPC heads behind the signature block. */
+/** Grace window: 30s ≈ a handful of RPC heads behind the signature block.
+ * Exported: LiveMatchmaking's recovery schedules the refetch at window close. */
 export const ENTRY_CONFIRMED_GRACE_MS = 30_000;
 
-/** Stamp the confirmation; exported for tests, single call site is onConfirmed. */
-export function stampEntryConfirmed(now: number = Date.now()): void {
+/** Stamp the confirmation; single call site is execute()'s confirmed branch. */
+function stampEntryConfirmed(now: number = Date.now()): void {
   try {
     sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now));
   } catch {
@@ -68,6 +69,19 @@ export function entryConfirmedRecently(now: number = Date.now()): boolean {
     return Number.isFinite(at) && now - at >= 0 && now - at < ENTRY_CONFIRMED_GRACE_MS;
   } catch {
     return false;
+  }
+}
+
+/** Milliseconds left in the grace window (>= 0); 0 when absent/expired. */
+export function entryGraceRemainingMs(now: number = Date.now()): number {
+  try {
+    const raw = sessionStorage.getItem(ENTRY_CONFIRMED_AT_KEY);
+    if (raw === null) return 0;
+    const at = Number(raw);
+    if (!Number.isFinite(at)) return 0;
+    return Math.max(ENTRY_CONFIRMED_GRACE_MS - (now - at), 0);
+  } catch {
+    return 0;
   }
 }
 

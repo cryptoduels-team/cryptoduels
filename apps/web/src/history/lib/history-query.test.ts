@@ -19,6 +19,10 @@ describe('fetchHistory', () => {
   });
 
   afterEach(() => {
+    // R1-N8: restore the prerender flag even on failure — a leak flips
+    // prerendering=true and silently suppresses the no-base warn the next
+    // test asserts.
+    Object.defineProperty(document, 'prerendering', { value: false, configurable: true });
     // Vitest official docs: env values do NOT reset between tests — unstub
     // here so stubbed API bases never leak into sibling tests/files.
     vi.unstubAllEnvs();
@@ -67,8 +71,7 @@ describe('fetchHistory', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.duels).toEqual([]);
     expect(warnSpy).not.toHaveBeenCalled();
-    warnSpy.mockRestore();
-    Object.defineProperty(document, 'prerendering', { value: false, configurable: true });
+    // prerendering restoration moved to afterEach (R1-N8).
   });
 
   it('HTTP 404 → empty history (endpoint not deployed), no throw', async () => {

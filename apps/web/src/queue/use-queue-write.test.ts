@@ -180,6 +180,46 @@ describe('useQueueWrite — outcome mapping (the navigation gate contract)', () 
     sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
   });
 
+  it('UQW.8 — enterQueue-only stamping: a confirmed renewEntry/leaveQueue receipt leaves NO stamp', async () => {
+    // The stamp says "a fresh entry exists"; a renew/leave receipt says nothing
+    // about entering. Dropping the fnName check (a plausible simplification)
+    // would let a leave receipt buy a 30s grace that masks a real S5 absence.
+    // Pin through the generic useQueueWrite machine with each other fn name.
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+    for (const fnName of ['renewEntry', 'leaveQueue'] as const) {
+      const { Wrapper, settle } = makeWalletWrapper({
+        eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x1'),
+      });
+      const { result } = renderHook(() => useQueueWrite(fnName), { wrapper: Wrapper });
+      await settle();
+      let outcome: QueueWriteOutcome | undefined;
+      await act(async () => {
+        outcome = await result.current.execute();
+      });
+      expect(outcome).toBe('confirmed');
+      expect(entryConfirmedRecently()).toBe(false);
+    }
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+  });
+
+  it('UQW.9 — entryConfirmedRecently boundary classes: window edge, future stamp, malformed value', async () => {
+    // The 30s window is the whole boundary between keeping and evicting the
+    // player (T7): pin its edges, the clock-skew guard, and the malformed-
+    // storage class. now is injectable exactly for this.
+    const now = 1_000_000_000_000;
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 29_999));
+    expect(entryConfirmedRecently(now)).toBe(true); // just inside
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 30_000));
+    expect(entryConfirmedRecently(now)).toBe(false); // at the edge
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 30_001));
+    expect(entryConfirmedRecently(now)).toBe(false); // just outside
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now + 5_000));
+    expect(entryConfirmedRecently(now)).toBe(false); // future/skew → closed
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, 'not-a-number');
+    expect(entryConfirmedRecently(now)).toBe(false); // malformed → closed
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+  });
+
   it('UQW.4 — failed: a pre-send rejection resolves execute() with "failed"', async () => {
     const { Wrapper, settle } = makeWalletWrapper({
       eth_sendTransaction: () => {
