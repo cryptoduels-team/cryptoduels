@@ -38,6 +38,71 @@ export type QueueWriteOutcome = 'confirmed' | 'failed' | 'sent';
 const RPC_CACHE_DELAY_MS = 4_000;
 
 /**
+ * sessionStorage key stamped on a CONFIRMED enterQueue receipt; /matchmaking's
+ * S5 bounce predicate trusts it over a lagging zero read (the receipt proved
+ * otherwise moments earlier) — trusting the read evicted players who just
+ * paid into a bounce-leave-rejoin loop. Same tab/origin, survives navigation.
+ *
+ * Lifecycle map (KG-F, R4-K — the full stamp contract in one place):
+ *   write  — useQueueWrite execute() on a CONFIRMED enterQueue receipt (only)
+ *   read   — LiveMatchmaking S5 predicate (entryConfirmedRecently) + recovery
+ *            scheduling (entryGraceRemainingMs); both share readStampMs
+ *   clear  — handleCancel AND unmount cleanup (real leaves); the match-found
+ *            exit (countdown → /duel) deliberately leaves it: the duel consumes
+ *            the entry on-chain and a fresh signature re-stamps, so the residue
+ *            is bounded by the same 30s window
+ */
+export const ENTRY_CONFIRMED_AT_KEY = 'cryptoduels:entryConfirmedAt';
+
+/** Grace window: 30s ≈ a handful of RPC heads behind the signature block. */
+const ENTRY_CONFIRMED_GRACE_MS = 30_000;
+
+/** Stamp the confirmation; single call site is execute()'s confirmed branch. */
+function stampEntryConfirmed(now: number = Date.now()): void {
+  try {
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now));
+  } catch {
+    // Storage may be unavailable (privacy mode): best-effort — without the stamp the pre-fix bounce behavior returns.
+  }
+}
+
+/** Shared parse: stamp epoch ms or null (absent/malformed/unreadable). */
+function readStampMs(now: number = Date.now()): number | null {
+  try {
+    const raw = sessionStorage.getItem(ENTRY_CONFIRMED_AT_KEY);
+    if (raw === null) return null;
+    const at = Number(raw);
+    // Clock skew (future stamp) is treated as absent — a backdated system
+    // clock must never manufacture grace. Both readers share this guard.
+    if (!Number.isFinite(at) || at > now) return null;
+    return at;
+  } catch {
+    return null;
+  }
+}
+
+export function entryConfirmedRecently(now: number = Date.now()): boolean {
+  const at = readStampMs(now);
+  return at !== null && now - at < ENTRY_CONFIRMED_GRACE_MS;
+}
+
+/** Milliseconds left in the grace window (>= 0); 0 when absent/expired. */
+export function entryGraceRemainingMs(now: number = Date.now()): number {
+  const at = readStampMs(now);
+  if (at === null) return 0;
+  return Math.max(ENTRY_CONFIRMED_GRACE_MS - (now - at), 0);
+}
+
+/** Clear the stamp (a real leave). No-op when absent. */
+export function clearEntryConfirmed(): void {
+  try {
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+  } catch {
+    // Best-effort, same as the stamp.
+  }
+}
+
+/**
  * The args of one queue write, typed straight from the shared fragments.
  * `execute` takes them as parameters, so a wrong arg count is a compile error
  * and an empty-args send before the caller's setup is structurally impossible.
@@ -81,8 +146,7 @@ type Action =
 function reducer(state: QueueWriteState, action: Action): QueueWriteState {
   switch (action.type) {
     case 'SET_SIGNING':
-      // Clear any previous attempt's hash: a pre-send failure's explorer link
-      // must not point at a reverted tx from an earlier attempt.
+      // Clear the previous attempt's hash: a pre-send failure's explorer link must not point at an earlier reverted tx.
       return { ...state, step: 'signing', error: null, txHash: undefined };
     case 'SET_PENDING':
       return { ...state, step: 'pending', error: null, txHash: action.txHash };
@@ -221,6 +285,11 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
       }
       dispatch({ type: 'RESET' });
       scheduleEntryInvalidation(address);
+      // Receipt outranks the read: stamp the moment so /matchmaking's S5 gate
+      // holds the player while the (node-balanced) RPC read catches up.
+      // enterQueue only — a leaveQueue/renewEntry receipt says nothing about
+      // a live entry.
+      if (fnName === 'enterQueue') stampEntryConfirmed();
       return 'confirmed';
     } catch (err) {
       // A throw after the hash exists means the write left the wallet: the

@@ -3,11 +3,12 @@
  * withdraw, wallet page). GGA rule: "Missing error boundary on routes
  * handling funds (wallet, duel, deposit, withdraw)".
  *
- * Renders a user-friendly fallback with role="alert" for screen readers
- * and a retry button that navigates back to /wallet.
+ * Renders a user-friendly fallback with role="alert" for screen readers,
+ * a reload reset ("Reintentar" → location.reload, JD-W-1806) and a link
+ * back to /wallet.
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { WalletErrorBoundary } from './error';
 
@@ -70,5 +71,25 @@ describe('WalletErrorBoundary', () => {
     expect(alert).toHaveTextContent('Error en la billetera');
     // Error details NOT exposed to prevent information leakage
     expect(alert).not.toHaveTextContent('Transaction reverted');
+  });
+
+  it('WEB.5 — the fallback offers a real reset: "Reintentar" calls location.reload (JD-W-1806)', () => {
+    // The boundary must not be a dead end: the /wallet link lives inside the
+    // same broken shell, so the reload is the actual recovery affordance.
+    // jsdom's window.location is unforgeable (not spiable), so the window
+    // binding is stubbed around the click.
+    const reloadSpy = vi.fn();
+    try {
+      vi.stubGlobal('window', { location: { reload: reloadSpy } });
+      render(
+        <WalletErrorBoundary>
+          <ThrowingChild message="config build failed" />
+        </WalletErrorBoundary>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

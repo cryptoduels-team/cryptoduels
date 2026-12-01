@@ -11,7 +11,7 @@
  * so it MUST NOT execute during SSR.
  */
 import { getDefaultConfig } from '@sky-mavis/tanto-widget';
-import { defineChain, type EIP1193Provider, http } from 'viem';
+import { defineChain, type EIP1193Provider, fallback, http } from 'viem';
 import { ronin, saigon } from 'viem/chains';
 import { createConfig, createStorage, noopStorage } from 'wagmi';
 import { injected } from 'wagmi/connectors';
@@ -50,10 +50,11 @@ export const REDIRECT_URL = resolveRedirectUrl(
 /**
  * Saigon testnet with multicall3 disabled.
  *
- * After the OP Stack migration (Feb 2026), Saigon's Multicall3 contract at the
- * standard address (0xcA11bde05977b3631167028862bE2a173976CA11) is not available.
- * Wagmi v2 uses multicall by default for batched reads — when the contract doesn't
- * exist, ALL readContract calls fail with "Failed to fetch".
+ * Kept OFF by prudence even though the contract now RESPONDS on Saigon
+ * (aggregate3 probed 200 on 2026-12-01; the Feb 2026 post-OP-Stack outage the
+ * comment below documented is over). Re-enabling multicall changes the wire
+ * shape of every batched read and its error modes — do it deliberately, with
+ * the read suites green against the real chain, not as a drive-by.
  */
 const saigonNoMulticall = defineChain({
   ...saigon,
@@ -93,34 +94,26 @@ const wcProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID ?? '';
 let _config: ReturnType<typeof getDefaultConfig> | ReturnType<typeof createConfig> | undefined;
 
 function createIntegrationConfig() {
-  // Single-source provider mode for E2E integration tests.
-  //
-  // 1) `multiInjectedProviderDiscovery: false` — we don't need wagmi to scan
-  //    for EIP-6963 announced providers. The test injects exactly one provider
-  //    on `window.ethereum`; MIPD would otherwise create a duplicate connector
-  //    and trigger a disconnect cycle on reconciliation (debugged 2026-05-07).
-  //
+  // Single-source provider mode for E2E integration tests — the test injects
+  // exactly one provider on `window.ethereum`, so the options are the ones that
+  // keep wagmi from fighting that assumption:
+  // 1) `multiInjectedProviderDiscovery: false` — MIPD would create a duplicate
+  //    connector and trigger a disconnect cycle on reconciliation (debugged
+  //    2026-05-07).
   // 2) `injected({ target: () => ({ ..., provider: window.ethereum }) })` —
-  //    explicitly point wagmi at the test provider. `target` returning an
-  //    object also sets a deterministic connector id, which the bridge uses
-  //    to call `connect({ connector: connectors[0] })`.
-  //
-  // 3) `shimDisconnect: false` — wagmi's default `true` keeps a storage flag
-  //    to fake `disconnect()` for providers that don't support it. In Playwright
-  //    contexts the storage write/read can race the React commit cycle, causing
-  //    `useAccount()` to flip `connected → disconnected` right after a successful
-  //    connect. Disabling the shim removes that whole code path; the test
-  //    provider supports `eth_accounts` deterministically so we don't need it.
+  //    points wagmi at the test provider; the object target sets a
+  //    deterministic connector id the bridge connects by.
+  // 3) `shimDisconnect: false` — the storage flag races the React commit cycle
+  //    in Playwright (connected → disconnected flip right after a successful
+  //    connect); the test provider supports `eth_accounts` deterministically.
   const sharedOptions = {
     connectors: [
       injected({
         shimDisconnect: false,
         target: () => {
-          // SSR-safe: return undefined when there is no window (server pass).
-          // The wagmi connector treats undefined as "no target available yet"
-          // and re-evaluates on the client. Throwing here would surface as a
-          // server-render error in Next dev mode even though the test only
-          // connects after hydration.
+          // SSR-safe: undefined when there is no window — the connector treats
+          // that as "no target yet" and re-evaluates on the client; throwing
+          // here would surface as a server-render error in Next dev.
           if (typeof window === 'undefined') return undefined;
           const provider = (window as { ethereum?: unknown }).ethereum as
             | EIP1193Provider
@@ -135,18 +128,16 @@ function createIntegrationConfig() {
       }),
     ],
     multiInjectedProviderDiscovery: false as const,
-    // @security Engram #1615: persisting connection state to localStorage caused
-    // wagmi v2 to enter a reconcile-disconnect cycle when reconnect found a
-    // stale connection from a previous test run with a different injected
-    // connector id. Without persistence, every test starts from a clean
-    // disconnected state and the wagmi `useConnect`/`connectAsync` flow runs
-    // cleanly. Safe in integration mode — tests always re-connect explicitly.
+    // @security Engram #1615: persisting connection state to localStorage
+    // caused a reconcile-disconnect cycle when reconnect found a stale
+    // cross-run connection. Without persistence every test starts clean; safe
+    // in integration mode — tests always re-connect explicitly.
     storage: createStorage({ storage: noopStorage }),
   };
 
   // Per-chain literal branches so the wagmi `transports` Record type narrows
-  // correctly (TS requires a transport entry for every chain id literal).
-  // Saigon E2E reuses the production `saigonNoMulticall` chain definition.
+  // (TS requires a transport entry for every chain id literal); the Saigon E2E
+  // reuses the production `saigonNoMulticall` chain definition.
   switch (process.env.NEXT_PUBLIC_CHAIN_ID) {
     case '31337':
       return createConfig({
@@ -190,6 +181,45 @@ function createWagmiConfig() {
   const roninRpc = process.env.NEXT_PUBLIC_RONIN_RPC_URL ?? 'https://api.roninchain.com/rpc';
   const saigonRpc =
     process.env.NEXT_PUBLIC_SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
+  // Fallback endpoints (docs/product/RONIN.md): the single public Saigon
+  // endpoint had no second option on 400s/skewed reads — viem fallback()
+  // tries the primary first and moves on (worker-side env convention).
+  const saigonFallbacks = (process.env.NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS ?? '')
+    .split(',')
+    .map((url) => url.trim())
+    .filter((url) => {
+      if (url.length === 0) return false;
+      // Fail-soft (JD-W-1806): this env is OPTIONAL — a typo used to throw at
+      // config build and take down every route behind the wallet boundary.
+      // Drop + warn: the primary and the valid siblings survive.
+      try {
+        const parsed = new URL(url);
+        // JD-A-1806-03: new URL() accepts ftp:/javascript:/data: schemes that
+        // would fail opaquely at request time — only http(s) is an RPC endpoint.
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+          console.warn(
+            `[env] NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS: dropping non-http(s) endpoint ${url}`,
+          );
+          return false;
+        }
+        return true;
+      } catch {
+        console.warn(
+          `[env] NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS: dropping malformed endpoint ${url}`,
+        );
+        return false;
+      }
+    });
+  const saigonTransport =
+    saigonFallbacks.length > 0
+      ? fallback([http(saigonRpc), ...saigonFallbacks.map((url) => http(url))])
+      : http(saigonRpc);
+  // Known limitation (R1-L2, accepted): viem's fallback exposes onResponse only
+  // on the INSTANTIATED transport, and wagmi instantiates factories internally —
+  // there is no extension point without wrapping the transport ourselves. The
+  // switch to a fallback endpoint is therefore not logged client-side; the
+  // provider's own dashboards carry the per-endpoint failure signal. Revisit
+  // only if a Saigon outage needs client-side attribution.
 
   return getDefaultConfig({
     appMetadata: {
@@ -200,7 +230,7 @@ function createWagmiConfig() {
     },
     transports: {
       [ronin.id]: http(roninRpc),
-      [saigon.id]: http(saigonRpc),
+      [saigon.id]: saigonTransport,
     },
     ...(waypointClientId
       ? {

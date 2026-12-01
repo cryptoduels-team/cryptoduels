@@ -60,10 +60,15 @@ export async function fetchHistory(callerSignal?: AbortSignal): Promise<HistoryP
   }
   const base = historyApiBase();
   if (!base) {
-    // Degradation is observable (canonical single line — logging skill).
-    console.warn(
-      '[history] degraded: no API base configured (NEXT_PUBLIC_API_URL unset) — returning empty history',
-    );
+    // The hidden Speculation-Rules prerender fired this warn on pages that
+    // never visit /history (director, 2026-12-01), so document.prerendering
+    // silences it. Accepted gap (R1-L1): an ACTIVATED prerender reuses the
+    // cached empty result — one unlogged visit; the base is a build artifact.
+    if (typeof document === 'undefined' || !document.prerendering) {
+      console.warn(
+        '[history] degraded: no API base configured (NEXT_PUBLIC_API_URL unset) — returning empty history',
+      );
+    }
     return emptyHistory();
   }
   const fetchSignal = callerSignal

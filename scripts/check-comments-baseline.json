@@ -18,12 +18,12 @@
       "why": "D+R 2026-11-29 (PR #1773 R2): same done-state contrast decision (1 line, +1) referencing DepositPageInner."
     },
     "apps/web/src/queue/useQueueEntry.ts": {
-      "max": 24,
-      "why": "D+R 2026-11-30 (review 1775): the query-scoped isSuccess docblock (+1) corrects the settled semantics the S5 bounce gate leans on — R2 refuter-confirmed."
+      "max": 30,
+      "why": "D+R 2026-11-30 (review 1775): the query-scoped isSuccess docblock (+1) corrects the settled semantics the S5 bounce gate leans on — R2 refuter-confirmed. + 2026-12-01 (JD-M-1806): the entryRawAtCommit parse-commit tick docblock pins the S5 raw-freshness hold (converged recovery must not bounce on the one-render parse lag). + R4-K curator sync (KG-C): the scheduling-assumption docblock (notifyManager macrotask, refetch never rejects) pins the load-bearing TanStack behavior the S5 raw-freshness gate relies on — a decision record the code cannot express."
     },
     "apps/web/src/matchmaking/ui/LiveMatchmaking.tsx": {
-      "max": 56,
-      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the three-bounce-gate docblock (isFetching/joinedRef/settled) and the S5 comment are decision records — they document the first-commit race that evicted players with a join already in flight, reproducible only on real Saigon runs."
+      "max": 65,
+      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the three-bounce-gate docblock (isFetching/joinedRef/settled) and the S5 comment are decision records — they document the first-commit race that evicted players with a join already in flight, reproducible only on real Saigon runs. + 2026-12-01 (bounce-leave-rejoin fix): the receipt-outranks-read grace clause documents why a resolved zero read seconds after a confirmed signature must not evict (fund-adjacent). + 2026-12-01 (JD-M-1806): the recovery .finally release docblock and the entryRaw===entryRawAtCommit S5 clause document the latch fix — recovery must release on changed-but-inactive data AND on rejection, and the bounce must hold while the parse lags the settled raw."
     },
     "apps/web/src/shared/hooks/useRoutePrefetch.ts": {
       "max": 9,
@@ -38,8 +38,8 @@
       "why": "D+R 2026-11-30 (review 1775): the mock contract docblocks (enter resolves, step stateful, never throws) pin the production write contract the tests exercise — deleting them loses the why the mock must mirror use-queue-write."
     },
     "apps/web/src/queue/use-queue-write.ts": {
-      "max": 26,
-      "why": "D+R 2026-11-30 (review 1775): the QueueWriteOutcome mapping docblocks (confirmed/failed/sent semantics, in-flight guard) are the contract the lobby door navigates on — fund-adjacent decision records."
+      "max": 33,
+      "why": "D+R 2026-11-30 (review 1775): the QueueWriteOutcome mapping docblocks (confirmed/failed/sent semantics, in-flight guard) are the contract the lobby door navigates on — fund-adjacent decision records. + 2026-12-01: the entryConfirmedAt stamp docblock is the S5 grace contract (sessionStorage scope, who clears it, 30s window)."
     },
     "apps/web/src/queue/useEnterQueue.ts": {
       "max": 3,
@@ -56,6 +56,22 @@
     "apps/worker/src/vrf/vrf-request-machine.ts": {
       "max": 24,
       "why": "D+R 2026-11-30 (skills review): +1 line documents the types.input contract (XState types the wrapper; buildContext needs no any) — the fund-adjacent VRF machine boundary."
+    },
+    "apps/web/src/history/lib/history-query.ts": {
+      "max": 7,
+      "why": "D+R 2026-12-01 (matchmaking fix): the prerender-silence docblock pins why document.prerendering suppresses the degraded warn — the code cannot express the Speculation-Rules prefetch behavior it guards. + 2026-12-01 (JD fix round 1): the R1-L1 accepted-gap note (activated prerender reuses the cached empty result) is a residual-risk decision record."
+    },
+    "apps/web/src/wallet/config/wagmi.ts": {
+      "max": 51,
+      "why": "D+R 2026-12-01: the saigonNoMulticall kept-off rule (with re-activation evidence) and the fallback-transport comment are decision records of the client RPC contract. + JD-A-1806-03 (re-judgment round 2): the scheme guard comment pins why only http(s) passes the filter (URL() accepts ftp:/javascript: that would fail opaquely at request time) — a decision record on the boundary validation."
+    },
+    "apps/web/src/wallet/WalletShell.tsx": {
+      "max": 3,
+      "why": "2026-12-01 (JD-W-1806): the boundary-wiring comment records why a wallet-provider crash must not take the whole route tree down (fund routes promised this boundary, R2-M2) and that the optional Saigon fallback env now fails soft — the wiring is consumed by the fund-route error contract."
+    },
+    "packages/shared/src/lib/env-context.ts": {
+      "max": 5,
+      "why": "D+R 2026-12-01: the client-tier comments pin why NEXT_PUBLIC_APP_VERSION/GIT_SHA exist (server envs never reach the browser bundle) — the inlining contract lives in next.config, invisible from here."
     }
   }
 }

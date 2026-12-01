@@ -11,7 +11,13 @@ import { receiptWithoutEvents } from '@/test/harness-receipts';
 import { HARNESS_TX_HASH, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWalletWrapper } from '@/test/wallet-context';
 import { QUEUE_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './errors';
-import { type QueueWriteOutcome, useQueueWrite } from './use-queue-write';
+import {
+  ENTRY_CONFIRMED_AT_KEY,
+  entryConfirmedRecently,
+  entryGraceRemainingMs,
+  type QueueWriteOutcome,
+  useQueueWrite,
+} from './use-queue-write';
 import { useEnterQueue } from './useEnterQueue';
 import { useQueueEntry } from './useQueueEntry';
 
@@ -138,6 +144,99 @@ describe('useQueueWrite — outcome mapping (the navigation gate contract)', () 
     });
     expect(outcome).toBe('confirmed');
     expect(result.current.step).toBe('idle');
+  });
+
+  it('UQW.7 — a confirmed enterQueue stamps the S5 grace window; a failed one does not', async () => {
+    // The /matchmaking S5 predicate trusts this stamp over a lagging zero
+    // read (bounce-leave-rejoin fix, 2026-12-01). The stamp must come from a
+    // CONFIRMED receipt only: a rejected signature leaves no stamp, or a
+    // player who never paid would ride the grace window into the queue UI.
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+    // 1) A pre-send rejection: no stamp.
+    const rejected = makeWalletWrapper({
+      eth_sendTransaction: () => {
+        throw new Error('User rejected the request.');
+      },
+    });
+    const rejectedHook = renderHook(() => useEnterQueue(), { wrapper: rejected.Wrapper });
+    await rejected.settle();
+    await act(async () => {
+      await rejectedHook.result.current.enter(0, 1);
+    });
+    expect(rejectedHook.result.current.step).toBe('failed');
+    expect(entryConfirmedRecently()).toBe(false);
+
+    // 2) A confirmed receipt: the stamp exists and is inside the window.
+    const confirmed = makeWalletWrapper({
+      eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x1'),
+    });
+    const confirmedHook = renderHook(() => useEnterQueue(), { wrapper: confirmed.Wrapper });
+    await confirmed.settle();
+    let outcome: QueueWriteOutcome | undefined;
+    await act(async () => {
+      outcome = await confirmedHook.result.current.enter(0, 1);
+    });
+    expect(outcome).toBe('confirmed');
+    expect(entryConfirmedRecently()).toBe(true);
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+  });
+
+  it('UQW.8 — enterQueue-only stamping: a confirmed renewEntry/leaveQueue receipt leaves NO stamp', async () => {
+    // The stamp says "a fresh entry exists"; a renew/leave receipt says nothing
+    // about entering. Dropping the fnName check (a plausible simplification)
+    // would let a leave receipt buy a 30s grace that masks a real S5 absence.
+    // Pin through the generic useQueueWrite machine with each other fn name.
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+    for (const fnName of ['renewEntry', 'leaveQueue'] as const) {
+      const { Wrapper, settle } = makeWalletWrapper({
+        eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x1'),
+      });
+      const { result, unmount } = renderHook(() => useQueueWrite(fnName), { wrapper: Wrapper });
+      await settle();
+      let outcome: QueueWriteOutcome | undefined;
+      await act(async () => {
+        outcome = await result.current.execute();
+      });
+      expect(outcome).toBe('confirmed');
+      expect(entryConfirmedRecently()).toBe(false);
+      unmount(); // R2-L5: no provider trees coexisting across iterations
+    }
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+  });
+
+  it('UQW.9 — entryConfirmedRecently boundary classes: window edge, future stamp, malformed value', async () => {
+    // The 30s window is the whole boundary between keeping and evicting the
+    // player (T7): pin its edges, the clock-skew guard, and the malformed-
+    // storage class. now is injectable exactly for this.
+    const now = 1_000_000_000_000;
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 29_999));
+    expect(entryConfirmedRecently(now)).toBe(true); // just inside
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 30_000));
+    expect(entryConfirmedRecently(now)).toBe(false); // at the edge
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 30_001));
+    expect(entryConfirmedRecently(now)).toBe(false); // just outside
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now + 5_000));
+    expect(entryConfirmedRecently(now)).toBe(false); // future/skew → closed
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, 'not-a-number');
+    expect(entryConfirmedRecently(now)).toBe(false); // malformed → closed
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+  });
+
+  it('UQW.10 — entryGraceRemainingMs mirrors entryConfirmedRecently on every boundary class (skew symmetry)', async () => {
+    // R2-M3: the recovery scheduler and the bounce gate read the same stamp;
+    // they must agree or the recovery arms on windows the gate considers
+    // closed. Both share readStampMs (single skew guard).
+    const now = 1_000_000_000_000;
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 29_999));
+    expect(entryGraceRemainingMs(now)).toBe(1); // just inside
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 30_000));
+    expect(entryGraceRemainingMs(now)).toBe(0); // at the edge
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now + 5_000));
+    expect(entryGraceRemainingMs(now)).toBe(0); // future/skew → no recovery armed (symmetric)
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, 'not-a-number');
+    expect(entryGraceRemainingMs(now)).toBe(0); // malformed
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+    expect(entryGraceRemainingMs(now)).toBe(0); // absent
   });
 
   it('UQW.4 — failed: a pre-send rejection resolves execute() with "failed"', async () => {

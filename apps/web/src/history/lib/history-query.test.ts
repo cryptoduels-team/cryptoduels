@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// jsdom does not implement document.prerendering (Speculation Rules API);
+// default the property to false (configurable) so tests can flip it.
+Object.defineProperty(document, 'prerendering', { value: false, configurable: true });
+
 // IS_MOCK_MODE is read at module scope by history-query; per-test module
 // re-evaluation (vi.resetModules + vi.doMock) selects the mode.
 /** Value the outer environment had for the API base — the leak canary
@@ -15,6 +19,10 @@ describe('fetchHistory', () => {
   });
 
   afterEach(() => {
+    // R1-N8: restore the prerender flag even on failure — a leak flips
+    // prerendering=true and silently suppresses the no-base warn the next
+    // test asserts.
+    Object.defineProperty(document, 'prerendering', { value: false, configurable: true });
     // Vitest official docs: env values do NOT reset between tests — unstub
     // here so stubbed API bases never leak into sibling tests/files.
     vi.unstubAllEnvs();
@@ -42,6 +50,28 @@ describe('fetchHistory', () => {
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls[0]?.[0]).toMatch(/history.*degraded/);
     warnSpy.mockRestore();
+  });
+
+  it('no API base + Speculation-Rules prerender → empty history, NO warn (the real visit reports it)', async () => {
+    // A Speculation-Rules prefetch renders /history in a hidden document with
+    // no user action: the warn fired on matchmaking/duel visits that never
+    // touched the history page (director console, 2026-12-01). The prerender
+    // is discarded on activation and the real visit re-runs fetchHistory,
+    // reporting the degradation then — so silencing it while
+    // document.prerendering loses no observability.
+    Object.defineProperty(document, 'prerendering', { value: true, configurable: true });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
+    const { fetchHistory } = await import('./history-query');
+
+    const result = await fetchHistory();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.duels).toEqual([]);
+    expect(warnSpy).not.toHaveBeenCalled();
+    // prerendering restoration moved to afterEach (R1-N8).
   });
 
   it('HTTP 404 → empty history (endpoint not deployed), no throw', async () => {

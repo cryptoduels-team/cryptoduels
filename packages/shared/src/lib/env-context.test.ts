@@ -91,4 +91,35 @@ describe('env-context — getEnvContext', () => {
     expect(ctx.instance).toBe('local');
     vi.unstubAllGlobals();
   });
+
+  it('EV.12 — client tier: NEXT_PUBLIC_APP_VERSION/NEXT_PUBLIC_GIT_SHA fill version/commit when server envs are absent', async () => {
+    // The browser bundle cannot see server envs (APP_VERSION/GIT_SHA are not
+    // inlined by Next); without the NEXT_PUBLIC_ tier every client log carried
+    // version=unknown commit=unknown (director console, 2026-12-01). The
+    // inlining happens in apps/web/next.config.mjs env block.
+    delete process.env.APP_VERSION;
+    delete process.env.GIT_SHA;
+    // vi.stubEnv('' ) instead of delete: the noUndeclaredEnvVars gate tracks
+    // direct process.env.X access against turbo.json, and RAILWAY_GIT_COMMIT_SHA
+    // is worker-tier (read via env() in production, never direct).
+    vi.stubEnv('RAILWAY_GIT_COMMIT_SHA', '');
+    vi.stubEnv('npm_package_version', '');
+    vi.stubEnv('NEXT_PUBLIC_APP_VERSION', '2026.12.0');
+    vi.stubEnv('NEXT_PUBLIC_GIT_SHA', '3e3043a3e');
+    const { getEnvContext } = await import('./env-context');
+    const ctx = getEnvContext();
+    expect(ctx.version).toBe('2026.12.0');
+    expect(ctx.commit).toBe('3e3043a3e');
+  });
+
+  it('EV.13 — worker envs keep priority over the NEXT_PUBLIC_ client tier', async () => {
+    vi.stubEnv('APP_VERSION', 'worker-override');
+    vi.stubEnv('GIT_SHA', 'worker-sha');
+    vi.stubEnv('NEXT_PUBLIC_APP_VERSION', 'client-version');
+    vi.stubEnv('NEXT_PUBLIC_GIT_SHA', 'client-sha');
+    const { getEnvContext } = await import('./env-context');
+    const ctx = getEnvContext();
+    expect(ctx.version).toBe('worker-override');
+    expect(ctx.commit).toBe('worker-sha');
+  });
 });

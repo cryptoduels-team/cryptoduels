@@ -9,7 +9,9 @@
  * heavy `./wagmi` module to build the config; under full-suite transform
  * contention that cold import can exceed the 5s default, so they carry an
  * explicit 20s timeout (engram #1755 — IS-1 used to time out re-importing the
- * full graph; the discriminator was extracted to fix that root cause).
+ * full graph; the discriminator was extracted to fix that root cause). The
+ * functional fallback-wiring tests (CFG-1d/1e) exercise an already-warm
+ * import and keep a 10s timeout.
  *
  * Env handling uses `vi.stubEnv` / `vi.unstubAllEnvs` (the same pattern as
  * env.test.ts) — NEVER reassign `process.env`. With `pool: 'forks'`, test
@@ -24,6 +26,7 @@
  * branch in `IS_INTEGRATION` must keep them green.
  */
 
+import type { Transport } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock tanto-widget getDefaultConfig for configuration tests.
@@ -92,7 +95,7 @@ describe('createIntegrationConfig chain selection', () => {
     const { getWagmiConfig } = await import('./wagmi');
     const config = getWagmiConfig();
     expect(config.chains[0].id).toBe(31337);
-  }, 60_000);
+  }, 20_000);
 
   it('CFG-1b — the wallet receives the resolved redirect URI as appUrl', async () => {
     // Explicit mainnet chain, so IS_INTEGRATION is false by construction rather
@@ -113,7 +116,7 @@ describe('createIntegrationConfig chain selection', () => {
         appMetadata: expect.objectContaining({ appUrl: REDIRECT_URL }),
       }),
     );
-  }, 60_000);
+  }, 20_000);
 
   it('CFG-1c — the production config wires both chains, their transports and the singleton', async () => {
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
@@ -136,7 +139,90 @@ describe('createIntegrationConfig chain selection', () => {
     // The memoised singleton keeps the connector reference stable; recreating the
     // config on every call would cycle wallet connections.
     expect(getWagmiConfig()).toBe(config);
-  }, 60_000);
+  }, 20_000);
+
+  it('CFG-1d — saigon transport upgrades to a fallback chain when NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS is set', async () => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
+    vi.stubEnv(
+      'NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS',
+      'https://ronin-saigon.drpc.org, https://backup.example/rpc',
+    );
+    const { getWagmiConfig } = await import('./wagmi');
+    const config = getWagmiConfig();
+
+    // Functional pin (R1 dedupe — the previous expect.anything() assertion
+    // could not fail on any meaningful edit): instantiate the saigon transport
+    // against a scripted fetch where the PRIMARY endpoint 400s and the fallback
+    // answers 200. The response must come from the fallback URL — that is the
+    // whole point of the wiring; viem's own tests cover fallback internals,
+    // this pins that OUR config actually builds one.
+    const transport = (config as unknown as { transports: Record<number, Transport> })
+      .transports[202601];
+    const seenUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const target = typeof url === 'string' ? url : url.toString();
+        seenUrls.push(target);
+        const body = JSON.parse(String(init?.body ?? '{}')) as { id: number; method: string };
+        if (target.includes('roninchain.com')) {
+          return new Response('bad gateway', {
+            status: 400,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (body.method === 'eth_chainId') {
+          return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: '0x7e2' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('unhandled', { status: 500 });
+      }),
+    );
+    const { request } = transport({ chain: undefined });
+    const chainId = (await request({ method: 'eth_chainId' })) as string;
+    expect(chainId).toBe('0x7e2');
+    expect(seenUrls.some((u) => u.includes('ronin-saigon.drpc.org'))).toBe(true);
+    vi.unstubAllGlobals();
+  }, 10_000);
+
+  it('CFG-1e — an empty/whitespace fallback env leaves the plain http transport (no degenerate fallback)', async () => {
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
+    vi.stubEnv('NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS', ' , ');
+    const { getWagmiConfig } = await import('./wagmi');
+    const config = getWagmiConfig();
+    // Functional pin (was tautological expect.anything() — R1 dedupe): with an
+    // empty parse result the transport must be the PLAIN primary http — a
+    // fallback([]) wrapper would be degenerate (nothing to fail over to).
+    // Same wire seam as CFG-1d: the primary answers 200, and that must be the
+    // only endpoint touched.
+    const transport = (config as unknown as { transports: Record<number, Transport> })
+      .transports[202601];
+    const seenUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const target = typeof url === 'string' ? url : url.toString();
+        seenUrls.push(target);
+        const body = JSON.parse(String(init?.body ?? '{}')) as { id: number; method: string };
+        if (body.method === 'eth_chainId') {
+          return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: '0x7e2' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('unhandled', { status: 500 });
+      }),
+    );
+    const { request } = transport({ chain: undefined });
+    await request({ method: 'eth_chainId' });
+    expect(seenUrls.length).toBeGreaterThan(0);
+    expect(seenUrls.every((u) => u.includes('roninchain.com'))).toBe(true);
+    vi.unstubAllGlobals();
+  }, 10_000);
 
   it('CFG-2 — chain id 202601 selects Saigon Testnet (no multicall)', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');
@@ -153,6 +239,55 @@ describe('createIntegrationConfig chain selection', () => {
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '99999');
     const { getWagmiConfig } = await import('./wagmi');
     expect(() => getWagmiConfig()).toThrow(/unsupported.*chain/i);
+  }, 20_000);
+
+  it('CFG-3b — a malformed fallback endpoint is dropped with a warn: fail-soft, no throw at config build (JD-W-1806)', async () => {
+    // The env is OPTIONAL (an optimization): before the fix a typo here threw
+    // at config build and took down every interactive route behind the wallet
+    // boundary, degrading one fallback endpoint into a dead end. The invalid
+    // entry must be dropped with a warn; the valid sibling still serves as the
+    // fallback, and the malformed one is never requested (CFG-1d seenUrls seam).
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
+    vi.stubEnv('NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS', 'https://ronin-saigon.drpc.org, not-a-url');
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { getWagmiConfig } = await import('./wagmi');
+    const config = getWagmiConfig(); // must NOT throw
+    expect(warnSpy).toHaveBeenCalledWith(
+      '[env] NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS: dropping malformed endpoint not-a-url',
+    );
+    const transport = (config as unknown as { transports: Record<number, Transport> })
+      .transports[202601];
+    const seenUrls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        const target = typeof url === 'string' ? url : url.toString();
+        seenUrls.push(target);
+        const body = JSON.parse(String(init?.body ?? '{}')) as { id: number; method: string };
+        if (target.includes('roninchain.com')) {
+          return new Response('bad gateway', {
+            status: 400,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (body.method === 'eth_chainId') {
+          return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: '0x7e2' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('unhandled', { status: 500 });
+      }),
+    );
+    const { request } = transport({ chain: undefined });
+    const chainId = (await request({ method: 'eth_chainId' })) as string;
+    expect(chainId).toBe('0x7e2');
+    // The valid sibling still fails over, and the malformed entry is never requested.
+    expect(seenUrls.some((u) => u.includes('ronin-saigon.drpc.org'))).toBe(true);
+    expect(seenUrls.every((u) => !u.includes('not-a-url'))).toBe(true);
+    vi.unstubAllGlobals();
+    warnSpy.mockRestore();
   }, 20_000);
 });
 
