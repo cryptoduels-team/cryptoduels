@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: ws-protocol
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Verificado contra apps/worker/src/ws/** + packages/shared/src/types/ws-error-codes.ts: 2026-11-17
+# Verificado contra apps/worker/src/ws/** + packages/shared/src/types/ws-error-codes.ts: 2026-12-01
 
 rules:
   - id: ws-protocol/ws-server-config
@@ -99,7 +99,14 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "ws@>=8.23.0"
-    description: HARD FLOOR ws >=8.23.0. ws >=8.0.0 <8.23.0 is vulnerable to a memory-exhaustion DoS via Ping floods (auto Pongs buffered while the peer pauses reads; GHSA-37g9-w4hg-h9qr, High, CVSS 7.5). The repo pin is the exact string "8.22.2", inside that window. Latest stable 8.23.0 (2026-11-12), no breaking changes. Sources https://github.com/websockets/ws/releases/tag/8.23.0 and https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr
+    description: "HARD FLOOR ws >=8.23.0. ws >=8.0.0 <8.23.0 is vulnerable to a memory-exhaustion DoS via Ping floods (auto Pongs buffered while the peer pauses reads; GHSA-37g9-w4hg-h9qr, High, CVSS 7.5). Repo pin is \"^8.23.0\", resolving to 8.23.1 — latest stable (2026-11-27, parsing hardening, no breaking changes). No published advisory reaches 8.23.x. Sources https://github.com/websockets/ws/releases and https://github.com/websockets/ws/security/advisories?state=published"
+    severity: error
+
+  - id: ws-protocol/max-pending-auto-pongs
+    type: config
+    target: "apps/worker/src/ws/server.ts"
+    expect: "maxPendingAutoPongs"
+    description: "WebSocketServer constructor MUST set maxPendingAutoPongs explicitly (real value: 10; library default 60) so a Ping flood cannot buffer unbounded auto-Pongs per socket (GHSA-37g9-w4hg-h9qr, ws >=8.23.0). @types/ws does not declare the option yet — the code uses a targeted cast on that field only, never a cast to any."
     severity: error
 
 
