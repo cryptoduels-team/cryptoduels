@@ -50,10 +50,11 @@ export const REDIRECT_URL = resolveRedirectUrl(
 /**
  * Saigon testnet with multicall3 disabled.
  *
- * After the OP Stack migration (Feb 2026), Saigon's Multicall3 contract at the
- * standard address (0xcA11bde05977b3631167028862bE2a173976CA11) is not available.
- * Wagmi v2 uses multicall by default for batched reads — when the contract doesn't
- * exist, ALL readContract calls fail with "Failed to fetch".
+ * Kept OFF by prudence even though the contract now RESPONDS on Saigon
+ * (aggregate3 probed 200 on 2026-12-01; the Feb 2026 post-OP-Stack outage the
+ * comment below documented is over). Re-enabling multicall changes the wire
+ * shape of every batched read and its error modes — do it deliberately, with
+ * the read suites green against the real chain, not as a drive-by.
  */
 const saigonNoMulticall = defineChain({
   ...saigon,
