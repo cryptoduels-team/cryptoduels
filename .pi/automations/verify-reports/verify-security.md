@@ -15,6 +15,9 @@ herramienta; `UNKNOWN` = no se puede comprobar mecánicamente.
 
 ## Tabla consolidada
 
+> **Columnas = run 2026-11-17; las correcciones inline del 2026-12-01 no están incorporadas.**
+> Leer la fila con su corrección inline, no solo la columna `Coverage`.
+
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
 | aderyn-analysis | 8 | 0 | 0 | 0 | 0 | 100% | Completo |

@@ -12,7 +12,7 @@ Load this file only when extending the hook (race conditions, polling fallback, 
 
 ## 1. Baseline Hook Pattern
 
-The production file at `apps/web/src/duels/hooks/useDuelResultVerification.ts` wires `extractAndVerifyDuelLog` (from `apps/web/src/duels/lib/duel-log-verifier.ts`), a `terminalRef` absorbing guard, the `useBlockNumber` finality transition, and sessionStorage persistence/restore. Treat the repo file as source of truth. Do NOT add `useCallback`/`useMemo` (React Compiler is active and bans manual memoization).
+The production file at `apps/web/src/duels/hooks/useDuelResultVerification.ts` wires `extractAndVerifyDuelLog` (from `apps/web/src/duels/lib/duel-log-verifier.ts`), a `terminalRef` absorbing guard, the safe-head finality transition, and sessionStorage persistence/restore. Treat the repo file as source of truth. Do NOT add `useCallback`/`useMemo` (React Compiler is active and bans manual memoization).
 
 **What the hook guarantees:**
 - `useWatchContractEvent` listens for `DuelResolved` events at `VAULT_ADDRESS` with `chainId` pinning and a per-duel `enabled` guard
@@ -60,12 +60,12 @@ The `useDuelResultVerification` hook handles WS-first ordering (optimistic → v
 
 ## 5. Block Confirmation Counter (verified → finalized)
 
-`finalized` is implemented in the production hook (grv-04). Post-Ronin L2 hardfork (2026-05-12), block times are 100-200ms, so 3-confirmation counters are not user-meaningful. The production hook compares the event's `blockNumber` against `useBlockNumber({ watch: true })` and transitions to `finalized` once that number passes.
+`finalized` is implemented in the production hook (grv-04). Post-Ronin L2 hardfork (2026-05-12), block times are 100-200ms, so 3-confirmation counters are not user-meaningful. The production hook compares the event's `blockNumber` against the safe head from `getBlock({ blockTag: 'safe' })` (2s `refetchInterval`) and transitions to `finalized` once that number passes.
 
 **What this pattern guarantees:**
-- `useBlockNumber({ watch: true })` provides a live block number; add `blockTag: 'safe'` to get the safe head instead (viem's `getBlockNumber` accepts `latest | safe | finalized | earliest | pending`)
+- The safe head comes from `getBlock({ blockTag: 'safe' })` — viem's `getBlockNumber` accepts a `blockTag` argument but silently ignores it, so `getBlock` is the call that actually reads the safe head
 - Transition from `verified` to `finalized` occurs only when `event.blockNumber <= safeBlock`
-- **Drift:** the production hook does not pass `blockTag: 'safe'` today, so it tracks `latest`, not the safe head. Rule `game-result-verification/safe-blocktag` flags the omission at `warn` level — fix the call site, never this rule.
+- **No drift:** the call site passes `blockTag: 'safe'` (`useDuelResultVerification.ts:168-176`), so rule `game-result-verification/safe-blocktag` is satisfied there — fix the call site, never this rule, only if that changes.
 
 See `on-chain-event-listener` skill for the full L2 finality model.
 

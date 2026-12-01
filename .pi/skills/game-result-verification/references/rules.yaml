@@ -95,7 +95,7 @@ rules:
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "blockTag.*safe|blockTag.*finalized"
-    description: "Post-L2 usar blockTag: 'safe' para transicion VERIFIED -> FINALIZED. Drift conocido: useDuelResultVerification.ts usa useBlockNumber({ watch: true }) sin blockTag, asi que compara contra 'latest' y no contra el safe head."
+    description: "Post-L2 usar blockTag: 'safe' para transicion VERIFIED -> FINALIZED. Implementado en useDuelResultVerification.ts:168-176: useQuery + getBlock({ blockTag: 'safe' }) con refetchInterval 2s (viem getBlockNumber ignora blockTag en silencio, de ahi getBlock)."
     severity: warn
 
   - id: game-result-verification/no-query-callbacks
