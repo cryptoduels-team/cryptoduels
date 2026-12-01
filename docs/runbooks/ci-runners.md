@@ -89,9 +89,10 @@ Hasta el 2026-11-06 cada workflow tenía su propio minuto (type-check 02, workfl
 
 Desde el retiro de la excepción type-check (2026-12-01), **ningún workflow del
 árbol declara `push` ni `pull_request`**: un PR no dispara runs ni skipped.
-La visibilidad de intentos fuera de política es ahora el gate de repositorio
-(JD-A-001 fix: `workflows-lint.yml` falla si un workflow reintroduce
-`pull_request:`/`push:`) más la verificación periódica de la lección de abajo.
+La invariante es ejecutable: `scripts/check-workflow-triggers.mjs` falla si un
+workflow reintroduce un trigger prohibido — corre en `workflows-lint.yml`
+(nuevo step "Quota policy") y en el batch del hook pre-push (JD-A-001, gate
+con fixtures RED/GREEN en `scripts/check-workflow-triggers.test.mjs`).
 
 ### Manual dispatch: bloqueado con un matiz
 

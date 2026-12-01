@@ -173,23 +173,15 @@ if [ -n "$STDIN_BUF" ]; then
   done <<< "$STDIN_BUF"
 fi
 
-# === Parallel gate batch: type-check, affected-tests, DRY, dead-code, Semgrep ===
-# These gates are independent readers, so overlapping them spends the
-# slowest one's time instead of the sum. Measured on this machine 2026-11-05:
-# type-check 21.5 s, DRY new-clones 2.8 s, affected-tests 0.1 s, Semgrep 31.9 s,
-# knip 2.0 s.
-#
-# Safe to overlap because no two write the same path: type-check writes
-# .tsbuildinfo and .next/types, and both jscpd (.jscpd.json) and Semgrep
-# (--exclude .next --exclude dist) ignore those trees.
-#
-# gate_batch_add takes a command and its arguments as SEPARATE arguments
-# (`( "$@" ... )`); one quoted string would be looked up as a single binary
-# name. Shell constructs therefore go through `sh -c`.
-#
-# The Semgrep half lives in semgrep-gate-lib.sh: the changed-file selection,
-# the scan and its deferred decision are one responsibility and were pushing
-# this file past the size gate that says a hook must be readable whole.
+# === Parallel gate batch ===
+# Independent readers: overlapping spends the slowest gate's time, not the sum
+# (measured 2026-11-05, numbers in HOOKS-INVENTORY). No two write the same
+# path: type-check writes .tsbuildinfo/.next/types; jscpd and Semgrep ignore
+# those trees.
+# gate_batch_add takes a command and its args as SEPARATE arguments; one
+# quoted string would be a single binary name — shell constructs go via sh -c.
+# The Semgrep half lives in semgrep-gate-lib.sh (one responsibility, and it
+# was pushing this file past the read-whole size gate).
 . "$(dirname "$0")/semgrep-gate-lib.sh"
 
 PUSH_STDIN_FILE="$(mktemp)"
@@ -209,6 +201,15 @@ if command -v pnpm &>/dev/null; then
 else
   echo "WARNING: pnpm not found on PATH — skipping type-check gate." >&2
   gate_skip type-check "pnpm not on PATH"
+fi
+
+# Quota-policy gate (JD-A-001): a re-added PR/push trigger spent ~1,050
+# billed min in Nov — fail-open without node, as the other local gates.
+if command -v node &>/dev/null; then
+  gate_batch_add workflow-triggers node scripts/check-workflow-triggers.mjs
+else
+  echo "WARNING: node not found on PATH — skipping workflow-triggers gate." >&2
+  gate_skip workflow-triggers "node not on PATH"
 fi
 
 if command -v pnpm &>/dev/null; then

@@ -87,3 +87,11 @@ jobs:
         run: |
           actionlint -version
           actionlint -ignore 'label ".+" is unknown' .github/workflows/*.yml
+
+      - name: Quota policy — schedule-only triggers (JD-A-001, 2026-12-01)
+        # A re-introduced pull_request/push trigger is the exact regression that
+        # spent ~1,050 billed minutes in November (measured). Fixtures pin the
+        # gate; the differential runs on the real tree.
+        run: |
+          node --test scripts/check-workflow-triggers.test.mjs
+          node scripts/check-workflow-triggers.mjs
