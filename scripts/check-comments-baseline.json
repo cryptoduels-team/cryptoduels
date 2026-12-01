@@ -22,8 +22,8 @@
       "why": "D+R 2026-11-30 (review 1775): the query-scoped isSuccess docblock (+1) corrects the settled semantics the S5 bounce gate leans on — R2 refuter-confirmed."
     },
     "apps/web/src/matchmaking/ui/LiveMatchmaking.tsx": {
-      "max": 56,
-      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the three-bounce-gate docblock (isFetching/joinedRef/settled) and the S5 comment are decision records — they document the first-commit race that evicted players with a join already in flight, reproducible only on real Saigon runs."
+      "max": 61,
+      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the three-bounce-gate docblock (isFetching/joinedRef/settled) and the S5 comment are decision records — they document the first-commit race that evicted players with a join already in flight, reproducible only on real Saigon runs. + 2026-12-01 (bounce-leave-rejoin fix): the receipt-outranks-read grace clause documents why a resolved zero read seconds after a confirmed signature must not evict (fund-adjacent)."
     },
     "apps/web/src/shared/hooks/useRoutePrefetch.ts": {
       "max": 9,
@@ -38,8 +38,8 @@
       "why": "D+R 2026-11-30 (review 1775): the mock contract docblocks (enter resolves, step stateful, never throws) pin the production write contract the tests exercise — deleting them loses the why the mock must mirror use-queue-write."
     },
     "apps/web/src/queue/use-queue-write.ts": {
-      "max": 26,
-      "why": "D+R 2026-11-30 (review 1775): the QueueWriteOutcome mapping docblocks (confirmed/failed/sent semantics, in-flight guard) are the contract the lobby door navigates on — fund-adjacent decision records."
+      "max": 33,
+      "why": "D+R 2026-11-30 (review 1775): the QueueWriteOutcome mapping docblocks (confirmed/failed/sent semantics, in-flight guard) are the contract the lobby door navigates on — fund-adjacent decision records. + 2026-12-01: the entryConfirmedAt stamp docblock is the S5 grace contract (sessionStorage scope, who clears it, 30s window)."
     },
     "apps/web/src/queue/useEnterQueue.ts": {
       "max": 3,
@@ -56,6 +56,18 @@
     "apps/worker/src/vrf/vrf-request-machine.ts": {
       "max": 24,
       "why": "D+R 2026-11-30 (skills review): +1 line documents the types.input contract (XState types the wrapper; buildContext needs no any) — the fund-adjacent VRF machine boundary."
+    },
+    "apps/web/src/history/lib/history-query.ts": {
+      "max": 6,
+      "why": "D+R 2026-12-01 (matchmaking fix): the prerender-silence docblock pins why document.prerendering suppresses the degraded warn — the code cannot express the Speculation-Rules prefetch behavior it guards."
+    },
+    "apps/web/src/wallet/config/wagmi.ts": {
+      "max": 50,
+      "why": "D+R 2026-12-01: the saigonNoMulticall kept-off rule (with re-activation evidence) and the fallback-transport comment are decision records of the client RPC contract."
+    },
+    "packages/shared/src/lib/env-context.ts": {
+      "max": 5,
+      "why": "D+R 2026-12-01: the client-tier comments pin why NEXT_PUBLIC_APP_VERSION/GIT_SHA exist (server envs never reach the browser bundle) — the inlining contract lives in next.config, invisible from here."
     }
   }
 }
