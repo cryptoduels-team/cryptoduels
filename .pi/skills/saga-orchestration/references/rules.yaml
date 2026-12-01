@@ -53,8 +53,8 @@ rules:
     description: "No hay reader que haga SCAN cryptoduels:saga:* y reanude. La recuperación tras reinicio es EventProcessor + duel-reaper + orphan-duel-keeper (ver `duel-state-recovery`). Documentar 'resume automático' es drift."
     severity: error
 
-  # La saga implementada (create-duel) tiene UN solo paso transaccional:
-  # `submitCreateDuel`. El `compensate` es restauración de estado local, y su
+  # Post-ADR-0036 la saga (create-duel) es notificación: pre-flight inDuel +
+  # match:commit_required. Su compensate es restauración de estado local, y su
   # orden lo dicta la dependencia entre pasos, no un inverso mecánico: primero se
   # limpia `inDuel`, después se re-encola, después se notifica (INV-NotifyOrdering
   # exige `duel:cancelled` después de `match:pending`). Norma: WS-SAGA-CONSTITUTION
@@ -97,7 +97,7 @@ rules:
     type: pattern
     target: "apps/worker/src/config/env-schema.ts"
     expect: "VRF_TIMEOUT_MS"
-    description: "`submitCreateDuel` debe abortar su controller con withAbortTimeout (default 300000ms vía VRF_TIMEOUT_MS). Con el pin 4.1.4 (>= piso 4.1.3) el race liquida al loser; el abort explícito es defensa extra para compensación crítica."
+    description: "VRF_TIMEOUT_MS (default 300000ms) existe y alimenta los timeouts de espera de tx. Post-ADR-0036 la saga no firma createDuel: el timeout aplica al operator wallet (createDuel/settle, retry/RBF) y a ws/commands (withAbortTimeout); la saga es notificación y no compensa por timeout de firma. Pin 4.1.4 >= piso 4.1.3: Effect.race liquida al loser."
     severity: warn
 
   - id: saga-orchestration/outbox-producer-not-atomic

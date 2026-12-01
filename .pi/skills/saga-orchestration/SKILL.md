@@ -62,7 +62,7 @@ CryptoDuels tiene **una saga orquestada** (el worker firma y coordina: `createDu
 
 | Flujo | Tipo | Worker firma | Estado en Redis | Compensación |
 |-------|------|-------------|-----------------|--------------|
-| Duel create + match | Orquestado | Sí (`createDuel`) | `cryptoduels:saga:create-duel:{sagaId}` | Sí (`clearDuel` + requeue + notify) |
+| Duel create + match | Orquestado | No (post-ADR-0036: notificación; la firma `createDuel` vive en `operator/`) | `cryptoduels:saga:create-duel:{sagaId}` | Sí (`clearDuel` + requeue + notify) |
 | Deposit | Observado | No — el usuario hace `approve` + `deposit` | — | N/A |
 | Withdraw | Observado | NO — NEVER-PAUSE | — | N/A |
 | Cancel duel (VRF stuck) | Observado | NO — NEVER-PAUSE | — | N/A |
@@ -143,7 +143,7 @@ Pasos en `apps/worker/src/ws/saga/create-duel-saga-steps.ts`; el orden de `steps
 | 1 | `notifyPlayers:match:pending` | WS `match:pending` best-effort (un throw se loguea y sigue) | — (`canRollback: false`) |
 | 2 | `checkOnChainInDuel` | Lee `vault.inDuel` de ambos **si está cableado** (opcional; ningún path de producción lo cablea — la autoridad es el revert del contrato) | — |
 | 3 | `acquireFencingToken` | `fencingToken.next('duel:p1:p2')` si hay token inyectado | — |
-| 4 | `submitCreateDuel` | Operator firma `createDuel` bajo circuit breaker (`threshold 3`, `cooldown 30s`) + `withAbortTimeout(VRF_TIMEOUT_MS)` | Receipt-check → `clearDuelWithRetry` ambos → re-encolar → `duel:cancelled` → wideLog |
+| 4 | Notificación `match:commit_required` (post-ADR-0036, no firma) | Best-effort a ambos jugadores; un fallo de WS compensa | `clearDuelWithRetry` ambos → re-encolar → `duel:cancelled` → wideLog |
 | 5 | `onReceiptSuccess` | Materializa el duelo desde el receipt (`materialize-duel-from-receipt.ts`) | **Nunca**: el duelo está vivo; `EventProcessor` es la autoridad |
 
 **Compensation order on failure at step N:** por orden de **dependencia**, no por inverso ciego. Con varios pasos que adquieren recursos, se deshace del último al primero (N−1 → … → 1); con un solo paso transaccional se restaura el estado previo en el orden en que queda consistente. En CryptoDuels la norma es `docs/constitutions/WS-SAGA-CONSTITUTION.md` (INV-Compensation): la saga implementada tiene **un** paso transaccional (`createDuel`) y su compensación es `clear inDuel → re-encolar → notificar → log`, porque invertirla rompería INV-NotifyOrdering. La garantía la pina `create-duel-saga.property.test.ts::INV-Compensation`, no un grep.
@@ -264,7 +264,7 @@ En los paths con tx del operator el log canónico es `wideLogger.operatorTx({ tx
 |------|------|
 | `Deposited` observado | `event:deposited` (`action: deposit`) |
 | `Withdrawn` observado | `event:withdrawn` (`action: withdrawal`) |
-| `submitCreateDuel` | `saga:duel:tx_submitted` (txHash, fenceToken) |
+| `match:commit_required` enviado | `saga:duel:commit_required` (ambos jugadores notificados) |
 | `createDuel` confirmado | receipt-check + `saga:duel:receipt_success` |
 | Compensación ejecutada | `saga:compensated` + `wideLogger.operatorTx` |
 | Compensación fallida | `saga:clearDuel:exhausted` / `saga:compensate:partial_failure` + DLQ |
@@ -294,26 +294,23 @@ El par **"actualizar estado + enviar WS"** no puede ser transaccional en Redis s
 
 ## 9. Timeout Handling
 
-Dos relojes distintos, y solo uno está en la saga:
+Dos relojes distintos, y ninguno vive ya dentro de la saga (post-ADR-0036):
 
 | Espera | Dónde | Default | Al expirar |
 |--------|-------|---------|------------|
-| `createDuel` on-chain | `submitCreateDuel` → `withAbortTimeout(VRF_TIMEOUT_MS)` | `VRF_TIMEOUT_MS=300000` (`config/env-schema.ts`), override por `deps.config.vrfTimeoutMs` | Aborta el controller → throw → compensación (con receipt-check previo) |
 | VRF callback | `vrf-request-machine.ts` | `30_000` (`vrfTimeoutMs`) | `callbackTimedOut` → reaper / cancel |
+| Operador firma `createDuel` (fuera de la saga, `operator/`) | nonce queue + RBF del operator wallet | `VRF_TIMEOUT_MS=300000` (`config/env-schema.ts`) | El tx se reemplaza por fee (RBF), no compensa la saga |
+
+> **Post-ADR-0036 la saga ya NO firma `createDuel`**: es un flujo de notificación (pre-flight inDuel + `match:commit_required` a ambos jugadores). El paso 4 que antes era `submitCreateDuel` hoy es la notificación; la firma on-chain vive en el operator wallet, con su propia retry/RBF — por eso `VRF_TIMEOUT_MS` ya no aborta ningún controller de la saga.
 
 ```typescript
-// create-duel-saga-steps.ts — el timeout aborta el controller; NO confía en un race
-const txHash = await Effect.runPromise(
-  duelCircuitBreaker.run(
-    Effect.tryPromise({
-      try: () => withAbortTimeout(deps.duelCreator.createDuel(...), VRF_TIMEOUT_MS),
-      catch: (e) => e,
-    }),
-  ),
-);
+// create-duel-saga-steps.ts (post-ADR-0036) — notificación, no firma on-chain.
+// Los pasos son best-effort: un fallo de WS compensa (re-encolar + duel:cancelled).
+// withAbortTimeout sigue vivo donde SÍ hay espera de tx: operator/ (createDuel,
+// settle) y ws/commands (join-queue, bot-accepted) — no dentro de esta saga.
 ```
 
-Con el piso 4.1.3 esto importa: `Effect.race`/`timeout` liquidan al perdedor desde `4.1.3` ([#10367](https://github.com/Effect-TS/effect/pull/10367)), así que el `withAbortTimeout` es lo que impide que el intento siga vivo después de que la saga ya compensó.
+Con el piso 4.1.3 esto importa donde queda espera de tx con race/timeout (hoy: `operator/` y `ws/commands`, no la saga): `Effect.race`/`timeout` liquidan al perdedor desde `4.1.3` ([#10367](https://github.com/Effect-TS/effect/pull/10367)), así que el `withAbortTimeout` es defensa extra para que el intento no siga vivo después de que el caller ya compensó.
 
 | Error type | Acción |
 |-----------|--------|
