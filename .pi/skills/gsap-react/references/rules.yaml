@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "gsap@^3.15.1"
-    description: "GSAP 3.15.1 stable current (3.15.0 en docs antiguas; gsap 4.0.0-beta.4 existe y NO se adopta) — plugins free desde v3.12"
+    description: "GSAP 3.15.1 stable current (3.15.0 en docs antiguas; gsap 4.0.0-beta.5 existe en dist-tag `beta` y NO se adopta) — plugins free desde v3.12"
     severity: error
 
   - id: gsap-react/version-gsap-react

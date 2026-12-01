@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: pwa-mobile-optimization
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Sincronizado con el código el 2026-11-16 (@serwist/next 9.5.15 latest, lockfile 9.5.13).
+# Sincronizado con el código el 2026-11-30 (@serwist/next 9.6.0 latest, lockfile 9.5.13).
 
 rules:
   - id: pwa-mobile-optimization/config/manifest

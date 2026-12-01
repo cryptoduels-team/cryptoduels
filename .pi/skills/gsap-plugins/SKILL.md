@@ -23,7 +23,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.1"
-  last_verified: "2026-11-16"
+  last_verified: "2026-11-30"
   filePattern:
     - "**/gsap*"
     - "**/*plugin*"
@@ -33,7 +33,7 @@ metadata:
   priority: 60
 ---
 
-> Actualizado 2026-11-16: gsap **3.15.1** latest, `beta` dist-tag = **4.0.0-beta.4** [verified] https://registry.npmjs.org/gsap — NO migrar a 4.0 (pre-release, sin docs de migracion). `@gsap/react` **2.1.2** estable (peer react >=17) [verified] https://registry.npmjs.org/@gsap/react. 3.14.0 anadio `SplitText.kill()` (detiene autoSplit, compatible con `gsap.context()` revert) y MorphSVG `smooth`/`curveMode` [verified] https://github.com/greensock/GSAP/tags; 3.15.1 corrige SplitText en texto RTL y el uso de `Intl.Segmenter` para specialChars [verified] mismo enlace.
+> Actualizado 2026-11-30: gsap **3.15.1** latest, `beta` dist-tag = **4.0.0-beta.5** (cross-check en vivo este run: `next` sigue apuntando a 3.0.0-beta.11 de 2019) [verified] https://registry.npmjs.org/gsap — NO migrar a 4.0 (pre-release, sin docs de migracion). `@gsap/react` **2.1.2** estable (peer react >=17) [verified] https://registry.npmjs.org/@gsap/react. 3.14.0 anadio `SplitText.kill()` (detiene autoSplit, compatible con `gsap.context()` revert) y MorphSVG `smooth`/`curveMode` [verified] https://github.com/greensock/GSAP/tags; 3.15.1 corrige SplitText en texto RTL y el uso de `Intl.Segmenter` para specialChars [verified] mismo enlace.
 >
 > Corregido en esta pasada: **no existe `gsap/UIPlugin`** (404 en el paquete publicado; el listado de `src/` de 3.15.1 no lo incluye). Lo que anima `scrollTo` es **ScrollToPlugin** [verified] https://unpkg.com/gsap@3.15.1/UIPlugin.js vs https://unpkg.com/gsap@3.15.1/ScrollToPlugin.js. `CustomWiggle`/`CustomBounce` son modulos propios, no se importan desde `gsap/CustomEase` [verified] https://raw.githubusercontent.com/greensock/GSAP/refs/tags/3.15.1/src/all.js.
 
@@ -495,7 +495,7 @@ See `references/extra-plugins.md` for full details.
 ❌ Don't register plugins inside hooks or component functions
 ❌ Don't mix GSAP plugins with Framer Motion in the same component tree
 ❌ Don't import `CustomWiggle`/`CustomBounce` from `gsap/CustomEase` (separate modules)
-❌ Don't migrate to gsap 4.x while only `4.0.0-beta.4` exists on the `beta` tag
+❌ Don't migrate to gsap 4.x while only `4.0.0-beta.5` exists on the `beta` tag
 
 ---
 
