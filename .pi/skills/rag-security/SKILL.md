@@ -1,6 +1,6 @@
 ---
 name: rag-security
-description: Security audit, hardening, and red-teaming methodology for RAG pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, Red Teaming Manual v1.0 (8-phase evaluation), Data Security Best Practices v2 (12 architectural patterns), MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
+description: Security audit, hardening, and red-teaming methodology for RAG pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, Red Teaming Manual v1.0 (8-phase evaluation), Data Security Best Practices v2 (serie multi-part 2026, 12 architectural patterns), MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
 trigger: "cuando analices RAG, vector store, embeddings, semantic search, engram, codegraph, MCP, prompt injection, data poisoning, MCP-RAG, OWASP GenAI, context poisoning, memory poisoning, red teaming, data security, o AI agent security"
 scope: shared
 auto_invoke:
@@ -21,7 +21,7 @@ auto_invoke:
 RAG, vector store, embedding, retrieval, semantic search, engram, codegraph, MCP, prompt injection, data poisoning, vector injection, LLM security, GenAI, OWASP GenAI, context poisoning, memory poisoning, sandbox, tool-use, tool execution, agent security, agentic AI, MCP-RAG, MCP security, token passthrough, SSRF, state handle, confused deputy, OAuth URL, stdio transport, mix-up attack, localhost redirect, scope minimization, CIMD, authorization URL, XSS, RCE, privilege escalation, proxy scenario
 
 ## Description
-Security audit, hardening, and red-teaming methodology for Retrieval-Augmented Generation (RAG) pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, Red Teaming Manual v1.0 (8-phase evaluation), Data Security Best Practices v2 (12 architectural patterns), MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
+Security audit, hardening, and red-teaming methodology for Retrieval-Augmented Generation (RAG) pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, Red Teaming Manual v1.0 (8-phase evaluation), Data Security Best Practices v2 (serie multi-part 2026: Part 1 2026-11-02, Part 2 2026-11-17, Part 3 2026-11-24), MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
 
 ## OWASP GenAI LLM Top 10 — RAG Mapeo
 
@@ -50,14 +50,28 @@ Security audit, hardening, and red-teaming methodology for Retrieval-Augmented G
 > vs. autónomo contra objetivos reales.
 > https://genai.owasp.org/resource/llm-exploit-generation-guide-2-0/
 >
-> **Companion: GenAI Data Security Best Practices v2** — Part 1 (oct 2026), Part 2 (2026-11-17).
-> 12 patrones arquitectónicos (governed ingress, propagación de metadata, retrieval,
-> data lifecycle) para clasificación, gobierno y ciclo de vida del dato en pipelines
-> generativos. Cambia el PROCEDIMIENTO de ingestión y retrieval: ver G46d-g abajo.
-> https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/
+> **Companion: GenAI Data Security Best Practices v2** — serie multi-part 2026 (NO un
+> documento monolítico):
+> - Part 1 (publicada 2026-11-02): scope, 6 principios, programa AI-DSPM (operating
+>   models, build-versus-buy, secuencia 90/180/365 días). Cita además a
+>   "Risks and Mitigations 2026 v1.0" como documento base de la serie.
+>   https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part1/
+> - Part 2 (publicada 2026-11-17): 12 patrones arquitectónicos (governed ingress,
+>   propagación de metadata, retrieval, data lifecycle).
+>   https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/
+> - Part 3 (publicada 2026-11-24): securing training y fine-tuning pipelines.
+>   https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part-3/
+>   No aplica a CryptoDuels (no entrena ni fine-tunea modelos; usa LLMs vía API y
+>   harnesses). Documentado para completar la serie; no genera G-rules.
 >
-> **Companion: Securing Agentic Applications V2** — OWASP, 2026.
-> Fuente general: https://genai.owasp.org/
+> Cambia el PROCEDIMIENTO de ingestión y retrieval: ver G46d-g abajo.
+>
+> **Companion: Securing Agentic Applications V2** — publicado 2026-11-10.
+> https://genai.owasp.org/resource/securing-agentic-applications-v2/
+>
+> **Companion: OWASP Top 10 for Agentic Applications 2026** — listado de recursos
+> agénticos (incluye Securing Agentic V2).
+> https://genai.owasp.org/top-10-for-agentic-applications-2026/
 
 | # | Riesgo | Mapeo RAG | Severidad CryptoDuels |
 |---|--------|-----------|----------------------|
@@ -66,11 +80,16 @@ Security audit, hardening, and red-teaming methodology for Retrieval-Augmented G
 | 3 | LLM03:2025 Supply Chain | Compromised embedding model or vector DB driver | HIGH |
 | 4 | LLM04:2025 Data/Model Poisoning | Poisoned chunks in vector store → context poisoning | CRITICAL |
 | 5 | LLM05:2025 Improper Output Handling | LLM output injected into WS/contract calls | HIGH |
-| 6 | LLM06:2025 Excessive Agency | Agent executing unauthorized on-chain ops via RAG output | CRITICAL |
+| 6 | LLM06:2025 Excessive Agency | Agent executing unauthorized on-chain ops via RAG output | CRITICAL (sube a #3 en la edición :2026) |
 | 7 | LLM07:2025 Hidden Context Exposure | Hidden context (system prompts, tool defs, memory, engram data) leaked via retrieval | HIGH |
 | 8 | LLM08:2025 Vector/Embedding Weaknesses | Embedding inversion, cross-context leaks, federation conflicts | HIGH |
 | 9 | LLM09:2025 Misinformation | Hallucinated contract addresses or game rules from retrieval | HIGH |
 | 10 | LLM10:2025 Unbounded Consumption | Token overflow via oversized retrieved context | MEDIUM |
+
+> La edición :2026 (metodología probada contra 6.639 incidentes reales) reordena la
+> lista: Excessive Agency sube de #6 a #3 — https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/.
+> La tabla conserva los identificadores `:2025` porque son estables y las páginas
+> individuales de riesgo siguen publicadas con esa estructura.
 
 Fuentes:
 - https://genai.owasp.org/ (OWASP GenAI Security Project — página principal)
@@ -175,6 +194,9 @@ Fuentes:
 ## Prompt Injection Defense
 
 ### Defense-in-Depth 2026
+
+> G13–G18: fuente de investigación aplicada de terceros (Zylos, 2026-04-12), no OWASP.
+> Conservadas por valor operativo; si se cita en un ADR, declarar el origen no-primario.
 
 **G13: Strip Unicode Tag chars (U+E0000–U+E007F)**
 - Extraer deterministicamente todos los chars Unicode Tag (U+E0000 a U+E007F) del input
@@ -454,6 +476,7 @@ y la investigación de seguridad agéntica en 2026. Adaptados a CryptoDuels.
 
 ### EchoLeak (CVE-2025-32711)
 - **CVSS**: 9.3 (Critical)
+- **Fuente del CVE**: [NVD — CVE-2025-32711](https://nvd.nist.gov/vuln/detail/CVE-2025-32711)
 - **Descripción**: Data exfiltration zero-click. Attacker injects content via RAG vector
   chunks that causes the LLM to emit encoded data in its output without any explicit
   trigger. The model itself becomes the exfiltration channel.
@@ -560,6 +583,10 @@ Las 52 reglas verificables (G1-G52) con su columna Auto/Manual viven en [`refere
 
 ## References
 
+> Nota de evidencia: G13–G18 citan investigación de terceros (Zylos), y PoisonedRAG
+> cita USENIX Security 2025 sin URL de acceso directo. El resto de claims lleva fuente
+> primaria (genai.owasp.org, modelcontextprotocol.io, RFC, NVD).
+
 ### OWASP GenAI LLM Top 10
 - [OWASP GenAI Security Project](https://genai.owasp.org/)
 - [LLM Top 10 for 2025](https://genai.owasp.org/llm-top-10/) (URLs individuales de riesgos)
@@ -595,9 +622,14 @@ Las 52 reglas verificables (G1-G52) con su columna Auto/Manual viven en [`refere
 - [GenAI Red Teaming Manual v1.0](https://genai.owasp.org/resource/genai-red-teaming-manual-version-1-0/) (2026-10-20)
 - [GenAI Red Teaming Manual v1.0 — Phase 8: Verification](https://genai.owasp.org/resource/genai-red-teaming-manual-version-1-0/)
 
-### Data Security Best Practices v2
-- [GenAI Data Security Best Practices v2 Part 2](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/) (2026-11-17)
-- [GenAI Data Security Best Practices v2 Part 1](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part1/) (oct 2026)
+### Data Security Best Practices v2 (serie 2026)
+- [Part 1](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part1/) (publicada 2026-11-02)
+- [Part 2](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part2/) (publicada 2026-11-17)
+- [Part 3](https://genai.owasp.org/resource/genai-data-security-best-practices-v2-part-3/) (publicada 2026-11-24)
+
+### Agentic (complemento OWASP)
+- [Securing Agentic Applications V2](https://genai.owasp.org/resource/securing-agentic-applications-v2/) (publicado 2026-11-10)
+- [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
 
 ### CryptoDuels Specific
 - [blockchain-game-security skill](.pi/skills/blockchain-game-security/SKILL.md)
@@ -607,5 +639,5 @@ Las 52 reglas verificables (G1-G52) con su columna Auto/Manual viven en [`refere
 
 ---
 
-Last verified: 2026-11-17
-Version: OWASP GenAI LLM Top 10:2026 (vigente, 2026-08-03). ACS 2026-09-01. Red Teaming Manual v1.0 (2026-10-20). Data Security BP v2 Part 1 (oct 2026) + Part 2 (2026-11-17). Páginas individuales de riesgo con identificadores 2025.
+Last verified: 2026-12-01
+Version: OWASP GenAI LLM Top 10:2026 (vigente, 2026-08-03; Excessive Agency #3 en :2026). ACS 2026-09-01. Red Teaming Manual v1.0 (2026-10-20). Securing Agentic Applications V2 (2026-11-10). Data Security BP v2 serie multi-part: Part 1 (2026-11-02) + Part 2 (2026-11-17) + Part 3 (2026-11-24, N/A — no entrenamos modelos). Páginas individuales de riesgo con identificadores 2025.

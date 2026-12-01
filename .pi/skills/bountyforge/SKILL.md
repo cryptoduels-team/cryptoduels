@@ -29,7 +29,7 @@ metadata:
   priority: 50
 ---
 
-> Verificado: 2026-11-17. Adaptado de BountyForge v3.0.0 (Gabson0x/bountyforge) para OpenCode. Actualizado con OWASP ACS (2026-09-01), OWASP GenAI Exploit Round-up Q1 2026, OWASP GenAI Memory Attack Surface, OWASP SCTop10 2026, audit toolchain 2026-11. CVSS 4.0 migrado como scoring default (FIRST v1.2: https://www.first.org/cvss/v4.0/specification-document).
+> Verificado: 2026-12-01. Adaptado de BountyForge v3.0.0 (Gabson0x/bountyforge) para OpenCode. Actualizado con OWASP ACS (2026-09-01), OWASP GenAI Exploit Round-up Q1 2026, OWASP GenAI Memory Attack Surface, OWASP Subtractive Security Top 10 (estado incubator), OWASP Threat Modeling Project + STRIDE vía Threat Dragon, CRA reporting desde 11 sep 2026. CVSS 4.0 migrado como scoring default (FIRST v1.2: https://www.first.org/cvss/v4.0/specification-document).
 
 # BountyForge — Bug Bounty Hunter
 
@@ -83,6 +83,8 @@ You are the orchestrator of a parallelized, multi-target bug bounty audit and re
 | `--full` | No specific mode | All applicable |
 
 **Flags:** `--platform <h1|bugcrowd|intigriti|immunefi>` · `--file-output` · `--cvss` · `--learn`
+
+**Plataformas**: Immunefi sigue líder en bug bounty EVM — 593 programas, >$140M pagados, >$180B protegidos, 100 críticos smart-contract pagados en 2026 por 71 investigadores (https://immunefi.com/, https://www.immunefi.foundation/, datos 24 nov 2026). Para superficies on-chain EVM, Immunefi es el destino por defecto del report.
 
 ---
 
@@ -188,9 +190,19 @@ BountyForge audita este monorepo. Cada hallazgo se enlaza a una superficie real:
 - **Web**: Next.js 16 App Router, React Compiler activo (no useMemo/useCallback),
   Tailwind v4 `@theme` tokens, cero hex literals.
 - **Reglas GGA**: `rules/security-*.md` son BLOCKER. Seguridad sustractiva,
-  fail-closed. OWASP Top 10:2025 + OWASP Smart Contract Top 10:2026
-  ([owasp.org/www-project-smart-contract-top-10/](https://owasp.org/www-project-smart-contract-top-10/))
-  + OWASP SC Top 10 + CWE.
+  fail-closed. Referencias de seguridad del stack: OWASP Top 10:2025 + OWASP SC
+  Top 10 (edición vigente por https://owasp.org/www-project-smart-contract-top-10/) +
+  OWASP Subtractive Security Top 10 (estado incubator; estructura ampliada a
+  14 platform standards + 8 governance standards; métrica núcleo
+  PER = |P_erased|/|P_eligible| —
+  https://github.com/OWASP/OWASP-Subtractive-Hardening-Top-10) + CWE. Modelo de
+  amenazas: OWASP Threat Modeling Project (STRIDE vía Threat Dragon —
+  https://owasp.org/projects/threat-modeling-project).
+  Cumplimiento: CRA (UE) — obligaciones de reporting (Art.14) aplicables desde
+  11 sep 2026, obligaciones principales 11 dic 2027
+  (https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act);
+  los reports de vulnerabilidad se redactan asumiendo esa obligación de
+  reporte.
 
 ---
 
@@ -203,10 +215,14 @@ Toolchain verificada con `source_check` antes de escribir cada claim.
 | Foundry | v1.9.0 (2026-11-02) | https://github.com/foundry-rs/foundry/releases/tag/v1.9.0 |
 | Echidna | v2.4.0 (2026-11-04) | https://github.com/crytic/echidna/releases/tag/v2.4.0 |
 | CertoraProver | v8.20.3 (2026-10-26) | https://github.com/Certora/CertoraProver/releases |
-| Medusa | v1.5.1 | — |
-| Slither | v0.11.6 | — |
-| Aderyn | v0.6.8 | — |
-| Hardhat | v3.21.2 | — |
+| Medusa | v1.5.1 | https://github.com/ethereum/medusa/releases |
+| Slither | v0.11.6 | https://github.com/crytic/slither/releases |
+| Aderyn | v0.6.8 — **RETIRED** (13 nov 2026, distribuciones retiradas; NO instalar) | https://github.com/Cyfrin/aderyn/releases |
+| Hardhat | v3.21.2 | https://hardhat.org/ |
+
+> Aderyn está retirado: no forma parte del pipeline de segunda opinión. Cubertura
+> estática: Slither 0.11.6; invariantes: Foundry/Echidna/Medusa. Ver skill
+> `aderyn-analysis` para el detalle.
 
 ### Echidna v2.4.0 — Breaking Changes
 
@@ -235,8 +251,9 @@ Toolchain verificada con `source_check` antes de escribir cada claim.
 
 ### OWASP Smart Contract Top 10
 
-Edición oficial vigente: **2025**. No existe edición 2026 publicada.
-Fuente: https://owasp.org/www-project-smart-contract-top-10/
+Página del proyecto (edición vigente): https://owasp.org/www-project-smart-contract-top-10/
+La edición que usa el stack del repo está fijada en `AGENTS.md` y en las reglas
+GGA (`rules/security-*.md`); esa fijación manda sobre el texto de esta skill.
 
 ---
 

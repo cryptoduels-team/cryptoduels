@@ -9,6 +9,9 @@ ya opera (codegraph, engram, railway).
 
 Ejecución asíncrona de tareas con polling, input mid-flight, y handles duraderos.
 Capability negotiation: `io.modelcontextprotocol/tasks`.
+Nota (2026-12-01): Tasks es una extensión first-class declarada en la release
+2026-07-28, no una feature core del spec:
+Source: https://blog.modelcontextprotocol.io/posts/2026-07-28-release-candidate/
 
 **RULE MCP-X1 — Task IDs deben ser no-determinísticos (BLOCKER)**
 | ext-tasks | Working Draft |
@@ -165,6 +168,16 @@ para MCP en el futuro.
 - **Skills over MCP Working Group**: https://modelcontextprotocol.io/community/working-groups/skills-over-mcp
 - **MCP Apps Extension**: https://modelcontextprotocol.io/extensions/apps/overview
 
+### Release 2026-07-28 (changelog + RC)
+- **Changelog 2026-07-28**: https://modelcontextprotocol.io/specification/2026-07-28/changelog
+- **Release candidate blog (breaking changes, RC cerrada 2026-05-21)**: https://blog.modelcontextprotocol.io/posts/2026-07-28-release-candidate/
+- **SEP-2577 (deprecate Roots, Sampling y Logging; ventana ≥12 meses)**: https://modelcontextprotocol.io/seps/2577-deprecate-roots-sampling-and-logging
+
+### Advisories del SDK MCP (verificados 2026-12-01 vía GitHub Advisory API)
+- **GHSA-46jr-4wx8-v453** (DoS memoria, sdk 1.3.0–1.31.0 / server 2.0.0–2.2.0; fix: `maxToolInputElements` off by default + `maxRequestBodySize`): https://github.com/advisories/GHSA-46jr-4wx8-v453
+- **GHSA-w2fm-25vw-vh7f** (CVE-2026-25536, race condition en reuso de transport stateless vía mcp-handler <1.1.0 / sdk <1.26.0): https://github.com/advisories/GHSA-w2fm-25vw-vh7f
+- Intento de verificación 2026-12-01: un advisory citado por la familia de investigación ("OAuth client del SDK permitía al server elegir el authorization server", fix sdk 1.31.0 / client 2.2.0) **no se pudo confirmar en GitHub Advisory API ni por búsqueda de CVE**; omitido hasta localizar su GHSA exacto en github.com/advisories.
+
 ---
 
 ## Decision Tree
@@ -210,3 +223,5 @@ CryptoDuels MCP servers         → Sección 7 (integration rules)
 | `tasks/cancel` → asumir efecto | Resource leak | Verificar estado post-cancel con `tasks/get` |
 | Auto-ejecutar skills MCP remotas | Prompt injection | Approval explícita antes de cargar |
 | Predictable task IDs | Hijacking | CSPRNG (misma regla que MCP-H1) |
+| Reusar un transport stateless entre sesiones concurrentes | Auth/results leak (GHSA-w2fm-25vw-vh7f) | Construir el transport per-request |
+| Actualizar el SDK sin activar `maxToolInputElements`/`maxRequestBodySize` | DoS sin mitigar (fix off by default) | Activar ambos límites tras el upgrade |

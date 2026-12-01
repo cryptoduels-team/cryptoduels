@@ -79,6 +79,20 @@ rules:
     description: "N/A: cacheScope debe usar 'public'/'private' (SEP-2549). Nunca usar 'server'/'global'."
     severity: warn
 
+  - id: mcp-security/MCP-T9
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "Mcp-Method.*Mcp-Name"
+    description: "N/A: headers Mcp-Method/Mcp-Name requeridos en POST Streamable HTTP (SEP-2243, release 2026-07-28)."
+    severity: info
+
+  - id: mcp-security/MCP-A13
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "issuer.*validation.*SEP.2468"
+    description: "N/A: hardening OAuth 2026-07-28 — iss MUST validarse por client (SEP-2468), credentials ligados a issuer (SEP-2352), application_type (SEP-837). Solo aplica si reintroduce OAuth 2.1 remoto hacia MCP servers."
+    severity: info
+
   # Transporte y Deprecaciones
   - id: mcp-security/MCP-T1
     type: n/a
@@ -349,8 +363,22 @@ rules:
     type: n/a
     target: ".pi/**/*.json"
     expect: "SDK.*v1.*v2.*migration"
-    description: "N/A: SDK v1 → v2 migration — v1.x support until 2025-11-25 (BLOCKER)."
+    description: "N/A: SDK v1 → v2 migration — v1.x sin security patches. CryptoDuels: el workspace principal no depende de @modelcontextprotocol/sdk; .deepsec/package.json lo fija en 1.32.0 (workspace de tooling separado, fuera del workspace pnpm principal)."
     severity: info
+
+  - id: mcp-security/MCP-W1
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "maxToolInputElements.*maxRequestBodySize"
+    description: "Vigilancia de ecosistema (GHSA-46jr-4wx8-v453 / CVE-2026-111768, DoS memoria en SDK MCP; fix sdk >=1.32.0 / server >=2.3.0). Si reintroduce @modelcontextprotocol/sdk en apps/worker u otro paquete del workspace principal, activar maxToolInputElements + maxRequestBodySize: el fix es off by default."
+    severity: warn
+
+  - id: mcp-security/MCP-W2
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "StreamableHTTPServerTransport.*reuse"
+    description: "Vigilancia de ecosistema (GHSA-w2fm-25vw-vh7f / CVE-2026-25536, reuso de transport stateless comparte auth/results entre sesiones concurrentes; fix mcp-handler >=1.1.0 / sdk >=1.26.0). Lección de diseño: un transport stateless se construye per-request."
+    severity: warn
 
   # Crypto Integration
   - id: mcp-security/MCP-F1
