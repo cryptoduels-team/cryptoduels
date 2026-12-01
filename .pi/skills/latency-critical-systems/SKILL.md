@@ -14,9 +14,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Latency Critical Systems
 
-> **Refresh 2026-11-17 (deep), re-verificado 2026-11-24** — versiones verificadas contra el código, no contra
-> la prosa de este doc: `viem` **2.57.16** == pin del worker, `effect` **4.1.4**
-> (latest **4.1.5**, patch-only, sin breaking), `ioredis` `^6.0.0` == latest estable **6.1.0** (2026-11-23, sin breaking: [release](https://github.com/redis/ioredis/releases/tag/v6.1.0)), `p-limit` `^7.3.3` == latest **7.3.3**, `ws`
+> **Refresh 2026-11-17 (deep), re-verificado 2026-12-01** — versiones verificadas contra el código, no contra
+> la prosa de este doc: `viem` **2.57.16** == pin exacto del worker (latest **2.58.8**, [releases](https://github.com/wevm/viem/releases)), `effect`
+> **4.1.4** (latest **4.1.7**, 2026-11-27; 4.1.5/4.1.6/4.1.7 son patch-only, sin breaking core, [releases](https://github.com/Effect-TS/effect/releases)), `ioredis` `^6.0.0` == latest estable **6.1.0** (2026-11-23, sin breaking: [release](https://github.com/redis/ioredis/releases/tag/v6.1.0)), `p-limit` `^7.3.3` == latest **7.3.3**, `ws`
 > **^8.23.0** (sobre el piso 8.23.0 del ping-flood DoS), `zod` `^4.6.7`, OTel API `1.10.0` con
 > sdk-node/exporter `0.223.0`.
 >
@@ -36,8 +36,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >    timeout, y el conteo de RPC en vuelo deducido de logs puede quedar por debajo
 >    del real ([CHANGELOG 4.1.3](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md),
 >    [#10367](https://github.com/Effect-TS/effect/pull/10367)).
-> 3. **Redis server 8.10.3 (2026-10-26)** es la última estable y trae parche de
->    seguridad: heap buffer overflow al propagar `PUBLISH`/`SPUBLISH` >4 GB por el
+> 3. **Redis server 8.10.3 (2026-10-26)** trae el parche de seguridad que fija el
+>    piso: heap buffer overflow al propagar `PUBLISH`/`SPUBLISH` >4 GB por el
 >    cluster bus — no aplica en single-node, pero fija el piso
 >    ([release](https://github.com/redis/redis/releases/tag/8.10.3)). Desde **8.8.0**
 >    existe `INCREX` (incremento + expiración en un comando atómico, O(1)), que
@@ -46,7 +46,12 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >    `operator/volume-cap.ts`, donde el TTL se fija solo en el primer incremento
 >    (ventana fija horaria): `INCREX` lo desplazaría en cada llamada y el cap se
 >    volvería móvil ([docs](https://redis.io/docs/latest/commands/increx/)); CI ya
->    corre `redis:8.8-alpine`.
+>    corre `redis:8.8-alpine`. La estable upstream actual es **8.12.0**
+>    (2026-11-22, [release notes](https://raw.githubusercontent.com/redis/redis/8.12/00-RELEASENOTES));
+>    su fix de Lua #16203 (patrones profundos fallan controlado con «pattern too
+>    complex» en vez de exhaust de stack) no toca nuestros scripts porque
+>    `infra/gcra-lua.ts` y `atomic-failure-incr.lua` son puramente aritméticos; solo
+>    importa al bumpar el servidor de CI o de despliegue.
 >
 > OpenTelemetry: el worker carga `sdk-node`/exporter `0.223.0` con API `1.10.0`; la
 > línea **3.x** es de `sdk-metrics`, no del `sdk-node` que usamos (latest `0.301.2`).
@@ -54,8 +59,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > [migration guide 3.x](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/3.x/migration-guide.md).
 >
 > Adaptado de ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
-> Verificado: 2026-11-24 (re-check `effect` latest = 4.1.5,
-> [releases](https://github.com/Effect-TS/effect/releases/tag/effect%404.1.5)).
+> Verificado: 2026-12-01 (re-check `effect` latest = 4.1.7,
+> [releases](https://github.com/Effect-TS/effect/releases); `viem` latest = 2.58.8,
+> [releases](https://github.com/wevm/viem/releases)).
 
 > Critical latency fixes ya presentes en el pin de viem (2.57.16): http transport
 > respeta el timeout durante la lectura del body vía `AbortSignal`; fuga de
@@ -164,6 +170,18 @@ instalado y no hay nada que hacer; «ausente» es deuda medible hoy.
 | WebSocket subscription leak fixed | No more accumulated stale subscriptions after reconnects → lower RPC payload and faster responses on reconnect. | `on-chain-event-listener` (`watchContractEvent`); multi-episode reconnect in duels. |
 | `waitForTransactionReceipt` concurrent calls no longer inherit first call's options | Batch reads of multiple tx receipts no longer share stale config. | `saga-orchestration` step verification; `game-result-verification` hook. |
 
+### viem 2.58.x — ausente en el pin (deuda medible)
+
+| Change | Impact | Where it matters |
+|--------|--------|------------------|
+| 2.58.0 acota la network cache de fees EIP-1559, que crecía por cliente (#5543) | En un worker de vida larga la cache sin tope crece en memoria y degrada con el tiempo la latencia de `prepareTransactionRequest`. | Estimación de gas del operator wallet (`operator-wallet-management`), `resilience-patterns`. |
+
+Pin **2.57.16** exacto en `apps/worker`, `apps/web` y `packages/shared`; la línea
+2.57.x lleva parches hasta 2.57.20 (sin breaking). El pin se mantiene porque el fix
+del bug de unsubscribe llega en 2.58.1 (#5584) sin confirmación 1:1 del issue
+original ([releases](https://github.com/wevm/viem/releases)); el bump es una
+decisión de `evaluate-dependency`, no una corrección de latencia urgente.
+
 ### ws 8.23.0 — incorporado (pin ^8.23.0 + maxPendingAutoPongs desde el bump del 2026-11-19)
 
 | Change | Impact | Where it matters |
@@ -176,7 +194,7 @@ instalado y no hay nada que hacer; «ausente» es deuda medible hoy.
 |--------|--------|------------------|
 | `race`/`raceFirst`/`raceAll`/`raceAllFirst`/`timeoutOption` interrumpen al loser al liquidar | Hasta 4.1.2 el loser sobrevive un yield del padre: un intento RPC ya «timeouteado» puede seguir vivo, manteniendo socket y `AbortController` sin abortar. No rompe el resultado, pero invalida la contabilidad de RPC en vuelo que se deduce de logs/traces. | `infra/effect-rpc-layer.ts` (timeout + `controller.abort()`), `operator/nonce-queue.ts` (15 s), `events/effect-listener-resilience.ts`. |
 
-**Action**: al aprobar un bump (vía `evaluate-dependency`), el piso `effect >= 4.1.3` ya está cubierto por el pin 4.1.4; los mismos fixes de race-loser llegan también en 4.1.5 (#10796 — loser que resuelve en su primer paso síncrono), alcanzable vía próxima bump minor. Repetir las readbacks de la sección Verification para
+**Action**: al aprobar un bump (vía `evaluate-dependency`), el piso `effect >= 4.1.3` ya está cubierto por el pin 4.1.4; los mismos fixes de race-loser llegan también en 4.1.5 ([release notes](https://github.com/Effect-TS/effect/releases/tag/effect%404.1.5), #10796 — loser que resuelve en su primer paso síncrono), alcanzable vía próxima bump minor. 4.1.6 y 4.1.7 no tocan este repo: el worker no usa `@effect/otel` (usa `@opentelemetry/sdk-node`) ni `Effect.Pool`. Repetir las readbacks de la sección Verification para
 confirmar el p95/p99 tras cualquier bump.
 
 ## Anti-Patterns

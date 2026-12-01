@@ -54,6 +54,14 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
+> **Refresh 2026-12-01 (incremental — versiones + deuda de re-test).** Verificado contra los `package.json` del repo y [releases](https://github.com/wevm/viem/releases); el pin no cambia: `viem` **2.57.16** en los cuatro workspaces, `effect` **4.1.4** (`apps/worker`).
+> - **`viem` latest = 2.58.8** (2026-11-26) ([releases](https://github.com/wevm/viem/releases), [registry](https://registry.npmjs.org/viem)). Quedan 5 parches de línea sin adoptar (hasta **2.57.20**, 2026-11-15): #5515 `publicKeyToAddress` (en el refresh de 2026-11-17), #5513 `fromRlp` rechaza RLP no canónico, #5508 `getTypesForEIP712Domain` incluye todos los campos de dominio presentes ([fuente](https://github.com/wevm/viem/releases)). Ninguno toca la vía del operator wallet; la deuda que sí le importa al wallet sigue siendo la cache de #5543 (2.58.0, documentada en el refresh de 2026-11-17), que crecía una entrada por client y vive en `prepareTransactionRequest` — el camino de gas estimation EIP-1559 que este wallet llama en cada envío.
+> - **2.58.1 (#5584)** — fix del colgón de unsubscribe en los transportes WS/IPC ([fuente](https://github.com/wevm/viem/releases)). Es el candidato del bug que motivó el pin 2.57.16, pero el fix **no confirma 1:1** el issue original: el pin **se mantiene**. Deuda de re-test documentada: antes de subir, reproducir el hang de unsubscribe sobre 2.58.1+ y cerrarlo con un test, no con el changelog.
+> - **2.58.4** — fix de `viem/op-stack` withdrawals con `DisputeGameFactory` compartido (OP Stack Upgrade 22 "Lagoon") ([fuente](https://github.com/wevm/viem/releases)). N/A: el worker no usa withdrawals de `viem/op-stack`.
+> - **Advisories**: cero en `wevm/viem` (consultado 2026-12-01, [security advisories](https://github.com/wevm/viem/security/advisories)); los tres typosquats del refresh de 2026-11-24 siguen activos — la regla "solo `viem` exacto" no cambia.
+> - **`effect` latest = 4.1.7** (2026-11-27), patch-only desde 4.1.3; 4.1.7 arregla el `Pool.get` colgado tras una adquisición fallida (#10988) ([releases](https://github.com/Effect-TS/effect/releases)). El pin del repo ya es 4.1.4 ≥ floor 4.1.3: la advertencia de 4.1.2 queda retirada (§ 6.6).
+> - **Node 24** (runtime del worker): en maintenance desde 2026-10-20, EOL 2028-04-30 ([schedule](https://raw.githubusercontent.com/nodejs/Release/main/schedule.json)) — sin acción hasta entonces.
+>
 > **Refresh 2026-11-24 (incremental — versión + transporte).** `viem` latest = **2.58.4** (2026-11-21); el pin del repo sigue en **2.57.16**. Los patches 2.58.1–2.58.4 son sin breaking ([releases](https://github.com/wevm/viem/releases), [registry](https://registry.npmjs.org/viem/latest)).
 > - **2.58.1 (#5578, #5594, #5595)** — fixes de transporte: una respuesta HTTP vacía lanza `HttpRequestError` en vez de resolver `undefined`; los lotes `http` emparejan respuesta/requests por id; y el ranking de `fallback()` ya no ancla el primer puesto a un transporte que falla con latencias a 0 ms. **Por qué importa**: `createClients()` usa `fallback()` cuando `RONIN_RPC_FALLBACK_URLS` lista endpoints (§ 2) — con las versiones anteriores un primario que respondía rápido pero vacío seguía siendo el elegido. ([fuente](https://github.com/wevm/viem/releases/tag/viem%402.58.1))
 > - **2.58.1 (#5597)** — los clientes socket (WS/IPC) que agotan los reintentos cierran su socket al descartarse. **Por qué importa**: el worker es de larga vida y un socket fantasma del transporte WS del operador es tráfico que nadie audita. ([fuente](https://github.com/wevm/viem/releases/tag/viem%402.58.1))
@@ -74,7 +82,7 @@ metadata:
 > - **`GET https://api.roninchain.com/gas/suggestion` → 404** (`no Route matched with those values`, probado 2026-11-17). El camino que corre es `publicClient.estimateFeesPerGas()` + `enforceOperatorGasCaps` (§ 4).
 > - **El Vault no expone `setOperator()`**: el rol es `OPERATOR_ROLE` de AccessControl (`_grantRole(OPERATOR_ROLE, _operator)` en `CryptoDuelsVaultSkill.sol`). La rotación es `grantRole`/`revokeRole` desde el holder de `DEFAULT_ADMIN_ROLE` (§ 11), y `apps/worker/src/operator/abi/vault.ts` no incluye ninguna función de administración.
 > - **Proveedores RPC** — la [lista oficial](https://docs.roninchain.com/developers/tools/node-providers) nombra Conduit (core/preferred), Alchemy, Chainstack, dRPC, Moralis (sin WS), Tatum y Tenderly. Dwellir y QuickNode dejan de citarse como opciones documentadas.
-> - **`effect` pin real `4.1.2`** (no `rc.115`); última `4.1.4`. `Effect.race`/`raceFirst`/`raceAll` solo interrumpen al perdedor desde **4.1.3** ([#10367](https://github.com/Effect-TS/effect/pull/10367)): con el pin actual un `Effect.timeout` sobre el envío puede dejar el intento huérfano bloqueando la cola (§ 6.6).
+> - **`effect` pin real `4.1.2`** (no `rc.115`) — **ahora 4.1.4** (refresh 2026-12-01, `apps/worker/package.json`). `Effect.race`/`raceFirst`/`raceAll` solo interrumpen al perdedor desde **4.1.3** ([#10367](https://github.com/Effect-TS/effect/pull/10367)): el pin del repo ya está en o por encima del floor, así que la advertencia de 4.1.2 queda retirada (§ 6.6).
 
 # Operator Wallet Management
 
@@ -358,7 +366,7 @@ All operator wallet operations are wrapped in **Effect** for typed error handlin
 - Delay: `min(base * 2^attempt, maxDelay) * (0.5 + random * 0.5)` — base 500 ms, max 10 000 ms
 - Callers tighten it: nonce sync uses base 500/max 5 000, balance check retries twice
 
-> **Effect pin is `4.1.2`; upgrade to ≥ 4.1.3 before you lean on timeouts.** `Effect.race`/`raceFirst`/`raceAll` only interrupt the loser correctly from 4.1.3 ([#10367](https://github.com/Effect-TS/effect/pull/10367)); latest stable is 4.1.4. With the current pin, a `Effect.timeout(Duration.millis(15_000))` wrapped around a hung RPC send can return while the underlying attempt keeps running — and because the queue is serial (`processing = true`, § 3), that orphan holds every duel behind it. **Why it matters at thousands of concurrent players**: one single signer, one serial queue, so a hung attempt is not one slow tx, it is a global stall.
+> **Effect pin `4.1.4` — the race-loser interrupt is effective (≥ 4.1.3, [#10367](https://github.com/Effect-TS/effect/pull/10367)); latest stable 4.1.7.** The pin must never drop below 4.1.3: in older versions a `Effect.timeout(Duration.millis(15_000))` wrapped around a hung RPC send can return while the underlying attempt keeps running — and because the queue is serial (`processing = true`, § 3), that orphan holds every duel behind it. **Why it matters at thousands of concurrent players**: one single signer, one serial queue, so a hung attempt is not one slow tx, it is a global stall.
 
 **Gas clamping** (`enforceOperatorGasCaps`): enforces the 20 gwei priority floor and raises `maxFeePerGas` to at least the priority fee when the L2 base fee would leave `maxFeePerGas` below it (viem rejects otherwise). `enforceGasCaps` (in `rbf.ts`) caps priority at 100 gwei and `maxFeePerGas` at 200 gwei.
 
@@ -601,7 +609,7 @@ Procedure and script: see [`references/operator-examples.md`](./references/opera
 | Using float for RBF gas bump | Production uses BigInt-only math (`1100n/1000n`) — zero floating point |
 | Instant balance tier transition | Balance monitor debounces: 2 consecutive checks commit a tier change |
 | Hardcoding cancel tx gas | Native self-send (0-value, no calldata) = 21,000 gas exactly (Yellow Paper §104) |
-| Confiar en `Effect.timeout` con el pin `4.1.2` | From 4.1.3 the race loser is interrupted properly (#10367); with 4.1.2 a timed-out send can keep running and hold the serial queue (§ 6.6) |
+| Bajar el pin de `effect` por debajo de 4.1.3 | From 4.1.3 the race loser is interrupted properly (#10367); below it a timed-out send can keep running and hold the serial queue (§ 6.6) |
 
 ---
 

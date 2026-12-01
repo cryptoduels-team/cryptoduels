@@ -44,13 +44,13 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> **Refresh 2026-11-17 (frontera cadena + resiliencia)** — Pins reales del worker: `viem 2.57.16`, `ws 8.22.2`, `effect 4.1.2` (`apps/worker/package.json`). Latest estable de viem: **2.58.4** (2026-11-21, [releases](https://github.com/wevm/viem/releases)) — **sin breaking changes** 2.57.16→2.58.4 (2.58.1–2.58.4 patch-only) y ninguna API del path de recovery se mueve; los fixes de transporte de 2.58.1 (socket cerrado al descartar client, `unsubscribe` sin cuelgue, `HttpRequestError` en respuesta HTTP vacía) son relevantes para el path de recovery — ver §20e. Lo que sí toca este skill: **2.57.18** añade el parámetro `blockRange` a `getLogs` y exporta `iterateLogs`, que lee el rango en páginas y divide las que el proveedor rechaza ([#5447](https://github.com/wevm/viem/pull/5447)); la [doc oficial de `getLogs`](https://viem.sh/docs/actions/public/getLogs) todavía no lo documenta, así que el sweep manual de §4 sigue siendo el camino del repo. El mismo release añade `signal` a `waitForTransactionReceipt` ([#5443](https://github.com/wevm/viem/pull/5443), aborta la espera con el motivo del signal) y limita `decodeAbiParameters` a 32× el tamaño de entrada lanzando `AbiDecodingSizeLimitExceededError` ([#5483](https://github.com/wevm/viem/pull/5483)) — anti-DoS al decodificar logs de origen no confiable. **2.58.0** ([#5543](https://github.com/wevm/viem/pull/5543)) acota las caches `withCache` y EIP-1559 de `prepareTransactionRequest` (antes crecían una entrada por client: fuga de memoria en procesos de larga vida), deja de pollear en `waitForTransactionReceipt` cuando el timeout disparó en la primera lectura, pide nonce del `nonceManager` y fees en paralelo, y mantiene la reconexión de clientes WS/IPC descartando el que agota sus intentos. viem no publica security advisories ([advisories](https://github.com/wevm/viem/security/advisories)).
+> **Refresh 2026-11-17 (frontera cadena + resiliencia)** — Pins reales del worker: `viem 2.57.16`, `ws ^8.23.0`, `effect 4.1.4` (`apps/worker/package.json`). Latest estable de viem: **2.58.8** (2026-11-26, [releases](https://github.com/wevm/viem/releases)), con la línea 2.57 parcheada hasta **2.57.20** (2026-11-15, [registry](https://registry.npmjs.org/viem)). El pin `2.57.16` sigue deliberado: el fix del bug de `unsubscribe` que lo motivó es **#5584** (2.58.1), **candidato sin confirmación 1:1** — mover el pin exige re-test del unsubscribe path antes (§20d). Los fixes de transporte de 2.58.1 (socket cerrado al descartar client, `unsubscribe` sin cuelgue, `HttpRequestError` en respuesta HTTP vacía) son relevantes para el path de recovery — ver §20e. Lo que sí toca este skill: **2.57.18** añade el parámetro `blockRange` a `getLogs` y exporta `iterateLogs`, que lee el rango en páginas y divide las que el proveedor rechaza ([#5447](https://github.com/wevm/viem/pull/5447)); la [doc oficial de `getLogs`](https://viem.sh/docs/actions/public/getLogs) todavía no lo documenta, así que el sweep manual de §4 sigue siendo el camino del repo. El mismo release añade `signal` a `waitForTransactionReceipt` ([#5443](https://github.com/wevm/viem/pull/5443), aborta la espera con el motivo del signal) y limita `decodeAbiParameters` a 32× el tamaño de entrada lanzando `AbiDecodingSizeLimitExceededError` ([#5483](https://github.com/wevm/viem/pull/5483)) — anti-DoS al decodificar logs de origen no confiable. **2.58.0** ([#5543](https://github.com/wevm/viem/pull/5543)) acota las caches `withCache` y EIP-1559 de `prepareTransactionRequest` (antes crecían una entrada por client: fuga de memoria en procesos de larga vida), deja de pollear en `waitForTransactionReceipt` cuando el timeout disparó en la primera lectura, pide nonce del `nonceManager` y fees en paralelo, y mantiene la reconexión de clientes WS/IPC descartando el que agota sus intentos. viem no publica security advisories ([advisories](https://github.com/wevm/viem/security/advisories)).
 >
-> **Riesgos de la familia**: `ws 8.22.2` (pin actual) es vulnerable al DoS de agotamiento de memoria por flood de Ping con el peer pausado; `8.23.0` lo corrige con la opción `maxPendingAutoPongs` y afecta a `>=8.0.0 <8.23.0` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)). Importa en el peor momento del recovery: cada deploy suelta todos los sockets y el frontend reconecta en masa mientras el worker reconstruye estado (§19b). Effect: pin `4.1.2`, latest `4.1.4` (2026-11-11) sin breaking en `Schedule`/`timeout`/`Fiber`/`Layer`; `4.1.x` corrige que `Effect.race`/`raceFirst`/`raceAll` terminen el loser y no pierdan su resultado tardío ([#10367](https://github.com/Effect-TS/effect/pull/10367)) — es el primitivo que acota el arranque con timeout.
+> **Riesgos de la familia**: el DoS de agotamiento de memoria por flood de Ping con el peer pausado afecta a `ws >=8.0.0 <8.23.0`; `8.23.0` lo corrige con la opción `maxPendingAutoPongs` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)) — **el repo ya usa `^8.23.0`** (`apps/worker/package.json`), así que el vector está cerrado en el worker. Importa en el peor momento del recovery: cada deploy suelta todos los sockets y el frontend reconecta en masa mientras el worker reconstruye estado (§19b). Effect: pin `4.1.4`, latest `4.1.7` (2026-11-27, [releases](https://github.com/Effect-TS/effect/releases)), patch-only desde `4.1.3` — el floor del fix de terminación del race-loser es `4.1.3` ([#10796](https://github.com/Effect-TS/effect/pull/10796)), ya cubierto por el pin; `4.1.x` corrige que `Effect.race`/`raceFirst`/`raceAll` terminen el loser y no pierdan su resultado tardío ([#10367](https://github.com/Effect-TS/effect/pull/10367)) — es el primitivo que acota el arranque con timeout.
 >
 > **Block time**: la página oficial de red publica **~2s** para mainnet (chainId 2020) y Saigon (202601), con finality de ~12 min en L1 ([docs.roninchain.com/developers/network](https://docs.roninchain.com/developers/network/)). `RON_SECONDS_PER_BLOCK = 2` (`listener-recovery-strategy.ts:69`) coincide con esa fuente: **no lo bajes a 0.25**. Las cifras de 100-250 ms/bloque que arrastraban versiones anteriores de este archivo no tienen fuente primaria y quedan corregidas aquí, en §8 y en `references/`. **Retirado por falta de fuente primaria**: los rate limits de RPC de Ronin (10 req/s HTTP, 100 subs/día WS, 300-500 req/s por proveedor) — `docs.roninchain.com` no expone esa página hoy, así que no se afirman como dato.
 >
-> Verificado: 2026-11-24 (delta 2.58.1–2.58.4; el contenido anterior del 2026-11-17 sigue vigente). El histórico 2.55.x–2.57.17 sigue vigente y vive resumido en §4b–§4e, §12 y §20.
+> Verificado: 2026-12-01 (delta de versiones: viem 2.58.8 / effect 4.1.7 / ioredis 6.1.0; el contenido del 2026-11-24 sigue vigente). El histórico 2.55.x–2.57.20 sigue vigente y vive resumido en §4b–§4e, §12 y §20.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -409,6 +409,8 @@ redis.on('ready', () => {
 
 **Por qué `protocol: "2"`**: ioredis v6 cambia RESP3 como wire protocol default. RESP3 cambia la estructura de respuestas (maps, sets, arrays nested). Set `protocol: "2"` fuerza wire format RESP2 v5 — seguro y compatible. `replyMapping: "legacy"` se aplica como fallback. Si se quiere usar RESP3 nativo, hay que actualizar todos los parseos de respuesta (checkpoint values, event logs parsing, etc).
 
+**ioredis 6.1.0 (latest, 2026-11-23)** — sus reconnect fixes tocan de frente el patrón checkpoint/retry de la recovery ([releases](https://github.com/redis/ioredis/releases)): los comandos no completados que caen en un reconnect ahora se **rechazan** — un `saveCheckpoint` caído falla ruidosamente en vez de perderse en silencio (la garantía de no perder bloques sigue siendo el checkpoint + sweep, §3/§4); la base seleccionada se conserva para los comandos en cola durante el reconnect; y los retry attempts se resetean al llamar `connect()` tras un give-up del cliente — el recovery que reabre la conexión tras `maxRetriesPerRequest` agotadas vuelve a reintentar en vez de morir. El range `^6.0.0` del repo ya lo recoge en la próxima install.
+
 ---
 
 ## 7. Queue Reconciliation
@@ -635,7 +637,7 @@ El health server (`infra/health/server.ts`) es un HTTP server standalone inyecta
 
 Cada deploy reinicia el worker y suelta todos los sockets; con miles de jugadores activos, el frontend reconecta en masa justo mientras el proceso reconstruye estado. Tres consecuencias operativas:
 
-- El heartbeat de 30s (`ws/heartbeat.ts`) es el único filtro de sockets muertos. Sin `maxPendingAutoPongs`, un peer que inunda Pings con el read loop pausado hace que el servidor acumule Pongs hasta el OOM — y el proceso que cae es el que acaba de reconstruir estado. El pin `ws 8.22.2` es vulnerable; `8.23.0` corrige y añade la opción ([release](https://github.com/websockets/ws/releases/tag/8.23.0)). El vector escala por socket, así que pico de reconexión y flood se suman.
+- El heartbeat de 30s (`ws/heartbeat.ts`) es el único filtro de sockets muertos. Un peer que inunda Pings con el read loop pausado hace que el servidor acumule Pongs hasta el OOM — y el proceso que cae es el que acaba de reconstruir estado. El vector era real en `ws <8.23.0`; el pin actual `^8.23.0` lleva el fix y la opción `maxPendingAutoPongs` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)). El vector escala por socket, así que pico de reconexión y flood se suman.
 - `/readyz` debe seguir en 503 hasta `state === 'ready'` (§19). Un cliente que reconecta durante recovery reintenta con backoff; si se le acepta antes, entra al matchmaking con la cola a medio reconciliar (§7) y puede acabar en dos duelos, que es justo lo que `inDuel` impide on-chain.
 - SIWE no necesita recuperación: el socket nuevo se re-autentica desde cero contra el nonce/sesión en Redis (§6b). Nada del proceso anterior se reutiliza.
 
@@ -643,7 +645,7 @@ Aguanta picos porque el estado vive en Redis y on-chain, no en el socket: recone
 
 ---
 
-## 20. viem 2.57.18–2.58.4 — delta sobre el path de recovery
+## 20. viem 2.57.18–2.58.8 — delta sobre el path de recovery
 
 > **Contexto**: el pin real es `2.57.16` (`apps/worker/package.json`), no 2.56.7. Eso ya incluye todo lo que versiones anteriores de este archivo listaban como pendiente: `2.57.9` (el transport `fallback` deja de descartar el `signal`, [#5258](https://github.com/wevm/viem/pull/5258) — es lo que hace que `Effect.timeout` corte de verdad), `2.57.13` (cuelgue del fallback `eth_getLogs` de `watchEvent` cuando el bloque excede los límites del RPC, [release](https://github.com/wevm/viem/releases/tag/viem%402.57.13)), `2.57.15` (`watchBlocks`/`watchBlockNumber` no se saltan bloques y el catch-up queda en 100 bloques, [#5380](https://github.com/wevm/viem/pull/5380)/[#5381](https://github.com/wevm/viem/pull/5381)) y `2.57.17` (filtros enteros `number` vs `bigint` en `getLogs`/`parseEventLogs`, [#5428](https://github.com/wevm/viem/pull/5428); headers HTTP como `Headers` o tuplas, [#5404](https://github.com/wevm/viem/pull/5404)/[#5389](https://github.com/wevm/viem/pull/5389)). Ninguna requiere acción: ya están en el binario.
 
@@ -669,19 +671,19 @@ Aguanta picos porque el estado vive en Redis y on-chain, no en el socket: recone
 
 **Fuente**: [viem@2.58.0](https://github.com/wevm/viem/releases/tag/viem%402.58.0). Sin breaking changes y sin security advisories ([advisories](https://github.com/wevm/viem/security/advisories)).
 
-### §20d. Decision de upgrade (2.57.16 → 2.58.4)
+### §20d. Decision de upgrade (2.57.16 → 2.57.20 in-line / 2.58.8)
 
-1. Subir el pin exacto en `apps/worker/package.json` y `pnpm install` (nunca `npm`).
+1. Subir el pin exacto en `apps/worker/package.json` y `pnpm install` (nunca `npm`). El salto mínimo es el parche in-line **2.57.20** (2026-11-15, [registry](https://registry.npmjs.org/viem)); `2.58.8` trae además el acotado de caches de 2.58.0. El fix del bug de `unsubscribe` que motivó el pin es [#5584](https://github.com/wevm/viem/pull/5584) (2.58.1) — **candidato, no confirmado 1:1**: antes de mover el pin, re-test explícito del unsubscribe path (re-suscribe de `watchContractEvent` + shutdown drain), no solo la suite.
 2. `pnpm --filter worker test:run` — el path de recovery está cubierto por `listener*.test.ts`, `block-sweeper` y `listener-recovery-strategy.test.ts`.
 3. `pnpm check:abi-parity` si el upgrade toca el decode de eventos.
-4. No rompe nada de las skills vecinas (`on-chain-event-listener`, `resilience-patterns`): las correcciones de 2.57.9–2.57.17 ya están en el pin y 2.57.18–2.58.4 solo añaden opciones, acotan memoria y parchean el transporte WS/HTTP (§20c, §20e).
+4. No rompe nada de las skills vecinas (`on-chain-event-listener`, `resilience-patterns`): las correcciones de 2.57.9–2.57.17 ya están en el pin y 2.57.18–2.58.8 solo añaden opciones, acotan memoria y parchean el transporte WS/HTTP (§20c, §20e).
 
-### §20e. 2.58.1–2.58.4 — fixes de transporte en el path de recovery
+### §20e. 2.58.1–2.58.8 — fixes de transporte en el path de recovery
 
-Patch-only entre 2.58.0 y 2.58.4, sin breaking; el pin del repo `2.57.16` no cambia. En **2.58.1** ([releases](https://github.com/wevm/viem/releases)) tres fixes tocan directamente al worker:
+Patch-only entre 2.58.0 y 2.58.8, sin breaking; el pin del repo `2.57.16` no cambia. En **2.58.1** ([releases](https://github.com/wevm/viem/releases)) tres fixes tocan directamente al worker:
 
 - [#5597](https://github.com/wevm/viem/pull/5597): el socket se cierra al descartar un client que no reconecta — sin socket colgado en el proceso de larga vida que sostiene checkpoint y cola.
-- [#5584](https://github.com/wevm/viem/pull/5584): `unsubscribe` ya no cuelga en fallo de socket — relevante en recovery: una `unsubscribe` colgada en el re-suscribe de `watchContractEvent` o en el shutdown bloqueaba la secuencia de drain.
+- [#5584](https://github.com/wevm/viem/pull/5584): `unsubscribe` ya no cuelga en fallo de socket — relevante en recovery: una `unsubscribe` colgada en el re-suscribe de `watchContractEvent` o en el shutdown bloqueaba la secuencia de drain. Es el **candidato al bug que motivó el pin 2.57.16, sin confirmación 1:1** — la confirmación es el re-test de §20d, no la existencia del PR.
 - [#5578](https://github.com/wevm/viem/pull/5578): una respuesta HTTP vacía lanza `HttpRequestError` en vez de resolver `undefined` — el sweep HTTP que recibe una respuesta vacía del proveedor falla ruidosamente en vez de parecer un chunk sin eventos.
 
 **Supply chain**: viem core sigue sin advisories publicados ([advisories](https://github.com/wevm/viem/security/advisories)); sí hay typosquats del namespace — `viem-multichain` ([GHSA-88qj-pvmg-2jvm](https://github.com/advisories/GHSA-88qj-pvmg-2jvm)), `verify-contract-viem` ([GHSA-rhm2-cc4p-vfxq](https://github.com/advisories/GHSA-rhm2-cc4p-vfxq)) y `@wrenfield/viem` ([GHSA-pm4g-83cj-7858](https://github.com/advisories/GHSA-pm4g-83cj-7858)) — instalar solo `viem`.
@@ -693,7 +695,7 @@ Patch-only entre 2.58.0 y 2.58.4, sin breaking; el pin del repo `2.57.16` no cam
 ### §20f. Fuentes
 
 - viem releases: https://github.com/wevm/viem/releases
-- viem 2.58.4 (latest): https://github.com/wevm/viem/releases
+- viem 2.58.8 (latest): https://github.com/wevm/viem/releases
 - viem 2.58.0: https://github.com/wevm/viem/releases/tag/viem%402.58.0
 - viem 2.57.18: https://github.com/wevm/viem/releases/tag/viem%402.57.18
 - doc oficial `getLogs`: https://viem.sh/docs/actions/public/getLogs

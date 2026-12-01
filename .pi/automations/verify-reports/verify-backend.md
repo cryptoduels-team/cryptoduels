@@ -1,45 +1,51 @@
-# Verify-skills — Grupo backend (2026-11-24)
+# Verify-skills — Grupo backend (2026-12-01)
 
-Ejecución verify-skills sobre las 13 skills del grupo backend, en 2 porciones (6+7), inline --no-agents, read-only.
-Base: PR #1756 (refresh deep update-skills --deep --group backend, commit c412c80f1).
+Ejecución verify-skills sobre las 13 skills del grupo backend, en 2 porciones (7+6), inline `--no-agents`, read-only.
+Base: PR #1781 (refresh deep update-skills --deep --group backend, commit e35a3e55d).
+Mecánico: `pnpm check:rules` → 959 reglas evaluadas, 0 stale, 0 unresolved.
 
-## Porción 1 (6 skills, 88 reglas verificables)
-
-| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|----|------|-------|-------|-----|----------|--------|
-| concurrency-patterns | 13 | 1 | 0 | 0 | 0 | 93% (13/14) | Violation (att) |
-| dependency-injection-node | 14 | 0 | 0 | 0 | 0 | 100% | Completo |
-| event-driven-architecture | 14 | 0 | 0 | 0 | 0 | 100% | Completo |
-| latency-critical-systems | 9 | 0 | 0 | 0 | 0 | 100% | Completo |
-| redis-patterns | 20 | 0 | 0 | 0 | 0 | 100% | Completo |
-| resilience-patterns | 17 | 0 | 0 | 0 | 0 | 100% | Completo |
-
-- [x] NOT_IMPL: ninguno (0 falsos positivos tras verificación spot-check: lock:player: -> apps/worker/src/infra/player-mutex.ts:17; PROCESSED_TTL_SECONDS -> Notifications/outbox.ts:11; nonceQueue.drain( -> bootstrap.ts:373; wrapWithResilience -> operator/clients.ts:212)
-- [x] VIOLATION concurrency-patterns/abort-signal-timeout (error): apps/worker/src/infra/otel.ts:170 usa Promise.race para acotar el flush OTLP en shutdown (best-effort, no fund-adjacent, clearTimeout en finally). Contexto atenuante verificado; los timeouts de negocio sí usan AbortSignal/Effect.timeout. Preexistente, ajeno al cambio de skills -> follow-up de código, no bloquea el PR.
-- [x] Drift informativo (reglas note, no mecánicas): fencing-token-funds (fencingToken ahora existe en bootstrap.ts/WsServer deps), redis-patterns stream-trim (OUTBOX_MAXLEN=1000 con MAXLEN en outbox.ts:22,97), redis-patterns rate-limit-ttl (GCRA_LUA con PEXPIRE, rate-limit-gateway.test.ts:335). Notas stale -> candidatas al próximo refresh, no violations.
-
-## Porción 2 (7 skills, 139 reglas)
+## Resumen por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| duel-state-recovery | 19 | 0 | 0 | 0 | 0 | 100% | Completo |
-| matchmaking-engine | 19 | 0 | 0 | 0 | 0 | 100% | Completo |
-| message-protocol-design | 18 | 0 | 0 | 0 | 0 | 100% | Completo |
-| on-chain-event-listener | 18 | 0 | 0 | 0 | 0 | 100% | Completo |
-| operator-wallet-management | 24 | 0 | 0 | 0 | 0 | 100% | Completo |
-| saga-orchestration | 15 | 1 | 1 | 1 | 0 | 83% | Violation |
-| ws-protocol | 19 | 1 | 0 | 0 | 0 | 95% | Violation |
+| concurrency-patterns | 13 | 1 | 0 | 0 | 0 | 93% (13/14) | Violation |
+| dependency-injection-node | 14 | 0 | 0 | 0 | 0 | 100% (14/14) | Completo |
+| duel-state-recovery | 19 | 0 | 0 | 0 | 0 | 100% (19/19) | Completo |
+| event-driven-architecture | 14 | 0 | 0 | 0 | 0 | 100% (14/14) | Completo |
+| latency-critical-systems | 9 | 0 | 0 | 0 | 0 | 100% (9/9) | Completo |
+| matchmaking-engine | 19 | 0 | 0 | 0 | 0 | 100% (19/19) | Completo |
+| message-protocol-design | 18 | 0 | 0 | 0 | 0 | 100% (18/18) | Completo |
+| on-chain-event-listener | 18 | 0 | 0 | 0 | 0 | 100% (18/18) | Completo |
+| operator-wallet-management | 24 | 0 | 0 | 0 | 0 | 100% (24/24) | Completo |
+| redis-patterns | 20 | 0 | 0 | 0 | 0 | 100% (20/20) | Completo |
+| resilience-patterns | 17 | 0 | 0 | 0 | 0 | 100% (17/17) | Completo |
+| saga-orchestration | 18 | 1 | 0 | 0 | 0 | 95% (18/19) | Violation (warn) |
+| ws-protocol | 20 | 1 | 0 | 0 | 0 | 95% (20/21) | Violation |
 
-- [x] VIOLATION ws-protocol/no-client-json-ping (error): apps/worker/src/ws/schemas.ts:122-124 define PingSchema literal 'ping', en ClientMessageSchema (:251), y handlers.ts:352-3 responde {type:'pong'}. El heartbeat protocol-level sigue en heartbeat.ts:15. Contradicción skill<->código: el ping app-layer existe. Decision pendiente: eliminar ping app-layer en código, o actualizar la regla. No introducido por este refresh (preexistente).
-- [x] VIOLATION saga-orchestration/compensation-guarded-by-receipt (error): grep checkReceiptBeforeCompensate en apps/worker/src -> 0; create-duel-compensate.ts:9 declara "After ADR-0036: no receipt check". El código divergió deliberadamente (ADR-0036); la regla de la skill quedó obsoleta. Preexistente, ajeno al refresh.
-- [x] NOT_IMPL saga-orchestration/create-duel-tx-timeout (warn): VRF_TIMEOUT_MS en env-schema.ts:176 sin consumidor en la saga; submitCreateDuel no aborta su controller. Gap de código documentado, no bloqueante.
-- [x] DRIFT saga-orchestration/effect-floor: expect "effect": "4.1.2" en rules.yaml vs pin real 4.1.4 (package.json:43). El piso funcional 4.1.3 está satisfecho. Pendiente de sync en rules.yaml de saga-orchestration (false positivo migratorio: los skill-updaters de esta run corrigieron SKILL.md pero rules.yaml de saga quedó en 4.1.2).
-- [x] Falsos positivos descartados con evidencia: no-hardcoded-gas (match es campo de ABI), retry-rpc-failures (mecanismo real en effect-listener-resilience.ts:82-88,264-270), ws-dep-version (descripción stale, check pasa con ^8.23.0).
-- [x] Informativo confirmado: operator inflight-persist-unwired (nonce-queue.ts:182-186, reserved API), no-subprotocol-claim (server.ts:43-48), zod-array-max (sin z.array en capa WS).
+Totales: 13/13 skills verificadas; 223 OK / 3 violations (2 error preexistentes + 1 warn semántica nueva) / 0 NOT_IMPL / 0 drift de versiones (todas las reglas `version` y `config` de pins contra `apps/worker/package.json` pasan). Ninguna violation es regresión de este PR.
 
-## Totales del grupo
+## Hallazgos abiertos
 
-- 13/13 skills verificadas; 271 reglas evaluadas; coverage 97% (246/250 determinísticas) si se excluyen notes.
-- 0 NOT_IMPL introducidos por este refresh; 3 violations (1 atenuada, 2 preexistentes por divergencia código<->skill: otel Promise.race, ws app-layer ping, ADR-0036 saga compensations).
-- Ninguna violation es regresión de este PR: las 3 son tensiones skill<->código preexistentes que este refresh no creó.
-- [ ] Follow-up (próximo refresh o issue): sync saga-orchestration rules.yaml effect-floor 4.1.2 -> 4.1.4; actualizar notes stale (fencing tokens, outbox MAXLEN, GCRA PEXPIRE); decidir destino del ping app-layer de ws.
+- [ ] `concurrency-patterns/abort-signal-timeout` (error) — `apps/worker/src/infra/otel.ts:170` — `Promise.race` en el flush OTLP de shutdown; reemplazar por Effect.timeout/AbortSignal (preexistente, atenuado: no fund-adjacent, clearTimeout en finally)
+- [ ] `ws-protocol/no-client-json-ping` (error) — `apps/worker/src/ws/schemas.ts:122-125,251` + `handlers.ts:356` — ping JSON app-layer existe; decidir: quitarlo del protocolo o actualizar la regla (preexistente; posible funcionalidad intencional no documentada)
+- [ ] `dependency-injection-node/asynclocalstorage-injectable` (warn) — `apps/worker/src/infra/async-context.ts:35` — AsyncLocalStorage como singleton de módulo, no inyectado; inyectarlo o rescalar la regla (nuevo, semántico)
+- [ ] `saga-orchestration/effect-floor` (warn) — `rules.yaml` espera `4.1.2` vs pin real `4.1.4` — sync del rules.yaml (SKILL.md ya corregido el 30-nov)
+- [ ] `duel-state-recovery/retry-rpc-failures` — `expect: "withRetry"` solo aparece en comentarios (`infra/effect-retry.ts:2`); el retry real es Effect-based — actualizar expect (nuevo)
+- [ ] `event-driven-architecture/typed-event-bus` — target/expect mal acoplados (emits de dominio no viven en `event-bus.ts`); riesgo de NOT_IMPL espuria en cada corrida — apuntar a `DomainEvents`/`TypedEventBus` o `target: events/**` (nuevo)
+- [ ] `concurrency-patterns/fencing-token-funds` (note) — nota dice NO-GO pero `apps/worker/src/concurrency/fencing-token.ts` existe y está wired (`fencing-token-wired.test.ts:85`) — actualizar a GO (traspasada)
+
+## Traspasado desde el run anterior (2026-11-24)
+
+- [x] `saga-orchestration/compensation-guarded-by-receipt` (error) — RESUELTO: skill actualizada en el refresh 2026-11-30; ya no aparece en este run
+- [x] `saga-orchestration/create-duel-tx-timeout` (NOT_IMPL, warn) — RESUELTO: 0 NOT_IMPL en este run
+- [x] `redis-patterns/rate-limit-ttl` (note, deuda HSET sin PEXPIRE) — RESUELTO: `PEXPIRE` en `apps/worker/src/infra/gcra-lua.ts:64`, test `rate-limit-gateway.test.ts:328`
+- [x] Falsos positivos descartados el 24-11 (no-hardcoded-gas, ws-dep-version, retry mecanismo) — siguen descartados
+- [ ] `concurrency-patterns/abort-signal-timeout` — SIGUE ABIERTO desde 2026-11-24: tensión skill↔código en otel.ts:170
+- [ ] `ws-protocol/no-client-json-ping` — SIGUE ABIERTO desde 2026-11-24: decisión de producto pendiente (app-layer ping vs skill)
+- [ ] `saga-orchestration/effect-floor` — SIGUE ABIERTO desde 2026-11-24: rules.yaml quedó en 4.1.2
+- [ ] `redis-patterns/stream-trim` (note) — PARCIAL desde 2026-11-24: `XADD ... MAXLEN ~ 1000` en `Notifications/outbox.ts:22,97`, sigue sin consumer group
+- [ ] `operator-wallet-management/inflight-persist-unwired` (note) — SIGUE ABIERTA: gap reservado en `nonce-queue.ts:182` (documentado como API reservada)
+
+## Reglas STALE nuevas
+
+0 — ninguna (mecánico: `pnpm check:rules` 959 evaluadas, 0 stale, 962 no-grep skipped). Drift semántico nuevo detectado por verify (no mecánico): `duel-state-recovery/retry-rpc-failures`, `event-driven-architecture/typed-event-bus`, y la violación semántica `dependency-injection-node/asynclocalstorage-injectable` — listados en Hallazgos abiertos.
