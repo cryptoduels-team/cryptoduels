@@ -42,10 +42,15 @@ const RPC_CACHE_DELAY_MS = 4_000;
  * S5 bounce predicate trusts it over a lagging zero read (the receipt proved
  * otherwise moments earlier) — trusting the read evicted players who just
  * paid into a bounce-leave-rejoin loop. Same tab/origin, survives navigation.
- * Real leaves (cancel or unmount cleanup) clear it: a real leave is not masked
- * (30s window bounds both). The match-found exit (countdown → /duel) leaves it
- * in place — the duel consumes the entry on-chain and a fresh signature
- * re-stamps the next entry, so the residue is bounded by the same 30s window.
+ *
+ * Lifecycle map (KG-F, R4-K — the full stamp contract in one place):
+ *   write  — useQueueWrite execute() on a CONFIRMED enterQueue receipt (only)
+ *   read   — LiveMatchmaking S5 predicate (entryConfirmedRecently) + recovery
+ *            scheduling (entryGraceRemainingMs); both share readStampMs
+ *   clear  — handleCancel AND unmount cleanup (real leaves); the match-found
+ *            exit (countdown → /duel) deliberately leaves it: the duel consumes
+ *            the entry on-chain and a fresh signature re-stamps, so the residue
+ *            is bounded by the same 30s window
  */
 export const ENTRY_CONFIRMED_AT_KEY = 'cryptoduels:entryConfirmedAt';
 

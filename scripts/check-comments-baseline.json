@@ -18,8 +18,8 @@
       "why": "D+R 2026-11-29 (PR #1773 R2): same done-state contrast decision (1 line, +1) referencing DepositPageInner."
     },
     "apps/web/src/queue/useQueueEntry.ts": {
-      "max": 25,
-      "why": "D+R 2026-11-30 (review 1775): the query-scoped isSuccess docblock (+1) corrects the settled semantics the S5 bounce gate leans on — R2 refuter-confirmed. + 2026-12-01 (JD-M-1806): the entryRawAtCommit parse-commit tick docblock pins the S5 raw-freshness hold (converged recovery must not bounce on the one-render parse lag)."
+      "max": 30,
+      "why": "D+R 2026-11-30 (review 1775): the query-scoped isSuccess docblock (+1) corrects the settled semantics the S5 bounce gate leans on — R2 refuter-confirmed. + 2026-12-01 (JD-M-1806): the entryRawAtCommit parse-commit tick docblock pins the S5 raw-freshness hold (converged recovery must not bounce on the one-render parse lag). + R4-K curator sync (KG-C): the scheduling-assumption docblock (notifyManager macrotask, refetch never rejects) pins the load-bearing TanStack behavior the S5 raw-freshness gate relies on — a decision record the code cannot express."
     },
     "apps/web/src/matchmaking/ui/LiveMatchmaking.tsx": {
       "max": 65,

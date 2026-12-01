@@ -69,6 +69,11 @@ export function useQueueEntry() {
   // Parse-commit tick: the raw identity the parse effect last reflected — the
   // S5 gate holds while a settled raw is one render ahead of the parsed entry
   // (converged recovery: bounce must not fire before the parse lands).
+  // SCHEDULING ASSUMPTION (KG-C, R4-K — pinned by LM.S5-recovery-converged as
+  // tripwire): TanStack notifies via a macrotask (notifyManager), and refetch()
+  // never rejects (query-core attaches promise.catch(noop)), so the parse
+  // commit can never lag more than one commit behind the settled raw, and the
+  // stamp window in LiveMatchmaking can never starve the S5 bounce.
   const [entryRawAtCommit, setEntryRawAtCommit] = useState<unknown>(null);
 
   useEffect(() => {
