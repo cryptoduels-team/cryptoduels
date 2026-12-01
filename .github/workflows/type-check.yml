@@ -33,28 +33,13 @@ name: Type Check
 on:
   schedule:
     # Minute 00 of the */4 cadence family (docs/runbooks/ci-runners.md).
-    # Since 2026-11-11 the tree is schedule-only, with ONE exception: type-check
-    # also runs on pull requests that touch code (director, 2026-11-11), because
-    # it is the cheapest gate that catches a broken merge before it lands.
+    # Since 2026-12-01 the tree is STRICTLY schedule-only: the pull_request
+    # exception is retired (director, 2026-12-01). Measured with the timing
+    # API: 669 PR type-check runs in November ≈ 700-1,100 billed minutes —
+    # the single largest quota consumer of the free plan (the whole */4 sweep
+    # costs ~146 min/month). Local gates (pnpm lint, type-check via
+    # ci:local / pre-push hooks) cover the same signal at zero quota cost.
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'apps/worker/**'
-      - 'packages/shared/**'
-      # NOTE: 'contracts/**' is intentionally excluded. The contracts type-check
-      # imports from 'contracts/generated/artifacts/**' which is gitignored
-      # (produced by hardhat compile). On a clean checkout the artifacts do not
-      # exist, so tsc would fail. The contracts type-check lives in the
-      # Contracts Tests workflow after the compile step.
-      - 'apps/web/tsconfig*'
-      - 'apps/worker/tsconfig*'
-      - 'packages/shared/tsconfig*'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.github/workflows/type-check.yml'
   # Also run on push to main so the gate protects main from undetected drift
   # between merges (see header comment).
   workflow_dispatch:
@@ -79,23 +64,12 @@ jobs:
     # Cadence policy (director's decision, 2026-09-28): every check runs on the
     # staggered 4-day sweep, because 16 workflows on every push is what exhausted
     # the free allowance in September 2026 (2,236 of the 2,000 free minutes) and
-    # blocked hosted runs for the rest of that month. The push and pull_request
-    # triggers stay declared so an out-of-policy run is VISIBLE as a skipped
-    # check that receives no runner and costs nothing.
-    #
-    # Exception (director, 2026-10-09): this job ALSO runs on pull requests that
-    # touch code. It is the cheapest check in the suite and the one that catches a
-    # broken build before it reaches main — which is precisely what happened on
-    # 2026-10-09: a type error sat on main undetected until the sweep. The
-    # expensive checks (e2e, contracts-tests, slither, bdd, property-tests) stay
-    # sweep-only. `push` stays skipped on purpose: the pull request already
-    # validated the same tree, so re-checking it would spend minutes for nothing.
-    # Bounded by the path filters above and by `cancel-in-progress` below.
-    #
-    # An earlier change (#1435) removed the guard entirely, which was a mistake:
-    # it made this job run on every push and spent quota the policy protects.
-    # Rationale and quota math: docs/runbooks/ci-runners.md.
-    if: github.event_name == 'schedule' || github.event_name == 'pull_request'
+    # blocked hosted runs for the rest of that month. The pull_request trigger
+    # was retired on 2026-12-01 (director): the exception itself spent
+    # 700-1,100 billed minutes in November — more than the whole sweep. The
+    # `pull_request` guard is kept for visibility in history; with no trigger
+    # declared, no PR run can start at all.
+    if: github.event_name == 'schedule'
 
     steps:
       # Pin all third-party actions to a full commit SHA (renovate-friendly
