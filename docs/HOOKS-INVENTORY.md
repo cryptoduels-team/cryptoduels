@@ -179,7 +179,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 | Hook | Chain |
 |------|-------|
 | pre-commit | PATH bootstrap → collect_staged → staged token-budget gate → **trajectory (blocking)** → Biome staged → supply-chain freshness → build-scripts allowlist → Railway IaC → audit-allowlist expiry → .only/.skip/.todo → storage-drift → doc-classifier → Solhint → GGA → TruffleHog |
-| pre-push | PATH bootstrap → F3-G7 file-size → comment-budget → text-floor → skills-layer → batch (type-check, affected-tests, DRY new-clones, Semgrep sobre el diff) → TruffleHog (pushed range) |
+| pre-push | PATH bootstrap → F3-G7 file-size → comment-budget → text-floor → skills-layer → batch (type-check, workflow-triggers, affected-tests, DRY new-clones, Semgrep sobre el diff) → TruffleHog (pushed range) |
 
 #### Qué gates disparan de verdad (gate ledger)
 

@@ -16,7 +16,7 @@ este cambio; no queda fallback transitorio.
 
 ### Cadencia
 
-**Desde 2026-12-01 no hay CI por PR ni por push. NINGUNA excepción: todo es schedule-only** (director, 2026-12-01: racionar los 2 000 min del free tier desde el reset de diciembre). La excepción previa (type-check en PRs, 2026-10-09/2026-11-11) queda retirada: medida con la API de timing, 669 runs de PR en noviembre ≈ **700-1 100 minutos facturados**, más que el sweep completo de */4 (~146 min/mes). La señal de tipo/lint cubre el gate local: `pnpm lint`, `pnpm type-check`, `pnpm ci:local` y el hook pre-push (que ya ejecuta type-check antes del DRY gate).
+**Desde 2026-12-01 no hay CI por PR ni por push. NINGUNA excepción: todo es schedule-only** (director, 2026-12-01: racionar los 2 000 min del free tier desde el reset de diciembre). La excepción previa (type-check en PRs, 2026-10-09/2026-11-11) queda retirada: medida con la API de timing sobre noviembre completo, 2 010 runs de PR ≈ **~1 050 minutos facturados** (~31 s/run) — el segundo consumidor de cuota, más que el sweep completo de */4 (209 min medidos sobre los 169 runs). La señal de tipo/lint cubre el gate local: `pnpm lint`, `pnpm type-check`, `pnpm ci:local`, y el hook pre-push (type-check corre ahí, en el batch paralelo junto al DRY gate — ver HOOKS-INVENTORY).
 Una pasada completa cada 4 días (`cron '0 3 */4 * *'`); `workflow_dispatch`
 queda disponible pero `_policy-guard.yml` lo bloquea a propósito.
 
@@ -44,16 +44,19 @@ Los límites de concurrencia de GitHub encolan los jobs que exceden el cupo en l
 ### Excepción retirada (2026-12-01): `type-check` ya no corre en pull requests
 
 La excepción del 2026-10-09 (mantenida el 2026-11-11) queda **retirada**. Medición
-con la API de timing sobre noviembre: 669 runs de type-check por PR (promedio
-63-153 s) ≈ **700-1 100 minutos facturados** — el mayor consumidor de cuota del
+con la API de timing sobre noviembre completo: 2 010 runs de type-check por PR
+(~31 s de promedio) ≈ **~1 050 minutos facturados** — el segundo consumidor de cuota del
 plan, más que el sweep */4 completo. El tipo-check local ya corre:
 
 - `pnpm type-check` / `pnpm ci:local` en cada sesión de trabajo
-- hook pre-push (después de type-check, antes del DRY gate)
+- hook pre-push: type-check corre en el batch paralelo de gates (junto a
+  affected-tests y DRY — el orden es concurrente, ver docs/HOOKS-INVENTORY.md)
 
 La marcha atrás, si el director quiere la señal de vuelta, es restaurar el
-bloque `pull_request:` con paths y `if: schedule || pull_request` (histórico en
-este archivo y en .github/workflows/type-check.yml).
+bloque `pull_request:` con paths y `if: schedule || pull_request`. El texto
+de referencia vive en el commit que lo retiró:
+`git show 2b549e194^:.github/workflows/type-check.yml` (bloque `pull_request:`
+de 14 líneas con los paths + el `if` doble).
 
 ### Corrección (2026-11-01): la política no estaba aplicada
 
@@ -68,12 +71,9 @@ implementación: siete workflows ejecutaban el trabajo real en cada
 
 Corregido el mismo día: guarda `if: github.event_name == 'schedule'` en los jobs
 reales de los siete, trigger `schedule` en los dos que no lo tenían (minutos 15 y
-09) y `policy-guard` en ambos. Los gates baratos (`skills`, `env-sync`,
-`dry-gate`, `workflows-lint`) siguen corriendo en PR **a propósito**: cuestan
-entre 0 y 16 min de pared al día y son exactamente los que detectaron dos
-defectos reales el 2026-11-01 — `actionlint` cazó el falso positivo SC2016 y
-`skills` es el gate que denuncia una regla de `rules.yaml` apuntando a un
-archivo borrado.
+09) y `policy-guard` en ambos. (Registro histórico: los gates baratos habían
+corrido en PR «a propósito» hasta el 2026-11-11; esa vía se cerró — hoy
+ningún workflow declara PR/push.)
 
 **Lección**: una política escrita en prosa no se aplica sola. La verificación es
 `gh api repos/…/actions/runs` agrupado por `event`: si un job tiene minutos en
@@ -85,13 +85,24 @@ archivo borrado.
 
 Hasta el 2026-11-06 cada workflow tenía su propio minuto (type-check 02, workflows-lint 05, web-smoke 09, aderyn 11, bdd 13, unit-tests 15, bdd-mutation 17, contracts-tests 19, e2e 23, env-sync 29, hooks 31, integration-tests 33, property-tests 37, secret-scan 41, security-audit 43, skills 47, slither 53, subgraph 59, dry-gate 07, test-hygiene 11). El escalonado era la causa de los 74 minutos de reloj; la tabla se deja aquí solo como registro histórico de qué minuto tenía cada uno, no como instrucción.
 
-### Push / PR runs: visible como skipped
+### Push / PR runs: sin trigger desde 2026-12-01
 
-Los triggers `push` y `pull_request` se mantienen para que los intentos fuera de política sean **VISIBLE como runs skipped**, nunca silent. Todos los jobs reales están gated con `if: github.event_name == 'schedule'`, por lo que un push/PR no consume runner time (los jobs skipped no asignan runner).
+Desde el retiro de la excepción type-check (2026-12-01), **ningún workflow del
+árbol declara `push` ni `pull_request`**: un PR no dispara runs ni skipped.
+La invariante es ejecutable: `scripts/check-workflow-triggers.mjs` falla si un
+workflow reintroduce un trigger prohibido — corre en `workflows-lint.yml`
+(nuevo step "Quota policy") y en el batch del hook pre-push (JD-A-001, gate
+con fixtures RED/GREEN en `scripts/check-workflow-triggers.test.mjs`).
 
-### Manual dispatch: bloqueado por diseño
+### Manual dispatch: bloqueado con un matiz
 
-Un `workflow_dispatch` activa el job `policy-guard` que termina con `exit 1` y un mensaje indicando cómo ejecutar fuera de cadencia. Costo: ~1 min de runner time, solo si alguien intenta manualmente.
+Un `workflow_dispatch` activa el job `policy-guard`, que termina con `exit 1` y
+un mensaje indicando cómo ejecutar fuera de cadencia. **Matiz medido**: un job
+que falla no cancela a sus hermanos — en seis workflows (`dead-code`,
+`dry-gate`, `env-sync`, `performance`, `skills`, `workflows-lint`) el job real
+carece de guarda `schedule` y corre también en dispatch (~checkout + install).
+No es la vía de tests caros, pero no es gratis: úsalo solo cuando el escape
+hatch de abajo no alcance.
 
 El guardián vive en un único workflow reutilable `.github/workflows/_policy-guard.yml` (fuente única de verdad) que todas las gates invocan con `uses:`. Su mensaje de rechazo incluye la razón de cuota (2,236 min usados en septiembre 2026 sobre los 2,000 del Free plan) y enlaza a esta runbook. El workflow reutilable declara explícitamente `permissions: contents: read`. El nombre visible del job (`CI policy block (schedule only)`) se mantiene en el callable, no en los llamadores.
 
@@ -143,8 +154,15 @@ GitHub documenta delays de 5–30 minutos para cron; reportes de la comunidad 20
 Fuente: [docs.github.com/en/actions/concepts/billing-and-usage](https://docs.github.com/en/actions/concepts/billing-and-usage), verificado 2026-09-28.
 
 - **2,000 min/mes** incluidos (Linux x1 multiplier, private repos)
-- Sweep completo medido: ≈ 22 min de job time ≈ 35–45 min de runner time (incluyendo checkout, setup, installs)
-- 8 sweeps/mes ≈ 280–360 min (14–18% de quota)
+- Sweep completo medido (noviembre, API de timing sobre los 169 runs): ≈ 209 min/mes — 1,2 min/run de media porque la mayoría de los runs son los gates baratos; el sweep pesado mensual completo está dentro de esa cifra
+- Presupuesto diciembre estimado: ~209 min (schedule) + ~115 min (dependabot weekly) ≈ 325 min ≈ 16% de la cuota
+- **Dependabot (2026-12-01): de daily a weekly** — sus update runs ejecutan Actions
+  en repos privados y facturan contra la cuota (medido noviembre: 129 runs ≈ 802 min,
+  avg ~400 s/run). Weekly ≈ 1/7 (115–120 min/mes). Las security updates no
+  dependen del intervalo. Medición completa de noviembre (API de timing,
+  todos los runs): PR type-check 2 010 runs ≈ 1 050 min (retirado, ver arriba),
+  schedule 169 runs = 209 min, dependabot 129 runs = 802 min. Total ≈ 2 060 min
+  — coherente con los ~1 800 min de los primeros 11 días documentados arriba.
 - Sin un payment method válido, el uso se **bloquea** una vez que se agota la cuota — esto no afecta el uso de la cuota incluida, pero sí cualquier excedente
 - Los runners self-hosted son gratuitos, pero **ya no existen** en este repositorio (decisión 2026-09-28, supraseda decisiones anteriores)
 

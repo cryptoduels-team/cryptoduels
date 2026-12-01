@@ -8,7 +8,13 @@ updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
-      interval: "daily"
+      # Weekly (director, 2026-12-01): Dependabot update runs execute GitHub
+      # Actions on private repos and bill against the 2,000-min free quota —
+      # measured with the timing API over November: 129 runs ≈ 802 billed
+      # minutes (avg ~400 s per run). Weekly ≈ 1/7 of that (~115 min/month).
+      # Security updates are NOT affected by the interval: they fire
+      # independently. See docs/runbooks/ci-runners.md.
+      interval: "weekly"
     open-pull-requests-limit: 15
     labels:
       - "dependencies"
@@ -64,4 +70,5 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "daily"
+      # Same weekly ration as npm (director, 2026-12-01) — same billing reason.
+      interval: "weekly"

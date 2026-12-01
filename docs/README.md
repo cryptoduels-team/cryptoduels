@@ -279,7 +279,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/operator-wallet-custody.md](runbooks/operator-wallet-custody.md) | **R** — BOCETO: custodia, rotación con su ventana real y topes del operator wallet | 2026-11-16 |
 | [runbooks/alerts-axiom.md](runbooks/alerts-axiom.md) | **R** — crear y operar las cuatro alertas de producción y el pulso externo `/readyz` | 2026-11-16 |
 | [runbooks/vrf-fee-calibration.md](runbooks/vrf-fee-calibration.md) | **R** — medir el coste real del VRF y calibrar `vrfFeeFallback` sin riesgo | 2026-11-16 |
-| [runbooks/ci-runners.md](runbooks/ci-runners.md) | **N** — Política de runners de CI (schedule-only) | 2026-11-11 |
+| [runbooks/ci-runners.md](runbooks/ci-runners.md) | **N** — Política de runners de CI (schedule-only) | 2026-12-01 |
 | [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | **X** — registro retirado el 2026-09-28; histórico de WSL/self-hosted | 2026-10-27 |
 
 ## Hooks y tooling
