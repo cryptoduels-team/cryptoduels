@@ -1046,6 +1046,45 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     }
   });
 
+  it('LM.S5-recovery-inactive — the recovery refetch settles with changed-but-inactive data: the bounce still fires (JD-M-1806)', async () => {
+    // Read 1 is zero (lagging node). The window-close refetch answers with a
+    // STRUCTURALLY DIFFERENT yet still-inactive entry: the expired struct the
+    // reaper leaves behind via queueEntryOf (amount>0, expiresAt in the past),
+    // or the post-releaseExpiredEntry zero. The old release discriminator
+    // (newData === rawAtFire) never fired — no dependency changed, so
+    // recoveryPending latched: the player sat on "Buscando" with escrowed
+    // USDC, no bounce, no join. Today this test latches (RED before the fix).
+    const now = Math.floor(Date.now() / 1000);
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    const expiredAnswer = queueEntryOfAnswer(1_000_000n, BigInt(now - 10), 1, 0);
+    let entryReads = 0;
+    const h = harness({
+      eth_call: () => {
+        entryReads += 1;
+        return entryReads === 1 ? zeroAnswer : expiredAnswer;
+      },
+    });
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 28_500));
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      await waitFor(
+        () => {
+          expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
+        },
+        { timeout: 5_000 },
+      );
+      // The recovery refetch ran (read 2): the release came from its settle,
+      // not from some other render driver.
+      expect(entryReads).toBeGreaterThan(1);
+    } finally {
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+      h.restore();
+    }
+  });
+
   it('LM.S5-just-signed-expired — the same zero read AFTER the grace window: bounce still fires (case against)', async () => {
     // The window is bounded: a stale-zero read older than the grace period is
     // a REAL absence (the reaper released the entry, or the player left). The

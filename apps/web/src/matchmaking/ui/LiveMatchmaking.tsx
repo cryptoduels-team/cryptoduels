@@ -64,6 +64,7 @@ function LiveMatchmakingInner() {
     isFetching: entryFetching,
     settled: entrySettled,
     entryRaw,
+    entryRawAtCommit,
     refetch: refetchEntry,
   } = useQueueEntry();
   const hasLiveEntry = entry?.active === true; // `entry === null` = read pending
@@ -94,22 +95,18 @@ function LiveMatchmakingInner() {
   // R2-M1 race fix: recoveryPending holds the bounce from arm to settle —
   // mount-post-expiry never arms, so those immediately bounce.
   const [recoveryPending, setRecoveryPending] = useState(false);
-  const entryRawAnchorRef = useRef(entryRaw);
-  entryRawAnchorRef.current = entryRaw;
   // Tracks the previous WS state so the join effect detects the rising edge into 'connected' (reconnect) vs. first connect.
   const prevWsStateRef = useRef<WsConnectionState>('disconnected');
 
   // S5 predicate (effect + render): no live entry while still searching.
-  // New gate clauses go HERE, once. The join gate mirrors the phase
-  // clauses via hasLiveEntry (opposite polarity).
-  // The stale read converges via useQueueEntry's refetch; evicting flips
-  // that into a bounce-leave-rejoin loop the server side pays for.
-  // !entryFetching: a cached read revalidates in the background on mount —
-  // bouncing on the stale snapshot evicted the player before the fresh read
-  // landed (obs 6990 series); it is also the real remount guard. !joinedRef:
-  // a player whose queue:join already shipped must never be evicted (the
-  // unmount cleanup would send queue:leave — option B). The settled clause
-  // excludes the never-resolved state one more time (same protection).
+  // New gate clauses go HERE, once; the join gate mirrors it via hasLiveEntry
+  // (opposite polarity). Stale reads converge via useQueueEntry's refetch —
+  // evicting on the stale snapshot is the bounce-leave-rejoin loop (obs 6990).
+  // !entryFetching guards the background revalidation on mount (also the real
+  // remount guard); !joinedRef: a shipped queue:join must never be evicted
+  // (unmount cleanup would send queue:leave); entrySettled excludes the
+  // never-resolved state; entryRaw===entryRawAtCommit holds while a settled
+  // raw is one render ahead of the parsed entry (converged recovery).
   const noLiveEntrySearching =
     address &&
     !joinedRef.current &&
@@ -117,12 +114,11 @@ function LiveMatchmakingInner() {
     !entryFetching &&
     entrySettled &&
     noLiveEntry &&
+    entryRaw === entryRawAtCommit &&
     // Receipt outranks the read (entryConfirmedRecently): a zero read right
-    // after paying is node lag — trusting it caused the bounce-leave-rejoin
-    // loop (director, 2026-12-01). Real absence still bounces (window 30s).
-    // A pending recovery re-judgement keeps holding — bouncing before the
-    // recovery settle re-introduces the loop (R2-M1). Normal case (no
-    // recovery armed, stamp expired): both false → bounce proceeds.
+    // after paying is node lag (director, 2026-12-01); real absence still
+    // bounces (window 30s). A pending recovery re-judgement keeps holding —
+    // bouncing before its settle re-introduces the loop (R2-M1).
     !entryConfirmedRecently() &&
     !recoveryPending &&
     phase === 'searching' &&
@@ -257,12 +253,10 @@ function LiveMatchmakingInner() {
     ws.send,
   ]);
 
-  // S5 bounce: no live entry while still searching → /lobby.
-  // joinedRef read INSIDE the effect, not at render time: effects run after
-  // the render pass, so the join effect (queued in the same commit) may have
-  // already flipped it — evicting on the render-time snapshot bounced the
-  // player out before the join effect ever ran (obs 6990 series, option-B
-  // runs: send-side ok, browser bounced by the same-commit race).
+  // S5 bounce: no live entry while still searching → /lobby. joinedRef is
+  // read INSIDE the effect: the join effect (same commit) may have already
+  // flipped it — evicting on the render-time snapshot bounced the player
+  // before the join ran (obs 6990, option-B runs).
   useEffect(() => {
     if (noLiveEntrySearching && !joinedRef.current) {
       replace('/lobby');
@@ -277,18 +271,14 @@ function LiveMatchmakingInner() {
     const remaining = entryGraceRemainingMs();
     if (remaining === 0) return;
     setRecoveryPending(true);
-    const rawAtFire = entryRawAnchorRef.current;
     const timer = setTimeout(() => {
-      // Hold through settle AND parse (R2-M1, converged test caught it RED):
-      // TanStack structural sharing keeps an unchanged answer's identity, so
-      // comparing res.data to the raw at fire distinguishes zero-again
-      // (release) from a converged live read (hold until the parse commit
-      // re-runs this effect — its early gate releases the pending flag).
-      void refetchEntry().then((res) => {
-        const newData = res.data;
-
-        if (newData === undefined || newData === rawAtFire) setRecoveryPending(false);
-      });
+      // .finally, not then/catch (JD-M-1806): a refetch that settles with
+      // changed-but-inactive data (expired struct, post-releaseExpiredEntry
+      // zero) or rejects must also release — the old identity discriminator
+      // latched recoveryPending forever. The re-judgement is the S5 gate:
+      // the parse reflects the raw (entryRaw===entryRawAtCommit) and the
+      // stamp is past its window.
+      void refetchEntry().finally(() => setRecoveryPending(false));
     }, remaining);
     return () => {
       clearTimeout(timer);

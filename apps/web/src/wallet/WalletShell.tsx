@@ -43,9 +43,9 @@ export function WalletShell({ children }: { children: ReactNode }) {
     return <MockWalletShellInner>{children}</MockWalletShellInner>;
   }
 
-  // The config throw (malformed NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS) and any
-  // wallet-provider crash must not take the whole route tree down: R2-M2 wired
-  // the previously-unconsumed boundary the fund routes already promised.
+  // A wallet-provider crash (config build, connector init) must not take the
+  // whole route tree down — the fund routes promised this boundary (R2-M2). The
+  // optional Saigon fallback env no longer throws: it fails soft (JD-W-1806).
   return (
     <WalletErrorBoundary>
       <Web3ShellInner>{children}</Web3ShellInner>

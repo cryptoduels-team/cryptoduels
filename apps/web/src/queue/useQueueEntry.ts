@@ -39,23 +39,20 @@ export interface QueueEntryInfo {
 export function useQueueEntry() {
   const { address } = useWallet();
 
-  // Read the current entry.
   const {
     data: entryRaw,
     isError: readError,
     isLoading: readLoading,
     // isFetching (not isLoading): with a cached value present, isLoading is
     // false while a background revalidation is in flight — gating the S5
-    // bounce on isLoading alone let a STALE entry (a previous, expired one
-    // for the same deterministic wallet) bounce the player out of
-    // /matchmaking before the refetch landed (lobby-one-button e2e root
-    // cause, obs 6990 series).
+    // bounce on isLoading alone let a STALE entry bounce the player out of
+    // /matchmaking before the refetch landed (obs 6990 root cause).
     isFetching: readFetching,
     // isSuccess is QUERY-scoped TanStack state (true from the first resolved
-    // read until the next invalidation), NOT per-mount: inside the 5s
-    // staleTime window a remount serves the previous read with no refetch at
-    // all. The remount guard is !entryFetching (below); settled only
-    // distinguishes "a read has answered for this key" (R2 docblock fix).
+    // read until the next invalidation), NOT per-mount: inside the 5s staleTime
+    // window a remount serves the previous read with no refetch at all. The
+    // remount guard is !entryFetching; settled only distinguishes "answered
+    // for this key".
     isSuccess: readSettled,
     refetch,
   } = useReadContract({
@@ -67,21 +64,24 @@ export function useQueueEntry() {
     query: { enabled: Boolean(address && VAULT_ADDRESS), staleTime: 5_000 },
   });
 
-  // Parse the tuple into a usable shape.
   const [entry, setEntry] = useState<QueueEntryInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Parse-commit tick: the raw identity the parse effect last reflected — the
+  // S5 gate holds while a settled raw is one render ahead of the parsed entry
+  // (converged recovery: bounce must not fire before the parse lands).
+  const [entryRawAtCommit, setEntryRawAtCommit] = useState<unknown>(null);
 
   useEffect(() => {
     if (!address || !entryRaw || readError) {
       setEntry(null);
+      setEntryRawAtCommit(entryRaw ?? null);
       setError(readError ? 'No se pudo leer la entrada en la cola.' : null);
       return;
     }
 
     try {
       // viem decodes a struct return as a named object; accept both shapes so a
-      // change in viem's output shape fails loudly in tests instead of silently
-      // parsing undefineds.
+      // viem output-shape change fails loudly in tests, not silently parsing undefineds.
       const raw = entryRaw as unknown as
         | [bigint, bigint, number, number]
         | { amount: bigint; expiresAt: bigint; tier: number; gameType: number };
@@ -96,19 +96,20 @@ export function useQueueEntry() {
       const secondsRemaining = active ? Number(expiresAt - now) : 0;
 
       setEntry({ amount, expiresAt, tier, gameType, secondsRemaining, active });
+      setEntryRawAtCommit(entryRaw);
       setError(null);
     } catch {
       setEntry(null);
+      setEntryRawAtCommit(entryRaw);
       setError('Formato de entrada inválido.');
     }
   }, [address, entryRaw, readError]);
 
   // Refetch when a queue event for this player lands. Both `QueueEntered` and
   // `QueueLeft` can be emitted by another tab (or the permissionless
-  // releaseExpiredEntry), so the view read is refreshed on either one. wagmi
-  // decodes the logs before the callback (viem watchContractEvent), so the
-  // player is read straight off `args`; a full decode failure arrives with no
-  // player and is skipped. Wagmi unsubscribes on unmount.
+  // releaseExpiredEntry). wagmi decodes the logs before the callback, so the
+  // player is read straight off `args`; a full decode failure arrives without
+  // a player and is skipped.
   const refetchIfMine = (logs: { args?: { player?: `0x${string}` } }[]) => {
     if (!address) return;
     for (const log of logs) {
@@ -138,11 +139,12 @@ export function useQueueEntry() {
 
   return {
     entry: entry ?? null,
-    // Raw read result (pre-parse). Exposed for the S5 bounce gate: between a
-    // settling read and the parse effect's commit, `entry` still holds the
-    // previous state — bouncing on that render would evict a player whose
-    // fresh read just arrived live (R2-M1 race, converged-recovery test).
+    // Raw read result (pre-parse), plus entryRawAtCommit (the parse-commit
+    // tick): between a settling read and the parse commit, `entry` still
+    // holds the previous state — bouncing on that render would evict a
+    // player whose fresh read just arrived live (R2-M1 race).
     entryRaw: entryRaw ?? null,
+    entryRawAtCommit,
     error,
     isLoading: readLoading,
     /** True while any entry revalidation is in flight (incl. cached reads). */

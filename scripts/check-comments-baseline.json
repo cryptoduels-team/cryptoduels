@@ -18,12 +18,12 @@
       "why": "D+R 2026-11-29 (PR #1773 R2): same done-state contrast decision (1 line, +1) referencing DepositPageInner."
     },
     "apps/web/src/queue/useQueueEntry.ts": {
-      "max": 24,
-      "why": "D+R 2026-11-30 (review 1775): the query-scoped isSuccess docblock (+1) corrects the settled semantics the S5 bounce gate leans on — R2 refuter-confirmed."
+      "max": 25,
+      "why": "D+R 2026-11-30 (review 1775): the query-scoped isSuccess docblock (+1) corrects the settled semantics the S5 bounce gate leans on — R2 refuter-confirmed. + 2026-12-01 (JD-M-1806): the entryRawAtCommit parse-commit tick docblock pins the S5 raw-freshness hold (converged recovery must not bounce on the one-render parse lag)."
     },
     "apps/web/src/matchmaking/ui/LiveMatchmaking.tsx": {
-      "max": 61,
-      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the three-bounce-gate docblock (isFetching/joinedRef/settled) and the S5 comment are decision records — they document the first-commit race that evicted players with a join already in flight, reproducible only on real Saigon runs. + 2026-12-01 (bounce-leave-rejoin fix): the receipt-outranks-read grace clause documents why a resolved zero read seconds after a confirmed signature must not evict (fund-adjacent)."
+      "max": 65,
+      "why": "D+R 2026-11-30 (lobby-one-button e2e, obs 6990): the three-bounce-gate docblock (isFetching/joinedRef/settled) and the S5 comment are decision records — they document the first-commit race that evicted players with a join already in flight, reproducible only on real Saigon runs. + 2026-12-01 (bounce-leave-rejoin fix): the receipt-outranks-read grace clause documents why a resolved zero read seconds after a confirmed signature must not evict (fund-adjacent). + 2026-12-01 (JD-M-1806): the recovery .finally release docblock and the entryRaw===entryRawAtCommit S5 clause document the latch fix — recovery must release on changed-but-inactive data AND on rejection, and the bounce must hold while the parse lags the settled raw."
     },
     "apps/web/src/shared/hooks/useRoutePrefetch.ts": {
       "max": 9,
@@ -58,12 +58,16 @@
       "why": "D+R 2026-11-30 (skills review): +1 line documents the types.input contract (XState types the wrapper; buildContext needs no any) — the fund-adjacent VRF machine boundary."
     },
     "apps/web/src/history/lib/history-query.ts": {
-      "max": 6,
-      "why": "D+R 2026-12-01 (matchmaking fix): the prerender-silence docblock pins why document.prerendering suppresses the degraded warn — the code cannot express the Speculation-Rules prefetch behavior it guards."
+      "max": 7,
+      "why": "D+R 2026-12-01 (matchmaking fix): the prerender-silence docblock pins why document.prerendering suppresses the degraded warn — the code cannot express the Speculation-Rules prefetch behavior it guards. + 2026-12-01 (JD fix round 1): the R1-L1 accepted-gap note (activated prerender reuses the cached empty result) is a residual-risk decision record."
     },
     "apps/web/src/wallet/config/wagmi.ts": {
       "max": 50,
       "why": "D+R 2026-12-01: the saigonNoMulticall kept-off rule (with re-activation evidence) and the fallback-transport comment are decision records of the client RPC contract."
+    },
+    "apps/web/src/wallet/WalletShell.tsx": {
+      "max": 3,
+      "why": "2026-12-01 (JD-W-1806): the boundary-wiring comment records why a wallet-provider crash must not take the whole route tree down (fund routes promised this boundary, R2-M2) and that the optional Saigon fallback env now fails soft — the wiring is consumed by the fund-route error contract."
     },
     "packages/shared/src/lib/env-context.ts": {
       "max": 5,

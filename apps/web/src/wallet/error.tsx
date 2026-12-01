@@ -63,12 +63,26 @@ export class WalletErrorBoundary extends Component<Props, State> {
               Error en la billetera. Por favor intenta de nuevo.
             </div>
 
-            <Link
-              href="/wallet"
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
               className={cn(
                 'inline-flex items-center gap-2 rounded-full px-6 py-3',
                 'font-display text-[14px] font-bold text-background',
                 'bg-accent hover:bg-accent-hover transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              )}
+            >
+              Reintentar
+            </button>
+
+            <Link
+              href="/wallet"
+              className={cn(
+                'inline-flex items-center gap-2 rounded-full px-6 py-3',
+                'font-display text-[14px] font-bold text-text-secondary',
+                'hover:text-foreground transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               )}

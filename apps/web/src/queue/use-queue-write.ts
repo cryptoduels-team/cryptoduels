@@ -43,7 +43,9 @@ const RPC_CACHE_DELAY_MS = 4_000;
  * otherwise moments earlier) — trusting the read evicted players who just
  * paid into a bounce-leave-rejoin loop. Same tab/origin, survives navigation.
  * Real leaves (cancel or unmount cleanup) clear it: a real leave is not masked
- * (30s window bounds both).
+ * (30s window bounds both). The match-found exit (countdown → /duel) leaves it
+ * in place — the duel consumes the entry on-chain and a fresh signature
+ * re-stamps the next entry, so the residue is bounded by the same 30s window.
  */
 export const ENTRY_CONFIRMED_AT_KEY = 'cryptoduels:entryConfirmedAt';
 
@@ -55,8 +57,7 @@ function stampEntryConfirmed(now: number = Date.now()): void {
   try {
     sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now));
   } catch {
-    // Storage may be unavailable (privacy mode): the stamp is best-effort —
-    // without it the pre-fix bounce behavior returns, nothing breaks harder.
+    // Storage may be unavailable (privacy mode): best-effort — without the stamp the pre-fix bounce behavior returns.
   }
 }
 
@@ -140,8 +141,7 @@ type Action =
 function reducer(state: QueueWriteState, action: Action): QueueWriteState {
   switch (action.type) {
     case 'SET_SIGNING':
-      // Clear any previous attempt's hash: a pre-send failure's explorer link
-      // must not point at a reverted tx from an earlier attempt.
+      // Clear the previous attempt's hash: a pre-send failure's explorer link must not point at an earlier reverted tx.
       return { ...state, step: 'signing', error: null, txHash: undefined };
     case 'SET_PENDING':
       return { ...state, step: 'pending', error: null, txHash: action.txHash };
@@ -280,10 +280,10 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
       }
       dispatch({ type: 'RESET' });
       scheduleEntryInvalidation(address);
-      // Receipt outranks the read: stamp the moment so /matchmaking's S5
-      // bounce predicate can hold the player while the (node-balanced) RPC
-      // read catches up with the signature block. enterQueue only — a
-      // leaveQueue/renewEntry receipt says nothing about a live entry.
+      // Receipt outranks the read: stamp the moment so /matchmaking's S5 gate
+      // holds the player while the (node-balanced) RPC read catches up.
+      // enterQueue only — a leaveQueue/renewEntry receipt says nothing about
+      // a live entry.
       if (fnName === 'enterQueue') stampEntryConfirmed();
       return 'confirmed';
     } catch (err) {

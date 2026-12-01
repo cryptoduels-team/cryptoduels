@@ -94,34 +94,26 @@ const wcProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID ?? '';
 let _config: ReturnType<typeof getDefaultConfig> | ReturnType<typeof createConfig> | undefined;
 
 function createIntegrationConfig() {
-  // Single-source provider mode for E2E integration tests.
-  //
-  // 1) `multiInjectedProviderDiscovery: false` — we don't need wagmi to scan
-  //    for EIP-6963 announced providers. The test injects exactly one provider
-  //    on `window.ethereum`; MIPD would otherwise create a duplicate connector
-  //    and trigger a disconnect cycle on reconciliation (debugged 2026-05-07).
-  //
+  // Single-source provider mode for E2E integration tests — the test injects
+  // exactly one provider on `window.ethereum`, so the options are the ones that
+  // keep wagmi from fighting that assumption:
+  // 1) `multiInjectedProviderDiscovery: false` — MIPD would create a duplicate
+  //    connector and trigger a disconnect cycle on reconciliation (debugged
+  //    2026-05-07).
   // 2) `injected({ target: () => ({ ..., provider: window.ethereum }) })` —
-  //    explicitly point wagmi at the test provider. `target` returning an
-  //    object also sets a deterministic connector id, which the bridge uses
-  //    to call `connect({ connector: connectors[0] })`.
-  //
-  // 3) `shimDisconnect: false` — wagmi's default `true` keeps a storage flag
-  //    to fake `disconnect()` for providers that don't support it. In Playwright
-  //    contexts the storage write/read can race the React commit cycle, causing
-  //    `useAccount()` to flip `connected → disconnected` right after a successful
-  //    connect. Disabling the shim removes that whole code path; the test
-  //    provider supports `eth_accounts` deterministically so we don't need it.
+  //    points wagmi at the test provider; the object target sets a
+  //    deterministic connector id the bridge connects by.
+  // 3) `shimDisconnect: false` — the storage flag races the React commit cycle
+  //    in Playwright (connected → disconnected flip right after a successful
+  //    connect); the test provider supports `eth_accounts` deterministically.
   const sharedOptions = {
     connectors: [
       injected({
         shimDisconnect: false,
         target: () => {
-          // SSR-safe: return undefined when there is no window (server pass).
-          // The wagmi connector treats undefined as "no target available yet"
-          // and re-evaluates on the client. Throwing here would surface as a
-          // server-render error in Next dev mode even though the test only
-          // connects after hydration.
+          // SSR-safe: undefined when there is no window — the connector treats
+          // that as "no target yet" and re-evaluates on the client; throwing
+          // here would surface as a server-render error in Next dev.
           if (typeof window === 'undefined') return undefined;
           const provider = (window as { ethereum?: unknown }).ethereum as
             | EIP1193Provider
@@ -136,18 +128,16 @@ function createIntegrationConfig() {
       }),
     ],
     multiInjectedProviderDiscovery: false as const,
-    // @security Engram #1615: persisting connection state to localStorage caused
-    // wagmi v2 to enter a reconcile-disconnect cycle when reconnect found a
-    // stale connection from a previous test run with a different injected
-    // connector id. Without persistence, every test starts from a clean
-    // disconnected state and the wagmi `useConnect`/`connectAsync` flow runs
-    // cleanly. Safe in integration mode — tests always re-connect explicitly.
+    // @security Engram #1615: persisting connection state to localStorage
+    // caused a reconcile-disconnect cycle when reconnect found a stale
+    // cross-run connection. Without persistence every test starts clean; safe
+    // in integration mode — tests always re-connect explicitly.
     storage: createStorage({ storage: noopStorage }),
   };
 
   // Per-chain literal branches so the wagmi `transports` Record type narrows
-  // correctly (TS requires a transport entry for every chain id literal).
-  // Saigon E2E reuses the production `saigonNoMulticall` chain definition.
+  // (TS requires a transport entry for every chain id literal); the Saigon E2E
+  // reuses the production `saigonNoMulticall` chain definition.
   switch (process.env.NEXT_PUBLIC_CHAIN_ID) {
     case '31337':
       return createConfig({
@@ -199,13 +189,17 @@ function createWagmiConfig() {
     .map((url) => url.trim())
     .filter((url) => {
       if (url.length === 0) return false;
-      // Boundary check (R1-L2): a malformed entry would surface as an opaque
-      // viem TypeError at wallet-provider mount — break loudly here instead.
+      // Fail-soft (JD-W-1806): this env is OPTIONAL — a typo used to throw at
+      // config build and take down every route behind the wallet boundary.
+      // Drop + warn: the primary and the valid siblings survive.
       try {
         new URL(url);
         return true;
       } catch {
-        throw new Error(`[env] NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS: invalid endpoint '${url}'`);
+        console.warn(
+          `[env] NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS: dropping malformed endpoint ${url}`,
+        );
+        return false;
       }
     });
   const saigonTransport =
