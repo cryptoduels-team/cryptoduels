@@ -16,7 +16,7 @@ este cambio; no queda fallback transitorio.
 
 ### Cadencia
 
-**Desde 2026-11-11 no hay CI por PR ni por push, con una única excepción: `type-check` corre en PRs que tocan código** (director, 2026-11-11). Todo lo demás es schedule-only.
+**Desde 2026-12-01 no hay CI por PR ni por push. NINGUNA excepción: todo es schedule-only** (director, 2026-12-01: racionar los 2 000 min del free tier desde el reset de diciembre). La excepción previa (type-check en PRs, 2026-10-09/2026-11-11) queda retirada: medida con la API de timing, 669 runs de PR en noviembre ≈ **700-1 100 minutos facturados**, más que el sweep completo de */4 (~146 min/mes). La señal de tipo/lint cubre el gate local: `pnpm lint`, `pnpm type-check`, `pnpm ci:local` y el hook pre-push (que ya ejecuta type-check antes del DRY gate).
 Una pasada completa cada 4 días (`cron '0 3 */4 * *'`); `workflow_dispatch`
 queda disponible pero `_policy-guard.yml` lo bloquea a propósito.
 
@@ -41,22 +41,19 @@ Todos los checks de CI se ejecutan sobre un único sweep programado cada 4 días
 
 Los límites de concurrencia de GitHub encolan los jobs que exceden el cupo en lugar de fallarlos, así que 20 workflows en el mismo minuto no pierden trabajo: esperan turno. Lo que se pierde al consolidar es el orden entre workflows, que nadie consumía.
 
-### Excepción (2026-10-09): `type-check` también en pull requests
+### Excepción retirada (2026-12-01): `type-check` ya no corre en pull requests
 
-`type-check` es el **único** check que además corre en `pull_request` que toca
-código (`apps/**`, `packages/**`, tsconfigs, lockfile, `turbo.json`). Razón: es
-el más barato de la suite y el que habría cazado el 2026-10-09 un error de tipos
-que vivió en `main` sin detectarse hasta el sweep. Los caros (`e2e`,
-`contracts-tests`, `slither`, `bdd`, `property-tests`) siguen solo en el sweep.
+La excepción del 2026-10-09 (mantenida el 2026-11-11) queda **retirada**. Medición
+con la API de timing sobre noviembre: 669 runs de type-check por PR (promedio
+63-153 s) ≈ **700-1 100 minutos facturados** — el mayor consumidor de cuota del
+plan, más que el sweep */4 completo. El tipo-check local ya corre:
 
-Está acotado por dos cosas: los `paths` del trigger (un PR que no toca código no
-lo dispara) y `concurrency` con `cancel-in-progress: true` (un solo run vivo por
-rama). `push` sigue **skipped** a propósito: el PR ya validó el mismo árbol y
-volver a comprobarlo gastaría minutos para nada.
+- `pnpm type-check` / `pnpm ci:local` en cada sesión de trabajo
+- hook pre-push (después de type-check, antes del DRY gate)
 
-**Compromiso de medición**: revisar el consumo del primer mes y volver a decidir
-con el número real. La marcha atrás es devolver este job a
-`if: github.event_name == 'schedule'`.
+La marcha atrás, si el director quiere la señal de vuelta, es restaurar el
+bloque `pull_request:` con paths y `if: schedule || pull_request` (histórico en
+este archivo y en .github/workflows/type-check.yml).
 
 ### Corrección (2026-11-01): la política no estaba aplicada
 
