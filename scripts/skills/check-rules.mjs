@@ -185,6 +185,27 @@ export function evaluateRule(rule, files, root = process.cwd()) {
   return { status: 'no-match', files: files.length };
 }
 
+// Phrases that declare, inside a rule's own description, that the behavior it
+// describes is NOT implemented. If the rule still matches its target, the
+// note lies: the rule is green, the text says it is red (found 2026-12-01 in
+// game-result-verification/safe-blocktag — green rule, "Drift conocido" note).
+const DRIFT_NOTE_PATTERN =
+  /drift conocido|no implementa|aun no implementad|todavia no implementad|not yet implemented/i;
+
+/**
+ * A satisfied rule whose description still declares drift is a lying note:
+ * report it so the note gets corrected. Only exact phrases count — generic
+ * words like "deprecatado" or "N/A" stay out of the net.
+ * @returns {boolean}
+ */
+export function hasStaleDriftNote(rule) {
+  return (
+    typeof rule?.description === 'string' &&
+    DRIFT_NOTE_PATTERN.test(rule.description) &&
+    typeof rule?.expect === 'string'
+  );
+}
+
 /** Rule ids whose (type, target, expect) triple differs from the baseline. */
 export function changedRuleIds(baselineRules, currentRules) {
   const index = new Map();
@@ -279,6 +300,12 @@ export function checkRules({ root = process.cwd(), baselineRef, requireBaseline 
       };
       if (result.status === 'unresolved') unresolved.push(entry);
       else if (result.status !== 'match') stale.push(entry);
+      // A matching rule with a "drift conocido" note is a lying note: the
+      // gate is green, the text claims red. Fail the same way a stale rule
+      // does — the note must be corrected, not ignored.
+      if (result.status === 'match' && hasStaleDriftNote(rule)) {
+        stale.push({ ...entry, status: 'stale-drift-note' });
+      }
       if (changed?.has(rule.id)) {
         changedCount += 1;
         if (result.status === 'unresolved') changedUnresolved.push(entry);
