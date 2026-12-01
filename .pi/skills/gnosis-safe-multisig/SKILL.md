@@ -35,7 +35,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-11-17** — protocol-kit `8.0.11` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/protocol-kit); 8.0.9 añadió GenLayer, 8.0.10 republicó workspace deps) / api-kit `5.0.4` (latest, sin cambios) / types-kit `4.0.1` (latest) / relay-kit `6.1.5` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/relay-kit); 6.1.3 GenLayer + bump de deployments) / safe-deployments `1.37.67` (2026-11-05) / testing-kit `0.4.1` / sdk-starter-kit `4.1.1` (sin changelog público documentado). Safe v1.5.0 released (Module Guards, repo rename a `safe-fndn/safe-smart-account`); v1.4.0 deprecated en favor de v1.4.1. Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` MANDATORY. Ver: [v1.5.0 contracts](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0), [safe-deployments `1.37.67`](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.67), [testing-kit 0.4.1](https://registry.npmjs.org/@safe-global/testing-kit), [sdk-starter-kit 4.1.1](https://registry.npmjs.org/@safe-global/sdk-starter-kit).
+> **Verificado: 2026-12-01** — protocol-kit `8.0.12` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/protocol-kit); 8.0.9 añadió GenLayer, 8.0.10 republicó workspace deps, 8.0.12 añade GenLayer Testnet + bump de safe-deployments — patch sin breaking) / api-kit `5.0.4` (latest, sin cambios) / types-kit `4.0.1` (latest) / relay-kit `6.1.6` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/relay-kit); 6.1.3 GenLayer + bump de deployments) / safe-deployments `1.37.67` (2026-11-05) / testing-kit `0.4.1` / sdk-starter-kit `4.1.1` (sin changelog público documentado). Safe v1.5.0 released (Module Guards, repo rename a `safe-fndn/safe-smart-account`); v1.4.0 deprecated en favor de v1.4.1. Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` MANDATORY. Ver: [v1.5.0 contracts](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0), [safe-deployments `1.37.67`](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.67), [testing-kit 0.4.1](https://registry.npmjs.org/@safe-global/testing-kit), [sdk-starter-kit 4.1.1](https://registry.npmjs.org/@safe-global/sdk-starter-kit).
 > **Ronin Guardian role migration (Jun 2026):** Guardian role moved from Conduit Multisig 1 to RoninConduitOwner eth:0xE9Ad97… (5-of-6 joint Ronin/Conduit Safe: 4 Ronin + 2 Conduit signers). ProxyAdminOwner rotated 2026-05-21. Full L2BEAT Stage 0 audit trail: https://disco.l2beat.com/ui/p/roninnetwork.
 > **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
 > **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
@@ -116,12 +116,12 @@ sigue siendo el camino principal** en esta skill por los tres motivos:
 ### Protocol-Kit (camino principal para Ronin)
 
 ```bash
-pnpm add @safe-global/protocol-kit@^8.0.11 \
+pnpm add @safe-global/protocol-kit@^8.0.12 \
          @safe-global/api-kit@^5.0.4 \
          @safe-global/types-kit@^4.0.1
 ```
 
-**Versiones (2026-11-10):** protocol-kit `8.0.11` (npm latest) / api-kit `5.0.4` (latest) / relay-kit `6.1.5` (latest, GelatoRelayPack @deprecated → Safe4337Pack) / sdk-starter-kit `4.1.1` / types-kit `4.0.1` / testing-kit `0.4.1` / safe-deployments `1.37.67`. testing-kit y sdk-starter-kit actualizados (0.3.0→0.4.1 y 4.0.0→4.1.1) — sin changelog público documentado. Los bumps protocol-kit 8.0.9→8.0.11 y relay-kit 6.1.3→6.1.5 son patches sin breaking changes ([registry](https://registry.npmjs.org/@safe-global/protocol-kit)).
+**Versiones (2026-12-01):** protocol-kit `8.0.12` (npm latest) / api-kit `5.0.4` (latest) / relay-kit `6.1.6` (latest, GelatoRelayPack @deprecated → Safe4337Pack) / sdk-starter-kit `4.1.1` / types-kit `4.0.1` / testing-kit `0.4.1` / safe-deployments `1.37.67`. testing-kit y sdk-starter-kit actualizados (0.3.0→0.4.1 y 4.0.0→4.1.1) — sin changelog público documentado. Los bumps protocol-kit 8.0.9→8.0.12 y relay-kit 6.1.3→6.1.6 son patches sin breaking changes ([registry](https://registry.npmjs.org/@safe-global/protocol-kit), [relay-kit registry](https://registry.npmjs.org/@safe-global/relay-kit)).
 
 **Breaking changes v8.x (Ronin-relevantes):**
 
@@ -132,7 +132,7 @@ pnpm add @safe-global/protocol-kit@^8.0.11 \
 | viem ^2.52 + abitype ^1.2.3 | CryptoDuels ya usa viem ^2.55.19 — compatible. Verificar no tener duplicados de abitype |
 | Node >= 20, pnpm >= 10.16 | CryptoDuels: pnpm 12.1.0 ✓, Node 20+ ✓ |
 
-> **DEPRECATED (relay-kit 6.1.0→6.1.5):** `GelatoRelayPack`, `GelatoOptions`, `GelatoEstimateFeeProps`, `GelatoEstimateFeeResult`, `GelatoCreateTransactionProps`, `GelatoExecuteTransactionProps` marcados `@deprecated` (console.warn, sin change de comportamiento). **Gelato dejó de estar soportado el 2026-09-01** ([guía oficial](https://docs.safe.global/sdk/relay-kit/guides/gelato-relay)): no es una deprecación blanda, el relayer ya no está disponible. Migrar a `Safe4337Pack` (soporta sponsored + ERC-20-paid). GelatoRelayPack será removido en 7.x. Ver [relay-kit 6.1.0](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.0), [relay-kit 6.1.4](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.4).
+> **DEPRECATED (relay-kit 6.1.0→6.1.6):** `GelatoRelayPack`, `GelatoOptions`, `GelatoEstimateFeeProps`, `GelatoEstimateFeeResult`, `GelatoCreateTransactionProps`, `GelatoExecuteTransactionProps` marcados `@deprecated` (console.warn, sin change de comportamiento). **Gelato dejó de estar soportado el 2026-09-01** ([guía oficial](https://docs.safe.global/sdk/relay-kit/guides/gelato-relay)): no es una deprecación blanda, el relayer ya no está disponible. Migrar a `Safe4337Pack` (soporta sponsored + ERC-20-paid). GelatoRelayPack será removido en 7.x. Ver [relay-kit 6.1.0](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.0), [relay-kit 6.1.4](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.4).
 
 **New features v7.1.0+ (r71 Apr 2026 → v8.x ago 2026):
 
@@ -313,7 +313,7 @@ Full upgrade script: [`references/sdk-examples.md#uups-upgrade`](references/sdk-
 
 | Paquete | Uso |
 |---|---|
-| `@safe-global/relay-kit@^6.1.5` | Sponsored tx via `Safe4337Pack` (reemplaza `GelatoRelayPack`) |
+| `@safe-global/relay-kit@^6.1.6` | Sponsored tx via `Safe4337Pack` (reemplaza `GelatoRelayPack`) |
 | `Safe4337Pack` | Sponsor + ERC-20-paid tx; soporta Stash gas sponsorship |
 
 - `GelatoRelayPack` @deprecated en 6.1.0, **removido en 7.x** — actualizar antes de migrar. Gelato dejó de estar soportado el 2026-09-01: el relay ya no responde, no es una advertencia cosmética ([guía](https://docs.safe.global/sdk/relay-kit/guides/gelato-relay)).
