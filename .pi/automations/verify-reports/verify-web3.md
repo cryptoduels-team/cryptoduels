@@ -29,7 +29,7 @@ Coverage = OK/(OK+Viol+NImpl+Drift); UNKNOWN y notas informativas fuera del deno
 
 ## Traspasado desde el run anterior (2026-11-24)
 
-- [x] `siwe-authentication/no-generate-siwe-nonce` (error) — RESUELTO: commit b03a0528d (2026-11-30, fix `randomBytes` + tests NC.1-4). Confirmado este run: el regex solo matchea un comentario del test (`apps/web/app/api/auth/nonce/route.test.ts:55`); el nonce real usa `randomBytes(16)` (`apps/worker/src/auth/nonce.ts:35`).
+- [x] `siwe-authentication/no-generate-siwe-nonce` (error) — RESUELTO: commit b03a0528d (2026-11-30, fix `randomBytes` + tests NC.1-4). Confirmado este run: el regex solo matchea un comentario del test (`apps/web/app/api/auth/nonce/route.test.ts:55`); el nonce real usa `randomBytes(16)` (`apps/worker/src/auth/nonce.ts:30`; línea corregida 2026-12-01).
 - [ ] `siwe-authentication/viem-hardening-floor` (warn) — SIGUE ABIERTO desde 2026-11-24: `apps/worker/package.json` sigue fijando `viem 2.57.16` (< 2.58.3). Gaps documentados (#5440/#5468/#5580/#5609) cubiertos localmente por el gate `wellFormed` (`apps/worker/src/auth/siwe.ts:141-152`) + INV-NoBypass. Requiere PR de bump propio (delta B 2026-12-01: bump 2.57.16→2.58.8 sin breaking).
 - [x] `siwe-authentication/siwe-version-field` (nota) — RESUELTO: implementado en main (PR #1773); este run confirma la nota vigente como informativa (porción 2).
 

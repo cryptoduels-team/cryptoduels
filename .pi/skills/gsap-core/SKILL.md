@@ -228,7 +228,7 @@ useGSAP(() => {
 
 ### Registro de plugins en CryptoDuels — `landing/gsap-config.ts`
 
-El repo NO importa `gsap` estáticamente en componentes. `gsap` accede a `window`/`document` al importar, lo que revienta en Node/jsdom (tests) y en SSR, así que `apps/web/src/landing/gsap-config.ts` hace un `Promise.all` de imports dinámicos y registra **después** de que todos resuelven:
+El loader central `landing/gsap-config.ts` NO importa `gsap` estáticamente (accede a `window`/`document` al importar: revienta en Node/jsdom y SSR), así que hace un `Promise.all` de imports dinámicos y registra **después** de que todos resuelven. Excepción real: `ScrollReveal.tsx` y `StatsCounter.tsx` importan `gsap`/`ScrollTrigger` estáticamente para su registro en module scope — componentes `'use client'` que solo se montan en browser (dinámicos desde el tree de landing), no en la ruta crítica de SSR; si un componente nuevo necesita gsap, usa el loader diferido, no esta excepción:
 
 ```ts
 const [core, react, split, smoother, scrollTrigger] = await Promise.all([

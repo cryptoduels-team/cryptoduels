@@ -19,7 +19,7 @@ Verificación ejecutada por sub-agente con `verify-skills --no-agents --group bl
 
 ## Traspasado desde el run anterior (2026-11-24)
 
-- [x] `solidity-ronin/custom-errors` — RESUELTO en el review de skills 2026-11-30: `setOracleKey` revierte con custom error `PkNotOnCurve` (+ test forge `testSetOracleKeyRejectsOffCurvePk`).
+- [x] `solidity-ronin/custom-errors` (caso setOracleKey) — RESUELTO en el review de skills 2026-11-30: `setOracleKey` revierte con custom error `PkNotOnCurve` (+ test forge `testSetOracleKeyRejectsOffCurvePk`). El caso MockConsumer.sol:38 es OTRO defecto de la misma regla y sigue abierto arriba — no cerrar por este item.
 - [x] `solidity-ronin/aderyn-ci` — RESUELTO en el review de skills 2026-11-30: `aderyn.yml` eliminado con su gate local (skill retirada 2026-11-13).
 - [x] `solidity-ronin/nonce-mgmt` — descartado como N/A por diseño (fee management vive en worker/operator; la regla lo declara).
 - [x] `subgraph-indexing/graphql-first-limit` — descartado en 2026-11-24 como falso positivo (único match era CSS); REAPARECE arriba como hallazgo de higiene de regla con propuesta de cierre.

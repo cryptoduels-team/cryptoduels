@@ -33,7 +33,7 @@ descartados con evidencia: timers de animación/juego, fixtures de test, comenta
 
 ## Traspasado desde el run anterior (2026-11-24)
 - [x] `landing-page-patterns/live-activity-feed` — RESUELTO: `LiveActivityFeed.tsx:4,134` fetcha `/api/activity` cada 20 s y renderiza actividad resuelta on-chain (`ResolvedDuelActivity`); requisito implementado, FP descartado este run.
-- [x] `seo/json-ld-in-server-components` — RESUELTO: `apps/web/src/app/layout.tsx:131` contiene `application/ld+json`; coverage seo 100% y `validate:skills` con 0 dead targets.
+- [x] `seo/json-ld-in-server-components` — RESUELTO: `apps/web/app/layout.tsx:139` contiene `application/ld+json` (path corregido 2026-12-01; el citado `src/app/` no existe); coverage seo 100% y `validate:skills` con 0 dead targets.
 - [x] `web-design-guidelines/shadcn-cn-package` — RESUELTO: `apps/web/src/shared/lib/cn.ts:1-2` existe (clsx+tailwind-merge) y la regla pasa; el retarget ya no aplica.
 - [x] baseline global STALE del repo — RESUELTO: `pnpm check:rules` 2026-12-01 → stale 0, unresolved 0.
 - [ ] `brutalist-skill` (5 reglas grep sin match: no-border-radius, substrate-consistency, mono-ligatures-disabled, ascii-decoration, semantic-telemetry-tags) — SIGUE ABIERTO desde 2026-11-24: estética brutalista no adoptada; coverage 70% (7/10) este run con las mismas 5 reglas sin cobertura.
