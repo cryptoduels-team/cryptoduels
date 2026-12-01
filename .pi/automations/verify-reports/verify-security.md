@@ -118,7 +118,20 @@ comprobó contra el árbol real y no es un falso positivo.
 ## Gates de este run
 
 ```
-pnpm validate:skills  → 128 skills | 115 rules.yaml | 1645 reglas | 0 targets muertos → OK
+pnpm validate:skills  → 131 skills | 115 rules.yaml | 1924 reglas | 0 targets muertos → OK
 pnpm test:skills      → 93 tests, 93 pass, 0 fail
-pnpm lint             → Checked 1803 files, no fixes applied
+pnpm lint             → biome check: no fixes applied
+pnpm check:rules      → evaluated 958 | stale 0 | unresolved 0 — OK
 ```
+
+- [ ] Verify-skills: fallo/resultado vacío el 2026-12-01 (revisar manualmente)
+  - Los 3 sub-agentes verify de esta porción (gentle-ai-verify, 5/4/4 skills) fueron
+    rechazados por el runtime antes de ejecutar: el gate de admisión exige una línea
+    `Risk: item N` de tarea high-risk, que un refresh de skills no declara. La
+    re-verificación semántica de las 13 skills NO se ejecutó en este run.
+  - Capa mecánica ejecutada inline: salida real de `pnpm check:rules` en el bloque
+    "Gates de este run" (958 reglas evaluadas, 0 STALE, 0 unresolved).
+  - Los hallazgos abiertos de la sección anterior (C5 de docs/compliance.md,
+    G# duplicados en rag-security, fuentes de terceros en mcp-security, MCP server
+    HTTP sin marcar NOT_IMPL, idioma del threat-model) quedan pendientes de una
+    pasada verify-skills completa en el próximo run.
