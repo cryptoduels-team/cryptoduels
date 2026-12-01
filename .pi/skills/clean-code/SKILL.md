@@ -12,9 +12,9 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-11-18. Principios de codigo limpio evergreen. React 19 + Compiler: anti-pattern `useMemo`/`useCallback` manual confirmado.
+> Verificado: 2026-12-01. Principios de codigo limpio evergreen. React 19 + Compiler: anti-pattern `useMemo`/`useCallback` manual confirmado.
 > TypeScript 7.0.2 = pin en `package.json`, `apps/worker`, `contracts`, `packages/shared`; `apps/web` fija `"typescript": "npm:@typescript/typescript6@6.0.2"` porque TS 7.0 **no publica API de compilador** y el tooling que la necesita tiene que quedarse en 6.0 via alias (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). JSDoc sigue vigente: ni deprecado ni roto.
-> Biome 2.6.6 = pin del repo (`biome.json` `$schema`), 2.6.8 = ultimo patch (fuente: https://github.com/biomejs/biome/blob/main/packages/%40biomejs/biome/CHANGELOG.md). Gates: jscpd 5.4.3 (`test:dry`, `check:semantic`), knip 6.44.1 (`check:dead-code` — jscpd ya no cubre dead-code), `check:file-size`. Vigente.
+> Biome 2.6.6 = pin del repo (`biome.json` `$schema`), 2.6.9 = ultimo patch (2026-11-24) (fuente: https://github.com/biomejs/biome/releases). Gates: jscpd 5.4.3 (`test:dry`, `check:semantic`), knip 6.44.1 (`check:dead-code` — jscpd ya no cubre dead-code), `check:file-size`. Vigente.
 
 # Clean Code - Pragmatic AI Coding Standards
 
@@ -224,9 +224,9 @@ Rules specific to this project. They extend (never replace) the general principl
 | **`import type` para tipos** | `useImportType: "error"` en `biome.json` (Biome 2.6.6) — `import type { Foo }` cuando solo se usa como tipo, evita el import en runtime. Obligatorio en todo el stack (shared, worker, frontend). |
 | **Dual TypeScript: 7.0.2 y 6.0.2** | `apps/web` NO esta desactualizado por descuido: TS 7.0 no trae API de compilador (la nueva API llega en 7.1), asi que las herramientas que necesitan acceso programatico al compilador — el caso documentado es typescript-eslint — siguen en 6.0 via el paquete de compatibilidad `@typescript/typescript6`, que ademas expone el binario `tsc6` para convivir con el `tsc` de 7.0. No "arregles" ese pin a 7.x en `apps/web` sin comprobar ESLint: rompe el tooling que importa la API. El resto del monorepo usa 7.0.2. |
 | **JSDoc sigue vigente** | `@param`, `@returns` NO estan deprecados en TS 7.0 — el announcement no menciona deprecacion de JSDoc; lo que reescribio es el soporte de archivos `.js`, que ahora se analiza de forma mas consistente con los `.ts`. Preferir type annotations inline por claridad, no por deprecacion. |
-| **Biome 2.6.6 (pin)** | `$schema` = `2.6.6/schema.json`, 2.6.8 es el ultimo patch. Sin breaking changes en reglas de clean code entre 2.6.6 y 2.6.8: todo lo anadido son reglas `nursery` opt-in (ver tabla siguiente) y fixes. |
+| **Biome 2.6.6 (pin)** | `$schema` = `2.6.6/schema.json`, 2.6.9 es el ultimo patch. Sin breaking changes en reglas de clean code entre 2.6.6 y 2.6.9: todo lo anadido son reglas `nursery` opt-in (ver tabla siguiente) y fixes. |
 
-### Biome 2.6.6 → 2.6.8: reglas que si aplican aqui
+### Biome 2.6.6 → 2.6.9: reglas que si aplican aqui
 
 Son `nursery`, o sea **no activas** con el pin actual: citarlas como "ya lo pilla Biome" es falso. La columna dice cuando existen.
 
@@ -241,6 +241,8 @@ Son `nursery`, o sea **no activas** con el pin actual: citarlas como "ya lo pill
 | `useAtomicUpdates` (2.6.7) | Asignacion en `async`/generator que puede partir de un valor viejo porque la funcion pauso en `await`/`yield` tras leerlo | Estado del worker (balance, nonce, cola) escrito despues de un `await` sin mutex. Es la version lint de `concurrency-patterns`. Requiere bump a 2.6.8. |
 | `noDisabledAttribute` (2.6.7) | `disabled` nativo en botones y controles de formulario | Un control `disabled` no se alcanza con Tab: en las pantallas de duelo y wallet el estado "no se puede jugar" debe ser `aria-disabled` + guard en el handler, no `disabled`. Cruza con `accessibility`. |
 | `noBufferConstructor` (2.6.8) | `Buffer()` y `new Buffer()` | Node 24 en `apps/worker`: `Buffer.from()` / `Buffer.alloc()`. Los constructores estan deprecados por Node. |
+| `noUselessNestedTernary` (2.6.9) | Ternarios anidados en vez de early return/funcion nombrada | Version lint de la regla "Flat > Nested, max 2 niveles" de arriba: ternario dentro de ternario en `apps/web` (estado de resultado del duelo) o worker (eleccion de respuesta WS). Requiere bump a 2.6.9. |
+| `useConsistentBooleanName` (2.6.9) | Booleanos sin prefijo de pregunta (`is`, `has`, `can`, `should`) | Version lint de la regla de naming "Booleans: question form" de arriba: un `active` o `loading` suelto en props de componentes o estado de sesion es el caso mas probable en `apps/web`. Requiere bump a 2.6.9. |
 | `useGlobalRegexInReplaceAll` (2.6.7) | Regex sin flag `g` pasado a `replaceAll()` | **Lanza `TypeError` en runtime**, no es ruido de lint: crash directo al sanitizar texto de usuario. |
 | `useCalledWith` / `useExpectToHaveBeenCalledTimes` / `useSpyOn` (2.6.8) | `toHaveBeenCalled()` sin argumentos; longitud de `mock.calls` comparada con `toHaveLength`; propiedad sobrescrita con `vi.fn()` | Aserciones que pasan sin comprobar nada. `useSpyOn` no prohibe las factorias `vi.fn()` de modulo que ya usa el worker: apunta a pisar una propiedad de un objeto (`obj.metodo = vi.fn()`), donde `vi.spyOn` conserva el original y se puede restaurar. |
 

@@ -83,8 +83,8 @@ rules:
   - id: data-validation-patterns/zod-prototype-pollution
     type: config
     target: "**/package.json"
-    expect: "zod.*\\^4\\.(3\\.(6|7|8|9)|4\\.[4-9]|4\\.6|[5-9]\\.[0-9])"
-    description: "Zod >=4.3.6 required — prototype pollution fix (CWE-1321). Latest stable 4.6.7 (2026-10-12). Never use 4.3.0-4.3.5"
+    expect: "zod.*\\^?4\\.(3\\.(6|7|8|9)|4\\.[4-9]|4\\.6|[5-9]\\.[0-9])"
+    description: "Zod >=4.3.6 (CWE-1321) y floor efectivo >=4.6.6 (GHSA-mrhx-c7xc-m3w5 / CVE-2023-54404: memory exhaustion en colecciones sobredimensionadas, sin backport a 3.x). Latest stable 4.6.7 (2026-10-12). Floor global en pnpm-workspace.yaml. Nunca use 4.3.0-4.3.5"
     severity: error
 
   - id: data-validation-patterns/no-zod-compile-under-csp

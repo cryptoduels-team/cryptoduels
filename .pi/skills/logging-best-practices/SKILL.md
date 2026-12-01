@@ -9,10 +9,10 @@ auto_invoke:
   - "configurar wide events"
   - "mejorar debugging con logs"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-verified: 2026-11-24
+verified: 2026-12-01
 ---
 
-> Verificado: 2026-11-24 (pino 10.4.0 = npm `latest`; OTel JS 3.1.1 stable, worker pinnea `sdk-node 0.223.0` — line experimental 0.223.x con patches 0.223.1/0.223.2 publicados, el repo no los incluye; `sdk-metrics 2.12.0`; pino-pretty 13.2.0; Node 24)
+> Verificado: 2026-12-01 (pino 10.4.0 = npm `latest`, 0 advisories; OTel JS 3.1.1 stable (9 nov) y experimental 0.223.2 / 0.301.2 (12 nov) — worker pinnea `sdk-node 0.223.0`, sin el fix de redaction de 0.223.2; `sdk-metrics 2.12.0`; pino-pretty 13.2.0; Node 24)
 
 # Logging Best Practices
 
@@ -174,7 +174,7 @@ Fuente: [pino docs/api.md](https://raw.githubusercontent.com/pinojs/pino/main/do
 - Next.js tiene soporte built-in para OpenTelemetry via `@vercel/otel`
 - Configurar en `instrumentation.ts` (archivo de convencion Next.js)
 - **Estado real en CryptoDuels**: `apps/web` no tiene SDK OTel (ni `@vercel/otel` ni `@opentelemetry/*` en su `package.json`). `apps/worker` **si pinnea el SDK explicitamente**: `@opentelemetry/api 1.10.0` (= `latest`), `@opentelemetry/sdk-node 0.223.0`, `@opentelemetry/sdk-metrics 2.12.0`, exporters `0.223.0` (trace/metrics OTLP-proto, instrumentation-http) y `pino-opentelemetry-transport ^4.0.2`. Salvo `api`, esos pines estan en la **linea anterior** (`latest-2` en npm): `sdk-node` ya va por `0.301.x` y `sdk-metrics` por `3.1.1`. Los breaking changes de OTel v3 de abajo aplican a un pin nuestro, no a una dependencia transitiva — la migracion es opt-in, pero un bump sin rango fijo la cruza.
-- **Estado del pin — `sdk-node 0.223.0` exacto**: la linea experimental `0.223.x` publico dos patches posteriores, **0.223.1 y 0.223.2** (9 y 12 nov 2026). **0.223.2 redacta credenciales y query params sensibles en `url.full` en `instrumentation-fetch` / `instrumentation-xml-http-request`** ([experimental/v0.223.2](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental/v0.223.2)) — un fix de seguridad de datos en spans. Como el worker pinnea exactamente `0.223.0`, el fix **no esta activo**: si una llamada RPC HTTP del viem client aparece como span con `url.full`, un query param confidencial podria filtrarse a la traza. Esto se documenta como estado del pin, no como recomendacion: el bump a `>= 0.223.2` es un cambio de version propio (con tests del worker), no parte de esta skill. Sin bump, la mitigacion sigue siendo no meter credenciales en query strings de las URLs que traza el worker (los endpoints RPC de Ronin no llevan tokens en query — los van en headers).
+- **Estado del pin — `sdk-node 0.223.0` exacto**: la linea experimental `0.223.x` publico dos patches posteriores, **0.223.1 y 0.223.2** (9 y 12 nov 2026). **0.223.2 redacta credenciales y query params sensibles en `url.full` en `instrumentation-fetch` / `instrumentation-xml-http-request`** ([experimental/v0.223.2](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental/v0.223.2)) — un fix de seguridad de datos en spans. Como el worker pinnea exactamente `0.223.0`, el fix **no esta activo**: si una llamada RPC HTTP del viem client aparece como span con `url.full`, un query param confidencial podria filtrarse a la traza. Esto se documenta como estado del pin, no como recomendacion: el bump a `>= 0.223.2` es un cambio de version propio (con tests del worker), no parte de esta skill. Sin bump, la mitigacion sigue siendo no meter credenciales en query strings de las URLs que traza el worker (los endpoints RPC de Ronin no llevan tokens en query — los van en headers). La linea experimental nueva **0.301.2** (12 nov) **hereda el mismo fix de redaction** de 0.223.2 y anade lazy-load de `@grpc/grpc-js` ([experimental/v0.301.2](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental/v0.301.2)): si algun dia el bump es a `0.301.x` en vez de `>= 0.223.2`, el fix va junto y ademas cruza las breaking de v0.301.0 (abajo).
 - Proporciona traceId/spanId automaticos para correlacion de requests
 - Combinar con wide events: incluir `traceId` en cada wide event para unir logs con traces
 - **OTel JS v3.0.0** (2026-10-20): breaking changes — ver migracion abajo
@@ -199,13 +199,23 @@ Evidencia: [v3.0.0 release](https://github.com/open-telemetry/opentelemetry-js/r
 
 Source: [OTel JS v3.0.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.0.0)
 
-#### OTel JS v3.1.0 deprecations
+#### OTel JS v3.1.0 (stable) — deprecations
 
-- `startNodeSDK()` → `startNodeSdk()` (camelCase, lower-case 'k'): la version anterior deprecada, se rompe sin polyfill
-- Env vars: `OTEL_SPAN_ATTRIBUTE_PER_EVENT_COUNT_LIMIT` → `OTEL_ATTRIBUTE_LIMIT_PER_EVENT`, `OTEL_SPAN_ATTRIBUTE_PER_LINK_COUNT_LIMIT` → `OTEL_ATTRIBUTE_LIMIT_PER_LINK` (spec-compliant names)
-- No impacta a CryptoDuels hoy: no configuramos el SDK OTel a mano en el worker (los logs OTel salen de `pino-opentelemetry-transport`). Relevante solo si algun dia se inicializa el SDK explicitamente.
+- `envDetector` **deprecated** en favor de `resourceAttributesEnvDetector` + `serviceNameEnvDetector`; `serviceInstanceIdDetector` pasa a stable. Solo afecta si se compone el SDK a mano con detectors — hoy no aplica al worker.
 
 Source: [OTel JS v3.1.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.1.0)
+
+#### OTel JS experimental v0.301.0 (linea `sdk-node 0.301.x`) — breaking y deprecations
+
+La deprecation de `startNodeSDK` vive en la tag **v0.301.0 experimental**, no en v3.1.0 stable:
+
+- `startNodeSDK()` → `startNodeSdk()` (camelCase, lower-case 'k'): deprecated, se rompe sin polyfill
+- `@opentelemetry/configuration`: **ya NO soporta config-from-env vars** — solo archivo declarativo
+- `createConfigFactory()` → `parseConfigFile()` (breaking)
+- Env vars `OTEL_SPAN_ATTRIBUTE_PER_EVENT_COUNT_LIMIT` / `OTEL_SPAN_ATTRIBUTE_PER_LINK_COUNT_LIMIT` **deprecated** (nombres spec-compliant: `OTEL_ATTRIBUTE_LIMIT_PER_EVENT` / `OTEL_ATTRIBUTE_LIMIT_PER_LINK`)
+- No impacta a CryptoDuels hoy: no configuramos el SDK OTel a mano en el worker (los logs OTel salen de `pino-opentelemetry-transport`). Cruza solo si se bumpa `sdk-node` a `0.301.x` o se inicializa el SDK explicitamente.
+
+Source: [OTel JS experimental v0.301.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental/v0.301.0)
 
 #### Semantic Conventions (`@opentelemetry/semantic-conventions`)
 
@@ -477,6 +487,8 @@ References:
 - [OTel JS v3.1.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.1.0)
 - [OTel JS v3.0.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.0.0)
 - [OTel JS experimental v0.223.2 — redaction de `url.full`](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental/v0.223.2)
+- [OTel JS experimental v0.301.0 — breaking `startNodeSdk`/`parseConfigFile`](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental/v0.301.0)
+- [OTel JS experimental v0.301.2 — hereda fix de redaction + lazy-load grpc-js](https://github.com/open-telemetry/opentelemetry-js/releases/tag/experimental/v0.301.2)
 - [OTel semconv HTTP v1.45.0 — estado Mixed](https://opentelemetry.io/docs/specs/semconv/http/)
 - [semconv v1.45.0](https://github.com/open-telemetry/opentelemetry-js/releases/tag/semconv/v1.45.0)
 - [Railway logs & filtering](https://docs.railway.com/observability/logs)
