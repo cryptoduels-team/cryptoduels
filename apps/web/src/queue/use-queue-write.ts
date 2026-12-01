@@ -38,14 +38,11 @@ export type QueueWriteOutcome = 'confirmed' | 'failed' | 'sent';
 const RPC_CACHE_DELAY_MS = 4_000;
 
 /**
- * sessionStorage key stamped when a write's receipt CONFIRMS. /matchmaking's
- * S5 bounce predicate reads it: a queueEntryOf read that resolves active=false
- * within the grace window is a lagging RPC node (the receipt proved otherwise
- * moments earlier), not a real absence — trusting it evicts a player who just
- * paid, and the bounce-leave-rejoin loop re-signs (AlreadyQueued revert) and
- * re-joins. sessionStorage scope is right: same tab, same origin, survives the
- * client-side navigation. Cleared by the game reducer on a server queue:left
- * and by handleCancel — a REAL leave must not be masked.
+ * sessionStorage key stamped on a CONFIRMED enterQueue receipt; /matchmaking's
+ * S5 bounce predicate trusts it over a lagging zero read (the receipt proved
+ * otherwise moments earlier) — trusting the read evicted players who just
+ * paid into a bounce-leave-rejoin loop. Same tab/origin, survives navigation.
+ * handleCancel clears it: a real leave is not masked (30s window bounds both).
  */
 export const ENTRY_CONFIRMED_AT_KEY = 'cryptoduels:entryConfirmedAt';
 

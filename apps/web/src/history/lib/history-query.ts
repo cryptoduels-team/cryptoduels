@@ -60,13 +60,9 @@ export async function fetchHistory(callerSignal?: AbortSignal): Promise<HistoryP
   }
   const base = historyApiBase();
   if (!base) {
-    // Degradation is observable (canonical single line — logging skill) —
-    // EXCEPT inside a Speculation-Rules prerender (document.prerendering,
-    // Chrome 108+): the prefetch renders /history in a hidden document with
-    // no user action, so the warn fired on matchmaking/duel visits that never
-    // touched the history page (director console, 2026-12-01). The prerender
-    // is discarded on activation and the real visit re-runs fetchHistory,
-    // which reports the degradation then.
+    // Observable except in a Speculation-Rules prerender: the hidden
+    // prefetch fired the warn on pages that never visit /history; the real
+    // visit re-runs fetchHistory and reports it then (director, 2026-12-01).
     if (typeof document === 'undefined' || !document.prerendering) {
       console.warn(
         '[history] degraded: no API base configured (NEXT_PUBLIC_API_URL unset) — returning empty history',

@@ -23,12 +23,9 @@ function env(name: string): string | undefined {
 }
 
 function readVersion(): string {
-  // Worker tier: APP_VERSION is the explicit deploy-time override and wins;
-  // npm/pnpm export npm_package_version when running package scripts.
-  // Client tier: Next inlines NEXT_PUBLIC_APP_VERSION at build time
-  // (apps/web/next.config.mjs env block) — server envs never reach the
-  // browser bundle, so without the NEXT_PUBLIC_ variant every client log
-  // carried version=unknown.
+  // Worker tier: APP_VERSION wins, npm exports npm_package_version. Client
+  // tier: Next inlines NEXT_PUBLIC_APP_VERSION at build (next.config env) —
+  // server envs never reach the browser bundle.
   return (
     env('APP_VERSION') ?? env('npm_package_version') ?? env('NEXT_PUBLIC_APP_VERSION') ?? 'unknown'
   );
@@ -41,9 +38,8 @@ export function getEnvContext(): EnvContext {
 
   const ctx: EnvContext = Object.freeze({
     version: readVersion(),
-    // Same tier split for the commit: NEXT_PUBLIC_GIT_SHA is inlined by
-    // next.config (VERCEL_GIT_COMMIT_SHA on Vercel, git rev-parse locally);
-    // the worker keeps GIT_SHA / RAILWAY_GIT_COMMIT_SHA.
+    // Same tier split: NEXT_PUBLIC_GIT_SHA is inlined by next.config
+    // (VERCEL_GIT_COMMIT_SHA / git rev-parse); the worker keeps GIT_SHA.
     commit:
       env('GIT_SHA') ?? env('RAILWAY_GIT_COMMIT_SHA') ?? env('NEXT_PUBLIC_GIT_SHA') ?? 'unknown',
     region: env('RAILWAY_REGION') ?? 'local',

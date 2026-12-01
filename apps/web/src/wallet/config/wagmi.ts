@@ -191,12 +191,9 @@ function createWagmiConfig() {
   const roninRpc = process.env.NEXT_PUBLIC_RONIN_RPC_URL ?? 'https://api.roninchain.com/rpc';
   const saigonRpc =
     process.env.NEXT_PUBLIC_SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
-  // Fallback endpoints (docs/product/RONIN.md "RPC Endpoints Alternativos"):
-  // the public Saigon RPC is a node-balanced single endpoint — a 400/retry
-  // storm or a node-skewed read (the queueEntryOf zero that fired the S5
-  // bounce-leave-rejoin loop, 2026-12-01) lands with no second option. viem's
-  // fallback transport tries the primary first and transparently moves on.
-  // Comma-separated env (worker-side RONIN_RPC_FALLBACK_URLS convention).
+  // Fallback endpoints (docs/product/RONIN.md): the single public Saigon
+  // endpoint had no second option on 400s/skewed reads — viem fallback()
+  // tries the primary first and moves on (worker-side env convention).
   const saigonFallbacks = (process.env.NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS ?? '')
     .split(',')
     .map((url) => url.trim())

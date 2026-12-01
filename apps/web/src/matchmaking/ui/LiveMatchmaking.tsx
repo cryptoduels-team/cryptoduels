@@ -121,13 +121,10 @@ function LiveMatchmakingInner() {
     // eviction path (confirm-run 6, obs 6990 series — option B).
     entrySettled &&
     noLiveEntry &&
-    // Receipt outranks the read: a zero read resolved seconds after the
-    // lobby's confirmed signature is a lagging RPC node (public Saigon RPC is
-    // node-balanced), not a real absence. Trusting it bounced the player to
-    // /lobby right after they paid, and the re-sign reverted AlreadyQueued →
-    // auto-leave-retry → the bounce-leave-rejoin loop the director reported
-    // (2026-12-01). Bounded: a REAL absence (queue:left, reaper release)
-    // bounces once the window closes or clears the stamp outright.
+    // Receipt outranks the read: a zero read seconds after a confirmed
+    // signature is a lagging RPC node, not a real absence — trusting it
+    // caused the bounce-leave-rejoin loop (director, 2026-12-01). A real
+    // absence still bounces: cancel clears the stamp, the window is 30s.
     !entryConfirmedRecently() &&
     phase === 'searching' &&
     ws.commitRequired === null;
