@@ -145,6 +145,11 @@ Fuente: [docs.github.com/en/actions/concepts/billing-and-usage](https://docs.git
 - **2,000 min/mes** incluidos (Linux x1 multiplier, private repos)
 - Sweep completo medido: ≈ 22 min de job time ≈ 35–45 min de runner time (incluyendo checkout, setup, installs)
 - 8 sweeps/mes ≈ 280–360 min (14–18% de quota)
+- **Dependabot (2026-12-01): de daily a weekly** — sus update runs ejecutan Actions
+  en repos privados y facturan contra la cuota (medido noviembre: 129 runs ≈ 377 min,
+  avg ~453 s/run). Weekly lo recorta a ≈ un cuarto. Las security updates no
+  dependen del intervalo. Medición completa de noviembre: PR type-check ≈ 700–1 100
+  (retirado, ver arriba), schedule ≈ 146, dependabot ≈ 377.
 - Sin un payment method válido, el uso se **bloquea** una vez que se agota la cuota — esto no afecta el uso de la cuota incluida, pero sí cualquier excedente
 - Los runners self-hosted son gratuitos, pero **ya no existen** en este repositorio (decisión 2026-09-28, supraseda decisiones anteriores)
 
