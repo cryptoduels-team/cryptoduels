@@ -5,9 +5,9 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.11"
-  gh_cli: ">=2.105.0"
-verified: 2026-11-24
+  version: "1.12"
+  gh_cli: ">=2.106.0"
+verified: 2026-12-01
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
@@ -409,11 +409,28 @@ This complements the existing `/enterprise-review` workflow — use `gh skills` 
 
 ---
 
-## Security — gh CLI ≥ 2.105.0 (CRITICAL — update immediately)
+## Security — gh CLI ≥ 2.106.0 (CRITICAL — update immediately)
 
-**Minimum version: `≥2.105.0`** (última release estable, 2026-11-18). El suelo duro sigue siendo v2.102.0 — las 4 CVEs de abajo — pero por debajo de 2.105.0 faltan los fixes de tokens/`--attach` y las mejoras de `gh auth`. Verifica con `gh version` antes de cualquier PR workflow que descargue artefactos de CI o verifique atestaciones.
+**Minimum version: `≥2.106.0`** (última release estable, 2026-11-25). El suelo duro sigue siendo v2.102.0 — las 4 CVEs de abajo — pero v2.106.0 corrige 7 GHSAs (sección de abajo) que alcanzan a `gh repo read-file` y a los flujos `gh skill`, comandos que esta skill usa en el pre-flight de PR. v2.105.0 sigue siendo compatible (2.106.0 es incremental, sin breaking declarado), pero por debajo de 2.106.0 el flujo de pre-flight de esta skill corre con el advisory de `gh repo read-file` sin corregir. Verifica con `gh version` antes de cualquier PR workflow que descargue artefactos de CI o verifique atestaciones.
 
-### v2.102.0 — 4 CVEs (1 CRITICAL, 2 HIGH, 1 MEDIUM — actualizar a ≥2.102.0)
+### v2.106.0 — 7 GHSAs (2026-11-25 — actualizar a ≥2.106.0)
+
+Corrige 7 advisorys de seguridad; la recomendación del maintainer es actualizar "as soon as possible":
+
+| GHSA | Impact |
+|------|--------|
+| [GHSA-45h6-2fh4-pr93](https://github.com/advisories/GHSA-45h6-2fh4-pr93) | Escape sequences no neutralizadas en `gh repo read-file`/`gh api` — contenido de repo malicioso puede inyectar secuencias de terminal al leer ficheros en el pre-flight de PR |
+| GHSA-4946-22jg-pg7m, GHSA-5v78-vjjq-j2fj, GHSA-3j6c-526c-w465, GHSA-mjfw-qpmw-c8p9 | Terminal control characters en el logging verbose y en `gh skill install`/`search`/`update` |
+| [GHSA-q2rq-2r2v-2jm5](https://github.com/advisories/GHSA-q2rq-2r2v-2jm5) | `gh skill update` podía instalar un skill de otro repo reutilizando el nombre |
+| [GHSA-mrhx-xw2w-4289](https://github.com/advisories/GHSA-mrhx-xw2w-4289) | Exposición de cookies de localhost en `gh codespace jupyter` |
+
+**Impacto en CryptoDuels**: `gh repo read-file` es el comando de pre-flight que enseña esta skill (leer CODEOWNERS, tipos existentes, config antes de crear un PR). En <2.106.0 un nombre de fichero o ruta con secuencias de escape podría manipular la terminal. Los flujos `gh skill` documentados arriba son inseguros en install/search/update por debajo de 2.106.0.
+
+**Action**: `gh version` → debe reportar ≥ 2.106.0. Si no, actualiza antes de cualquier PR workflow.
+
+> Fuente: [gh CLI v2.106.0 — releases](https://github.com/cli/cli/releases)
+
+### v2.102.0 — 4 CVEs (1 CRITICAL, 2 HIGH, 1 MEDIUM — suelo duro)
 
 Released 2026-09-30. Fixes four security vulnerabilities that directly affect CI/CD pipelines using `gh` to download artifacts and verify attestations:
 
@@ -430,7 +447,7 @@ Released 2026-09-30. Fixes four security vulnerabilities that directly affect CI
 - **Attestation verification**: if you use `gh attestation verify` for SBOM or supply chain integrity, GHSA-4mq3-hpgx-9cx8 and GHSA-wjmr-j3rp-mh2g could bypass branch/workflow policies.
 - **Skill installs**: `gh skill install` from search results is safe only on ≥2.102.0.
 
-**Action**: `gh version` → must report ≥ 2.105.0. If not, update before any PR workflow.
+**Action**: `gh version` → debe reportar ≥ 2.106.0 (recomendación actual); ≥ 2.102.0 es el suelo duro absoluto.
 
 ### v2.101.0 — Linux package signing key rotation
 

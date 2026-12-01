@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: turborepo-monorepo
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Sincronizado 2026-11-24 con Turborepo 2.11.13 upstream / pin del repo ^2.11.10 (canary 2.11.14; sin breaking en 2.11.x).
+# Sincronizado 2026-12-01 con Turborepo 2.11.13 upstream / pin del repo ^2.11.10 (canary 2.11.14; sin breaking en 2.11.x; superficie agentes turbo docs/query --schema/turborepo@add verificada en turborepo.dev y releases).
 
 rules:
   - id: turborepo-monorepo/version-turbo

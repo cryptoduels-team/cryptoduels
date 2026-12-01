@@ -9,12 +9,12 @@ auto_invoke:
   - "implementar Vault/GitHub Secrets"
   - "securizar variables de entorno"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-verified: 2026-11-24
+verified: 2026-12-01
 ---
 
 # Secrets Management
 
-> Verificado: 2026-11-24. **Nov 2026 (late) additions**: secret scanning REST API — `secret_category`, `exclude_secret_types` y dismiss reason "Mitigated" (GHES 3.23); SLSA v1.2 Approved con Source Track (L2/L3); GitHub empuja workflow lockfiles + artifact attestations como mecanismo estándar de fijación de actions (ver `references/secret-scanning.md`). **Nov 2026 additions**: escaneo de secretos en logs de GitHub Actions (preview, 9-nov), secret scanning on-demand en la review de Copilot (17-nov), detector de Cloudflare service tokens (12-nov), `pull_request_target` bloqueado por defecto el 2-dic, incidente de plataforma de Railway (21-oct) con rotación obligatoria de credenciales. Cobertura real por capas en este repo: ver *Cobertura de secret scanning (Nov 2026)*. **Oct 2026 additions**: stateless GitHub App installation tokens (Oct 2), unvalidated npm trusted publishing expiring (Oct 2), secret scanning new detectors: Lovable/Supabase/Pydantic (Oct 5). **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-09-22 (TruffleHog v3.97.4 bump, vulnerability-alerts:read). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-12-01. **Dec 2026 additions**: push protection para secretos NO estructurados detectados por IA (public preview, requiere GHAS — N/A en este repo) y suelo `gh >= 2.106.0` (7 GHSAs, incl. GHSA-q2rq-2r2v-2jm5). Verificado: 2026-11-24. **Nov 2026 (late) additions**: secret scanning REST API — `secret_category`, `exclude_secret_types` y dismiss reason "Mitigated" (GHES 3.23); SLSA v1.2 Approved con Source Track (L2/L3); GitHub empuja workflow lockfiles + artifact attestations como mecanismo estándar de fijación de actions (ver `references/secret-scanning.md`). **Nov 2026 additions**: escaneo de secretos en logs de GitHub Actions (preview, 9-nov), secret scanning on-demand en la review de Copilot (17-nov), detector de Cloudflare service tokens (12-nov), `pull_request_target` bloqueado por defecto el 2-dic, incidente de plataforma de Railway (21-oct) con rotación obligatoria de credenciales. Cobertura real por capas en este repo: ver *Cobertura de secret scanning (Nov 2026)*. **Oct 2026 additions**: stateless GitHub App installation tokens (Oct 2), unvalidated npm trusted publishing expiring (Oct 2), secret scanning new detectors: Lovable/Supabase/Pydantic (Oct 5). **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-09-22 (TruffleHog v3.97.4 bump, vulnerability-alerts:read). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -415,6 +415,15 @@ GitHub bloquea `pull_request_target` por defecto en **todos los repos publicos**
 
 > Fuente: [pull_request_target blocked by default December 2](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/) — Nov 2, 2026.
 
+### Push protection para secretos detectados por IA (public preview, Nov 2026)
+
+GitHub extendió push protection a secretos **no estructurados** (p. ej. passwords que ningún patrón detecta): el detector usa **contexto de código** para identificarlos y **bloquea el push**. Está en **public preview** y requiere **GitHub Advanced Security** (genera billing). También cubre las interacciones con el **GitHub MCP server** (solo repos públicos) y ofrece **delegated bypass**: privilegio de bypass/exención por actor.
+
+- **¿Aplica a CryptoDuels?** **N/A** hoy: el repo es privado y el plan (Free/Team) no incluye GHAS. No comprar GHAS por esto: las capas 1–2 de arriba (`hooks-guard` → `secrets-guard` + TruffleHog en pre-commit) cubren la misma amenaza antes del push, sin billing.
+- Si se adopta algún día: auditar los **delegated bypass** concedidos — una exención por actor es una vía de fuga permanente de secretos (subtractive: no concederla; si se concede, monitorizar su uso).
+
+> Fuente: [Push protection — GitHub docs](https://docs.github.com/en/code-security/concepts/secret-security/push-protection) — verificado 2026-12-01.
+
 ## Best Practices
 
 1. **Never commit secrets** to Git
@@ -449,7 +458,7 @@ GitHub bloquea `pull_request_target` por defecto en **todos los repos publicos**
 
 > **Compromiso del proveedor de hosting**: si el incidente es del proveedor (Railway, Vercel), el disparador no es "¿use el secreto en ese periodo?" sino "¿estaba almacenado ahi?". Se rotan todos los secretos de esa plataforma, en el orden de la seccion *Incidente de plataforma 2026-10-21*.
 
-> **Tokens de `gh` en CI, scripts y agentes**: fuera del alcance de esta skill. La politica (suelo `gh >= 2.105.0`, tokens OAuth expirantes, nunca cachear `gh auth token`, `GH_TOKEN`/`GITHUB_TOKEN` no se refrescan) vive en la skill `github-pr`.
+> **Tokens de `gh` en CI, scripts y agentes**: fuera del alcance de esta skill. La politica (suelo `gh >= 2.106.0`, tokens OAuth expirantes, nunca cachear `gh auth token`, `GH_TOKEN`/`GITHUB_TOKEN` no se refrescan) vive en la skill `github-pr`. El 2.106.0 corrige 7 GHSAs, entre ellos **GHSA-q2rq-2r2v-2jm5**: `gh skill update` podía instalar un skill de otro repo reutilizando el nombre (vector de supply chain para agentes). Fuente: [gh CLI releases](https://github.com/cli/cli/releases).
 
 ### Manual Rotation Process
 

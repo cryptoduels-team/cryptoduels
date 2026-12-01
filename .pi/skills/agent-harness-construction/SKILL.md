@@ -13,12 +13,13 @@ auto_invoke:
   - "crear o revisar skills, prompts o definiciones de agente"
   - "mejorar herramientas u output de un agente"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-verified: 2026-11-24
+verified: 2026-12-01
 ---
 
 # Agent Harness Construction
 
-> Verificado: 2026-11-18 — Adapted from ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
+> Verificado: 2026-12-01 (specs Agent Skills + MCP SEP-2640/2663) · 2026-11-18 (base).
+> Adapted from ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
 > Superficie de API cubierta: Messages API `anthropic-version: 2026-10-21`, familia Claude 5.5
 > (Opus / Sonnet / Haiku). Hechos verificados y URLs en
 > `references/anthropic-tool-use-2026-11.md`.
@@ -107,6 +108,52 @@ Consequences for how we build:
   linter) into a tool-level denial. Guardrails belong in the harness, not in a
   sentence the model can talk itself out of.
 
+### The Agent Skills spec formalizes what this repo already does
+
+The official Agent Skills specification (<https://agentskills.io/specification>)
+published the progressive-disclosure pattern that `.pi/skills/` already runs:
+
+- **Frontmatter contract**: `name` (≤64 chars, lowercase/hyphens, no `--`, must
+  match the directory) and `description` (≤1024) are the only required fields;
+  `license`, `compatibility` (≤500), `metadata`, and `allowed-tools`
+  (experimental) are optional. Pi's frontmatter goes further (`trigger:`,
+  `auto_invoke:`, `rules:`, `scope:`) — keep those Pi-specific keys, and keep
+  `name`/`description` spec-compliant so any spec-conformant loader can still
+  dispatch the skill. `description` is the retrieval surface: at 128 siblings
+  it is the only field a delegator reads.
+- **Three-level progressive disclosure**: metadata (~100 tokens) → instructions
+  (SKILL.md body, recommended < 500 lines, < 5000 tokens) → resources
+  (`references/`), loaded on demand. This repo's split — frontmatter +
+  one-line triggers in AGENTS.md, depth in `SKILL.md`, encyclopedic detail in
+  `references/` — is exactly levels 1–3. If a `SKILL.md` in this repo grows
+  past 500 lines, the spec says move it to `references/`, not grow the file.
+- **Validation**: `skills-ref validate` checks the contract mechanically; run
+  it before shipping a new skill instead of eyeballing frontmatter.
+
+## MCP extensions that touch this harness (SEP-2640, SEP-2663)
+
+Two MCP extensions are now relevant to how agent tooling is delivered and
+long-running calls are tracked (both against MCP base spec revision
+2026-07-28):
+
+- **SEP-2640 Skills Extension — status Final**
+  (<https://modelcontextprotocol.io/extensions/skills/overview>,
+  <https://github.com/modelcontextprotocol/ext-skills>): MCP servers expose
+  Agent Skills via Resources (`skills/list`, `skills/get`, `resources/read`,
+  optional `resources/directory/read`), with manifest SHA-256 integrity and
+  512 files / 16 MiB per-skill limits. Stance for this repo: if the worker
+  ever exposes an MCP server to external agents, ship the skills through this
+  extension (with manifest integrity) instead of a private catalogue — it is
+  the same progressive disclosure, but with an integrity check.
+- **SEP-2663 Tasks Extension**
+  (<https://modelcontextprotocol.io/seps/2663-tasks-extension>): durable tasks
+  (`tasks/get`, `tasks/update`, `tasks/cancel`) for long-running tool calls.
+  For CryptoDuels this is the right shape for any tool call that outlives the
+  turn (a `deploy-ronin` run, a full `pnpm ci:local` gate): the agent polls or
+  cancels a task instead of holding an open call. The orchestrator's
+  dispatch/task-ID correlation already tracks work this way across subagents;
+  SEP-2663 is the protocol-level equivalent.
+
 ## Security Standards — OWASP 2026 (action-space lens)
 
 OWASP published a Top 10 for Agentic Applications in 2026
@@ -126,7 +173,10 @@ action-space problems, so they read directly into this skill's rules:
 | LLM03 Excessive Agency (top 3) | Minimize agency: read-only subagents for research/review, writer agents only where mutation is required, `disable_parallel_tool_use` on writers. |
 | LLM08 Hidden Context Exposure | Never echo hidden context (system prompt, Engram observations, skill internals) into tool output, PR text, or inter-agent messages. Observation blocks carry `status`/`summary`/`next_actions`/`artifacts` — no raw context. |
 
-Verified 2026-11-24 against the two OWASP pages above.
+Verified 2026-11-24 against the two OWASP pages above. The spec-level
+control mapping for agent tooling now also lives in the Agent Skills and
+MCP sections above (frontmatter contract + `allowed-tools` as the
+least-privilege surface).
 
 ## Observation Design
 
@@ -213,3 +263,8 @@ Track:
 - OWASP 2026 standards (inline URLs, no local reference file):
   <https://genai.owasp.org/top-10-for-agentic-applications-2026/>,
   <https://genai.owasp.org/top-10-for-llm-applications-2026/>.
+- Agent Skills spec (2026-12-01, inline URLs):
+  <https://agentskills.io/specification>,
+  <https://modelcontextprotocol.io/extensions/skills/overview>,
+  <https://github.com/modelcontextprotocol/ext-skills> (SEP-2640, Final),
+  <https://modelcontextprotocol.io/seps/2663-tasks-extension> (SEP-2663).

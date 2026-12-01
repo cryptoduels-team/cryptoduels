@@ -5,7 +5,7 @@ description: >-
   monorepo builds, persistent WebSocket workers, environment variables, custom domains,
   CLI operations, GitHub integration, volumes, scaling, health checks, networking,
   logs, and troubleshooting. Covers Infrastructure as Code (.railway/railway.ts, GA) and
-  the Config as Code cutoff (2026-12-01), plus the Oct-2026 security incident and the
+  the Config as Code cutoff (2027-01-01), plus the Oct-2026 security incident and the
   credential-rotation procedure.
   Triggers on Railway, railway, deploy worker, persistent WebSocket, railway up,
   railway link, railway service, railway domain, railway logs, railway variables,
@@ -36,14 +36,16 @@ metadata:
     - "railway link"
     - "railway logs"
   priority: 85
-verified: 2026-11-24
+verified: 2026-12-01
 ---
 
-> Verificado: 2026-11-24. CLI `@railway/cli` latest **5.75.0** (2026-11-17) [fuente: https://registry.npmjs.org/@railway/cli]; SDK `railway` (IaC) latest **3.17.0** (2026-11-13) [fuente: https://registry.npmjs.org/railway] — el repo pinnea `^3.16.0`. Railpack 0.39.0 (2026-09-03).
+> Verificado: 2026-12-01. CLI `@railway/cli` latest **5.77.1** (30-nov-2026) [fuente: https://github.com/railwayapp/cli/releases]; SDK `railway` (IaC) latest **3.17.0** (2026-11-13) [fuente: https://registry.npmjs.org/railway] — el repo pinnea `^3.16.0` (el CLI es global, no devDep). Railpack 0.39.0 (2026-09-03).
 >
-> **Delta oct–nov 2026 (leer antes de tocar infra):**
-> - **Config as Code (`railway.json` / `railway.toml`) está DEPRECADO**, hard cutoff **2026-12-01**. IaC `.railway/railway.ts` es GA y es lo que usa este repo. Railway **no lee `.railway/` durante el deploy**: se aplica con `railway config apply` o la Action `railwayapp/config@v1` — un `git push` no propaga infraestructura. [fuente: https://docs.railway.com/infrastructure-as-code]
-> - **Incidente de seguridad 21-oct-2026**: hasta 1.85% de los workspaces (~100k) tuvieron variables de entorno expuestas cifradas y un subconjunto descifrado; Railway revocó todos los access tokens. Recomendación oficial: revocar y reemplazar las credenciales guardadas en Railway antes del 21-oct y quitar acceso público a las bases de datos. Procedimiento en **§7a**. [fuente: https://blog.railway.com/p/preliminary-report-october-security-incident]
+> **Delta oct–dic 2026 (leer antes de tocar infra):**
+> - **Config as Code (`railway.json` / `railway.toml`) está DEPRECADO**, hard cutoff oficial **2027-01-01** (NO el 2026-12-01 que circuló antes). IaC `.railway/railway.ts` es GA y es lo que usa este repo. Railway **no lee `.railway/` durante el deploy**: se aplica con `railway config apply` o la Action `railwayapp/config@v1` — un `git push` no propaga infraestructura. [fuente: https://docs.railway.com/infrastructure-as-code]
+> - **Migración guiada (repos con legacy CaC)**: `railway config migrate` (+ `cutover` / `undo` / `status`); `railway config plan` rechaza servicios que tengan un Config File path sin cutover; no borrar `railway.json` del repo antes del cutover. Este repo ya está cortado a IaC (sin `railway.json`/`railway.toml`): nada pendiente. [fuente: https://docs.railway.com/infrastructure-as-code] [fuente: https://github.com/railwayapp/cli/releases]
+> - **CLI v5.77.1** (30-nov-2026) es la latest; actualizar con `railway upgrade` antes de tocar `railway config *`. [fuente: https://github.com/railwayapp/cli/releases]
+> - **Incidente de seguridad 21-oct-2026**: hasta 1.85% de los workspaces (~100k) tuvieron variables de entorno expuestas cifradas y un subconjunto descifrado; **todos los API/project tokens se invalidaron el 21-oct 20:19 UTC**; target principal: claves de AI providers (~$740k en fraude). Builds restaurados el 22-oct con nueva infra de aislamiento por VM (doble capa). Recomendación oficial: revocar y reemplazar las credenciales guardadas en Railway antes del 21-oct y quitar acceso público a las bases de datos. Procedimiento en **§7a**. [fuente: https://blog.railway.com/p/preliminary-report-october-security-incident] [fuente: https://blog.railway.com/p/incident-report-october-security-incident]
 > - **Reporte FINAL del incidente (10-nov-2026)**: los commits empujados **20-oct 17:03 → 22-oct 22:49 UTC no se desplegaron** en la plataforma; hay que re-deployar y recrear las credenciales de CLI/CI. Verificar si `main` tiene commits en esa ventana. [fuente: https://blog.railway.com/p/incident-report-october-security-incident] [fuente: https://blog.railway.com/p/security-disclosure-recommendation-recover-failing-deploys]
 > - **Rotación de credenciales (30-oct y 5-nov-2026)**: regenerar la password de una DB **solo** redeploya automáticamente a los servicios que la referencian por variable de Railway; con valor literal (`preserve()` en IaC) hay que actualizar y redeployar a mano. [fuente: https://railway.com/changelog/2026-10-30-automatic-security-updates] [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management]
 > - **Workspace tokens (5-nov-2026)**: los admins ven y revocan **todos** los tokens del workspace, no solo los propios. Requiere rotar el `RAILWAY_TOKEN` de CI tras el incidente. [fuente: https://railway.com/changelog/2026-11-06-workspace-token-management]
@@ -79,7 +81,7 @@ Git push → Railway detects change → build (Railpack | Dockerfile) → Health
 
 Build system auto-detects language/framework. El builder se declara en `.railway/railway.ts`
 (ver §3); `railway.toml` / `railway.json` solo siguen leyéndose para servicios legacy hasta el
-**2026-12-01**.
+**2027-01-01**.
 
 ```
 Railway NO aplica .railway/railway.ts en el deploy:
@@ -92,7 +94,7 @@ mergeado a `main` no existe en producción hasta que se aplica. El gate local/CI
 (`node scripts/check-railway-iac.mjs`, en `.github/workflows/hooks.yml`) valida los
 invariantes del archivo —ver `references/iac-sdk.md` §5— pero no lo aplica.
 
-> **Nixpacks is deprecated** — new services default to Railpack. Existing Nixpacks services keep working but receive no new features. Migrate by setting `builder: 'RAILPACK'` in `.railway/railway.ts` (el equivalente en Config as Code, `"builder": "RAILPACK"` en `railway.json`, deja de leerse el 2026-12-01).
+> **Nixpacks is deprecated** — new services default to Railpack. Existing Nixpacks services keep working but receive no new features. Migrate by setting `builder: 'RAILPACK'` in `.railway/railway.ts` (el equivalente en Config as Code, `"builder": "RAILPACK"` en `railway.json`, deja de leerse el 2027-01-01).
 
 ---
 
@@ -100,7 +102,7 @@ invariantes del archivo —ver `references/iac-sdk.md` §5— pero no lo aplica.
 
 | Item | Detail |
 |------|--------|
-| CLI | `npm i -g @railway/cli` (latest 5.75.0) o `brew install railway`; actualizar con `railway upgrade` |
+| CLI | `npm i -g @railway/cli` (latest 5.77.1) o `brew install railway`; actualizar con `railway upgrade` |
 | SDK de IaC | `railway` en `devDependencies` del repo (`^3.16.0`) — requerido para `railway config plan/apply` sobre `.railway/railway.ts` |
 | Account | `railway login` (browser OAuth) |
 | Project token | `RAILWAY_TOKEN` (scoped a **un entorno**, el que necesita el gate de drift en CI) |
@@ -138,11 +140,11 @@ Reglas duras del modelo (documentadas, no interpretación):
 - Un servicio **no** puede estar gestionado por Config as Code y por IaC a la vez.
 - **Un solo archivo de autoría** por entorno (`.ts`, `.py` o `.go`).
 - Los servicios nuevos no pueden optar a Config as Code; los archivos existentes
-  **dejan de leerse el 2026-12-01**.
+  **dejan de leerse el 2027-01-01**.
 - `preserve()` significa "mantén el valor que ya está en Railway": el archivo nunca
   contiene el secreto. Es la forma correcta de declarar los secretos del worker.
 
-### `railway.toml` / `railway.json` — DEPRECADO (legacy, cutoff 2026-12-01)
+### `railway.toml` / `railway.json` — DEPRECADO (legacy, cutoff 2027-01-01)
 
 Solo relevante para servicios todavía en Config as Code. Si un servicio está en este
 sistema, `railway config plan` se detiene y dice qué servicio migrar antes de que
@@ -321,7 +323,7 @@ nada que migrar. CVEs recientes **no alcanzan** al pin: CVE-2026-45772/45773 (RC
 CLI) parcheadas en 2.9.14; CVE-2026-46508 solo afecta la extensión LSP de VS Code, no el CLI.
 [fuente: https://github.com/vercel/turborepo/releases] [fuente: https://nvd.nist.gov/vuln/detail/cve-2026-45772]
 
-### Variante Config as Code (solo legacy, cutoff 2026-12-01)
+### Variante Config as Code (solo legacy, cutoff 2027-01-01)
 
 Si algún servicio del proyecto sigue en `railway.toml`, el equivalente funcional es:
 
@@ -470,9 +472,11 @@ Qué pasó (primario, no rumor): acceso no autorizado a sistemas internos entre 
 y el 22-oct 03:32 UTC; los builds/deploys se pausaron, los servicios ya corriendo **siguieron
 online**, dashboard/API/CLI caídos por tramos. Hasta el **1.85% de los workspaces (~100k)**
 tuvieron variables de entorno expuestas en forma cifrada y un subconjunto descifrado; el atacante
-buscaba claves de proveedores de IA. Railway revocó **todos** los access tokens (sesiones
-invalidadas) y notificó a los proveedores externos para revocar claves.
+buscaba claves de proveedores de IA (~$740k en fraude). Railway invalidó **todos los API/project
+tokens** el 21-oct 20:19 UTC (sesiones invalidadas) y notificó a los proveedores externos para
+revocar claves. Builds restaurados el 22-oct con nueva infra de aislamiento por VM (doble capa).
 [fuente: https://blog.railway.com/p/preliminary-report-october-security-incident]
+[fuente: https://blog.railway.com/p/incident-report-october-security-incident]
 [fuente: https://railway.com/changelog/2026-10-23-october-21-security-incident]
 
 Procedimiento para el proyecto CryptoDuels (mapea 1:1 con la recomendación oficial y con la regla
