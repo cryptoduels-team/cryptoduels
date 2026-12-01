@@ -94,7 +94,7 @@ rules:
   - id: logging-best-practices/otel-v3
     type: config
     target: "apps/worker/package.json"
-    expect: '"@opentelemetry/sdk-metrics": "[23]'
+    expect: '@opentelemetry/sdk-metrics": "2.12'
     description: "Worker explicitly pins the OTel SDK: api 1.10.0 (latest), sdk-node 0.223.x, sdk-metrics 2.12.x, exporters 0.223.x, plus pino-opentelemetry-transport ^4.x. sdk-node 0.223.x depends on sdk-trace-node@2.12.x, which OTel JS v3.0.0 removed (sdk-trace-node / sdk-trace-base / sdk-trace-web -> @opentelemetry/sdk-trace, plus the ./platform subpath removal). sdk-node 0.301.2 already depends on sdk-trace@3.1.1 and, like sdk-metrics 3.1.1, requires engines.node >= 22.15.0 (CryptoDuels: Node 24). Pin state: the experimental 0.223.x line published patches 0.223.1/0.223.2 (Nov 2026); 0.223.2 redacts credentials and sensitive query params in url.full for instrumentation-fetch/xml-http-request — the repo's exact 0.223.0 pin does NOT include it. Experimental 0.301.2 (12 Nov) inherits the same url.full redaction fix and adds lazy-load of @grpc/grpc-js; bumping to 0.301.x crosses the v0.301.0 experimental breaking changes (startNodeSDK -> startNodeSdk deprecated, configuration package drops config-from-env, createConfigFactory -> parseConfigFile, OTEL_SPAN_ATTRIBUTE_PER_*_COUNT_LIMIT env vars deprecated) — those live in tag v0.301.0, not v3.1.0. v3.1.0 stable deprecates envDetector (use resourceAttributesEnvDetector + serviceNameEnvDetector; serviceInstanceIdDetector now stable). Bumping is a separate versioned change, not implied by this rule."
     severity: warn
 

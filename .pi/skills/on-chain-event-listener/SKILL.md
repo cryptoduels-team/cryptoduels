@@ -63,7 +63,7 @@ Eventos que `EventProcessor.processLogs` enruta (`apps/worker/src/events/process
 
 Un evento del ABI que el `switch` no enruta cae en `default` → `logger.warn('events:unhandled_event')`, sin throw (un upgrade que añade eventos no debe tumbar el listener; un warn sostenido sí significa handler ausente).
 
-Stack: viem 2.57.16 (pin en `apps/worker`, `apps/web`, `packages/shared`, `contracts`), effect 4.1.2, ioredis ^6.0.0, zod ^4.6.7.
+Stack: viem 2.57.16 (pin en `apps/worker`, `apps/web`, `packages/shared`, `contracts`), effect 4.1.4, ioredis ^6.0.0, zod ^4.6.7.
 
 ## Dos modos, un cliente cada uno
 

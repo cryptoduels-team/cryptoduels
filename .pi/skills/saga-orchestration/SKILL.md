@@ -9,7 +9,7 @@ description: >-
   DLQ/stuck-saga handling, saga state persistence in Redis, durable execution.
   viem 2.57.16 pin (2.58.4 latest). Zod 4.6.7. ioredis 6.1.0 latest (pin
   ^6.0.0) pub/sub.
-  Effect 4.1.2 pin (4.1.4 latest, floor 4.1.3 for race-loser termination).
+  Effect 4.1.4 pin exact (4.1.7 latest, floor 4.1.3 for race-loser termination — pin >= floor: liquida al loser nativamente).
   Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
   transaction, duel flow, timeout, recovery, step, deposit, withdraw.
   Redis 8.2.11 deployed / 8.12.0 upstream, compact hashes, XREAD MAXCOUNT/MAXSIZE.
@@ -47,7 +47,7 @@ metadata:
 > **Refresh 2026-11-17 (deep, familia resiliencia/orquestación)** — corrección contra `apps/worker/src/**` y deltas de versión:
 >
 > - **La única saga con estado es `createDuel+match`** (`apps/worker/src/ws/saga/`). Deposit, withdraw y cancel son **observados** (`events/balance-handlers.ts` vía `events/processor.ts`): sin estado de saga, sin compensación, y **sin balances en Redis** — el ledger de USDC es on-chain.
-> - `effect` latest **4.1.4** (2026-11-11), pin del worker **4.1.2**, sin breaking en las APIs usadas ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). **Piso 4.1.3**: desde ahí `Effect.race`/`raceFirst`/`raceAll` interrumpen al loser y no pierden su resultado si llega tarde ([#10367](https://github.com/Effect-TS/effect/pull/10367)). Con el pin 4.1.2 un timeout NO liquida el intento perdedor: el paso debe abortar su controller (`withAbortTimeout` en `concurrency/abort-signal-timeout.ts`).
+> - `effect` latest **4.1.7** (2026-11-27, patch-only), pin del worker **4.1.4** (>= piso 4.1.3), sin breaking en las APIs usadas ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). **Piso 4.1.3**: desde ahí `Effect.race`/`raceFirst`/`raceAll` interrumpen al loser y no pierden su resultado si llega tarde ([#10367](https://github.com/Effect-TS/effect/pull/10367)). Desde el pin 4.1.4 (>= piso 4.1.3) `Effect.race`/`timeout` ya liquidan al intento perdedor; `withAbortTimeout` (`concurrency/abort-signal-timeout.ts`) queda como cinturón de defensa para sagas con compensación crítica (el abort explícito garantiza la liberación aunque el loser tarde en parar).
 > - `4.1.x` añade los módulos durables `Workflow`, `DurableQueue`, `PersistedQueue` (`deduplicate: "untilExecuted"`, [#10316](https://github.com/Effect-TS/effect/pull/10316)) y `ClusterWorkflowEngine`: **evaluados, no adoptados** (el estado sigue en Redis, ADR-0009).
 > - `viem` latest **2.58.0** (2026-11-17; **supersedido por 2.58.4 el 2026-11-21**, arriba), pin **2.57.16**, sin breaking. `2.57.18` añade `signal` a `waitForTransactionReceipt` ([#5443](https://github.com/wevm/viem/pull/5443)) — **por encima del pin, no disponible hoy**. `2.58.0` acota las caches de `prepareTransactionRequest`, que crecían una entrada por client ([#5543](https://github.com/wevm/viem/pull/5543)).
 > - Redis: upstream **8.10.3** (2026-10-26, release de seguridad; **supersedido por 8.12.0 el 2026-11-22**, arriba), desplegado **8.2.11**. `8.10` añade `XREAD`/`XREADGROUP` `MAXCOUNT`/`MAXSIZE` y compact hashes ([release](https://github.com/redis/redis/releases/tag/8.10.0)). `EVAL`/`EVALSHA` **no** están deprecados.
@@ -313,7 +313,7 @@ const txHash = await Effect.runPromise(
 );
 ```
 
-Con el pin `effect 4.1.2` esto importa: `Effect.race`/`timeout` solo liquidan al perdedor desde `4.1.3` ([#10367](https://github.com/Effect-TS/effect/pull/10367)), así que el `withAbortTimeout` es lo que impide que el intento siga vivo después de que la saga ya compensó.
+Con el piso 4.1.3 esto importa: `Effect.race`/`timeout` liquidan al perdedor desde `4.1.3` ([#10367](https://github.com/Effect-TS/effect/pull/10367)), así que el `withAbortTimeout` es lo que impide que el intento siga vivo después de que la saga ya compensó.
 
 | Error type | Acción |
 |-----------|--------|
@@ -386,7 +386,7 @@ const info = await redis.info('server');   // 'redis_version:8.x.y'
 
 | Cambio (4.1.x) | Impacto en la saga |
 |----------------|--------------------|
-| `race`/`raceFirst`/`raceAll`/`raceAllFirst`/`timeoutOption` interrumpen al loser (4.1.3, #10367) | El pin es **4.1.2** → el paso aborta su controller explícitamente (§9) |
+| `race`/`raceFirst`/`raceAll`/`raceAllFirst`/`timeoutOption` interrumpen al loser (4.1.3, #10367) | El pin es **4.1.4** (>= piso) → `Effect.race` liquida al loser; el paso conserva el abort explícito como defensa (§9) |
 | `CircuitBreaker.execute({ onRejection: "allow" })` (4.1.1, #10142) | No aplica: el breaker de la saga (`infra/effect-circuit-breaker.ts`) es propio, sin capa `CircuitBreaker` de Effect |
 | `classify` recibe `{ probe: true }` (4.1.1, #10169) | Tampoco aplica por la misma razón |
 | `Workflow`, `DurableQueue`, `PersistedQueue` (`deduplicate: "untilExecuted"`, #10316), `ClusterWorkflowEngine` | **Evaluados, no adoptados**: requerirían mover el estado de saga fuera de Redis (ADR-0009) |
@@ -469,7 +469,7 @@ logger.error('saga:dlq:enqueued', { sagaId, failedStep, irreversible });
 | **Custom + Redis** (elegido) | Sin infra extra, control total, ~1 700 líneas en `ws/saga/` | Recovery manual (sin reader automático), no replay, debug menos visual |
 | **Temporal** | Event history, replay automático, retries declarativos, UI inspector | +Temporal Server, +cluster mgmt, coste operacional |
 | **Restate** | Más ligero que Temporal | Comunidad más pequeña |
-| **Effect `Workflow`/`DurableQueue`/`ClusterWorkflowEngine`** (4.1.x) | Mismo runtime que ya se usa (Effect 4.1.2), sin servidor extra, durable defers nativos ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)) | Obliga a mover el alto del duelo a la API de workflows y a un storage persistente (ADR-0009 dice Redis) |
+| **Effect `Workflow`/`DurableQueue`/`ClusterWorkflowEngine`** (4.1.x) | Mismo runtime que ya se usa (Effect 4.1.4), sin servidor extra, durable defers nativos ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)) | Obliga a mover el alto del duelo a la API de workflows y a un storage persistente (ADR-0009 dice Redis) |
 
 **Decisión CryptoDuels (2026-04, sigue vigente):** custom + Redis, estado por saga con TTL 24h. Razones:
 - El flujo es corto (5 pasos, una tx) y su recuperación real ya la hacen `EventProcessor` + `duel-reaper` + `orphan-duel-keeper`: al replay le sobra superficie
@@ -504,7 +504,7 @@ logger.error('saga:dlq:enqueued', { sagaId, failedStep, irreversible });
 | Observer flows implementados como sagas | Withdraw/Cancel son NEVER-PAUSE; añadir saga state es un error de diseño |
 | Presentar `SET NX` + `XADD` como atómico | El gap entre los dos round-trips deja el evento marcado y sin encolar (§8) |
 | Asumir que el estado de saga se reanuda solo | No hay reader de `cryptoduels:saga:*`; la recuperación es `EventProcessor` + reaper (§10) |
-| Confiar en `Effect.race`/`timeout` con el pin 4.1.2 | El loser sigue vivo hasta que liquide; hace falta abortar el controller (§9) |
+| Confiar en `Effect.race`/`timeout` sin abort explícito en sagas con compensación crítica | El loser se liquida desde 4.1.3, pero el abort explícito garantiza la liberación aunque el loser tarde (§9) |
 | Compensar sin mirar el receipt | Un `createDuel` exitoso con la saga en error → compensar crea dos potes escrowed (§3c) |
 | Medir la profundidad del DLQ y no mirarla | `dlq:sagas > 0` ya es inconsistencia; `> 10` es intervención manual |
 
@@ -518,7 +518,7 @@ logger.error('saga:dlq:enqueued', { sagaId, failedStep, irreversible });
 | `idempotency-patterns` | Cada step debe ser idempotente; el claim es el `SADD`, no un `SISMEMBER` previo (§6) |
 | `operator-wallet-management` | `createDuel` sale por la nonce queue y el path de gas del operator (floor de prioridad 20 gwei, `enforceOperatorGasCaps`); la compensación **no** manda tx (solo `clearDuel` local), así que no consume nonce |
 | `concurrency-patterns` | Mutex por jugador en el join de matchmaking y `FencingToken` en el step 3; el lock por duelo (`duel-lock.ts`) vive en el path de resolución |
-| `resilience-patterns` | Breaker propio (`infra/effect-circuit-breaker.ts`, 3 fallos / 30s) y drain del shutdown; mismo pin `effect 4.1.2` y mismo piso 4.1.3 |
+| `resilience-patterns` | Breaker propio (`infra/effect-circuit-breaker.ts`, 3 fallos / 30s) y drain del shutdown; mismo pin `effect 4.1.4` (>= piso 4.1.3) |
 | `event-driven-architecture` | Bus tipado; observer flows y el productor del outbox (misma semántica de dedup) |
 | `duel-state-recovery` | Reconciliación tras reinicio: checkpoint + `EventProcessor`, no el estado de saga |
 | `data-validation-patterns` | Zod en el borde del mensaje WS; `.extend()` para contextos de saga (§17) |

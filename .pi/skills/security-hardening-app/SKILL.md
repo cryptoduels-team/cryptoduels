@@ -113,7 +113,7 @@ CryptoDuels uses `ws 8.x` for WebSocket server/client. Security updates are crit
 - Vulnerable: `>= 8.0.0 < 8.23.0` (includes all of CryptoDuels' 8.21.x and 8.22.x range).
 - Fixed: `8.23.0` (and older LTS branches: 5.2.8, 6.2.7, 7.5.14).
 - **Mitigation**: `maxPendingAutoPongs` — limits the pending auto-pong queue to 30 by default (configurable). This caps the memory blow-up even if the attack path exists.
-- **CryptoDuels action (immediate)**: bump `ws` from `8.22.2` to `>=8.23.0`. The `OriginValidator` + `maxPayload: 4 * 1024` already limits attack surface, but the auto-pong DoS is connection-level (not payload-based) and bypasses `maxPayload` entirely. The 8.23.0 default of 30 pending auto-pongs provides defense-in-depth.
+- **CryptoDuels: MITIGADO 2026-11-24** — `apps/worker` pinnea `ws ^8.23.0` y `ws/server.ts` fija `maxPendingAutoPongs: 10` (default de la librería: 60). The `OriginValidator` + `maxPayload: 4 * 1024` already limits attack surface, but the auto-pong DoS is connection-level (not payload-based) and bypasses `maxPayload` entirely — el cap de auto-pongs es la defensa específica de este vector.
 
 **CryptoDuels action items:**
 - Ensure `ws` dependency pinned to `>=8.23.0` (memory exhaustion DoS via fragments + auto-pong + permessage-deflate fixes)

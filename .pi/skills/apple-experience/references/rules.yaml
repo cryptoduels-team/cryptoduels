@@ -117,8 +117,9 @@ rules:
     severity: warn
 
   - id: apple-experience-design/view-transition-top-level
-    type: anti-pattern
+    type: llm-eval
     target: "apps/web/**/*.tsx"
-    expect: "<ViewTransition>[^>]*>.*<ViewTransition"
+    expect: "ningun <ViewTransition> anidado dentro de otro <ViewTransition>"
     description: "Solo los ViewTransitions top-level animan enter/exit (react.dev) — nunca anidar un <ViewTransition> dentro de otro; poner el wrapper en la frontera de pagina (children de la pagina o layout wrapper)"
+    note: "llm-eval: la anidacion es mult-linea en JSX formateado y un regex single-line no puede detectarla (falso verde garantizado). Verificacion semantica: buscar <ViewTransition en el arbol; si hay 2+ en un mismo componente/cadena de wrappers, revisar que sean hermanos (fronteras de pagina distintas), no padre-hijo."
     severity: warn

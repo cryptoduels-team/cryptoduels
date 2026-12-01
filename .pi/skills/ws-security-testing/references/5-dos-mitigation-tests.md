@@ -380,7 +380,7 @@ Before committing WS security changes, verify:
 - [ ] `perMessageDeflate: false`
 - [ ] `clientTracking: false`
 - [ ] `maxBufferedChunks` and `maxFragments` set (ws 8.21+)
-- [ ] `maxPendingAutoPongs` set to 100 (ws 8.23+ required — GHSA-37g9-w4hg-h9qr)
+- [ ] `maxPendingAutoPongs` set to 10 (repo real; default de la librería: 60) (ws 8.23+ required — GHSA-37g9-w4hg-h9qr)
 - [ ] Rate limiting per connection (token bucket)
 - [ ] SIWE nonce server-generated, consumed (GETDEL), TTL'd
 - [ ] Auth timeout (10s) with `ws.close(4001)`

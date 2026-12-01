@@ -94,9 +94,9 @@ rules:
     severity: error
 
   - id: uups-proxy-patterns/hardhat-major
-    type: llm-eval
+    type: config
     target: "contracts/package.json"
-    expect: "hardhat ^3.x"
+    expect: '"hardhat": "^3.'
     description: "Hardhat 2 is EOL for upgrades: 2.30.0 is the last hardfork HH2 supports; project must stay on Hardhat 3.x"
-    note: "llm-eval: el campo hardhat de contracts/package.json debe ser ^3.x. HH2.30.0 = último hardfork soportado → migración oficial a HH3 (repo ya en v3)."
+    note: "config (grep-evaluable): el campo hardhat de contracts/package.json debe empezar por ^3. HH2.30.0 = último hardfork soportado → migración oficial a HH3 (repo ya en ^3.21.2)."
     severity: error

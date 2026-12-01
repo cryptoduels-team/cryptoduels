@@ -5,7 +5,7 @@
 rules:
   - id: event-driven-architecture/typed-event-bus
     type: pattern
-    target: "apps/worker/src/infra/event-bus.ts"
+    target: "apps/worker/src/events/**/*.ts|apps/worker/src/ws/saga/**/*.ts"
     expect: "emit\\([\x27\x22](DuelCreated|DuelResolved|BalanceChanged|DuelCancelled)[\x27\x22]"
     description: Event bus MUST use a TypedEventBus class with a DomainEvents type map to enforce compile-time safety on event names and payloads
     severity: error
@@ -47,7 +47,7 @@ rules:
 
   - id: event-driven-architecture/handler-error-boundary
     type: pattern
-    target: "apps/worker/src/infra/event-bus.ts"
+    target: "apps/worker/src/events/**/*.ts|apps/worker/src/ws/saga/**/*.ts"
     expect: "catch"
     description: Every async handler MUST be wrapped in try/catch or .catch() — the TypedEventBus enforces this at the bus level
     severity: error
@@ -77,7 +77,7 @@ rules:
     type: pattern
     target: "apps/worker/src/infra/event-bus.ts"
     expect: "node:events|EventEmitter"
-    description: Event bus MUST use Node.js built-in 'node:events' EventEmitter wrapped in TypedEventBus — no third-party event libraries
+    description: Event bus MUST use Node.js built-in 'node:events' EventEmitter wrapped in TypedEventBus — no third-party event libraries. El bus vive en infra/event-bus.ts; los producers (events/, ws/saga/) consumen deps.bus, no importan node:events.
     severity: warn
 
   - id: event-driven-architecture/no-wildcard-listeners

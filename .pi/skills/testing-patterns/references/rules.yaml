@@ -121,7 +121,7 @@ rules:
   - id: testing-patterns/pattern/contract-testing-zod
     type: pattern
     target: "apps/worker/tests/*.contract.test.ts|packages/shared/src/**/*.test.ts"
-    expect: "Schema.parse"
+    expect: "[.]parse\\(|[.]safeParse\\("
     description: "Contract testing con Zod compartido en packages/shared. Schema-first para fronteras WS/API."
     severity: warn
 

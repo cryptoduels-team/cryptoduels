@@ -123,7 +123,7 @@ rules:
   - id: duel-state-recovery/retry-rpc-failures
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "withRetry"
+    expect: "withEffectRetry|Effect.retry"
     description: RPC calls during recovery MUST be wrapped in retry with exponential backoff before declaring fatal
     severity: error
 

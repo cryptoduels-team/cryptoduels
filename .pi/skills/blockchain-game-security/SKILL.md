@@ -183,7 +183,7 @@ New options: `maxBufferedChunks`, `maxFragments` introduced in 8.21.0. Default v
 8.21.1 introduced a regression where empty fragments counted toward the limit but the fragment counter
 sometimes failed to reset (fixed in 8.21.2 test fix; backported to 7.x/6.x/5.x as 7.5.13/6.2.6/5.2.7).
 CryptoDuels: already sets `maxPayload: 4*1024`. If not setting `maxBufferedChunks`/`maxFragments` explicitly,
-ensure they are set to prevent fragment-flood DoS. Latest safe version: **ws 8.21.3** (security minimum) / **8.22.0** (latest, adds `protocols` option for RFC 6455 subprotocol negotiation; fixes `close()` with invalid args). Security minimum unchanged at 8.21.1+.
+ensure they are set to prevent fragment-flood DoS. Security floor: **ws >= 8.23.0** (GHSA-37g9-w4hg-h9qr, memory exhaustion via unbounded auto-pongs, afecta >=8.0.0 <8.23.0; el repo pinnea `^8.23.0` y configura `maxPendingAutoPongs: 10`). Latest: **8.23.1** (8.21.3 sigue siendo el mínimo para WS-14: validación de `client_max_window_bits`).
 Source: https://github.com/websockets/ws/releases
 
 **RULE WS-14 — Validate permessage-deflate client_max_window_bits (ws 8.21.3+)** (BLOCKER)
@@ -192,7 +192,7 @@ Source: https://github.com/websockets/ws/releases
 accepted, allowing attacker-controlled decompression state. When `perMessageDeflate` is needed, always set
 both `clientMaxWindowBits` and verify the WebSocket library version >= 8.21.3.
 CryptoDuels: WS-8 disables perMessageDeflate entirely — this rule is defense-in-depth for any future
-configuration change. Latest safe version: **ws 8.21.3** (security minimum) / **8.22.0** (latest, adds `protocols` option for RFC 6455 subprotocol negotiation; fixes `close()` with invalid args). Security minimum unchanged at 8.21.1+.
+configuration change. Security floor: **ws >= 8.23.0** (GHSA-37g9-w4hg-h9qr; repo `^8.23.0` + `maxPendingAutoPongs: 10`). Para WS-14 el mínimo sigue siendo **8.21.3** (validación de `client_max_window_bits`); 8.23.1 es el latest.
 Source: https://github.com/websockets/ws/releases
 
 > Full checklist: [references/ws-security-checklist.md](references/ws-security-checklist.md)
@@ -319,7 +319,7 @@ Sep 29, 2026: 16.3.7 backport of bug fixes only, no security changes.
 Sep 30, 2026: 16.3.8 patches 6 GHSAs (1 HIGH, 4 MEDIUM, 1 LOW). GHSA-cjq9-62q9-8jv4 SSRF in Image Optimization is LOW impact for CryptoDuels — `ImageResponse` in 3 files with fixed branding templates (no user-controlled URLs). Remaining 5 advisories: low impact (no dynamicParams, no Draft Mode, no nested `use cache`, dev-only MCP). CryptoDuels target: >= 16.3.8.
 
 Nov 2026 batch (2026-11-09, v16.4.6): 8 GHSAs affecting Next.js 16.0.0–16.4.4.
-Repo on 16.4.3 — affected. Upgrade to >= 16.4.5 (16.4.6 latest stable).
+Repo on 16.4.5 — patched (los 7 advisories de nov-2026 cerrados). 16.4.6 latest stable.
 Source: https://github.com/vercel/next.js/security/advisories/GHSA-pc58-hwjq-p385,
 https://github.com/vercel/next.js/security/advisories/GHSA-rhh4-g77r-r9qj,
 https://github.com/vercel/next.js/security/advisories/GHSA-vvgp-ww4w-46vf,
