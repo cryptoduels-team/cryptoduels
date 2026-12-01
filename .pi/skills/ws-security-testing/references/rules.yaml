@@ -56,9 +56,9 @@ rules:
     severity: info
 
   - id: ws-security-testing/max-pending-auto-pongs
-    type: config
+    type: pattern
     target: "apps/worker/src/ws/server.ts"
-    expect: "maxPendingAutoPongs: 10"
+    expect: "maxPendingAutoPongs[,: ]+10"
     description: "MITIGADO 2026-11-24: ws ^8.23.0 + maxPendingAutoPongs: 10 en server.ts (DF.4 en server-dos-defense.test.ts lo verifica). GHSA-37g9-w4hg-h9qr cerrado en el repo."
     severity: info
 

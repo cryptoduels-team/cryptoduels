@@ -99,7 +99,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "ws@>=8.23.0"
-    description: "HARD FLOOR ws >=8.23.0. ws >=8.0.0 <8.23.0 is vulnerable to a memory-exhaustion DoS via Ping floods (auto Pongs buffered while the peer pauses reads; GHSA-37g9-w4hg-h9qr, High, CVSS 7.5). Repo pin is \"^8.23.0\", resolving to 8.23.1 — latest stable (2026-11-27, parsing hardening, no breaking changes). No published advisory reaches 8.23.x. Sources https://github.com/websockets/ws/releases and https://github.com/websockets/ws/security/advisories?state=published"
+    description: "HARD FLOOR ws >=8.23.0. ws >=8.0.0 <8.23.0 is vulnerable to a memory-exhaustion DoS via Ping floods (auto Pongs buffered while the peer pauses reads; GHSA-37g9-w4hg-h9qr, High, CVSS 7.5). Repo pin is \"^8.23.0\", lockfile resolving to 8.23.0 (8.23.1 lands on next lockfile regen) — latest stable (2026-11-27, parsing hardening, no breaking changes). No published advisory reaches 8.23.x. Sources https://github.com/websockets/ws/releases and https://github.com/websockets/ws/security/advisories?state=published"
     severity: error
 
   - id: ws-protocol/max-pending-auto-pongs

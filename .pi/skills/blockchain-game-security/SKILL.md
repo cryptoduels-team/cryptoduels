@@ -183,7 +183,7 @@ New options: `maxBufferedChunks`, `maxFragments` introduced in 8.21.0. Default v
 8.21.1 introduced a regression where empty fragments counted toward the limit but the fragment counter
 sometimes failed to reset (fixed in 8.21.2 test fix; backported to 7.x/6.x/5.x as 7.5.13/6.2.6/5.2.7).
 CryptoDuels: already sets `maxPayload: 4*1024`. If not setting `maxBufferedChunks`/`maxFragments` explicitly,
-ensure they are set to prevent fragment-flood DoS. Security floor: **ws >= 8.23.0** (GHSA-37g9-w4hg-h9qr, memory exhaustion via unbounded auto-pongs, afecta >=8.0.0 <8.23.0; el repo pinnea `^8.23.0` y configura `maxPendingAutoPongs: 10`). Latest: **8.23.1** (8.21.3 sigue siendo el mínimo para WS-14: validación de `client_max_window_bits`).
+ensure they are set to prevent fragment-flood DoS. Security floor: **ws >= 8.23.0** (GHSA-37g9-w4hg-h9qr, memory exhaustion via unbounded auto-pongs, afecta >=8.0.0 <8.23.0; el repo pinnea `^8.23.0` y configura `maxPendingAutoPongs: 10`). Latest: **8.23.1** (el lockfile resuelve 8.23.0 hasta el próximo regen; 8.21.3 sigue siendo el mínimo para WS-14: validación de `client_max_window_bits`).
 Source: https://github.com/websockets/ws/releases
 
 **RULE WS-14 — Validate permessage-deflate client_max_window_bits (ws 8.21.3+)** (BLOCKER)
