@@ -190,12 +190,15 @@ export function evaluateRule(rule, files, root = process.cwd()) {
 // note lies: the rule is green, the text says it is red (found 2026-12-01 in
 // game-result-verification/safe-blocktag — green rule, "Drift conocido" note).
 const DRIFT_NOTE_PATTERN =
-  /drift conocido|no implementa|aun no implementad|todavia no implementad|not yet implemented/i;
+  /drift conocido|a[uú]n no implementad[a-z]|todav[ií]a no implementad[a-z]|no (?:est[áa]|esta) implementad[a-z]|not yet implemented|pendiente de implementar|sin implementar/i;
 
 /**
  * A satisfied rule whose description still declares drift is a lying note:
  * report it so the note gets corrected. Only exact phrases count — generic
- * words like "deprecatado" or "N/A" stay out of the net.
+ * words like "deprecatado" or "N/A" stay out of the net. Type-blind here by
+ * design: the caller only reaches this for grep-evaluable rules (n/a and
+ * llm-eval skip before), and the type-specific exclusion is pinned by test
+ * (judge finding F6, 2026-12-01).
  * @returns {boolean}
  */
 export function hasStaleDriftNote(rule) {
@@ -298,18 +301,20 @@ export function checkRules({ root = process.cwd(), baselineRef, requireBaseline 
         expect: rule.expect,
         ...result,
       };
-      if (result.status === 'unresolved') unresolved.push(entry);
-      else if (result.status !== 'match') stale.push(entry);
       // A matching rule with a "drift conocido" note is a lying note: the
-      // gate is green, the text claims red. Fail the same way a stale rule
-      // does — the note must be corrected, not ignored.
-      if (result.status === 'match' && hasStaleDriftNote(rule)) {
-        stale.push({ ...entry, status: 'stale-drift-note' });
-      }
-      if (changed?.has(rule.id)) {
+      // gate is green, the text claims red. It fails exactly like a stale
+      // rule — including the changed-vs-baseline path, which is the only one
+      // the CI gate exits on (judge finding B1/F1, 2026-12-01).
+      const isDriftNote = result.status === 'match' && hasStaleDriftNote(rule);
+      if (result.status === 'unresolved') {
+        unresolved.push(entry);
+        if (changed?.has(rule.id)) changedUnresolved.push(entry);
+      } else if (result.status !== 'match' || isDriftNote) {
+        const gateEntry = isDriftNote ? { ...entry, status: 'stale-drift-note' } : entry;
+        stale.push(gateEntry);
+        if (changed?.has(rule.id)) changedStale.push(gateEntry);
+      } else if (changed?.has(rule.id)) {
         changedCount += 1;
-        if (result.status === 'unresolved') changedUnresolved.push(entry);
-        else if (result.status !== 'match') changedStale.push(entry);
       }
     }
   }
@@ -361,7 +366,7 @@ function main() {
         console.log(`UNRESOLVED ${fmt(rule)} :: dead target — not gated`);
       if (result.changedStale.length > 0) {
         console.error(
-          `\n${result.changedStale.length} retargeted rule(s) still do not match their target — the retarget does not fix the rule.`,
+          `\n${result.changedStale.length} changed rule(s) still do not match their target — the retarget does not fix the rule.`,
         );
         process.exit(1);
       }
@@ -371,6 +376,12 @@ function main() {
       `rules-eval (report only): evaluated ${result.evaluated} | stale ${result.stale.length} | unresolved ${result.unresolved.length} | skipped (non-grep types) ${result.skipped}`,
     );
     for (const rule of result.stale) console.log(`STALE ${fmt(rule)}`);
+  }
+  if (result.stale.some((r) => r.status === 'stale-drift-note')) {
+    console.error(
+      '\nstale-drift-note: the rule matches its target but its description declares drift — correct the note (the behavior it claims missing is implemented).',
+    );
+    process.exit(1);
   }
   console.log('\nOK — every retargeted rule matches its target.');
 }
