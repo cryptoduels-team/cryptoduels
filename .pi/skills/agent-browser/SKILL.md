@@ -6,7 +6,7 @@ description: >
   requiring live browser control. Triggers: agent-browser, ab, screenshot
   annotation, browser automation, visual QA, smoke test, e2e visual check.
 scope: root
-verified: 2026-11-24
+verified: 2026-12-01
 auto_invoke:
   - "Use agent-browser for browser automation, visual QA, screenshot verification, smoke tests, or responsive testing"
 ---
@@ -19,13 +19,14 @@ no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwr
 
 **Requisitos (0.42+)**: Node 22+ mínimo, TypeScript 7. `@agent-browser/eve` requiere eve ≥ 0.84.0.
 
-`agent-browser --version` → latest stable es **0.44.0** (2026-11-23). Changelog: https://github.com/vercel-labs/agent-browser/releases
+`agent-browser --version` → latest stable es **0.45.0** (2026-11-25). Changelog: https://github.com/vercel-labs/agent-browser/releases
 
 > **Verifica la versión instalada antes de usar comandos recientes**: `agent-browser --version`.
 > En esta máquina el binario que resuelve el PATH puede ser el empaquetado por el harness
 > (p.ej. `AppData/Local/pi-node/...`) y no el global de npm; si es viejo, comandos de 0.30+ (`read`,
 > `vitals`, `a11y`) no existen. Reinstala con `npm install -g agent-browser` si falta algo.
 
+**0.45.0** — Nuevo engine **Firefox** vía WebDriver BiDi (`--engine firefox` o `AGENT_BROWSER_ENGINE=firefox`, Firefox 150+): snapshots y refs `@eN` a través de shadow roots abiertos/cerrados, iframes anidados y cross-origin, `find`, right/middle-click + modificadores, `frame` resuelve iframes por selector o `@ref` (incl. cross-origin anónimos), `eval`/`console`/`screenshot --annotate` funcionan dentro del frame seleccionado, y attach mode a una Firefox ya corriendo (`--cdp` / `connect`, detach sin cerrar el browser). Fixes de keyboard chords (Alt/Ctrl/Meta ya no emiten texto imprimible) y de saved flows (host rules case-insensitive, `--limit` solo formatea filas retenidas). → https://github.com/vercel-labs/agent-browser/releases/tag/v0.45.0
 **0.44.0** — Hardening de seguridad: el stream server exige same-origin + loopback Host, el WebSocket exige Origin==Host, los argumentos MCP ya no se leen como flags globales (fix de la inyección #2681), allowlist vacía es error (fail-closed) y los session locks son owner-only. Nuevo: `webmcp invoke`, provider Ladybird, control de tabs en background. Comportamientos: **flags desconocidos se rechazan** (los comandos con flags antiguos fallan a la vista en vez de ignorarlas), refs post-navegación fallan con `no longer loaded` y `fill` valida precondiciones (fallo explícito si el elemento no es editable). → https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
 **0.43.0** — Snapshot hints para controles con nombre accesible vacío/compartido, skill `modern-web-guidance`, binarios nativos por plataforma, comando sobre pestaña cerrada falla con `Target closed` en vez de timeout, recording con device scale emulado captura a densidad completa. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0
 **0.42.0** — Saved flows (exp), Node 22 mínimo + drop `engines.pnpm`, repo en TypeScript 7, la skill core pasa a preferir snapshot sobre screenshot. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0
@@ -167,6 +168,7 @@ agent-browser snapshot -i -c -d 3     # compact, profundidad 3
 # Interacción
 agent-browser click @e1
 agent-browser dblclick @e1             # doble click (0.25.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.25.0
+agent-browser click @e1 --button right --modifiers ctrl  # right/middle-click + modificadores (0.44.0+; 0.45.0 añade chords correctos) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
 agent-browser fill @e2 "texto"         # clear + type
 agent-browser type @e2 "texto"         # type sin clear
 agent-browser press Enter
@@ -610,6 +612,15 @@ agent-browser open --engine obscura https://cryptoduels.gg
 **Recomendación CryptoDuels**: Usar Chrome (default) para QA visual y smoke tests.
 Obscura puede servir para pruebas funcionales donde la renderización pixel-perfect
 no es crítica, pero no reemplaza Chrome para verificación visual o a11y audits.
+
+**Firefox (0.45.0+, estable)** — `agent-browser open --engine firefox https://cryptoduels.gg`.
+Segundo navegador de verdad sin extraer Chrome. En CryptoDuels entra por dos casos:
+(1) widgets de wallet (TantoEmbeddedWidget) y modales de Ronin que el usuario abre en
+Firefox: los fixes de `frame` cross-origin y de `screenshot --annotate` dentro de iframes
+del 0.45.0 cubren ese tramo, que antes era inabordable; (2) verificación rápida de que una
+región visual no depende del rendering de Blink. No reemplaza Chrome para a11y audits
+(`a11y` sigue siendo axe-core sobre Chrome ni el default de la skill).
+→ https://github.com/vercel-labs/agent-browser/releases/tag/v0.45.0
 
 ## Private CA Trust for CLI HTTPS (0.39.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.39.0
 

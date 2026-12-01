@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: qa-visual
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Skill version: 2.7.0 — verified 2026-11-24 (Playwright 1.65.1 latest / repo pin 1.65.0; axe-core 4.14.1; @axe-core/playwright 4.14.0; agent-browser 0.44.0 latest — refs caducan al navegar, flags desconocidos rechazados, allowlist vacia fail-closed)
+# Skill version: 2.7.1 — verified 2026-12-01 (Playwright 1.65.1 latest / repo pin 1.65.0; axe-core 4.14.1; @axe-core/playwright 4.14.0; agent-browser 0.45.0 latest — engine Firefox via WebDriver BiDi, iframe targeting por selector/@ref, annotate en coordenadas de pagina)
 
 rules:
   - id: qa-visual/version/playwright

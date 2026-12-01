@@ -384,6 +384,8 @@ playwright-cli install --skills           # instalar skills para Claude Code / C
 
 | Versión | Cambio clave |
 |---------|-------------|
+| 0.45.0+ | Engine **Firefox** vía WebDriver BiDi (`--engine firefox`, Firefox 150+), Firefox attach mode, fixes de iframe targeting/snapshots (`frame` cross-origin, `eval`/`console`/`--annotate` dentro del frame), keyboard chords correctos (Alt/Ctrl/Meta sin texto imprimible), fixes de saved flows (host rules, `--limit`) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.45.0 |
+| 0.44.0+ | Hardening de seguridad (stream same-origin+loopback, WS Origin==Host, MCP args no se leen como flags, allowlist vacía = error, session locks owner-only), `webmcp invoke`, provider Ladybird, `tab keep live/throttled/frozen`, right/middle-click + modificadores, flags desconocidos rechazados, refs stale `no longer loaded`, stable error codes en form commands | https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0 |
 | 0.43.0+ | Snapshot hints (icono/testid/nombre/fila para controles con nombre vacío o compartido), skill `modern-web-guidance`, binarios nativos por plataforma, `Target closed` en vez de timeout sobre pestaña cerrada, recording con device scale emulado a densidad completa | https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0 |
 | 0.42.0+ | Saved flows experimentales (`open --capture flow`, `flow save`, `flow run`), Node 22 mínimo, la skill core pasa a preferir snapshot sobre screenshot | https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0 |
 | 0.41.2+ | `skills get <name> --ref <ref>` (referencias por partes), Chrome security warnings (`AGENT_BROWSER_NO_VERSION_CHECK=1`) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.2 |
