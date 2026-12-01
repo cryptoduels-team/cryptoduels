@@ -45,7 +45,7 @@
     "jose": "6.2.15",
     "p-limit": "^7.3.3",
     "pino": "^10.4.0",
-    "pino-opentelemetry-transport": "^4.0.2",
+    "pino-opentelemetry-transport": "^5.0.0",
     "viem": "2.57.16",
     "ws": "^8.23.0",
     "xstate": "^5.33.4",
