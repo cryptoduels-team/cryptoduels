@@ -60,7 +60,7 @@ The VRF coordinator contract addresses may change post-migration:
 | Network | Current Address | Status |
 |---------|----------------|--------|
 | Mainnet | `0x16a62a921e7fec5bf867ff5c805b662db757b778` | Sin cambios — oráculo oficial de Ronin, cumple (medido 123/123) |
-| Saigon | `0x997021d723f3d91fa6491e34c1f980c6352d144b` | **Coordinador propio** (ADR-0034): el oficial `0xa60c1e07…` recibió 5 peticiones en 4,6 días y cumplió 0. Detalle: `docs/runbooks/vrf-coordinator-deploy.md` |
+| Saigon | `0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776` | **Coordinador propio** (ADR-0034): el oficial `0xa60c1e07…` recibió 5 peticiones en 4,6 días y cumplió 0. Detalle: `docs/runbooks/vrf-coordinator-deploy.md` |
 
 **Action**: VRF coordinator is passed via env var in deploy scripts. If address changes:
 1. Update `.env` with new VRF address

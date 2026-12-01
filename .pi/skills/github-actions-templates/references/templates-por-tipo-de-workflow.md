@@ -33,8 +33,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/setup@v3  # v3 auto-detects pnpm 12.5.1 from packageManager
-      - uses: actions/setup-node@v7.0.0
-        with: { node-version: '22', cache: 'pnpm' }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: 'package.json', cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run type-check --filter=...[origin/main]   # Solo afectados
 
@@ -83,7 +83,7 @@ jobs:
 - **`turbo run --filter=...[origin/main]`**: solo paquetes afectados → builds incrementales
 - **`ubuntu-slim` para lint/typecheck**: 1 vCPU es suficiente, ahorra costo
 - **`ubuntu-latest` para tests y compile**: necesitan más CPU/RAM
-- **NO matrix Node**: solo soportamos Node 22 → matrix de 1 = no necesitas matrix
+- **NO matrix Node**: solo soportamos Node 24.x (package.json) → matrix de 1 = no necesitas matrix
 - **Tests de contracts solo cuando cambia `contracts/`**: ahorra ~4min/run
 - **Biome `biome ci`**: modo CI con exit code apropiado (más rápido que `lint && format check`)
 
@@ -150,8 +150,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/setup@v3  # v3 auto-detects pnpm 12.5.1 from packageManager
-      - uses: actions/setup-node@v7.0.0
-        with: { node-version: '22', cache: 'pnpm' }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: 'package.json', cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec hardhat compile
         working-directory: contracts
@@ -257,7 +257,7 @@ Railway no soporta OIDC nativo todavía (May 2026). Para deploy desde CI:
 | `github/codeql-action` | **@v4.38.x** | Node 24 | CodeQL Bundle v2.27.1 (Sep 22). `tools` input via repo property `github-codeql-tools`. **BREAKING (2.26.3)**: `codeql.actions.security.SelfHostedQuery` module eliminado. [v4.37.9](https://github.com/github/codeql-action/releases/tag/v4.37.9) |
 | `googleapis/release-please-action` | **@v5.0.0** | Node 24 | **BREAKING**: upgrade to Node 24. Migrar desde v3 → v5 actualizando pin. [v5.0.0](https://github.com/googleapis/release-please-action/releases/tag/v5.0.0) |
 
-v7+ requiere Actions Runner 2.336.0+. GitHub-hosted runners ya lo tienen. Self-hosted requiere v2.336.0+.
+v7+ requiere Actions Runner 2.327.1+ (actions/cache v5+/v6 en self-hosted; hosted runners ya llevan v2.338.2, Latest 26-oct-2026 — [releases](https://github.com/actions/runner/releases)). Self-hosted requiere v2.327.1+. GHES 3.23 RC (19-nov-2026) exige runner min 2.337.0 self-hosted ([docs](https://docs.github.com/en/enterprise-server@3.23/admin/release-notes)).
 
 **ESM migration**: setup-node@v7 y cache@v6 migran a ES modules internos — breaking para composite actions con `node` inline. Ver migration guides en cada release.
 
@@ -276,10 +276,11 @@ v7+ requiere Actions Runner 2.336.0+. GitHub-hosted runners ya lo tienen. Self-h
 | Fecha | Evento |
 |-------|--------|
 | **2026-06-02** | Runners default a **Node 24**. Opt-out: `ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION=true` |
-| Ahora | Runner soporta Node 20 (legacy), 22 (LTS), 24 (default). CryptoDuels usa 22 LTS. |
-| Otoño 2026 | Node 20 eliminado completamente |
+| **2026-09-23** | **Node 20 removido del runner** (fin del legado) |
+| Ahora | Runner corre acciones internas en Node 24 (rollback: `ACTIONS_RUNNER_FORCED_INTERNAL_NODE_VERSION=node20`); runner Latest v2.338.2, Docker 29.8.2 ([releases](https://github.com/actions/runner/releases)). CryptoDuels usa **Node 24.x** vía `node-version-file: 'package.json'` (`engines.node`). |
+| **2026-12-08** | Hosted runners dejan soporte job execution **ARM32** ([fuente](https://github.blog/changelog/2026-11-12-actions-for-arm32-linux-windows-retirement/)) |
 
-Para CryptoDuels: usar Node 22 LTS hasta que Node 24 madure en producción local. Las actions v6+ usan Node 24 nativo (ESM).
+Para CryptoDuels: la versión de Node vive en `engines.node` de `package.json` (24.x) y el CI la lee con `node-version-file: 'package.json'`. Las actions v6+ usan Node 24 nativo (ESM).
 
 > Nota: Node 24 no soporta macOS 13.4- ni ARM32 self-hosted runners.
 
@@ -484,7 +485,7 @@ REST API `GET /actions/runners/deprecations/{version}` permite consultar depreca
 
 | Práctica | Razón |
 |----------|-------|
-| SHA pin third-party actions | Tags son mutables — SHA es inmutable. Ver `references/security-hardening.md` |
+| SHA pin third-party actions | Tags son mutables — SHA es inmutable. Mecanismo estándar actual: **workflow lockfiles + artifact attestations** (vs solo SHA). [fuente: https://docs.github.com/en/actions/how-tos/secure-your-work]. Ver `references/security-hardening.md` |
 | `concurrency: cancel-in-progress` | Ahorra minutes en pushes seguidos a la misma PR |
 | `permissions: contents: read` (default) | Least privilege — escalada explícita por job |
 | `timeout-minutes` en cada job | Evita jobs zombies que consumen minutes |
@@ -515,7 +516,7 @@ REST API `GET /actions/runners/deprecations/{version}` permite consultar depreca
 | Sin `permissions:` declarado | Siempre declarar `permissions:` (default `contents: read`) |
 | Sin `concurrency:` en PR workflows | Siempre `cancel-in-progress: true` para PRs |
 | `pull_request_target` con checkout PR head | NUNCA — ejecuta código de fork con secrets (vuln crítica). v7+ bloquea por defecto |
-| Matrix Node `[20, 22, 24]` cuando solo soportas 22 | Matrix de 1 = sin matrix |
+| Matrix Node `[20, 22, 24]` cuando solo soportas 24.x (package.json) | Matrix de 1 = sin matrix; usa `node-version-file: 'package.json'` |
 | `runs-on: macos-*` para tasks que corren en Linux | macOS = 10x precio Linux |
 | Duplicar lint/typecheck que Vercel ya hace | Solo cubrir el gap (worker + contracts) |
 | `NODE_AUTH_TOKEN` dummy en setup-node v7 | Eliminado en v7 — usar OIDC o `~/.npmrc` directo |
@@ -527,7 +528,6 @@ REST API `GET /actions/runners/deprecations/{version}` permite consultar depreca
 | `references/security-hardening.md` | Antes de reactivar CI o tocar workflow seguridad — SHA pinning, OIDC, Vercel/Railway federation, zizmor, 2026 roadmap, checklist pre-reactivación |
 | `references/free-tier-optimization.md` | Cuando planifiques reactivación — pricing, ubuntu-slim, paths-ignore, concurrency, Turborepo --filter, estimaciones de minutes, Vercel native checks |
 | `references/supply-chain-2026.md` | Mini Shai-Hulud Wave 4 (CVE-2026-45321) — cadena de ataque completa, por qué `npm audit signatures` es insuficiente, defensas por capa, roadmap H2 2026 |
-| `references/critical-fork-pr-checkout.md` | checkout@v7 breaking: pull_request_target fork blocking, allow-unsafe-pr-checkout, workarounds seguros |
 | `references/rules.yaml` | Reglas verificables para verify-skills — SHA pinning, concurrency, permissions, timeout, frozen-lockfile |
 
 ## Related skills

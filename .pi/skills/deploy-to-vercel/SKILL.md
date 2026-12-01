@@ -4,7 +4,7 @@ description: Deploy applications and websites to Vercel. Use when the user reque
 metadata:
   author: vercel (adapted for CryptoDuels)
   version: "4.5.0"
-verified: "2026-11-18"
+verified: "2026-11-24"
 scope: root
 auto_invoke:
   - "Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\""
@@ -18,7 +18,8 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
-> Verificado: 2026-11-18. Deltas Nov 2026: (a) **Next.js 16.4.5** cierra los 7 advisories del 03-nov-2026 (todos `medium`) y ya cubre los críticos de oct-2026; **16.4.6** es el último stable en npm (09-nov) — `apps/web` pinnea 16.4.5 ([advisories](https://github.com/vercel/next.js/security/advisories)); (b) **Daemons** entra en Public Beta — solo producción, sin preview; se evalúa como alternativa al worker de Railway, **no se migra** (ver sección Daemons); (c) **Standard builds** pasan a usage-based billing para equipos **nuevos** (17-nov-2026), los existentes no cambian; (d) preset **pull-request-only** para preview builds (17-nov-2026) — recorta build minutes; (e) Speed Insights mide **soft navigations** por defecto (17-nov-2026).
+> Verificado: 2026-11-18. Deltas Nov 2026: (a) **Next.js 16.4.5** cierra los 7 advisories del 03-nov-2026 (todos `medium`) y ya cubre los críticos de oct-2026; **16.4.6** es el último stable en npm (09-nov) — `apps/web` pinnea 16.4.5 ([advisories](https://github.com/vercel/next.js/security/advisories)); (b) **Daemons** entra en Public Beta — solo producción, sin preview; se evalúa como alternativa al worker de Railway, **no se migra** (ver sección Daemons); (c) **Standard builds** pasan a usage-based billing para equipos **nuevos** (17-nov-2026), los existentes no cambian; (d) preset **pull-request-only** para preview builds (17-nov-2026) — recorta build minutes; (e) Speed Insights mide **soft navigations** por defecto (17-nov-2026); (f) deployment check de **feature flags** (23-nov-2026) — no aplica, ver ADR-0018; (g) `vercel help search` (19-nov-2026).
+> Verificado: 2026-11-24. Deltas 2026-11-23/24: (a) **Next.js 16.4.6** confirma bugfixes-only (route-handler compression, Turbopack GC, pin Tailwind 4.3.3) — `apps/web` sigue en 16.4.5, sin breaking ([release](https://github.com/vercel/next.js/releases/tag/v16.4.6)); 16.5.0 solo en canary; (b) **Vercel Drives** (23-nov) y request bodies de 20 MiB en Functions (20-nov, Public Beta) — sin uso en `apps/web` hoy (serverless sin estado persistente; worker en Railway); no se documentan hasta que haya un caso real.
 > Verificado: 2026-09-03. Deltas May 2026: (a) Next.js security release — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.mjs` cuando se define un bloque `images` custom; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
 > Aug 2026: **Next.js August 2026 Security Release** — 2 Critical CVEs (ver sección CVEs). **Speed Insights free tier** (Aug 25). **Vercel aplicaciones protegidas** de los CVEs de Aug 2026 sin acción requerida.
 > Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo pagás CPU activa, no I/O idle.
@@ -361,6 +362,9 @@ Cross-ref: skill `core-web-vitals`.
 
 Vercel corre `lint` y `typecheck` (cualquier script en `package.json`) **en paralelo al build** en cada deployment. Configurable en Dashboard → Settings → Deployment Checks.
 
+> **Deployment check de feature flags (23-nov-2026)**: Vercel añade un check que detecta flags usadas en el código pero ausentes del proyecto. No aplica a CryptoDuels: se rechazó `@vercel/flags` (solo funciona en Vercel; el worker de Railway no podría leer flags — ADR-0018) y el core vive en `packages/shared/src/lib/flags.ts` (home-grown, determinista). Si alguna vez se adoptan flags nativas de Vercel, activar este check en Production.
+> Source: [Vercel Changelog — 23 Nov 2026](https://vercel.com/changelog)
+
 Recomendación CryptoDuels:
 - **Activar** `lint` (Biome) y `typecheck` (`tsc --noEmit`) marcados como `required` en Production.
 - En Preview: `required: false` para no bloquear iteración rápida.
@@ -518,6 +522,7 @@ Then link and deploy as above.
 | `vercel firewall` | Gestionar reglas de firewall, IP blocks, attack mode desde CLI |
 | `vercel discover --format=json` / `vercel guide` | Para AI agents: Marketplace integrations e instrucciones |
 | `vercel env update KEY` | Actualizar variable de entorno |
+| `vercel help search <texto>` | Buscar comandos CLI por descripción natural (23-nov-2026: [changelog](https://vercel.com/changelog)) |
 
 ---
 

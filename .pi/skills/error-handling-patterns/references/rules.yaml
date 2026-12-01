@@ -6,8 +6,8 @@ rules:
   - id: error-handling-patterns/version-effect
     type: version
     target: "apps/worker/package.json"
-    expect: "effect@^4.1.2"
-    description: "Effect 4.x (pin 4.1.2; latest 4.1.4 — 4.1.4 no cambia CircuitBreaker/Schedule/Cause)"
+    expect: "effect@4.1.4"
+    description: "Effect 4.x (pin exacto 4.1.4; latest 4.1.5 — patch, no cambia CircuitBreaker/Schedule/Cause)"
     severity: warn
 
   - id: error-handling-patterns/version-zod
@@ -20,8 +20,8 @@ rules:
   - id: error-handling-patterns/version-viem
     type: version
     target: "apps/worker/package.json"
-    expect: "viem@^2.57.16"
-    description: "viem 2.57.16 en el worker: los fixes de error handling de 2.57.18+ (AbiDecodingSizeLimitExceededError, timeout sin poller huerfano, TypeError en OP Stack) quedan pendientes de bump"
+    expect: "viem@2.57.16"
+    description: "viem 2.57.16 exacto en el worker: los fixes de error handling de 2.57.18+/2.58.x (AbiDecodingSizeLimitExceededError, SIWE hardened, HttpRequestError empty body) quedan pendientes de bump"
     severity: warn
 
   - id: error-handling-patterns/version-pino
@@ -55,8 +55,8 @@ rules:
   - id: error-handling-patterns/cause-chain
     type: pattern
     target: "**/*.ts"
-    expect: "new Error\\([^)]+,\\s*\\{\\s*cause"
-    description: "Errors must preserve original cause: new Error(msg, { cause: err })"
+    expect: "cause:"
+    description: "Errors must preserve original cause: pass { cause: err } as the Error options object (real callers: DuelTxHashError options at creator.ts:226, custom error classes). (El regex anterior exigía 'new Error(' con la options inline — la forma real es una clase custom que pasa options a super().)"
     severity: warn
 
   - id: error-handling-patterns/ws-error-narrowing

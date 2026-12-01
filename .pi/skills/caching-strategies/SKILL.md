@@ -21,7 +21,7 @@ auto_invoke:
   - "Adding a new Redis key family or TTL"
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
-  verified: "2026-11-17"
+  verified: "2026-11-24"
   filePattern:
     - "**/*cache*"
     - "**/*redis*"
@@ -41,17 +41,17 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-11-17.
+> Verificado: 2026-11-24.
 >
-> **ioredis v6.0.0 stable (2026-07-31)**, `beta` = v6.1.0-beta.1 (2026-10-12). RESP3 es el wire default en v6 (`protocol: 3`), pero `replyMapping: 'legacy'` sigue siendo el default: las replies llegan con forma RESP2 (un `CONFIG GET` es un array plano, no un Map). No migrar a beta en prod. Fuente: [npm dist-tags](https://registry.npmjs.org/ioredis), [RedisOptions](https://github.com/redis/ioredis/blob/main/lib/redis/RedisOptions.ts).
+> **ioredis v6.1.0 (2026-11-23) es el latest estable** ([releases](https://github.com/redis/ioredis/releases), [npm](https://registry.npmjs.org/ioredis)). El spec del worker es `^6.0.0` y el lock actual resuelve **6.0.0**, así que SCH y el health-check de Pub/Sub (§10.5) no están activos hasta actualizar el lock. RESP3 es el wire default en v6 (`protocol: 3`), pero `replyMapping: 'legacy'` sigue siendo el default: las replies llegan con forma RESP2 (un `CONFIG GET` es un array plano, no un Map). Para RESP2 completo: `protocol: 2`. Fuente: [npm dist-tags](https://registry.npmjs.org/ioredis), [RedisOptions](https://github.com/redis/ioredis/blob/main/lib/redis/RedisOptions.ts).
 >
-> **ioredis está en maintenance-mode**: su README dice literalmente "maintenance is done on a best-effort basis" y "For new projects, node-redis is the recommended client library" ([README](https://github.com/redis/ioredis#readme)). CryptoDuels se queda en ioredis (decisión, no accidente: `family: 0`, auto-pipelining y el contrato de `apps/worker/src/infra/redis.ts` ya están construidos sobre él), y asume la consecuencia: cada comando nuevo de Redis llega "cuando llegue", no en el release del server. Verificar el método en `RedisCommander.d.ts` antes de usarlo, no en el blog de Redis.
+> **ioredis está mantenido activamente (2026-11)**: 5.9.2 → 6.1.0 en ~6 meses, y cada release sigue a los comandos nuevos de Redis — 5.11.0 añadió soporte tipado de `GCRA` y 6.1.0 añade `SEXPIRE`/`SPEXPIRE`/`STTL` de Redis 8.12 ([PR #2261](https://github.com/redis/ioredis/pull/2261)). El README sigue recomendando node-redis para proyectos nuevos; CryptoDuels se queda en ioredis (decisión, no accidente: `family: 0`, auto-pipelining y el contrato de `apps/worker/src/infra/redis.ts` ya están construidos sobre él). Sigue verificando el método en `RedisCommander.d.ts` de la versión resuelta por el lock: es la fuente de verdad de qué está mapeado en *la versión instalada*, no en la latest.
 >
 > **Import**: `import { Redis } from "ioredis"` es la forma vigente; `import Redis from "ioredis"` "is still supported, but will be deprecated in the next major version" ([README](https://github.com/redis/ioredis#basic-usage)). El repo ya usa la forma nombrada.
 >
-> **TanStack Query v5.108.0** (latest; repo `^5.107.1`). `staleTime: 'static'` existe como valor (`number | 'static'`) y `queryClient.fetchQuery`/`ensureQueryData`/`prefetchQuery` están **deprecated** a favor de `queryClient.query()` ([queryClient.ts](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts)).
+> **TanStack Query v5.108.4** (2026-11-23, latest; repo `^5.107.1`; patch-only: limpia GC timers de entries removidas, sin breaking en 5.x). `staleTime: 'static'` existe como valor (`number | 'static'`) y `queryClient.fetchQuery`/`ensureQueryData`/`prefetchQuery` están **deprecated** a favor de `queryClient.query()` ([queryClient.ts](https://github.com/TanStack/query/blob/main/packages/query-core/src/queryClient.ts), [CHANGELOG](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)).
 >
-> **Redis floor: 8.10.0, medido en boot**. `apps/worker/src/infra/redis-contract.ts` (`MIN_REDIS_VERSION`) falla el arranque si el servidor es más viejo o si `appendonly` no es `yes`. Por eso `INCREX` (8.8.0+), `HIMPORT` (8.10+) y compact hashes se pueden usar; en cualquier otra instancia, no. CVE #15673 (ACL bypass en tx) y #15722 (cluster bus auth) son de bajo/sin impacto aquí: [Redis 8.10.2](https://github.com/redis/redis/releases/tag/8.10.2).
+> **Redis floor: 8.10.0, medido en boot**. `apps/worker/src/infra/redis-contract.ts` (`MIN_REDIS_VERSION`) falla el arranque si el servidor es más viejo o si `appendonly` no es `yes`. Por eso `INCREX` (8.8.0+), `HIMPORT` (8.10+) y compact hashes se pueden usar; en cualquier otra instancia, no. CVE #15673 (ACL bypass en tx) y #15722 (cluster bus auth) son de bajo/sin impacto aquí: [Redis 8.10.2](https://github.com/redis/redis/releases/tag/8.10.2). **Redis 8.12.0 es GA (2026-11-22)**; ramas mantenidas: 8.10.3, 8.8.4, 8.6.8, 8.4.8, 8.2.11, 7.4.12 ([releases](https://github.com/redis/redis/releases)). El floor 8.10.0 sigue siendo correcto (8.10.3 es la rama mantenida); lo nuevo de 8.12 — expiración por miembro de set y encoding B+tree para sorted sets grandes — **no** se usa hasta subir el floor.
 >
 > **CSC no existe en ioredis.** `CLIENT TRACKING` se puede emitir con `sendCommand`, pero el cliente descarta los frames push que no sean pub/sub (`returnPush` en [DataHandler.ts](https://github.com/redis/ioredis/blob/main/lib/DataHandler.ts)): no hay evento `cache-change`. La invalidación distribuida se hace con pub/sub propio (§8).
 
@@ -172,7 +172,7 @@ export function usePlayerBalance(address: `0x${string}` | undefined) {
 }
 ```
 
-> TanStack Query v5.108.0 (repo `^5.107.1`).
+> TanStack Query v5.108.4 (repo `^5.107.1`).
 
 ### 2b.5. Métodos imperativos: `query()` / `infiniteQuery()`
 
@@ -351,6 +351,8 @@ await redis.set(key, value, "EX", TTL_BASE + jitter);
 
 Si el dato es un campo de un hash y solo ese campo debe expirar, `HEXPIRE key <s> FIELDS 1 <field>` (ioredis 6 lo mapea, `RedisCommander.d.ts`; requiere Redis 7.4+, cubierto por el floor 8.10). No partas el hash en N keys con TTL para lograr eso: pierdes la atomicidad del `HGETALL`.
 
+Para **sets** con el mismo problema (cada miembro necesita su propio TTL, la key completa no), Redis 8.12 trae expiración por miembro — `SEXPIRE`/`SPEXPIRE`/`STTL` (ioredis 6.1.0 los mapea, [PR #2261](https://github.com/redis/ioredis/pull/2261)) — idiomático para membresía de cola sin TTL de key completa. **No aplicable hoy**: exige Redis ≥ 8.12 (floor 8.10) e ioredis 6.1.0 en el lock.
+
 ---
 
 ## 5. Event-Driven Invalidation (Worker)
@@ -485,7 +487,7 @@ subscriber.on('message', (channel, raw) => {
 
 ### CSC (`CLIENT TRACKING`) — no existe en ioredis
 
-Se puede emitir `CLIENT TRACKING ON` con `redis.sendCommand(...)`, pero **ioredis descarta los frames push que no sean pub/sub**: `returnPush` en [DataHandler.ts](https://github.com/redis/ioredis/blob/main/lib/DataHandler.ts) solo maneja `message`/`pmessage`/`smessage` y los `*subscribe`. No hay evento `cache-change`, ni lo hay en v6.0.0 ni en 6.1.0-beta.1 (grep de `tracking` en `built/` no devuelve nada). Cualquier ejemplo con `redis.on('cache-change', ...)` en este repo es inventado: si lo encuentras, bórralo.
+Se puede emitir `CLIENT TRACKING ON` con `redis.sendCommand(...)`, pero **ioredis descarta los frames push que no sean pub/sub**: `returnPush` en [DataHandler.ts](https://github.com/redis/ioredis/blob/main/lib/DataHandler.ts) solo maneja `message`/`pmessage`/`smessage` y los `*subscribe`. No hay evento `cache-change`, ni lo hay en v6.0.0 ni en v6.1.0 (2026-11-23). Cualquier ejemplo con `redis.on('cache-change', ...)` en este repo es inventado: si lo encuentras, bórralo.
 
 Consecuencia práctica: la invalidación push entre instancias se hace con pub/sub propio (§8). No es un downgrade; es lo único que el cliente soporta.
 
@@ -528,7 +530,7 @@ Las tres opciones que este ejemplo añade respecto al copy-paste típico son las
 
 ## 10. ioredis v6 — Commands relevantes
 
-ioredis v6 mapea comandos de Redis 8.x. Verificar siempre contra `RedisCommander.d.ts` antes de usarlos: ioredis está en maintenance-mode, así que un comando que el server tiene puede no tener método todavía.
+ioredis v6 mapea comandos de Redis 8.x. Verificar siempre contra `RedisCommander.d.ts` **de la versión resuelta por el lock** (hoy 6.0.0): un comando mapeado en 6.1.0 puede no existir todavía en la instalada.
 
 | Command | Firma ioredis | Uso en CryptoDuels |
 |---|---|---|
@@ -538,6 +540,8 @@ ioredis v6 mapea comandos de Redis 8.x. Verificar siempre contra `RedisCommander
 | `SUNIONCARD` / `SDIFFCARD` | `redis.sunioncard(...keys)` | Cardinalidad de sets sin traer miembros |
 | `HEXPIRE` / `HTTL` | `redis.hexpire(key, s, 'FIELDS', n, ...fields)` | TTL por campo de un hash (§4) |
 | `MAXCOUNT`/`MAXSIZE` | `xread({keys, counts})` | Limitar stream reads en replay |
+| `GCRA` | Redis 8.10+ nativo (cubierto por el floor); ioredis ≥5.11 lo mapea tipado | Rate limiting nativo — la opción de sustituir la Lua GCRA de `cryptoduels:rl:{sha256}`. No tocar el gateway sin ADR |
+| `SEXPIRE` / `SPEXPIRE` / `STTL` | Redis 8.12+; ioredis 6.1.0 ([PR #2261](https://github.com/redis/ioredis/pull/2261)) | TTL por miembro de set (§4). Requiere subir floor + lock |
 
 ### 10.1. INCREX — dos cosas que el ejemplo malo se salta
 
@@ -554,17 +558,19 @@ Dos bugs que este snippet evita y el manual no:
 - `const current = await redis.increx(...)` deja `current` como **array**; `current === 1` nunca es true, el `EXPIRE` nunca corre y la key crece para siempre. Destructurar `[current]`.
 - Hacer `EXPIRE` en un segundo comando abre una ventana de carrera y resetea el TTL en cada request (ventana deslizante accidental). `ENX` "sets the TTL only if the key currently has no TTL" — que es exactamente un rate limiter de ventana fija.
 
-**No reemplaces el gateway GCRA existente con esto**: `cryptoduels:rl:{sha256}` usa un Lua EVAL que hace burst shaping (Greedy Counter Rate Algorithm) que INCREX no puede expresar. INCREX es para contadores nuevos y simples.
+**No reemplaces el gateway GCRA existente con esto**: `cryptoduels:rl:{sha256}` usa un Lua EVAL que hace burst shaping (Greedy Counter Rate Algorithm) que INCREX no puede expresar. Si algún día se sustituye, la vía es el comando `GCRA` nativo de Redis 8.10 (§10), no INCREX. INCREX es para contadores nuevos y simples.
 
 ---
 
-## 10.5. ioredis v6.1.0-beta.1 — Smart Client Handoffs (SCH)
+## 10.5. ioredis 6.1.0 — Smart Client Handoffs (SCH) y Pub/Sub health checks
 
-> **Estado**: beta (2026-10-12). Stable latest sigue siendo v6.0.0 (2026-07-31). **No migrar a beta en prod**.
+> **Estado**: GA desde 2026-11-23 ([releases](https://github.com/redis/ioredis/releases)). El spec `^6.0.0` del worker lo admite; el lock actual resuelve 6.0.0, así que nada de esto está activo hasta actualizar el lock. Migración = `pnpm install` + re-lectura de `RedisCommander.d.ts`.
+
+**Dos novedades de 6.1.0**: SCH (abajo) y **health check de sharded Pub/Sub** que detecta suscriptores muertos y reconecta. Para el worker refuerza el pub/sub multi-instancia de §8: el guard fail-closed de `infra/pubsub.ts` depende de que el suscriptor dedicado siga vivo; un subscriber muerto sin reconectar es exactamente la degradación que ese guard debe detectar antes de entregar a jugadores equivocados.
 
 SCH deja que el cliente atraviese maintenance planificada de Redis (migración de shard, failover) sin cortar el servicio: el server anuncia una ventana por push RESP3, el cliente pausa writes, drena lo pendiente y se muda al endpoint nuevo.
 
-**Configuración real** (no "se activa solo") — `RedisOptions.d.ts` en 6.1.0-beta.1:
+**Configuración real** (no "se activa solo") — `RedisOptions.d.ts` en 6.1.0:
 
 | Opción | Default | Qué hace |
 |---|---|---|
@@ -575,7 +581,7 @@ SCH deja que el cliente atraviese maintenance planificada de Redis (migración d
 
 **Requiere RESP3**: con `protocol: 2` la opción no tiene efecto.
 
-**Impacto para CryptoDuels**: el worker configura `commandTimeout: 3_000`. Sin `maintRelaxedCommandTimeout`, una ventana de maintenance mata comandos a los 3 s y el worker se degrada justo cuando el server está haciendo trabajo. Es la razón concreta para subir a 6.1 cuando deje de ser beta.
+**Impacto para CryptoDuels**: el worker configura `commandTimeout: 3_000`. Sin `maintRelaxedCommandTimeout`, una ventana de maintenance mata comandos a los 3 s y el worker se degrada justo cuando el server está haciendo trabajo. Es la razón concreta de actualizar el lock a 6.1.0.
 
 **RESP3 integer decode fix** — [PR #2164](https://github.com/redis/ioredis/pull/2164): corrección de precisión hasta `MAX_SAFE_INTEGER` en RESP3. Relevante si se habilita `stringNumbers: false` y se leen enteros grandes; CryptoDuels guarda balances como **string** (`bigIntReplacer`, §12), así que ya está fuera de ese camino.
 
@@ -593,6 +599,10 @@ SCH deja que el cliente atraviese maintenance planificada de Redis (migración d
 Esto existe porque el instance estaba documentado como 8.10.2 con auto-updates y corría 8.2 sin ninguno: nadie lo notó durante meses porque nada lo medía. Si vas a usar un comando de §10, este floor es la garantía de que existe.
 
 Las CVEs de [Redis 8.10.2](https://github.com/redis/redis/releases/tag/8.10.2) — #15673 (ACL bypass en transacciones, bajo: nadie más que el admin tiene ACL) y #15722 (cluster bus auth, sin impacto: single-node) — están cubiertas por el floor.
+
+**CVE transitivo (2026-11)**: `redis-parser@3.0.0` — DoS vía RESP, High, 2026-09-18, sin parche publicado ([advisories](https://github.com/advisories?query=ioredis)). ioredis v6 no la depende (la eliminó de sus deps); llega al lockfile por el pin directo `specs/package.json: ioredis 5.11.1` (tooling BDD). Exposición acotada a tests de `specs/`, no al worker de producción. Si `specs` sube a ioredis 6, desaparece.
+
+**Redis 8.12.0 es GA (2026-11-22)**: encoding B+tree para sorted sets grandes (memoria — relevante para `mm:queue:{tierId}:{game}` cuando crezca) y expiración por miembro de set (§4). Son mejoras de server, no de floor: no se tocan hasta que el contrato de boot las exija.
 
 ---
 

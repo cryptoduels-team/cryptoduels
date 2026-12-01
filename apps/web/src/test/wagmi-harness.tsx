@@ -60,7 +60,6 @@ export {
   receiptWithQueueEntered,
 } from './harness-receipts';
 
-/**
 /** The answers the current test declared. */
 let currentAnswers: RpcAnswers = {};
 
@@ -146,14 +145,14 @@ function answer(method: string, params: unknown): unknown {
   }
 }
 
-/** What the chain received, so a test asserts the payload instead of a call spy. */
-/** A transaction as it travelled: JSON-RPC quantities are hex strings on the wire. */
+/** A transaction as it travelled (JSON-RPC quantities are hex strings on the wire),
+ * captured so a test asserts the payload instead of a call spy. */
 export type SentTransaction = { to?: string; value?: bigint | string; data?: string };
 
 /**
  * Encoded `queueEntryOf(address)` answer for selector `0xb985f012` — the
  * single place that knows the four 32-byte word layout, so the suites that
- * script the selector (useQueueEntry, QueueSection) cannot drift apart.
+ * script the selector (useQueueEntry read) cannot drift apart.
  */
 export function queueEntryOfAnswer(
   amount: bigint,
@@ -255,6 +254,8 @@ export type Harness = {
   sentTransactions: () => readonly SentTransaction[];
   /** Re-point the shared scripted answers back to this instance's (every harness() call re-points them). */
   restore: () => void;
+  /** The TanStack Query client — expose it so a test can pre-seed the wagmi read cache (e.g. a stale expired queueEntryOf) before mount. */
+  client: QueryClient;
 };
 
 /**
@@ -299,6 +300,7 @@ export function harness(answers: RpcAnswers = {}): Harness {
       }
     },
     sentTransactions: () => sentTransactions,
+    client: queryClient,
     restore() {
       currentAnswers = answers;
     },

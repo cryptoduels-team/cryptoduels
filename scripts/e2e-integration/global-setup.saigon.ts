@@ -345,7 +345,20 @@ export default async function globalSetupSaigon(): Promise<void> {
         {
           cwd: REPO_ROOT,
           // Pass via env as well (defense-in-depth: bridge accepts both paths).
-          env: { ...process.env, BRIDGE_AUTH_TOKEN: authToken },
+          env: {
+            ...process.env,
+            BRIDGE_AUTH_TOKEN: authToken,
+            // Forward crashes to a durable file: the detached shell wrapper
+            // swallows stdout (engram lib/log-tee), so a bridge that dies
+            // between probeBridge-OK and the first test hit was invisible —
+            // the exact 'bridge unreachable' flake of the CDP series.
+            WALLET_BRIDGE_LOG_FILE: join(
+              REPO_ROOT,
+              'apps',
+              'worker',
+              label === 'wallet-bridge-A' ? '.wallet-bridge-a.log' : '.wallet-bridge-b.log',
+            ),
+          },
         },
       );
     };

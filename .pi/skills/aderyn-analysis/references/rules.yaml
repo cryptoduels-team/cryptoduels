@@ -54,13 +54,6 @@ rules:
     description: "initialize() must have the initializer modifier (domain invariant, regardless of tool)"
     severity: error
 
-  - id: aderyn-analysis/require-with-string-anti-pattern
-    type: anti-pattern
-    target: "contracts/**/*.sol"
-    expect: 'require.*"[^"]+"'
-    description: "require with string messages is forbidden — enforced via gga rules, not Aderyn"
-    severity: error
-
   - id: aderyn-analysis/state-variable-changes-without-events-anti-pattern
     type: anti-pattern
     target: "contracts/**/*.sol"

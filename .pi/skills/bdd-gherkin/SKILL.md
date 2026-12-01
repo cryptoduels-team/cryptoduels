@@ -2,7 +2,7 @@
 name: bdd-gherkin
 description: "Escribir features Gherkin y step definitions Cucumber en CryptoDuels — estructura specs/, BDDWorld, runner, CI, convenciones español RAE. Trigger: crear/modificar features .feature, step definitions, escenarios BDD, Cucumber Expressions, tags, @bdd, run-bdd, test:bdd."
 trigger: "cuando escribas features Gherkin, step definitions Cucumber, o escenarios BDD en specs/"
-verified: 2026-11-17
+verified: 2026-11-24
 version_tracked: "@cucumber/cucumber 13.3.0"
 scope: shared
 auto_invoke:
@@ -35,6 +35,7 @@ Sistema BDD con Cucumber 13.3.0 (última estable, release 2026-10-05 — [releas
 - **`FORCE_COLOR` env var** (v13.0.0): basado en la deprecación de `printAttachments`, el color de output ahora se controla vía `FORCE_COLOR`, no vía format option (ver [PR #2769](https://github.com/cucumber/cucumber-js/pull/2769)).
 - **`willBeRetried` deprecatos** (v13.3.0): el callback `willBeRetried` en hooks `After` fue deprecado; los hooks After no reciben este flag. Ver [PR #2968](https://github.com/cucumber/cucumber-js/pull/2968). En `specs/support/hooks.ts` (si existe un After que lo use), eliminar el parámetro.
 - **Steps con data table + doc string simultáneos** (v13.3.0): Cucumber ahora permite que un step tenga tanto una data table como un doc string al mismo tiempo (#2967). Aplicación a CryptoDuels: los `Scenario Outline` + `Examples` (ya usados en `duel-matching.feature`, `prize-distribution.feature`, `queue-ops.feature`) pueden ahora enriquecerse con doc strings descriptivos sin perder las tablas de datos. Ver [PR #2967](https://github.com/cucumber/cucumber-js/pull/2967).
+- **Comments dentro de descripciones** (Gherkin 42, en cucumber-js ≥12; el repo corre 13.3.0): `#` dentro de la descripción libre de `Feature`/`Rule`/`Example`/`Scenario Outline` ya es legal. Ver [CHANGELOG gherkin](https://github.com/cucumber/gherkin/blob/main/CHANGELOG.md) y la sec 1 de gherkin-reference.md.
 
 ```
 specs/

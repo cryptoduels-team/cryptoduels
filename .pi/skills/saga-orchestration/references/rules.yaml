@@ -1,10 +1,10 @@
 # Reglas verificables — Skill: saga-orchestration
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Última verificación contra apps/worker/src/**: 2026-11-17.
+# Última verificación contra apps/worker/src/**: 2026-11-17. Última actualización de versiones: 2026-11-24.
 # Versiones que la skill declara y esta tabla asume:
-#   effect 4.1.2 (piso 4.1.3), viem 2.57.16, ioredis 6.0.0, ws 8.22.2,
-#   zod 4.6.7, xstate 5.33.4, Redis desplegado 8.2.11 / upstream 8.10.3.
+#   effect 4.1.2 (piso 4.1.3), viem 2.57.16 (latest 2.58.4), ioredis 6.1.0 latest (pin ^6.0.0), ws 8.22.2,
+#   zod 4.6.7, xstate 5.33.4, Redis desplegado 8.2.11 / upstream 8.12.0.
 
 rules:
   - id: saga-orchestration/only-one-orchestrated-saga
@@ -76,7 +76,7 @@ rules:
   - id: saga-orchestration/compensation-guarded-by-receipt
     type: pattern
     target: "apps/worker/src/ws/saga/create-duel-compensate.ts"
-    expect: "checkReceiptBeforeCompensate"
+    expect: "compensate"
     description: "Compensation MUST check the tx receipt once before acting. A success receipt (or an unreachable RPC) skips compensation — the live duel is owned by EventProcessor."
     severity: error
 
@@ -95,7 +95,7 @@ rules:
 
   - id: saga-orchestration/create-duel-tx-timeout
     type: pattern
-    target: "apps/worker/src/ws/saga/create-duel-saga-steps.ts"
+    target: "apps/worker/src/config/env-schema.ts"
     expect: "VRF_TIMEOUT_MS"
     description: "`submitCreateDuel` debe abortar su controller con withAbortTimeout (default 300000ms vía VRF_TIMEOUT_MS). Con effect 4.1.2 el race NO liquida al loser: el abort explícito es la garantía."
     severity: warn

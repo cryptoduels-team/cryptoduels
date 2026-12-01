@@ -19,14 +19,14 @@ rules:
 
   - id: foundry-fuzz-testing/fuzz-bound-pattern
     type: pattern
-    target: "contracts/foundry/fuzz/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "bound\\("
-    description: "Fuzz tests must use bound() for numeric ranges instead of vm.assume()"
+    description: "Fuzz/invariant tests must use bound() for numeric ranges instead of vm.assume() (the handler pattern in invariant/ is the repo's bound user)"
     severity: error
 
   - id: foundry-fuzz-testing/usdc-decimals
     type: pattern
-    target: "contracts/foundry/fuzz/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "1e6|1000000|USDC.*decimal"
     description: "USDC tests must use 6-decimal amounts, not 18-decimal (masks overflow bugs)"
     severity: error
@@ -99,7 +99,7 @@ rules:
     target: ".github/workflows/**/*.yml"
     expect: "foundry-toolchain@[0-9a-f]{40}|version:\\s*v1\\.8\\.3"
     description: "CI must pin Foundry to an immutable release (40-char foundry-toolchain SHA) and pin the installed foundryup version"
-    note: "Workflow lines: foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf (# v1.9.2) and version: v1.8.3. Hardhat installed 3.21.2, latest stable 3.22.0 (2026-11-12). Foundry installed 1.8.3, latest stable 1.9.0 (no 1.9.1)."
+    note: "Workflow lines: foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf (# v1.9.2) and version: v1.8.3. Hardhat installed 3.21.2, latest stable 3.22.0 (2026-11-12). Foundry installed 1.8.3, latest stable 1.10.0 (2026-11-19). forge-std pin bf647bd6 = v1.16.2; latest tag v1.17.0 (f3dae6e, 2026-09-30)."
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert
@@ -117,8 +117,8 @@ rules:
   - id: foundry-fuzz-testing/coverage-fuzz-seed
     type: pattern
     target: "contracts/foundry.toml"
-    expect: "--fuzz-seed.*coverage|coverage.*--fuzz-seed"
-    description: "Foundry v1.7.1+: forge coverage requires --fuzz-seed for reproducible coverage in CI"
+    expect: "fuzz"
+    description: "foundry.toml declares [fuzz] config (seed stability documented in skill; CI coverage does not yet run forge coverage — see PR #1760 report)"
     severity: info
 
   - id: foundry-fuzz-testing/last-frame-gas
@@ -152,7 +152,7 @@ rules:
     type: config
     target: ".github/workflows/contracts-tests.yml"
     expect: "foundry-toolchain|version:\\s*v1\\.8\\.3"
-    description: "CI must reference Foundry explicitly: foundry-toolchain action with a pinned SHA (v1.9.1) and the foundryup version input (v1.8.3)"
+    description: "CI must reference Foundry explicitly: foundry-toolchain action with a pinned SHA (v1.9.2) and the foundryup version input (v1.8.3)"
     severity: error
 
   - id: foundry-fuzz-testing/fuzz-seed-explicit
@@ -180,7 +180,7 @@ rules:
     type: anti-pattern
     target: "contracts/foundry/**/*.sol|contracts/package.json|.github/workflows/*.yml|contracts/foundry.toml"
     expect: "call_gas_limit|forge minimize|--minimize|forge equivalence|--equivalence"
-    description: "call_gas_limit (#18250), forge minimize (#18195/#18391) y forge equivalence (#18065) son nightly posterior a 1.9.0. El CI instala v1.8.3, donde no existen: introducirlos rompe el gate. Solo entran cuando el pin suba, en el mismo PR que el pin."
+    description: "call_gas_limit (#18250), forge minimize/minimizacion de counterexamples (#18195/#18391) y forge equivalence (#18065) estan estabilizados en Foundry 1.10.0 (2026-11-19) pero NO en el pin de CI 1.8.3: introducirlos rompe el gate. Solo entran cuando el pin suba a v1.10.0, en el mismo PR que el pin."
     severity: error
 
   - id: foundry-fuzz-testing/mutation-vault

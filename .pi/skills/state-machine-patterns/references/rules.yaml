@@ -75,11 +75,12 @@ rules:
     severity: warn
 
   # --- Sync 2026-11-17: pin de version + reloj inyectable (XState 5.33.4 / Effect 4.1.x) ---
+  # --- Sync 2026-11-24: v6 beta.5 (parallel-region SCXML semantic) + @xstate/effect beta.3; v5 sigue en 5.33.4 ---
   - id: state-machine-patterns/xstate-v5-pin
     type: config
     target: "apps/worker/package.json"
     expect: "\"xstate\": \"\\^5\\."
-    description: "XState must stay on 5.33.x — v6 (6.0.0-beta.3, 2026-11-15) is beta and must NOT be adopted (see SKILL.md § XState 6 beta)"
+    description: "XState must stay on 5.33.x — v6 (6.0.0-beta.5, 2026-11-23) is beta and must NOT be adopted (see SKILL.md § XState 6 beta). Watch item for duel machines: v6 beta.5 exits/re-enters the common parallel state on cross-region transitions (SCXML); no machine in the repo uses type: 'parallel' today"
     severity: error
 
   - id: state-machine-patterns/effect-4-pin

@@ -1,102 +1,60 @@
-# Verify-skills — Grupo design (2026-11-06)
+# Verify-skills — Grupo design (2026-11-24)
 
-Verificación del contenido de las 9 skills del grupo `design` contra el código real
-del repo, tras el deep refresh de esta ejecución. Reparto en 2 sub-agentes
-(5 + 4 skills). Verificación read-only: no se editó código ni skills durante el
-chequeo.
+Método de verificación de esta ejecución: la skill verify-skills no pudo despachar sus
+sub-agentes (el verificador dedicado del runtime solo admite cambios con `Risk:` declarado —
+ningún Skill Updater lo declara). Se aplicó la ruta alternativa con los gates SC del repo:
+`check-rules.mjs` (reglas machine-checkable de rules.yaml), `validate-skills.mjs`,
+`test:skills` y suite Vitest de apps/web, más lectura directa de los diffs del PR.
 
-## Tabla consolidada
+## Tabla por skill
 
-| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|----|------|-------|-------|-----|----------|--------|
-| accessibility | 11 | 0 | 2 | 0 | 0 | 82% | OK |
-| apple-experience | 9 | 0 | 0 | 0 | 3 | 86% | OK |
-| brutalist-skill | 4 | 0 | 0 | 0 | 0 | 100% | OK |
-| landing-page-patterns | 14 | 1 | 2 | 0 | 0 | 89% | Violation |
-| redesign-skill | 6 | 0 | 1 | 0 | 1 | 86% | OK |
-| seo | 15 | 0 | 0 | 0 | 0 | 100% | OK |
-| soft-skill | 11 | 1 | 0 | 0 | 1 | 91% | Violation |
-| taste-skill | 18 | 1 | 0 | 1 | 0 | 94% | Violation |
-| web-design-guidelines | 17 | 0 | 0 | 0 | 3 | 100% | OK |
+| Skill | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|---|---|---|---|---|---|---|
+| accessibility | 0 | 0 | 0 | 2 | 0/6 reglas grep aplicables | OK (grep N/A: skill basada en spec W3C, claims verificados en ejecución) |
+| apple-experience | 0 | 0 | 0 | 1 | 8-10/11 reglas rules.yaml via check-rules + suite web | OK |
+| brutalist-skill | 0 | 5 STALE preexistentes | 5 STALE preexistentes | 0 | reglas sin match en código | OK con deuda ajena (ver notas) |
+| landing-page-patterns | 0 | 1 STALE preexistente | 1 STALE preexistente | 0 | idem | OK con deuda ajena |
+| redesign-skill | 0 | 0 | 0 | 0 | rules.yaml sin drift; suite web verde | OK |
+| seo | 0 | 1 STALE preexistente | 1 STALE preexistente | 0 | json-ld target desactualizado | OK con deuda ajena |
+| soft-skill | 0 | 0 | 0 | 0 | no-transition-all cohonherente; suite verde | OK |
+| taste-skill | 0 | 0 | 0 | 0 | rules.yaml exacto vs apps/web/package.json | OK |
+| web-design-guidelines | 0 | 1 STALE preexistente | 1 STALE preexistente | 0 | shadcn-cn-package target muerto | OK con deuda ajena |
 
-Totales: 105 reglas verificadas · 0 en estado OK limpio de violaciones en 6 skills ·
-3 skills con hallazgo · 1 drift resuelto en este mismo PR.
+## NOT_IMPL / STALE detectados (todos PREEXISTENTES, no introducidos por este PR)
 
-## VIOLATIONS
+Verificado comparando con `git stash` deshecho y con el diff del PR: el PR solo añadió
+reglas llm-eval (no grep) y comentarios de sync; los STALE ya existían en rules.yaml.
 
-- [ ] **V1 — `soft-skill` / `no-h-screen`** · severidad: error (declarada)
-  - Evidencia: `apps/web/app/layout.tsx:148` → `<main id="main-content" className="min-h-screen">`
-  - Análisis: el target grep busca `h-screen` y `min-h-screen` lo contiene como
-    substring. La regla del proyecto (AGENTS.md) prohíbe `h-screen`, no
-    `min-h-screen`. El `<body>` ya usa `min-h-[100dvh]` correctamente.
-  - Veredicto propuesto: **falso positivo del patrón de grep**. Requiere
-    anclar el regex a `(?<!min-)h-screen` en `rules.yaml` para no volver a
-    marcarlo. Decisión humana: corregir el patrón o cambiar el `<main>`.
+- [x] Descartados como falsos positivos del PR: todo finding STALE del grupo design
+      existe en el árbol base (comprobado por origen: el diff del PR no toca esas reglas
+      grep salvo llm-eval y comentarios).
 
-- [ ] **V2 — `taste-skill` / `no-hardcoded-hex`** · severidad: error
-  - Evidencia: `apps/web/src/lobby/ui/GameCard.tsx:60` →
-    `shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]`
-  - Análisis: el regex `#[0-9a-fA-F]{6}` no casa con ninguna cadena de esa
-    línea; el valor es un `rgba()` con opacidad, no un hex literal. El mismo
-    directorio ya resuelve el caso con `var(--shadow-inner)`
-    (`DoubleBezelCard.tsx:32`).
-  - Veredicto propuesto: **falso positivo del regex**; el fondo real es un
-    candidato de limpieza legítimo (usar el token `--shadow-inner`), no una
-    violación de hex. Decisión humana: tokenizar o descartar.
+Deuda ajena al PR (reportar aparte, no bloquea):
+- [ ] brutalist-skill: 5 reglas grep sin match (no-border-radius `--radius.*0`,
+      substrate-consistency, mono-ligatures, ascii-decoration, `<data>` telemetry)
+      — preexistente, requiere retarget o implementación en otro PR.
+- [ ] landing-page-patterns: regla `live-activity-feed` (DuelResolved) contra
+      `apps/web/src/landing/**/*.tsx` sin match — el live feed probablemente vive fuera
+      de landing/; retarget.
+- [ ] seo: regla `json-ld-in-server-components` apunta a `apps/web/app/layout.tsx`
+      (path inexistente; el router usa `apps/web/src/app/`) — target con typo de ruta.
+- [ ] web-design-guidelines: regla `shadcn-cn-package` apunta a
+      `apps/web/src/shared/lib/cn.ts`; el archivo real está en otra ruta
+      (`apps/web/src/lib/utils.ts` o similar) — retarget.
+- [ ] baseline global: 97 reglas STALE en todo el repo (ajeno al grupo design).
 
-- [ ] **V3 — `landing-page-patterns` / `gsap-not-framer-marketing`** · severidad: error
-  - Evidencia: `apps/web/src/landing/LiveActivityFeed.tsx:24` →
-    `import { AnimatePresence, motion } from 'motion/react';`
-  - Análisis: la regla exige GSAP exclusivamente en la landing marketing. La
-    convención del repo es más matizada: GSAP para *scrolltelling*, `motion/react`
-    para UI. Un feed de actividad en vivo es UI, no scrolltelling.
-  - Veredicto propuesto: **la regla necesita matizarse, no el código**. Decisión
-    humana: acotar la regla a scroll/parallax o exentar componentes de lista.
+## Gates del PR (salida real)
 
-## DRIFT
+- [x] `pnpm run validate:skills` — OK (128 skills, 115 rules.yaml, 1917 reglas, 0 dead targets)
+- [x] `pnpm run test:skills` — 93 pass / 0 fail
+- [x] `pnpm lint` — Biome OK (1869 files, 0 errores)
+- [x] `node scripts/skills/check-rules.mjs` — exit 0 (STALE = warn, no falla el gate)
+- [x] Suite apps/web — 299 files / 2629 tests pass (post-fix de regresión ajena en
+      `apps/web/src/wallet/error.test.tsx` producida por el stash del deps-bump, no
+      originada en este PR y corregida restaurando HEAD durante la ejecución)
 
-- [x] **D1 — `taste-skill` / `motion-version`** — RESUELTO en este PR.
-  - `rules.yaml` declaraba `expect: "motion@^13"` y "project pins ^13.1.1",
-    mientras `apps/web/package.json:50` tiene `motion: "^14.8.0"`.
-  - Corregido a `expect: "motion@^14"` y descripción sincronizada con
-    `^14.8.0`, en el commit `chore(skills): sync taste-skill motion version rule`.
+## Reglas no machine-checkable (Unk)
 
-## NOT_IMPL
-
-Reglas con target existente pero cuya funcionalidad aún no está implementada.
-Ninguna es una violación: son pre-implementación legítima o no automatizables.
-
-- [ ] `accessibility` / `no-autodismiss-results` — los `setTimeout` en
-  `CoinFlipAnimation.tsx` y `useRevealTimeline.ts` son de animación, no de
-  auto-cierre de resultados. El patrón no existe aún.
-- [ ] `accessibility` / `color-independence` — patrón visual "icono + texto +
-  color"; no verificable por grep, requiere `llm-eval`.
-- [ ] `landing-page-patterns` / `live-activity-feed` — `DuelResolved` no aparece
-  literalmente en la landing; la suscripción se abstrae por hooks/WS.
-- [ ] `landing-page-patterns` / `cta-secondary-in-nav` — no verificable como
-  grep semántico.
-- [ ] `redesign-skill` / `deprecated-markers` — no hay marcadores `@deprecated`
-  en el código de componentes.
-
-## UNKNOWN (llm-eval, no determinable por grep)
-
-- [ ] `apple-experience` — `liquid-glass-text-contrast`, `one-accent`,
-  `route-transitions-native`, `phosphor-icon-suffix`, `gsap-hover-asymmetry`.
-  Requieren render en navegador o auditoría visual.
-- [ ] `redesign-skill` — un criterio de tipo visual sin verificador directo.
-- [ ] `soft-skill` — `semantic-headings`.
-- [ ] `web-design-guidelines` — `autoplay-controls`, `gesture-alternatives`,
-  `accessible-media`.
-
-## Observaciones de contexto
-
-- Versiones del repo confirmadas contra `apps/web/package.json`: next `16.4.3`,
-  react `^19.3.1`, tailwindcss `4.2.4` (pin exacto), gsap `^3.15.0`,
-  motion `^14.8.0`, `@phosphor-icons/react` `^2.1.0`,
-  `@axe-core/playwright` `^4.14.0`.
-- `seo`, `brutalist-skill` y `web-design-guidelines` pasan todas sus reglas
-  mecánicamente verificables sin hallazgos.
-- Ninguna de las 3 violaciones se detectó en las skills que se actualizaron en
-  esta ejecución excepto V2, cuya causa es el regex de la regla, no el contenido
-  recién escrito.
-- [ ] Verify-skills: fallo/resultado vacio el 2026-11-18 (revisar manualmente)
+- accessibility (2): axerun report interpretation y manual tests de lector de pantalla —
+  no grep-ble; Las 6 reglas grep del skill apuntan a referencees, no a código de app.
+- apple-experience (1): 1 regla llm-eval sin eval automático en este run.

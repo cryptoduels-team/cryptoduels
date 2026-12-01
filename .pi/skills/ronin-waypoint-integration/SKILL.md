@@ -32,11 +32,11 @@ metadata:
       - "**/*privy*"
       - "**/*tanto*"
     priority: 75
-    verified: "2026-11-17"
-    last_refresh: "2026-11-17"
+    verified: "2026-11-24"
+    last_refresh: "2026-11-24"
 ---
 
-> **Verificado 2026-11-17** (Waypoint retirado y plazo consumado, Privy SDK 3.0, ERC-1271 en wallets patrocinadas, pins reales del monorepo).
+> **Verificado 2026-11-24** (Waypoint retirado y plazo consumado, Privy SDK 3.0, ERC-1271 en wallets patrocinadas, pins reales del monorepo; docs.roninchain.com reorganizado bajo `/developers/`).
 > **CRITICAL: Ronin Waypoint → Ronin Stash (Privy). Plazo vencido el 2026-10-16; Waypoint está retirado.**
 > Ronin Stash sustituye a Waypoint (anuncio 16 jun 2026). Una cuenta Waypoint que no migró no pierde sus USDC on-chain —el vault no pierde nada— pero **pierde la capacidad de firmar** el `withdraw`: queda un saldo que su dueño no puede retirar. Fecha canonical del repo: **2026-10-16** ([announcement](https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash), [ADR-0027](../../docs/adr/0027-player-wallet-signing-only-mvp.md)).
 > La [documentación oficial](https://docs.skymavis.com/mavis/ronin-waypoint/overview) dice literalmente: *"Ronin Waypoint is now Ronin Stash, which utilizes Privy for wallet integration. To integrate Ronin Stash, refer to the Privy documentation."* — para Stash, Ronin ya **no** remite a `tanto-widget`.
@@ -69,6 +69,7 @@ metadata:
 > - **Waypoint está retirado y su validador ya no existe en el árbol.** `apps/worker/src/auth/` contiene `siwe.ts`, `nonce.ts`, `origin-validator.ts` y `safe-compare.ts`; el `WaypointValidator` que vivía en `apps/worker/src/auth/waypoint.ts` se borró el 2026-11-01 por ser código muerto (sin importadores). Lo que sigue en esta skill es **referencia de patrón**, no código implementado.
 > - tanto-widget v0.0.5 (NPM) no integra Stash/Privy nativamente: su packument declara peer `viem 2.x`/`wagmi 2.x` y no expone el flujo keyless de Privy ([registry](https://registry.npmjs.org/@sky-mavis/tanto-widget)).
 > - El provider Stash/Privy **NO expone un endpoint OIDC/JWKS público**: actúa como auth provider OAuth-compliant con access tokens ES256/SPKI. Ver §10. ([Privy docs](https://docs.privy.io/wallets/global-wallets/overview))
+> - **Docs oficiales (2026-11):** `docs.roninchain.com/developer/waypoint` devuelve 404 y el sitemap actual no incluye ninguna página waypoint/stash — el sitio vive bajo `/developers/`; Stash solo se documenta vía Privy ([sitemap](https://docs.roninchain.com/sitemap.xml), [network docs](https://docs.roninchain.com/developers/network/)).
 > - En `apps/web/src/wallet/config/wagmi.ts:205` el branch keyless solo se activa si `NEXT_PUBLIC_WAYPOINT_CLIENT_ID` está definida y apunta a `waypointOrigin: https://waypoint.roninchain.com` — ese host ya no firma. Con ADR-0027 esa env var debe quedar **indefinida** en todos los entornos.
 >
 > **Plan vigente:**
@@ -241,6 +242,8 @@ const { payload } = await jwtVerify(token, verificationKey, {
 
 Verificación: [Privy access tokens](https://docs.privy.io/authentication/user-authentication/access-tokens).
 
+> **Claims (2026-11):** el access token Privy es JWT ES256 con claims `sid/sub/iss/aud/iat/exp` y un claim nuevo `app_client_id` — los tokens anteriores pueden no incluirlo, así que **no** se valida su presencia. Alternativa de transporte del token: cookie HTTP-only `privy-token`. ([fuente](https://docs.privy.io/authentication/user-authentication/access-tokens.md))
+
 > **Por qué no hay `createRemoteJWKSet`**: sin endpoint JWKS no hay rotación automática que cachear — la clave viaja por variable de entorno. Si algún día Privy publica un JWKS, ese es el cambio a vigilar, no el issuer.
 
 > **Nota de migración**: cuando se implemente el keyless, revalidar el endpoint de auth contra la documentación de Privy — no asumir el swap del JWKS. El modelo de tokens Privy es un access token JWT ES256 firmado con SPKI desde el dashboard, no un JWKS remoto.
@@ -352,6 +355,8 @@ const valid = await verifySiweMessage(publicClient, { message, signature });
 
 > **Consecuencia operativa:** el `publicClient` del worker necesita un RPC que responda `eth_call` (`https://api.roninchain.com/rpc`). Sin RPC sano, una wallet ERC-1271 no puede autenticarse aunque la firma sea válida; el fallo es silencioso si se traga la excepción, así que se loguea estructurado con `action`, `playerId`, `timestamp`.
 
+> **Delegation (2026-11):** la única doc de "delegation" vigente en docs oficiales de Ronin es Delegate.xyz — registry `0x00000000000000447e69651d841bd8d104bed493` (mainnet y Saigon), REST `api.delegate.xyz/registry/v2/`, rate limit 25 req/10s. `verifySiweMessage` cubre la rama ERC-1271 sin consultar ese registry; solo hace falta si la app resuelve delegaciones EIP-7702 ella misma ([docs](https://docs.roninchain.com/developers/tools/delegation)).
+
 ## 18. Referencias Cruzadas
 
 | Source | Contenido |
@@ -366,6 +371,8 @@ const valid = await verifySiweMessage(publicClient, { message, signature });
 - Privy SDK 3.0 migration: https://docs.privy.io/basics/react/advanced/migrating-to-3.0
 - Privy access tokens: https://docs.privy.io/authentication/user-authentication/access-tokens
 - Privy ERC-1271: https://docs.privy.io/recipes/evm/erc-1271-signatures
+- Privy access tokens (claims + cookie `privy-token`): https://docs.privy.io/authentication/user-authentication/access-tokens
+- Delegate.xyz on Ronin (única doc de delegation vigente): https://docs.roninchain.com/developers/tools/delegation
 - Privy gas sponsorship: https://docs.privy.io/wallets/gas-and-asset-management/gas/setup
 - privy.io changelog (server SDKs, MCP, SOC 2): https://docs.privy.io/changelogs/product-updates
 - tanto-widget packument (peers reales): https://registry.npmjs.org/@sky-mavis/tanto-widget

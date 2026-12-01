@@ -6,7 +6,7 @@ description: >-
   Slither 0.11.6 (primera opinion estática), Foundry/Echidna/Medusa
   para invariantes, y revisión manual para los patrones de dominio.
   Incluye la lista histórica de detectores, el comparison table
-  con Slither y la configuración aderyn.toml del repo como evidencia.
+  con Slither y la configuración aderyn.toml histórica.
 trigger: "aderyn, cyfrin, retired analyzer, second opinion security, static analysis coverage gap"
 verified: 2026-11-17
 version_tracked: "0.6.8 (RETIRED)"
@@ -168,8 +168,10 @@ Foundry/Echidna + manual review** — provides equivalent coverage.
 
 ## Historical Configuration (Aderyn.toml)
 
-The repo contains `contracts/aderyn.toml` as evidence of past usage. It is
-**not executable** (Aderyn is retired) but kept as historical record.
+The repo no longer contains `contracts/aderyn.toml`: the config was removed
+together with the workflow, the `security:aderyn` script and the pre-commit gate
+(skills review 2026-11-30). The block below is the historical record of what it
+contained.
 
 ```toml
 version = 1

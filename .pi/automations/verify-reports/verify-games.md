@@ -1,113 +1,57 @@
-# Verify-skills — Grupo games (2026-11-17)
+# Verify-skills — Grupo games (2026-11-24)
 
-Alcance: las 3 skills del grupo `games` — `add-game`, `chess-anti-cheat`,
-`framer-motion-game-animations`. 46 reglas machine-checkable en total.
+Reporte versionado, Fase 6.1 de `.pi/automations/update-skills-games.md`. Verificación read-only (sub-agente verify Skills, --no-agents) contra el código real.
 
-Método: `verify-skills --no-agents --group games` más evaluación de
-`references/rules.yaml` con `node scripts/skills/check-rules.mjs` y
-verificación cruzada de cada `expect` contra el código real del repo.
+## Modo de ejecución
 
-## Resumen
+- [x] Modo degradado: node_modules no disponible al momento de la verificación → verificación manual read/grep directo de cada `references/rules.yaml` contra el código real. Cobertura complete (el núcleo mecánico de verify-skills es read/grep); llm-eval por sub-agente no ejecutado (la única regla con nota estructural, `game-in-animate-presence`, se evaluó inline).
 
-| Skill | Reglas | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|--------|----|------|-------|-------|-----|----------|--------|
-| add-game | 22 | 22 | 0 | 0 | 0 | 0 | 100% | Completo |
-| chess-anti-cheat | 12 | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
-| framer-motion-game-animations | 12 | 9 | 0 | 0 | 0 | 3 | 75% | Completo, con 3 reglas mal tipadas |
+## Tabla por skill
 
-## NOT_IMPL
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|-------|----|------|-------|-------|-----|----------|--------|
+| add-game | 22 | 0 | 0 | 0 | 0 | 100% | Completo |
+| chess-anti-cheat | 13 | 0 | 0 | 0 | 0 | 100% | Completo |
+| framer-motion-game-animations | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
 
-Ninguna. Toda regla de tipo `pattern` y `config` tiene su patrón presente en el
-código real.
+**Total grupo games: 47/47 reglas OK · 0 Violation · 0 NOT_IMPL · 0 Drift · 0 Unknown**
+
+## Regla nueva de este run
+
+- [x] `chess-anti-cheat/react-chessboard-version` (config, warn, target `apps/web/package.json`): `apps/web/package.json` declara `"react-chessboard": "^5.12.1"` — coincide con `expect 'react-chessboard.*5\.12'`. La última 5.12.4 (2026-11-22, bug fix #238) cae dentro del rango. Worker no depende de la lib (solo `chess.js ^1.4.0`) — descripción de la regla coherente.
+- [x] `chess-anti-cheat/chess-js-version` sigue verificando `apps/worker/package.json` → `chess.js ^1.4.0` presente.
+
+## NOT_IMPL (verificados contra código real)
+
+- [x] Ninguno. Las 47 reglas tienen evidencia de implementación.
 
 ## VIOLATION
 
-Ninguna violación real de código. Las tres reglas de
-`framer-motion-game-animations` que marcarían hallazgo son defectos de la regla,
-no del código (ver sección siguiente).
+- [x] Ninguna real. Falsos positivos descartados con evidencia:
+  - [x] `add-game/set-game-resolver-with-active-duels`: único hit en `.ts` es string literal de log (`contracts/scripts/post-deploy/transfer-ownership.ts:190`), sin llamadas en `scripts/`.
+  - [x] `chess-anti-cheat/no-autoban`: 4 hits, todos negaciones que codifican la regla (`engine-metrics.ts:145`, `engine-detection-wiring.ts:234`, `anti-cheat-multigame.test.ts:39`, `anti-cheat-multigame-redis.test.ts:133`).
+  - [x] `framer-motion/anti-pattern/motion-div-lazy`: `motion.div` solo en comentarios (`CoinVisual.tsx:12`, `DiceVisual.tsx:8`); el código usa `m` desde `motion/react`.
+  - [x] `framer-motion/anti-pattern/gsap-game`: hits de `gsap` solo en `landing/` (`StatsCounter.tsx:4` etc.); 0 en `games/`, `duels/`, `lobby/`.
 
-## DRIFT
+## Evidencia clave por regla
 
-Ninguno. Versiones declaradas y reales coinciden:
+- [x] `add-game/solidity-version`: `contracts/contracts/GameResolver.sol:2` (`pragma solidity 0.8.38`) y todos los top-level `.sol`.
+- [x] `add-game/hardhat/rocketh/evm`: `contracts/package.json` (`hardhat ^3.21.2`, `rocketh ^0.26.2`); `contracts/hardhat.config.ts:34` (`evmVersion: 'prague'`).
+- [x] `add-game/parity-test-vrf`: `contracts/test/game-parity.test.ts:59,77,223` (200 seeds fuzz).
+- [x] `add-game/aria-live + data-game-animation`: `CoinFlipAnimation.tsx:109,111`, `DiceAnimation.tsx:55,57`, `HigherLowerAnimation.tsx:51,53`, `RockPaperScissorsAnimation.tsx:66,68`.
+- [x] `add-game/distinctPair`: `GameResolver.sol:55,96,116,125,141,153`.
+- [x] `add-game/SKILL_GAME_TYPE`: `packages/shared/src/schemas/ws-messages.ts:37`; `INSTANT_GAME_TYPES` en `types/duel.ts:27`.
+- [x] `chess/replay-hash`: `apps/worker/src/chess/resolver.ts:141` (`computeReplayHash(result.replayLog)`), def `:226`.
+- [x] `chess/stdCpl/engineSuspected`: `apps/worker/src/chess/domain/engine-metrics.ts:126,166,187`; wiring `engine-detection-wiring.ts:110`.
+- [x] `chess/multi-game`: `apps/worker/src/chess/anti-cheat-multigame.ts:165` (`updateAntiCheatScore`).
+- [x] `framer/motion-config`: `apps/web/src/shared/providers/MotionFeaturesProvider.tsx:10` (`<MotionConfig reducedMotion="user">`).
+- [x] `framer/3d-flip`: `CoinFlipAnimation.tsx:161` (`perspective: 800`); `DiceField.tsx:69,89` (`perspective: 600`).
+- [x] `framer/import-path`: `motion/react` en ~40 imports (games/, duels/, lobby/, matchmaking/…).
 
-- [x] `solidity 0.8.38`
-- [x] `hardhat ^3.21.2`
-- [x] `rocketh ^0.26.2`
-- [x] `motion ^14.8.0` (npm latest 14.14.0)
-- [x] `chess.js ^1.4.0`
+## Estructura
 
-## Coherencia código ↔ skill, por skill
+- [x] Sin skills huerfanas: las 3 del grupo games están en `groups.yaml`.
 
-### add-game (22/22)
+## Pendientes para próximos runs
 
-- [x] `game-type-consistency`: `GameType`, `KNOWN_GAME_TYPE_VALUES`,
-      `GamePlugin`, `GamePluginRegistry` y `GameResolver.sol` coherentes
-- [x] `distinct-pair-pattern`: `_distinctPair` en `GameResolver.sol` y
-      `distinctPair` en `game-plugin.ts`
-- [x] `parity-test-vrf`: `contracts/test/game-parity.test.ts` cubre
-      `seed`/`resolve`/`getAssignment`
-- [x] `p2p-only`: `resolve()` solo atiende 0, 1, 2, 5 — todos P2P
-- [x] `animation-data-game-animation` y `aria-live-result` en los cuatro juegos
-- [x] `no-framer-motion-import`: cero imports desde `framer-motion`
-- [x] `no-randomseedfulfilled`: el código usa `RandomnessFulfilled`
-- [x] `set-game-resolver-with-active-duels`: no aparece en `scripts/`
-- [x] `no-number-on-seed`: sin `Number()` sobre el seed en contratos
-
-### chess-anti-cheat (12/12)
-
-- [x] `no-autoban`: las 4 apariciones de `auto-ban` son descripciones de test,
-      un comentario y un hint string — ninguna es lógica de sanción
-- [x] `no-confiscate-funds`: sin `confiscat` en contratos
-- [x] `server-authoritative` en `game-manager.ts`, `clock-ticker.ts`,
-      `game-resolution.ts`
-- [x] `move-timing-cv`: `stdCpl` en `engine-analysis-queue.ts`,
-      `engine-metrics.ts`
-- [x] `multi-game-score-redis`: `updateAntiCheatScore` en
-      `anti-cheat-multigame.ts`
-- [x] `replay-hash`: `computeReplayHash(replayLog)` en `resolver.ts`
-- [x] `no-coop-coep-headers`, `no-clientside-timestamps`, `no-chess.ts`
-
-### framer-motion-game-animations (9/12)
-
-- [x] `version-motion`: `^14.8.0` cumple `@^14`
-- [x] `config/import-path`: todos los imports son `from 'motion/react'`
-- [x] `pattern/motion-config-reduced`: `MotionConfig reducedMotion="user"` en
-      `MotionFeaturesProvider.tsx`
-- [x] `pattern/game-animation-attribute`: `data-game-animation` en los cuatro
-      juegos
-- [x] `pattern/3d-flip`: `perspective` propio en `CoinFlipAnimation.tsx` (800) y
-      `DiceField.tsx` (600)
-- [x] `anti-pattern/gsap-game`: sin `gsap` en `games/`, `duels/`, `lobby/`
-- [x] `anti-pattern/reduce-motion-media-query-game`: el código usa
-      `dataset.reduceMotion`, no `matchMedia` en juegos
-- [x] `width-height-animate` y `state-animated-values`: sin coincidencias
-
-## Defectos de `rules.yaml` detectados (no del código)
-
-Tres reglas de `framer-motion-game-animations` declaran `type: anti-pattern`
-pero su `expect` es un patrón que el código correctamente SÍ contiene, o su
-regex es más ancha que la intención que describe:
-
-- [ ] `anti-pattern/motion-div-lazy` — `expect: "motion.div"` como anti-pattern.
-      Requiere decidir qué prohíbe exactamente (¿el import de `motion.div`, el
-      uso fuera de `LazyMotion`) antes de tocar la regla.
-- [ ] `anti-pattern/game-in-animate-presence` — `expect: "AnimatePresence"`
-      como anti-pattern marcaría estructura segura: el repo lo usa envolviendo
-      contenedores externos de feedback, con los hijos 3D fuera. Necesita un
-      regex que apunte al caso peligroso, no a la etiqueta.
-- [ ] `anti-pattern/opacity-3d` — `opacity.*preserve-3d` coincide con tres
-      comentarios que explican justamente por qué NO se debe combinar. Ningún
-      elemento real combina `opacity < 1` con `preserve-3d`.
-
-Corregidas en este run (dos, inequívocas por su propia descripción "MUST use"):
-
-- [x] `add-game-no-distinct-pair`: `anti-pattern` → `pattern`
-- [x] `add-game-skill-draw-no-refund`: `anti-pattern` → `pattern`
-
-Nota: `add-game-no-distinct-pair` duplica el alcance de
-`add-game/distinct-pair-pattern`; la duplicación es preexistente y no se tocó
-en este run.
-
-## Sin verificar
-
-- Reglas de tipo `llm-eval`, `convention` o `n/a`: ninguna existe en este grupo.
+- [ ] Eje de estándares de detección anti-cheat (publicaciones Lichess/Chess.com de 2026): no verificable esta ejecución (motores de búsqueda degradados) — sin claims escritos en la skill.

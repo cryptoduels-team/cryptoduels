@@ -218,11 +218,13 @@ if ! gate_batch_join; then
 fi
 
 
-# === Solhint + Aderyn: staged .sol files ===
+# === Solhint: staged .sol files ===
+# (Aderyn retirado 2026-11-13 — binario des-publicado; gate local y cron CI
+# retirados en el review de skills 2026-11-30. La opinión estática es
+# Slither + revisión de dominio. Ver aderyn-analysis SKILL.md.)
 SOL_FILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.sol')
 if [ -z "$SOL_FILES" ]; then
   gate_skip solhint "no staged .sol files"
-  gate_skip aderyn "no staged .sol files"
 fi
 if [ -n "$SOL_FILES" ]; then
   echo "Solhint: checking staged .sol files..."
@@ -239,63 +241,6 @@ if [ -n "$SOL_FILES" ]; then
     exit 1
   fi
   echo "Solhint passed."
-
-  # Aderyn: staged production contracts only. The analyzer is the SAME one CI runs
-  # (`npx @cyfrin/aderyn`, see .github/workflows/aderyn.yml) so the local gate and the
-  # remote gate agree. A local Rust binary is only a fallback: the pinned 0.1.9 cannot
-  # parse contracts/foundry.toml (`evm_version = "osaka"`, deliberate) nor resolve the
-  # OpenZeppelin remappings, so it analyzes nothing.
-  ADERYN_CMD="${ADERYN_BIN:-}"
-  if [ -z "$ADERYN_CMD" ]; then
-    if command -v npx >/dev/null 2>&1; then
-      ADERYN_CMD="npx --yes @cyfrin/aderyn"
-    elif command -v aderyn >/dev/null 2>&1; then
-      ADERYN_CMD="$(command -v aderyn)"
-    fi
-  fi
-  if [ -n "$ADERYN_CMD" ]; then
-    echo "Aderyn custom: checking staged .sol files..."
-    PROD_FILES=$(echo "$SOL_FILES" | grep -E '^contracts/contracts/[^/]+\.sol$' || true)
-    if [ -n "$PROD_FILES" ]; then
-      (
-        cd contracts
-        TOML_BAK=0
-        if [ -f aderyn.toml ]; then
-          mv aderyn.toml aderyn.toml.bak
-          TOML_BAK=1
-        fi
-        ADERYN_REPORT="$(mktemp)"
-        # Same flags as .github/workflows/aderyn.yml.
-        ADERYN_LOG=$($ADERYN_CMD . --highs-only --src contracts -x test,mocks,node_modules,foundry -o "$ADERYN_REPORT" 2>&1)
-        ADERYN_EXIT=$?
-        ADERYN_OUTPUT="$ADERYN_LOG
-$(cat "$ADERYN_REPORT" 2>/dev/null || true)"
-        rm -f "$ADERYN_REPORT"
-        if [ "$TOML_BAK" = "1" ]; then
-          mv aderyn.toml.bak aderyn.toml
-        fi
-        if [ $ADERYN_EXIT -ne 0 ]; then
-          # A crashed analyzer produced no findings. Aborting here freezes every
-          # contract change behind a broken third-party binary (the same failure
-          # mode the GGA step below avoids for a missing provider CLI). Warn
-          # loudly and skip the analysis; real findings still block below.
-          echo "WARN: Aderyn could not run (exit $ADERYN_EXIT) — custom detector check SKIPPED." >&2
-          echo "      Reproduce locally: cd contracts && pnpm security:aderyn:custom" >&2
-          echo "$ADERYN_OUTPUT" | tail -5 >&2
-        else
-          CUSTOM_HIGH=$(echo "$ADERYN_OUTPUT" | grep -E "cryptoduels-player-single-duel|cryptoduels-vrf-callback-safety" || true)
-          if [ -n "$CUSTOM_HIGH" ]; then
-            echo "Aderyn custom HIGH findings detected. Fix before committing." >&2
-            echo "$CUSTOM_HIGH" >&2
-            exit 1
-          fi
-          echo "Aderyn custom passed."
-        fi
-      ) || exit 1
-    fi
-  else
-    echo "Aderyn analyzer not found (no npx, no aderyn on PATH) — skipping check."
-  fi
 fi
 
 # ======== GGA START ========

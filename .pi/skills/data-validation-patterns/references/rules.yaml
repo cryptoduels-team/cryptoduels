@@ -34,15 +34,15 @@ rules:
   - id: data-validation-patterns/brand-types
     type: pattern
     target: "packages/shared/**/*.ts"
-    expect: "\\.brand<\""
+    expect: "\\.brand<"
     description: "Domain primitives (DuelId, TxHash, PlayerAddress) must use branded types"
     severity: warn
 
   - id: data-validation-patterns/env-validation
     type: pattern
-    target: "apps/worker/src/config/env-validator.ts"
-    expect: "z\\.object"
-    description: "Environment variables must be validated at boot with Zod schema — fail-fast"
+    target: "apps/worker/src/config/env-schema.ts"
+    expect: "envSchema = z\\.object"
+    description: "Environment variables must be validated at boot with Zod schema — fail-fast (the schema layer lives in env-schema.ts; env-validator.ts imports and applies it)"
     severity: error
 
   - id: data-validation-patterns/zod-v4-top-level-formats
@@ -60,7 +60,7 @@ rules:
     severity: warn
 
   - id: data-validation-patterns/looseObject-forward-compatible
-    type: pattern
+    type: llm-eval
     target: "packages/shared/**/*.ts"
     expect: "looseObject"
     description: "Schemas that must accept new server fields should use z.looseObject(), not z.object()"

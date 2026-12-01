@@ -3,7 +3,7 @@
  *
  * The per-player version left a real window: if the worker died between the first
  * and the second player, one came back to the queue and the other waited for its
- * proposal to expire (45s) before rejoining. Small, but this module exists to
+ * proposal to expire (90s since ADR-0040) before rejoining. Small, but this module exists to
  * remove exactly that class of limbo, so the pair is restored as a pair.
  *
  * One script also decides the order: proposal hash, in-duel marks, duel hashes and

@@ -32,41 +32,12 @@ import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
 import { wsLog } from '@/ws/lib/ws-log';
 import { ERROR_DESCRIPTIONS } from '@/ws/state/game-state';
 import { useWsContext } from '@/ws/WebSocketProvider';
-
-/** Max wait in 'matching' phase before the anti-hang timeout fires.
- * Real path: submit tx → receipt → log → decode → handler → ack-able delivery;
- * 30 s covers it. Cancel CTA remains — an anti-hang net, not a forced wait.
- * (Fix 3 — matchmaking feedback hardening: raised from 15 s.) */
-export const PENDING_TIMEOUT_MS = 30_000;
-
-// Shared fade transition for the state panels below; each panel keeps its own literal `key`.
-const FADE_PROPS = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1 },
-  exit: { opacity: 0 },
-} as const;
-
-function LiveMatchmakingFallback() {
-  return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-background">
-      <p className="font-display text-[16px] text-text-secondary">Conectando…</p>
-    </div>
-  );
-}
-
-function BackToLobbyButton({ onClick }: { onClick: () => void }) {
-  return (
-    <m.button
-      type="button"
-      onClick={onClick}
-      whileHover={{ scale: 1.03 }}
-      whileTap={{ scale: 0.97 }}
-      className="rounded-full bg-accent px-6 py-2.5 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
-    >
-      Volver al lobby
-    </m.button>
-  );
-}
+import {
+  AccentBackToLobbyButton,
+  FADE_PROPS,
+  LiveMatchmakingFallback,
+  PENDING_TIMEOUT_MS,
+} from './live-matchmaking-chrome';
 
 /**
  * Live matchmaking — connects to the worker via WebSocket.
@@ -87,11 +58,13 @@ function LiveMatchmakingInner() {
   const searchParams = useSearchParams();
   const { address, balance } = useWallet();
   const ws = useWsContext();
-  // ADR-0036 T5: the on-chain entry is signed in the lobby (QueueSection); this route only announces.
+  // lobby-one-button: the on-chain entry is signed by the lobby CTA; this route only announces.
   const {
     entry,
     error: entryError,
     isLoading: entryLoading,
+    isFetching: entryFetching,
+    settled: entrySettled,
     refetch: refetchEntry,
   } = useQueueEntry();
   const hasLiveEntry = entry?.active === true; // `entry === null` = read pending
@@ -118,11 +91,36 @@ function LiveMatchmakingInner() {
     forceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
 
+  const joinedRef = useRef(false);
+  // Tracks the previous WS state so the join effect detects the rising edge into 'connected' (reconnect) vs. first connect.
+  const prevWsStateRef = useRef<WsConnectionState>('disconnected');
+
   // S5 predicate (effect + render): no live entry while still searching.
   // New gate clauses go HERE, once. The join gate mirrors the phase
   // clauses via hasLiveEntry (opposite polarity).
+  // !entryFetching: a cached read revalidates in the background on mount —
+  // bouncing on the stale snapshot evicted the player to /lobby before the
+  // fresh read (showing the just-signed entry) landed (obs 6990 series).
+  // !joinedRef: a player whose queue:join already shipped (or lives as an
+  // acked match:commit_required) must never be evicted back to /lobby by a
+  // stale read — the unmount cleanup would send queue:leave and destroy the
+  // pending pairing (director option B, 2026-11-29). The stale read
+  // converges via useQueueEntry's refetch; evicting flips that into a
+  // bounce-leave-rejoin loop the server side pays for.
   const noLiveEntrySearching =
-    address && !entryLoading && noLiveEntry && phase === 'searching' && ws.commitRequired === null;
+    address &&
+    !joinedRef.current &&
+    !entryLoading &&
+    !entryFetching &&
+    // settled is query-scoped (see useQueueEntry): inside the 5s staleTime
+    // window a remount serves the previous read with no refetch, so the
+    // !entryFetching clause above is the real remount guard; settled only
+    // excludes the never-resolved state. Belt-and-braces on a fund-adjacent
+    // eviction path (confirm-run 6, obs 6990 series — option B).
+    entrySettled &&
+    noLiveEntry &&
+    phase === 'searching' &&
+    ws.commitRequired === null;
 
   // Pending timeout: a one-shot timer while ws.matchPhase='pending' flips pendingTimedOut
   // → phase re-derived as 'confirming'. Dep is ws.matchPhase (not the derived phase) so
@@ -150,10 +148,6 @@ function LiveMatchmakingInner() {
   const assignedGameName = assignedGameId !== null ? GAME_META[assignedGameId]?.name : undefined;
   const AssignedGameIcon = assignedGameId !== null ? getGameIcon(assignedGameId) : undefined;
 
-  const joinedRef = useRef(false);
-  // Tracks the previous WS state so the join effect detects the rising edge into 'connected' (reconnect) vs. first connect.
-  const prevWsStateRef = useRef<WsConnectionState>('disconnected');
-
   // Countdown drives navigation to /duel; redirect in onComplete (not useEffect) per
   // nextjs-no-client-side-redirect; fires `duel_created` once on match.
   const isMatchFound = phase === 'found';
@@ -168,15 +162,12 @@ function LiveMatchmakingInner() {
     const targetTier = tierId ?? 0;
     const duelId = ws.activeDuelId;
     if (!duelId || assignedGameId === null) {
-      console.error(
-        JSON.stringify({
-          action: 'matchmaking:countdown_no_target',
-          activeDuelId: duelId,
-          matchedGameType: ws.matchedGameType,
-          preselectedGameId,
-          matchPhase: ws.matchPhase,
-        }),
-      );
+      wsLog.error('matchmaking:countdown_no_target', {
+        activeDuelId: duelId,
+        matchedGameType: ws.matchedGameType,
+        preselectedGameId,
+        matchPhase: ws.matchPhase,
+      });
       push('/lobby');
       return;
     }
@@ -257,8 +248,13 @@ function LiveMatchmakingInner() {
   ]);
 
   // S5 bounce: no live entry while still searching → /lobby.
+  // joinedRef read INSIDE the effect, not at render time: effects run after
+  // the render pass, so the join effect (queued in the same commit) may have
+  // already flipped it — evicting on the render-time snapshot bounced the
+  // player out before the join effect ever ran (obs 6990 series, option-B
+  // runs: send-side ok, browser bounced by the same-commit race).
   useEffect(() => {
-    if (noLiveEntrySearching) {
+    if (noLiveEntrySearching && !joinedRef.current) {
       replace('/lobby');
     }
   }, [noLiveEntrySearching, replace]);
@@ -271,7 +267,7 @@ function LiveMatchmakingInner() {
         <p role="alert" className="font-body text-[15px] text-text-secondary">
           {entryError}
         </p>
-        <BackToLobbyButton onClick={() => push('/lobby')} />
+        <AccentBackToLobbyButton onClick={() => push('/lobby')} />
         <m.button
           type="button"
           onClick={() => void refetchEntry()}
@@ -286,7 +282,8 @@ function LiveMatchmakingInner() {
   }
 
   // No live entry → the S5 redirect owns this URL: render nothing.
-  if (noLiveEntrySearching) {
+  // Same ref-time gate as the bounce effect above (first-render race).
+  if (noLiveEntrySearching && !joinedRef.current) {
     return null;
   }
 
@@ -295,7 +292,7 @@ function LiveMatchmakingInner() {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
         <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
-        <BackToLobbyButton onClick={() => push('/lobby')} />
+        <AccentBackToLobbyButton onClick={() => push('/lobby')} />
       </div>
     );
   }
@@ -352,7 +349,7 @@ function LiveMatchmakingInner() {
                 {(ws.lastError && ERROR_DESCRIPTIONS[ws.lastError]) ??
                   'No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'}
               </p>
-              <BackToLobbyButton onClick={() => push('/lobby')} />
+              <AccentBackToLobbyButton onClick={() => push('/lobby')} />
             </m.div>
           ) : isFound ? (
             <m.div key="found" {...FADE_PROPS}>

@@ -1,5 +1,7 @@
 ---
 name: typescript-expert
+version: "7.0.2 (root/worker/contracts/shared) + @typescript/typescript6@6.0.2 (apps/web)"
+verified: 2026-11-24
 description: TypeScript expert - type-level programming, performance optimization, migration strategies, modern tooling, debugging. Use for complex TS issues, type gymnastics, build performance, and architectural decisions.
 trigger: "cuando trabajes con TypeScript avanzado, migracion TS, build performance, o type gymnastics"
 scope: shared
@@ -11,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-11-17. CryptoDuels **ya type-checkea con TS 7.0.2** (Go-native) en root, `apps/worker`, `contracts` y `packages/shared`. `apps/web` es la única excepción y lleva `"typescript": "npm:@typescript/typescript6@6.0.2"` **a propósito**: `eslint-config-next` arrastra `typescript-eslint`, que importa la API del compilador JS y no soporta TS 7 (`typescript-eslint does not support TS 7.0`). Condición de salida verificada 2026-11-06: issue https://github.com/typescript-eslint/typescript-eslint/issues/10940 (abierto). TS 7.0.2 = latest stable (7.0 GA 08 jul 2026) (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). TS 7.1 beta 2026-10-20 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/). `tsc` ya **no** emite en nuestro pipeline: worker emite con `tsup`, web con Next/Turbopack; TS 7 se usa para `--noEmit` y tipos.
+> Verificado: 2026-11-24. CryptoDuels **ya type-checkea con TS 7.0.2** (Go-native) en root, `apps/worker`, `contracts` y `packages/shared`. `apps/web` es la única excepción y lleva `"typescript": "npm:@typescript/typescript6@6.0.2"` **a propósito**: `eslint-config-next` arrastra `typescript-eslint`, que importa la API del compilador JS y no soporta TS 7 (`typescript-eslint does not support TS 7.0`). Condición de salida verificada 2026-11-06: issue https://github.com/typescript-eslint/typescript-eslint/issues/10940 (abierto). TS 7.0.2 = latest stable (7.0 GA 08 jul 2026) (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). TS 7.1 beta 2026-10-20 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/). `tsc` ya **no** emite en nuestro pipeline: worker emite con `tsup`, web con Next/Turbopack; TS 7 se usa para `--noEmit` y tipos.
 
 ## Context Economy
 
@@ -82,6 +84,7 @@ En TS 7.0, las flags deprecadas en TS 6.0 se vuelven **errores duros** (no supri
 - `asserts` en imports → usar `with` keyword (import attributes)
 - `/// <reference no-default-lib />` — ya no respetado con `skipDefaultLibCheck`
 - `--stableTypeOrdering` — IRREVERSIBLE: true by default, no se puede desactivar. Alinea inferencia de tipos con TS 7.0.
+- `noUncheckedSideEffectImports` — ahora active por defecto: `import './side-effect'` donde el módulo solo aporta tipos es hard error. Revisar imports de solo-effectos al migrar (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
 
 ### TS 7.0: Breaking — Template Literal Unicode
 
@@ -102,9 +105,9 @@ Impacto: breaka utilities de type-level string manipulation que modelaban UTF-16
 
 **`--target es2026`** + nuevas lib: `Promise.allKeyed` (resuelve mapa de Promises manteniendo keys), `Iterator.zip` (combina múltiples iterables).
 
-**Nueva API Go** en TS 7.1: programmatic API estable que reemplaza la inexistente en 7.0. `typescript-eslint` ya tiene branch con soporte 7.1.
+**Nueva API Go** en TS 7.1: programmatic API estable que reemplaza la inexistente en 7.0 — entry points `typescript/sync`, `typescript/async`, `typescript/fs`, `typescript/ast` (objects desposables con `using`/`Symbol.dispose`), con snapshots incrementales para tooling que construye sobre la API. `typescript-eslint` ya tiene branch con soporte 7.1. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/.
 
-CryptoDuels: estas features son **preview-only** — NO usar en producción. Evaluar al llegar a stable.
+CryptoDuels: estas features son **preview-only** — NO usar en producción. Evaluar al llegar a stable; el alias de `apps/web` se retira cuando `typescript-eslint` publique soporte 7.x estable (issue #10940).
 
 ### New TS 7.0 Flags
 

@@ -100,9 +100,9 @@ Lint y typecheck en paralelo ahorra ~90s por run.
 ### 4. Cache agresivo
 
 ```yaml
-- uses: actions/setup-node@v6
+- uses: actions/setup-node@v7
   with:
-    node-version: '22'
+    node-version-file: 'package.json'
     cache: 'pnpm'      # Auto-cache de ~/.pnpm-store
 
 - uses: actions/cache@v5
@@ -131,7 +131,7 @@ Combinado con caching de Turbo (remote cache opcional via Vercel) → builds inc
 
 ### 6. Matrix solo cuando aporta valor
 
-NO uses matrix `node: [18, 20, 22]` salvo que tengas razón. CryptoDuels solo soporta Node 22 LTS → matrix de 1 = no necesitas matrix.
+NO uses matrix `node: [18, 20, 22]` salvo que tengas razón. CryptoDuels soporta una única versión (Node 24.x vía `engines.node`) → matrix de 1 = no necesitas matrix.
 
 ### 7. Skip workflow con commit message
 

@@ -80,8 +80,8 @@ rules:
   - id: seo/json-ld-in-server-components
     type: pattern
     target: "apps/web/app/layout.tsx"
-    expect: "application/ld+json"
-    description: Structured data must be rendered in Server Components as JSON-LD (layout.tsx renders <script type="application/ld+json"> via json-ld.ts)
+    expect: "application/ld\\+json"
+    description: "Structured data must be rendered in Server Components as JSON-LD (layout.tsx renders <script type=\"application/ld+json\"> via json-ld.ts). (El '+' sin escapar era un cuantificador regex — nunca casaba con el literal.)"
     severity: warn
 
   - id: seo/single-h1-per-page

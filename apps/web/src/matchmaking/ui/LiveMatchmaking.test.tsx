@@ -71,6 +71,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import type { ReactNode } from 'react';
+import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
 import { type Harness, harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWsValue } from '@/test/ws-context';
@@ -770,5 +771,134 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     );
     expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
     expect(mockWs.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+  });
+
+  // Differential pins (JD-A-4): with an EMPTY cache the `!entryFetching` /
+  // `entrySettled` / `!joinedRef.current` clauses are logically redundant with
+  // `!entryLoading` + `noLiveEntry`, so an empty-cache suite cannot tell them
+  // apart. These two pre-seed the wagmi read cache so the stale-cache-bounce
+  // regression the clauses guard is observable at unit level.
+  const STALE_WALLET = '0xabc1234567890abcdef1234567890abcdef12345';
+  const staleKey: readonly unknown[] = [
+    'readContract',
+    {
+      address: VAULT_ADDRESS,
+      functionName: 'queueEntryOf',
+      args: [STALE_WALLET],
+      chainId: CHAIN_ID,
+    },
+  ];
+
+  it('LM.S5-stale — stale EXPIRED cache + in-flight revalidation: no bounce while the fresh ACTIVE read is in flight (!entryFetching pin)', async () => {
+    // Pre-seed the wagmi read cache with a stale EXPIRED entry (amount>0,
+    // expiresAt in the past, older than staleTime) so a mount serves it as
+    // `data` and kicks off a background revalidation (entryFetching=true,
+    // entryLoading=false). This is the obs-6990 stale-cache-bounce regression
+    // the `!entryFetching` clause guards: without it, the stale expired
+    // snapshot (noLiveEntry=true) bounces the player to /lobby the moment the
+    // in-flight window opens, before the fresh read (the just-signed entry)
+    // lands. Empty-cache suites cannot reach this state, so the clause was
+    // untestable there (JD-A-4).
+    const now = Math.floor(Date.now() / 1000);
+    const activeAnswer = queueEntryOfAnswer(1_000_000n, BigInt(now + 300), 1, 0);
+    const expiredEntry: [bigint, bigint, number, number] = [1_000_000n, BigInt(now - 10), 1, 0];
+    // The revalidation is HELD behind a test-controlled gate, not a wall-clock
+    // timeout: a 100ms-assert-vs-250ms-resolve window can invert on a loaded
+    // CI machine (the fresh read lands before the assert and the test passes
+    // for the wrong reason — R2 finding, pr-test-analyzer). The gate keeps the
+    // in-flight window open until the in-flight assertion has run.
+    let releaseRevalidation: (answer: string) => void = () => {};
+    const revalidationGate = new Promise<string>((resolve) => {
+      releaseRevalidation = resolve;
+    });
+    const h = harness({
+      // The single revalidation the stale cache triggers stays in flight until
+      // the test releases it (entryFetching=true, noLiveEntry=true held open).
+      eth_call: () => revalidationGate,
+    });
+    h.client.setQueryData(staleKey, expiredEntry, { updatedAt: Date.now() - 6_000 });
+
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+
+    // In-flight window (held open by the gate): the stale expired snapshot
+    // must NOT bounce the player. With `!entryFetching` removed the predicate
+    // is noLiveEntry=true here and replace('/lobby') fires immediately.
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+
+    // Release the fresh ACTIVE read: the player stays in matchmaking, the
+    // queue:join ships (the entry is live again) and the searching state
+    // renders. (The in-flight window is the differential the clause pins; a
+    // post-settle replace count is a separate entry-state lag concern.)
+    await act(async () => {
+      releaseRevalidation(activeAnswer);
+    });
+    await waitFor(
+      () => {
+        expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+      },
+      { timeout: 5_000 },
+    );
+    // The searching state is still rendered (the player is functionally in
+    // matchmaking, not stuck on /lobby).
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
+    ).toBeInTheDocument();
+    h.restore();
+  });
+
+  it('LM.S5-joined — queue:join already shipped: a stale EMPTY read must not bounce (!joinedRef.current pin)', async () => {
+    // Pre-seed the cache with a live ACTIVE entry so the join effect fires from
+    // the cached value (joinedRef=true, queue:join shipped). The revalidation
+    // then resolves to an EMPTY entry (the stale read the bounce would trust).
+    // Without the `!joinedRef.current` clause the stale empty read evicts a
+    // player whose queue:join already shipped — flipping the unmount cleanup
+    // into a bounce-leave-rejoin loop the server pays for.
+    const now = Math.floor(Date.now() / 1000);
+    const activeEntry: [bigint, bigint, number, number] = [1_000_000n, BigInt(now + 300), 1, 0];
+    const emptyAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    // The stale-empty revalidation is gated (see LM.S5-stale): the join must
+    // ship from the cached live entry BEFORE the empty answer can land, or a
+    // fast machine inverts the ordering and the test passes for the wrong
+    // reason (R2, pr-test-analyzer).
+    let releaseRevalidation: (answer: string) => void = () => {};
+    const revalidationGate = new Promise<string>((resolve) => {
+      releaseRevalidation = resolve;
+    });
+    const h = harness({
+      eth_call: () => revalidationGate,
+    });
+    h.client.setQueryData(staleKey, activeEntry, { updatedAt: Date.now() - 6_000 });
+
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+
+    // The join fired from the cached live entry (while the revalidation is
+    // still gated in flight — joinedRef.current is true from here on).
+    await waitFor(
+      () => {
+        expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+      },
+      { timeout: 5_000 },
+    );
+    // Release the stale EMPTY read: noLiveEntry flips true, but the
+    // !joinedRef.current clause must hold the player on /matchmaking despite
+    // it — flipping the unmount cleanup into a bounce-leave-rejoin loop is
+    // exactly what the clause exists to prevent.
+    await act(async () => {
+      releaseRevalidation(emptyAnswer);
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+    h.restore();
   });
 });

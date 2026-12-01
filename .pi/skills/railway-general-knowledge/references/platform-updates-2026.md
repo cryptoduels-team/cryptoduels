@@ -50,6 +50,10 @@
   audit logs del container registry.
 - **CryptoDuels**: procedimiento paso a paso en `SKILL.md` §7a (secretos a rotar, tokens de CI,
   Redis sin TCP proxy, redeploy manual cuando el valor es literal).
+- **Reporte final (10-nov-2026)**: los commits empujados **20-oct 17:03 → 22-oct 22:49 UTC no se
+  desplegaron** en la plataforma; quien tenga commits en esa ventana debe re-deployar y recrear
+  las credenciales de CLI/CI. [fuente: https://blog.railway.com/p/incident-report-october-security-incident]
+  [fuente: https://blog.railway.com/p/security-disclosure-recommendation-recover-failing-deploys]
 - **References**: https://blog.railway.com/p/preliminary-report-october-security-incident ·
   https://railway.com/changelog/2026-10-23-october-21-security-incident
 

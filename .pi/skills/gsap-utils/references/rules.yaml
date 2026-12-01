@@ -11,7 +11,7 @@ rules:
     severity: error
 
   - id: gsap-utils/pattern-maprange-function-form
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "mapRange"
     description: "Omitir valor para obtener funcion reutilizable: mapRange(inMin, inMax, outMin, outMax)(value)"
@@ -46,7 +46,7 @@ rules:
     severity: info
 
   - id: gsap-utils/pattern-vcf-maprange
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "mapRange"
     description: "Map VRF seed → rotation angle con mapRange function form"
@@ -81,14 +81,14 @@ rules:
     severity: info
 
   - id: gsap-utils/pattern-wrappyoyo
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "wrapYoyo"
     description: "wrapYoyo para valores que rebotean en extremos (bounces at ends)"
     severity: info
 
   - id: gsap-utils/pattern-unitize
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "unitize"
     description: "unitize para que utils acepten valores con units ('20px', '50%') y los procesen"

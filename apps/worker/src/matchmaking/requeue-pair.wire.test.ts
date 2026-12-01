@@ -16,6 +16,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { Socket } from 'node:net';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PENDING_MATCH_TTL_MS, pendingMatchKey } from './pending-match.js';
@@ -55,7 +56,7 @@ if (!REDIS_AVAILABLE) {
 const runId = randomUUID().slice(0, 6);
 const addr = (suffix: string) => `0x${suffix.padStart(40, '0')}` as `0x${string}`;
 const TIER = 1;
-const GAME = 3;
+const GAME: GameType = 3;
 
 describeIfRedis(`Wire-level — requeue-pair Lua (run ${runId})`, () => {
   let redis: Redis;
@@ -110,7 +111,7 @@ describeIfRedis(`Wire-level — requeue-pair Lua (run ${runId})`, () => {
       player2: p2,
       score2: 1_700_000_000_500,
       tierId: TIER,
-      gameType: GAME as never,
+      gameType: GAME,
       playerKeyTtlSeconds: 600,
     });
 
@@ -174,7 +175,7 @@ describeIfRedis(`Wire-level — requeue-pair Lua (run ${runId})`, () => {
       player2: p2,
       score2: 2_000,
       tierId: TIER,
-      gameType: GAME as never,
+      gameType: GAME,
       playerKeyTtlSeconds: 600,
     });
 
@@ -193,7 +194,7 @@ describeIfRedis(`Wire-level — requeue-pair Lua (run ${runId})`, () => {
       player2: p2,
       score2: 2_000,
       tierId: TIER,
-      gameType: GAME as never,
+      gameType: GAME,
       playerKeyTtlSeconds: 600,
     };
 
@@ -223,6 +224,10 @@ describeIfRedis(`Wire-level — requeue-pair Lua (run ${runId})`, () => {
       score1: 1_000,
       score2: 2_000,
     });
-    expect(PENDING_MATCH_TTL_MS).toBeLessThan(60_000);
+    // ADR-0040: the pending-proposal window is 90s — longer than the tier-1
+    // queue timeout, shorter than the 600s on-chain queue entry TTL.
+    expect(PENDING_MATCH_TTL_MS).toBe(90_000);
+    expect(PENDING_MATCH_TTL_MS).toBeLessThan(600_000);
+    expect(PENDING_MATCH_TTL_MS).toBeGreaterThan(30_000);
   });
 });

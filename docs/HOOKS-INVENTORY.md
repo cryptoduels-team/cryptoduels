@@ -3,7 +3,7 @@
 > **Clase: F (ficha técnica)**
 >
 > Fuente única de verdad para cada hook de enforcement en este repositorio.
-> Última verificación: 2026-10-27 (layer 3: staged token-budget gate añadido al
+> Última verificación: 2026-11-30 (Aderyn retirado: script + workflow + gate local; layer 3: staged token-budget gate añadido al
 > pre-commit; layer 1: ecc-adapted-rules — config-guard,
 > no-verify-guard y evidence-gate portados de ECC; layer 1: lockfile-edit-guard
 > desde 2026-09-30).
@@ -23,7 +23,7 @@ aquí en su lugar.
 
 | # | Layer | Ubicación | Se ejecuta para | Mecanismo |
 |---|-------|-----------|-----------------|-----------|
-| 1 | Guard de tool del agente | `.pi/extensions/hooks-guard.ts` | Sesiones del agente Pi en este repositorio | hook `tool_call` (bash, write, edit) |
+| 1 | Guard de tool del agente | `.pi/extensions/hooks-guard/index.ts` | Sesiones del agente Pi en este repositorio | hook `tool_call` (bash, write, edit) |
 | 2 | Tabla de permisos del agente | `~/.pi/agent/extensions/permission-guard.ts` (global) | Sesiones del agente Pi en cada proyecto | hook `tool_call` (bash ask-list, read deny-list) |
 | 2b | Guardrails del harness | extensión `gentle-pi` `gentle-ai.ts` (global, package-owned) | Sesiones del agente Pi en cada proyecto | hook `tool_call` (hard deny-list + 5 comandos guardados) |
 | 3 | Git hooks | `scripts/hooks/*.sh` vía `simple-git-hooks` | humanos **y** agentes | protocolo de hook de git |
@@ -178,7 +178,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 
 | Hook | Chain |
 |------|-------|
-| pre-commit | PATH bootstrap → collect_staged → staged token-budget gate → **trajectory (blocking)** → Biome staged → supply-chain freshness → build-scripts allowlist → Railway IaC → audit-allowlist expiry → .only/.skip/.todo → storage-drift → doc-classifier → Solhint/Aderyn → GGA → TruffleHog |
+| pre-commit | PATH bootstrap → collect_staged → staged token-budget gate → **trajectory (blocking)** → Biome staged → supply-chain freshness → build-scripts allowlist → Railway IaC → audit-allowlist expiry → .only/.skip/.todo → storage-drift → doc-classifier → Solhint → GGA → TruffleHog |
 | pre-push | PATH bootstrap → F3-G7 file-size → comment-budget → text-floor → skills-layer → batch (type-check, affected-tests, DRY new-clones, Semgrep sobre el diff) → TruffleHog (pushed range) |
 
 #### Qué gates disparan de verdad (gate ledger)
@@ -277,7 +277,7 @@ El techo es el gate más lento del lote (biome, ~1,5 s), no la suma.
 8. **Audit-allowlist expiry gate** — `scripts/hooks/check-allowlist-expiry.mjs`. Parser `yaml` real (no regex scanner). 7 reglas: (R1) expiresAt fecha de calendario real; (R2) reviewDate fecha de calendario real; (R5) reviewDate ≤ hoy UTC + 1d (gracia de calendario del autor); (R3) intervalo exacto de 90 días (medianoche UTC); (R4) no expirado (`expiresAt ≥ hoy`); (R6) cada GHSA en `audit.ignore` tiene entrada de allowlist; (R7) cada entrada de allowlist está en `audit.ignore`. Fechas UTC canónicas con gracia de 1 día para el autor. Fail-closed con detalle del error subyacente (`err.message`). Si `node` no está en PATH → aviso explícito de que la política **NO se exige** en este commit (apunta a `scripts/hooks/path-bootstrap.sh`). Fundamento de política: ENISA *Secure by Design and Default Playbook* ("Risk Acceptance & Exceptions policy") y CISA *Defense in Depth* ("documenting any exceptions to security policy").
 9. **.only/.skip/.todo policy** — `scripts/check-skip-todo-markers.mjs`. Bloquea `.only` sin remediar, `it.todo` sin marker `// TODO-SPEC:`, `test.skip(true,...)` sin marker `// BLOCKED-BY:`.
 10. **Storage-drift gate** — `scripts/check-storage-on-dep-bump.mjs`. Si el commit bupa una dependency `@openzeppelin/*`, ejecuta el storage check para detectar AST drift.
-11. **Solhint + Aderyn** — Si hay archivos `.sol` staged (`--diff-filter=ACMR`), corre `solhint` sobre staged files, luego Aderyn sobre producción contracts (`--highs-only`, custom detector check para `cryptoduels-player-single-duel` y `cryptoduels-vrf-callback-safety`). Aderyn crash → warn + skip; findings → block.
+11. **Solhint** — Si hay archivos `.sol` staged (`--diff-filter=ACMR`), corre `solhint` sobre staged files. (Aderyn retirado 2026-11-30: tool des-publicado 2026-11-13; el gate local y el cron CI se retiran juntos. Opinión estática: Slither + revisión de dominio.)
 12. **GGA review** — `gga run` (provider leído de `.gga`, hoy `pi:nan/qwen3.6`). Si GGA CLI no está instalado → skip + warn. Si provider CLI no está → skip + warn. Si RULES_FILE no existe → skip + warn. Si falla → block.
 13. **TruffleHog staged scan** — Solo si hay staged files (`--diff-filter=ACMR`). Usa `collect_staged` preservando estructura de directorios, `-x .trufflehogignore` (single exclude file). Si no hay staged → skip silencioso. Si collection falla → block. Si encuentra secreto verificado → block.
 
@@ -323,8 +323,7 @@ Nuevo hook (T3). Solo en branch checkout (`flag=1`). Detecta cambios en `pnpm-lo
 | `.only/.skip/.todo` | `node` ausente | Skip (raro) |
 | Storage-drift | `node` ausente | Skip (raro) |
 | Solhint | `solhint` no instalado | Skip + warn |
-| Aderyn (crash) | Aderyn crash (exit != 0) | Warn + skip — no bloquea |
-| Aderyn (missing) | No npx, no aderyn en PATH | Skip + warn |
+| Aderyn | **Retirado 2026-11-30** (tool des-publicado 2026-11-13; el gate local y el cron CI se retiran juntos). Opinión estática: Slither + skills de dominio | — |
 | GGA provider missing | Provider CLI ausente | Skip + warn — no bloquea |
 | GGA CLI missing | `gga` no instalado | Skip + warn |
 | GGA rules file missing | `RULES_FILE` no existe | Skip + warn |
@@ -410,8 +409,8 @@ Cada hook que registró tiene un hogar explícito hoy:
 | git-conventions-guard | **Split**: push-to-main + npm/yarn → layer 1 `findBlockedCommand`; formato de mensaje de commit → layer 3 `commit-msg` (commitlint) |
 | code-hygiene | **Ported como advisory** → layer 1 `findHygieneWarnings`; el hard block de 400 líneas vive en layer 3 `pre-push` (differential, así que los violadores pre-existentes permanecen silenciosos) |
 | destructive-command-guard | **Cubierto** por `deny` de layer 2 (force-push, `reset --hard`, `clean -f`, `rm -r`, `stash drop`) más los hard denies de layer 2b (`rm -rf` sobre `/`/`~`/`.`/`..`, `reset --hard`, `clean -fd`, force-push, `chmod -R 777`) |
-| solidity-guard | **Dropped** → Aderyn (`aderyn.yml`) + Slither + las skills de dominio (`solidity-ronin`, `contract-security`); un regex a nivel de transport es la capa incorrecta para semántica de Solidity |
-| solidity-compile-check | **Dropped** → `hardhat compile` en CI y el paso Aderyn de pre-commit |
+| solidity-guard | **Dropped** → Slither + skills de dominio (`solidity-ronin`, `contract-security`); un regex a nivel de transport es la capa incorrecta para semántica de Solidity. (Aderyn retirado 2026-11-13) |
+| solidity-compile-check | **Dropped** → `hardhat compile` en CI |
 | format-on-save | **Dropped** → `biome check` (script de lint + CI) |
 | commit-quality | **Dropped** → chain pre-commit de layer 3 + CI |
 | output-secrets-scanner | **Dropped** → TruffleHog en archivos (secretos verificados) en pre-commit/pre-push; scanning tool *output* era la capa ruidosa |
@@ -483,6 +482,6 @@ pierde en el próximo reimage, que es cómo la primera versión desapareció:
 - Reinstalar git hooks: `node scripts/hooks/install-hooks.mjs` (también se ejecuta en
   `pnpm install`). Falla loudly si algún hook falta después.
 - Ejecutar los tests de hooks: `pnpm test:hooks`.
-- Añadir una regla de extensión de project editando `.pi/extensions/hooks-guard.ts` y
+- Añadir una regla de extensión de project editando `.pi/extensions/hooks-guard/index.ts` y
   cubriéndola en `.pi/extensions/hooks-guard.test.ts`; las extensiones de project cargan
   una vez que el project está trusteado.

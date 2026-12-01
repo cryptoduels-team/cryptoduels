@@ -74,7 +74,7 @@ rules:
     severity: error
 
   - id: gsap-react/pattern-context-safe
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "contextSafe"
     description: "Tweens en event handlers, timeouts, intervals deben usar contextSafe"

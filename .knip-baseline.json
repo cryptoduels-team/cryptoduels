@@ -47,6 +47,8 @@
     "types|apps/worker/src/ws/schemas.ts|ValidatedDuelChoose",
     "types|apps/worker/src/ws/schemas.ts|ValidatedQueueJoin",
     "types|apps/worker/tests/bdd-helpers.ts|FakeSocket",
-    "types|apps/worker/tests/bdd-helpers.ts|FakeSocketMessage"
+    "types|apps/worker/tests/bdd-helpers.ts|FakeSocketMessage",
+    "binaries|scripts/e2e-integration/start-frontend.saigon.mjs|netstat",
+    "binaries|scripts/e2e-integration/start-frontend.saigon.mjs|wmic"
   ]
 }

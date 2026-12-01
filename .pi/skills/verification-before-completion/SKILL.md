@@ -179,7 +179,7 @@ pnpm --filter contracts test        # hardhat test: .t.sol + node:test
 pnpm --filter contracts test:gas    # forge test --gas-report
 
 # 2. Análisis estático — los mismos comandos que corre ci:local
-pnpm --filter contracts security:aderyn   # aderyn --highs-only -x test,mocks,node_modules (config: contracts/aderyn.toml)
+#    (Aderyn retirado 2026-11-30: sin script, sin workflow, sin config)
 (cd contracts && slither . --fail-high --exclude-dependencies)   # stage `slither` de ci:local
 
 # 3. Mutation testing de Solidity — harness propio (Gambit), NO Aderyn

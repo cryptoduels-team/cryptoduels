@@ -1,59 +1,78 @@
-# Verify-skills — Grupo devops (2026-11-18)
+# Verify-skills — Grupo devops (2026-11-24)
 
-Verificación de las 14 skills del grupo devops tras el deep refresh (PR #1727).
-Método: verify-skills inline `--no-agents`, 3 sub-agentes read-only (porciones 5/5/4),
-evidencia contrastada contra el código real del repo. Clasificación: OK / Viol / NImpl / Drift / Unk.
+Verificación de las 14 skills del grupo devops tras el deep refresh (PR #1761).
+Método: `--no-agents` inline en 3 porciones (read-only, sin runner MCP).
+Reglas tipo `note` (informativas) excluidas del denominador de coverage.
 
-## Resumen consolidado
+## Resumen por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|----|------|-------|-------|-----|----------|--------|
-| agent-harness-construction | — | 0 | 0 | 0 | 0 | N/A | SKIP (sin rules.yaml — skill de diseño, no machine-checkable) |
-| deploy-ronin | 23 | 0 | 0 | 0 | 0 | 100% (2 N/A) | Completo |
-| deploy-to-vercel | 12 | 0 | 0 | 1 | 0 | 92% | Parcial (drift menor) |
-| deployment-strategies | 10 | 0 | 1 | 0 | 0 | ~91% (1 N/A) | Parcial |
-| github-actions-templates | 11 | 0 | 0 | 1 | 0 | ~92% (2 advisory) | Parcial (skill skipped, deuda preexistente) |
-| github-pr | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
-| incident-response | 9 | 0 | 0 | 0 | 0 | 90% (1 SKIP) | Completo |
-| monitoring-observability | 10 | 0 | 1 | 0 | 0 | 92% (falso positivo descartado) | Completo (ver notas) |
-| observability-sli-slo | 7 | 0 | 1 | 0 | 0 | 70%* | Parcial (invariante opt-in documentado) |
-| performance-load-testing | 11 | 0 | 2 | 0 | 0 | 85% | Parcial (deuda preexistente) |
-| railway-general-knowledge | 18 | 0 | 0 | 0 | 0 | 100% | Completo |
-| secrets-management | 12 | 0 | 1 | 0 | 0 | 100% | Completo (OIDC = guía, no requisito) |
-| tgrep-exploration | 2 | 0 | 0 | 0 | 0 | 100% | Completo |
-| turborepo-monorepo | 20 | 1 | 0 | 0 | 0 | 95% | Ver notas (falso positivo estructural) |
+|---|---|---|---|---|---|---|---|
+| agent-harness-construction | — | — | — | — | — | — | [SKIP] skill-no-rules |
+| deploy-ronin | 23 | 0 | 0 | 1 | 0 | 96% (23/24) | Completo |
+| deploy-to-vercel | 13 | 0 | 0 | 0 | 0 | 100% (13/13) | Completo |
+| deployment-strategies | 11 | 0 | 1 | 0 | 0 | 92% (11/12) | Completo |
+| github-actions-templates | 13 | 0 | 0 | 1 | 0 | 93% (13/14) | Completo |
+| github-pr | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
+| incident-response | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
+| monitoring-observability | 11 | 0 | 0 | 0 | 1 | 100% | Completo |
+| observability-sli-slo | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
+| performance-load-testing | 10 | 1 | 1 | 1 | 0 | 77% (10/13) | Violation (warn) |
+| railway-general-knowledge | 18 | 0 | 0 | 0 | 0 | 100% (18/18) | Completo |
+| secrets-management | 12 | 0 | 1 | 0 | 0 | 92% (12/13) | Completo |
+| tgrep-exploration | 2 | 0 | 0 | 0 | 0 | 100% (2/2) | Completo |
+| turborepo-monorepo | 19 | 0 | 0 | 0 | 0 | 100% (19/19) | Completo |
 
-\* observability-sli-slo: 2 reglas comparten el invariante contable con monitoring-observability.
+Exit code equivalente: 0 — ninguna VIOLATION de severity error.
+Totales: 55 reglas en porción 2 (51 OK), grupo ~167 reglas, 162 OK, 1 violations (warn), 3 NOT_IMPL, 2 drift, 1 unknown (opt-in).
 
-## Violations
+## VIOLATIONS (1, severity warn)
 
-- [ ] `turborepo-monorepo/anti-env-in-cache` (severity: error) — el grep de `OPERATOR_PRIVATE_KEY` en `turbo.json` matchea 7 líneas, todas en `passThroughEnv` / `globalPassThroughEnv` (turbo.json: globalPassThroughEnv + tasks.dev/test/test:run/test:coverage/test:bdd/test:e2e). Análisis del verificador: `passThroughEnv` NO incluye la variable en las claves de caché ni en logs — el anti-pattern documentado es `globalEnv`/`inputs`. Es un falso positivo estructural: un grep línea a línea sobre JSON multilínea no puede distinguir en qué array vive el item. **Acción recomendada (fuera de este run):** refinar la regla cuando exista checker estructural de turbo.json (p. ej. parser JSON + validación de secciones), o mover el chequeo a un script node. No se silenció ni se editó la regla en este run: la clasificación honesta es VIOL-mecánico / OK-semántico.
+- [ ] `performance-load-testing/config-lighthouse-prod-server` (warn) — `apps/web/lighthouserc.cjs:18`: `startServerCommand: 'pnpm dev'` (Lighthouse mediría dev, no build de producción). Atenuante: el config está huérfano (`@lhci/cli` no instalado), el gate activo hoy es `k6 inspect` en `.github/workflows/performance.yml`. No enmendar en este run (config dormido, fuera del alcance de skills); decisión pendiente: o instalar `@lhci/cli` y apuntar a un build de producción, o retirar el config huérfano.
 
-## NOT_IMPL (con evidencia, falsos positivos descartados)
+## NOT_IMPL (3, todos info/warn, verificados contra código y confirmados genuinos)
 
-- [x] `monitoring-observability/config-otlp` — **FALSO POSITIVO DESCARTADO.** El verificador no encontró `apps/worker/src/infra/otel.ts` por límites de grep (hooks-guard). Contraste inline del orquestador: `apps/worker/src/infra/otel.ts` EXISTE; `OTEL_EXPORTER_OTLP` aparece en `apps/worker/src/infra/otel-logs.test.ts:18-36`; el preload está cableado en `.railway/railway.ts:51` (`node --import ./apps/worker/dist/otel-bootstrap.js`), `apps/worker/Dockerfile:71` y los scripts `dev`/`dev:pretty`/`dev:e2e` de `apps/worker/package.json`. Regla OK.
-- [x] `monitoring-observability/config-invariant-check` + `observability-sli-slo/config-invariant-check` — el chequeo de invariante contable no está implementado en código del worker (solo referencias en doc comments de resolvers). **Documentado a propósito en este run**: la regla se degradó a `opt_in` con nota honesta en rules.yaml. Pendiente de implementación (follow-up del equipo, no de este refresh).
-- [ ] `monitoring-observability/config-game-analytics` — `trackEvent` no existe en `apps/web/src/**` (grep 0 matches; `src/shared/lib/analytics` referenciado pero sin la función). Pre-implementación legítima o skill descriptiva: decide el equipo (instalar `trackEvent` o relajar la regla).
-- [ ] `performance-load-testing/config-bundle-script` — la regla espera `TOTAL_INITIAL_GZIP_BUDGET_KB|PER_CHUNK_GZIP_BUDGET_KB` pero `apps/web/scripts/check-bundle-size.mjs:44` usa `TARGET_KB_PER_ROUTE` (300 KB gzip por ruta) / `TARGET_KB_PER_CHUNK`. Mismo concepto, nombres distintos. **Deuda preexistente** (la regla es idéntica en origin/main — verificado con `git show b7a43ecbe`). Follow-up: retarget de la regla a los nombres reales.
-- [ ] `performance-load-testing/config-lighthouse-prod-server` — condicional: `@lhci/cli` no está instalado en el repo (ni en CI), `apps/web/lighthouserc.cjs` es huérfano. Decisión humana ya anotada en el PR: instalar LHCI o borrar el config.
-- [ ] `secrets-management/config-oidc` — `id-token` (OIDC) no está en ningún workflow. La regla es guía de hardening ("should use"), severity warn. Follow-up natural cuando CI necesite tokens OIDC.
-- [ ] `deployment-strategies/config-feature-flags` — `@vercel/flags` no instalado (severity: info). Guía prospectiva.
+- [ ] `deployment-strategies/config-feature-flags` (info) — `@vercel/flags` ni GrowthBook en ningún package.json. Genuino: el proyecto usa flags home-grown (ADR-0018).
+- [ ] `performance-load-testing/config-lighthouse` (warn) — `apps/web/lighthouserc.cjs` sin aserción `largest-contentful-paint < 2.5s` (solo comentario). Mismo huérfano de arriba.
+- [ ] `secrets-management/config-oidc` (info) — sin `id-token` en workflows; migración a OIDC recomendada por la skill, no obligatoria.
 
-## Drifts menores y advisories
+## DRIFT (2)
 
-- [ ] `deploy-to-vercel/next-version` — repo pin `16.4.5`, skill describe `16.4.6` como latest stable (9-nov-2026). El pin es deliberado (16.4.5 parchea las 7 advisories de nov-2026); subir el pin es decisión del equipo, no del refresh.
-- [ ] `github-actions-templates/config-node-version` — la regla espera `'22'` hardcodeado; los workflows usan `node-version-file: package.json` (Node 24). Regla preexistente (skill skipped por idempotencia), drift real de la regla vs el repo. Follow-up en el grupo correspondiente.
-- [ ] `github-actions-templates/config-frozen-lockfile` (advisory) — `e2e.yml:87,151` usa `--no-frozen-lockfile` deliberadamente (instaladores de navegadores de Playwright). La cadena matchea por subcadena; semánticamente OK.
-- [ ] `github-actions-templates/config-pnpm-version` (advisory) — `12.5.1` no está hardcodeado en workflows; viene de `packageManager` vía `node-version-file` + `corepack enable`. El espíritu de la regla se cumple; el grep no puede verlo.
-- [x] `deployment-strategies/config-drain-seconds` — resuelto como OK por el orquestador: `.railway/railway.ts:58` contiene `drainingSeconds: 30` (el grep inicial del verificador fue inconcluso, el archivo sí lo tiene).
+- [x] `deploy-ronin/saigon-vrf-self-operated` — RESUELTO en el review de skills 2026-11-30: el `expect` de la regla y los 8 sitios de la skill ahora citan `0x68c8ff69…` (redeploy 2026-11-21) con puntero a la fuente única addresses.ts.
+- [ ] `github-actions-templates/config-dependabot-actions` (warn) — `dependabot.yml:67` usa `interval: "daily"` vs "weekly" esperado; más agresivo que la regla, semánticamente superado.
+- [ ] `performance-load-testing/version-lhci` (info) — drift documentado por la propia regla (LHCI huérfano desde 2026-11-18).
 
-## Anti-patterns (todos pass)
+Traspasado del run 2026-11-18 (pendiente de residir en la skill, no en el reporte):
 
-Cero matches de lo prohibido: sin `pull_request_target` en workflows, sin `console.log` en worker src, sin labels de alta cardinalidad, sin load tests contra producción (`wss://worker.cryptoduels.com` ausente), sin secrets en workflows, sin `.env` commiteados, sin Co-Authored-By, sin scopes con comas en commitlint. Higiene del repo confirmada.
+- [x] (run anterior) `deploy-ronin/saigon-vrf-self-operated` — resuelto (ver arriba).
 
-## Falsos positivos descartados durante la verificación
+## UNKNOWN (1)
 
-- [x] `deploy-ronin/address-drift-sync` — direcciones `undefined` de Saigon en `packages/shared/src/constants/addresses.ts` son placeholders pendientes de post-deploy, no strings vacías.
-- [x] `deployment-strategies/anti-tvl-cap-zero` — los `amount == 0` encontrados son validaciones defensivas (revert), no TVL cap 0 en deploy.
-- [x] `deployment-strategies/config-proxiableUUID` — decisión documentada: UUPS via OZ sin override explícito, UUID heredado de ERC1967.
-- [x] `monitoring-observability/config-otlp` — ver NOT_IMPL arriba (archivo y preload existen).
+- [ ] `monitoring-observability/config-invariant-check` — opt-in por diseño hasta que el gauge de invariantes ship; excluida del coverage.
+
+## SKIP (1)
+
+- [ ] `agent-harness-construction` — sin `references/rules.yaml` (skill de teoría; verify-skills solo verifica reglas machine-checkable).
+
+## Falsos positivos descartados (verificados contra código real)
+
+- `deploy-ronin/deployments-committed` — deployments no está en .gitignore: OK.
+- `github-actions-templates/config-pnpm-version` — corepack + `packageManager: "pnpm@12.5.1"`: OK indirecto.
+- `deployment-strategies/anti-tvl-cap-zero` — los `amount == 0` son guards `revert`, no TVL cap: OK.
+- `github-pr/anti-ai-attribution` — 3 hits de `Co-Authored-By`, todos citas de la propia prohibición: OK.
+- `performance-load-testing/anti-onchain-loadtest` — hits son comentario de test BDD y ABIs generadas: OK.
+- `railway/config-bind-all` — únicos `127.0.0.1` en socket efímero de test harness: OK.
+- `railway/anti-permessage-deflate` — 9 hits, todos `perMessageDeflate: false`: OK. Sugerencia焊: anclar la regex a `perMessageDeflate: true` para evitar el false positivo mecánico.
+- `railway/iac-healthcheck-exists` — regex con quote final no matchea prefijo `/healthz`: OK en el archivo `.railway/railway.ts`.
+
+## Uncertainties declaradas por los verificadores
+
+- 3 líneas `--no-frozen-lockfile` en `bdd.yml`/`e2e.yml` quedaron fuera del scope de la regla `config-frozen-lockfile` (solo exige presencia); si el autor las considera violación latente, decidir en un PR ajeno a este run.
+- `deploy-ronin` / `note`-rules (2): excluidas por diseño, contenido no verificado.
+- Verificación manual con read/grep, no el runner MCP de verify-skills; equivalencia de resultado asumida.
+
+## Seguimiento desde el run anterior (2026-11-18)
+
+- [x] `github-pr/anti-ai-attribution` — confirmado limpio (los hits eran citas de la prohibición).
+- [x] LHCI huérfano — persiste (config dormido en `apps/web/lighthouserc.cjs`), ocupado de nuevo en Violations arriba.
+- [x] OTel pins sin parche (GHSAs nov-2026) — documentado en monitoring-observability y observability-sli-slo; bump de deps sigue pendiente como trabajo de código (fuera del alcance de skills).

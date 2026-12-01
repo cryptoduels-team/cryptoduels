@@ -46,7 +46,7 @@ rules:
     description: "React 19.2+: useEffectEvent para separar handlers de UI de useEffect — usar para WS onMessage, event listeners, callbacks no-sincronos"
     severity: info
   - id: vercel-composition-patterns/pattern-cache-signal
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "cacheSignal"
     description: "React 19: cacheSignal() para cancelar fetches en RSC al desmontar — usar con cache() en Server Component data fetching"
@@ -76,7 +76,7 @@ rules:
     description: "Preferir children sobre render props para composicion"
     severity: warn
   - id: vercel-composition-patterns/pattern-actions-composition
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useActionState"
     description: "Usar useActionState para mutaciones en forms (wallet, auth, lobby)"

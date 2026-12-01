@@ -34,7 +34,7 @@ import {
 } from './fixtures/chain-helpers';
 import { expect, test } from './fixtures/two-players';
 import { connectWalletUI, PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
-import type { WsMessage } from './fixtures/ws-interceptor';
+import { waitForWsMessage } from './fixtures/ws-interceptor';
 
 const TIER_AMOUNT = parseUnits('1', 6); // tier 1 = 1 USDC entry
 const TIER_FEE_BPS = 500; // 5%
@@ -111,15 +111,13 @@ test.describe('F2-P0 RED-7 · result stitch — UI winner == on-chain winner', (
     // msg.payload.payload.duelId (outer: { type, correlationId, payload: {...} }).
     // Using match:found is more reliable than duel:resolved for duelId extraction
     // because it arrives earlier and is guaranteed to be present.
-    const matchFoundMsg = await playerA.page.waitForFunction(
-      () => {
-        const msgs = window.__wsMessages ?? [];
-        return msgs.find((m) => m.direction === 'received' && m.type === 'match:found');
-      },
-      undefined,
-      { timeout: 15_000 },
+    // Poll the authoritative Node-side CDP buffer (the page-local stub is not
+    // reliable — it never carries the CDP frames). The WS interceptor stores
+    // the raw envelope so duelId is at msg.payload.payload.duelId.
+    const matchFoundRaw = await waitForWsMessage(
+      playerA.context,
+      (m) => m.direction === 'received' && m.type === 'match:found',
     );
-    const matchFoundRaw = (await matchFoundMsg.jsonValue()) as WsMessage;
     const duelIdStr = (matchFoundRaw.payload as { payload?: { duelId?: string } }).payload?.duelId;
     expect(duelIdStr).toBeDefined();
     const duelId = BigInt(duelIdStr!);

@@ -3,7 +3,7 @@ name: idempotency-patterns
 description: Patrones de idempotencia para operaciones on-chain, VRF callbacks, y WebSocket handlers en TypeScript. Exactly-once semantics, deduplicacion, retry-safe operations.
 trigger: "cuando implementes idempotencia, deduplicacion, retry-safe, o exactly-once semantics"
 scope: shared
-last_verified: 2026-11-17
+last_verified: 2026-11-24
 auto_invoke:
   - "implementar idempotencia"
   - "disenar operaciones retry-safe"
@@ -20,7 +20,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-11-17. Stack: Solidity 0.8.38 (Hardhat 3), worker Node 24 (viem 2.57.16 pin del repo, 2.58.0 estable; ioredis 6.0.x), Redis 8.2.x desplegado (IDMP exige servidor ≥8.6), Ronin VRF nativo. Adaptado a CryptoDuels.
+> Verificado: 2026-11-24. Stack: Solidity 0.8.38 (Hardhat 3), worker Node 24 (viem 2.57.16 pin del repo, 2.58.0 estable; ioredis 6.x, latest 6.1.0), Redis 8.2.x desplegado (IDMP exige servidor ≥8.6; TTL por miembro de set exige ≥8.12), Ronin VRF nativo. Adaptado a CryptoDuels.
+>
+> **Refresh 2026-11-24**: ioredis 6.1.0 (2026-11-23) es el latest — soporta los comandos de Redis 8.12 (PR #2261); el BREAKING de la rama 6.x sigue siendo el de 6.0.0 (Node ≥20, RESP3 por defecto). Redis 8.12 GA (2026-11-22) añade expiración por miembro de set (`SEXPIRE`/`SPEXPIRE`/`STTL`/`SPTTL`), relevante para los sets de dedupe de esta skill — ver nueva sección y su gate de despliegue. `redis-parser` NO es dependencia de ioredis 6.x (deps: debug, denque, redis-errors, @ioredis/commands, standard-as-callback), así que el CVE de ese paquete no aplica a este repo. Fuente: https://github.com/redis/ioredis/releases · https://github.com/redis/redis/releases · https://registry.npmjs.org/ioredis
 >
 > **Refresh 2026-11-17**: viem 2.56.x → 2.57.16 (2.58.0 estable 2026-11-17), sin breaking changes en los patrones de esta skill. Tres cambios que sí tocan idempotencia: `waitForTransactionReceipt` acepta `signal` (2.57.18), `NonceManager.reset` acepta `nonce` (2.57.15) y `sendTransactionSync` ya no libera el nonce cuando el nodo aceptó la tx pero cortó la espera del receipt (2.57.15). Corregida la sección de streams: `NOMKSTREAM` **no** es idempotencia; la idempotencia real es `XADD ... IDMP` desde Redis 8.6. Fuente: https://github.com/wevm/viem/releases · https://redis.io/docs/latest/commands/xadd/
 
@@ -377,6 +379,20 @@ XADD ws:outbox IDMP worker-1 0xabc123:7 * dedupKey 0xabc123:7 duelId 42
 > **Estado actual (MVP): NO migrar todavia.** La instancia desplegada esta en la linea 8.2 (`docs/runbooks/redis-loss.md`), que no reconoce el token `IDMP` (cualquier Redis anterior a 8.6 lo rechaza en el parser de `XADD`). Gate de migracion: servidor ≥ 8.6 **y** `appendonly yes` con `aof-use-rdb-preamble yes` (los release notes piden evitar `IDMP`/`IDMPAUTO` cuando se corre `appendonly yes` con `aof-use-rdb-preamble no`). Hasta entonces el `SADD`/`SISMEMBER` de la seccion anterior es el patron vigente.
 >
 > Fuente: https://redis.io/docs/latest/commands/xadd/ · https://redis.io/docs/latest/commands/xcfgset/ · https://github.com/redis/redis/blob/8.6/00-RELEASENOTES
+
+## Redis 8.12 — expiración por miembro de set (dedupe sets, NO disponible en el deploy)
+
+Redis 8.12 GA (2026-11-22) añade TTL por miembro en sets: `SEXPIRE key sec member [member...]`, `SPEXPIRE` (ms), consulta con `STTL`/`SPTTL`, borrado con `SREMOVE`. Permite un **solo set con TTL por entrada** en vez de una key por entrada.
+
+Aplicado a esta skill:
+
+- **Outbox** (`ws:processed`): hoy una key por evento (`SET NX EX 86400`). Con 8.12, `SADD` + `SREXPIRE 604800 <txHash:logIndex>` en un único set — sin explosión de keyspace, y el TTL de 7 días aplica por evento (el `Idempotency Window` de arriba), no a toda la key.
+- **WS dedupe** (`ws:dedup:{playerId}:{correlationId}`): hoy una key por message. Con 8.12, `SADD ws:seen:{playerId}` + `SPEXPIRE 300000 <correlationId>` — un set por jugador con TTL de 5 min por message.
+- **`ProcessedEvents`** (in-memory, rolling eviction de la mitad al superar 10k): el equivalente Redis-backed seria un set asi + `STTL` por evento, sin heuristic de eviccion.
+
+> **Gate (igual que IDMP): NO migrar todavia.** La instancia desplegada esta en la linea 8.2 (`docs/runbooks/redis-loss.md`), que no reconoce `SEXPIRE`/`SPEXPIRE`; ademas el driver: ioredis necesita **6.1.0** (soporte de estos comandos, PR #2261 — el 6.0.0 no los incluye). Ramas mantenidas segun los release notes: 8.10.3, 8.8.4, 8.6.8, 8.4.8, 8.2.11 — planificar el salto a 8.12 cuando el deploy se mueva. Hasta entonces: los patrones `SET NX EX` de esta skill siguen vigentes.
+>
+> Fuente: https://github.com/redis/redis/releases · https://redis.io/docs/latest/commands/sexpire/ · https://github.com/redis/ioredis/releases
 
 ## Key Decisions
 

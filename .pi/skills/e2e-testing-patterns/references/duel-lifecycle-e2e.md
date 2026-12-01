@@ -167,102 +167,134 @@ contract MockVRFCoordinator {
 ## WebSocket Test Helpers — Extended
 
 ```typescript
-// apps/web/e2e/helpers/ws-interceptor.ts
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
+// apps/web/e2e-integration/fixtures/ws-interceptor.ts  (the real fixture — NOT e2e/helpers). Type/shape kept identical to the fixture's WsMessage export.
+// Trace WS frames at the BROWSER level via CDP into a Node-side buffer.
+// WHY NOT a window.WebSocket wrapper: it only records sockets created in the
+// observed document's realm. When wagmi reconnects after an on-chain write,
+// the live socket belongs to a page the spec never observes, and the dump
+// silently omits the frame the worker provably received (5 + 11
+// instrumented runs, PR #1775).
+//
+// Child targets: the browser-level tracer (startBrowserLevelWsTracing) can
+// SEE them via Target.setAutoAttach({flatten:true}), but Playwright's CDPSession.send(method, params?, options?)
+// has NO sessionId parameter (playwright-core/types.d.ts), so a child's
+// Network domain cannot be enabled from the parent session. Child coverage
+// stays best-effort; per-page attach is the authoritative layer. CDP is
+// Chromium-only.
 
-export interface WSMessage {
+// Mirrors the real fixture's WsMessage (apps/web/e2e-integration/fixtures/
+// ws-interceptor.ts). parseFrame below is the fixture's own parser (1 arg,
+// returns {type,payload}|null) inlined so the snippet is self-contained.
+declare global {
+  interface Window {
+    __wsMessages?: WsMessage[];
+  }
+}
+
+// Named as the real fixture exports it.
+export type WsMessage = {
   direction: 'sent' | 'received';
-  data: string;
+  type: string | null;
+  payload: unknown;
   timestamp: number;
+};
+
+/** Fixture's parser: one string arg, type/payload or null (non-JSON frames). */
+function parseFrame(payload: string): { type: string | null; payload: unknown } | null {
+  try {
+    const parsed = JSON.parse(payload) as unknown;
+    const hasType = typeof parsed === 'object' && parsed !== null && 'type' in parsed;
+    return { type: hasType ? String((parsed as { type: unknown }).type) : null, payload: parsed };
+  } catch {
+    return { type: null, payload: { raw: payload.slice(0, 500) } };
+  }
 }
 
-/**
- * Intercepts WebSocket messages on the page by injecting a hook into
- * the native WebSocket constructor. Call BEFORE the page connects.
- */
-export async function interceptWebSocket(page: Page): Promise<{
-  messages: () => Promise<WSMessage[]>;
-  sent: () => Promise<WSMessage[]>;
-  received: () => Promise<WSMessage[]>;
-  waitForMessage: (predicate: (msg: WSMessage) => boolean, timeout?: number) => Promise<WSMessage>;
-  clear: () => Promise<void>;
-}> {
-  // Inject WS interceptor before any scripts run
-  await page.addInitScript(() => {
-    const _messages: Array<{ direction: string; data: string; timestamp: number }> = [];
-    (window as any).__wsMessages = _messages;
+// Node-side buffer per context — the authoritative frame history.
+const buffers = new WeakMap<BrowserContext, WsMessage[]>();
+const appSockets = new WeakMap<BrowserContext, Set<string>>();
 
-    const OriginalWS = window.WebSocket;
-    (window as any).WebSocket = function (url: string, protocols?: string | string[]) {
-      const ws = new OriginalWS(url, protocols);
-
-      const origSend = ws.send.bind(ws);
-      ws.send = (data: string | ArrayBuffer | Blob) => {
-        _messages.push({ direction: 'sent', data: String(data), timestamp: Date.now() });
-        return origSend(data);
-      };
-
-      ws.addEventListener('message', (event) => {
-        _messages.push({ direction: 'received', data: String(event.data), timestamp: Date.now() });
-      });
-
-      return ws;
-    } as any;
-    Object.assign((window as any).WebSocket, OriginalWS);
+/** Call once per context, BEFORE the pages navigate. */
+export async function interceptWebSocket(context: BrowserContext): Promise<void> {
+  buffers.set(context, []);
+  appSockets.set(context, new Set());
+  // Legacy page reads (window.__wsMessages) get [] instead of undefined;
+  // the stub carries NO frames — getWsMessages(context) is the only source.
+  await context.addInitScript(() => {
+    if (!window.__wsMessages) window.__wsMessages = [];
   });
-
-  return {
-    messages: () => page.evaluate(() => (window as any).__wsMessages as WSMessage[]),
-    sent: () => page.evaluate(() =>
-      ((window as any).__wsMessages as WSMessage[]).filter((m) => m.direction === 'sent'),
-    ),
-    received: () => page.evaluate(() =>
-      ((window as any).__wsMessages as WSMessage[]).filter((m) => m.direction === 'received'),
-    ),
-    waitForMessage: async (predicate, timeout = 10_000) => {
-      const start = Date.now();
-      while (Date.now() - start < timeout) {
-        const msgs: WSMessage[] = await page.evaluate(() => (window as any).__wsMessages);
-        const found = msgs.find(predicate);
-        if (found) return found;
-        await page.waitForTimeout(100); // poll interval
-      }
-      throw new Error(`WS message not found within ${timeout}ms`);
-    },
-    clear: () => page.evaluate(() => { (window as any).__wsMessages.length = 0; }),
-  };
+  for (const page of context.pages()) await attachToPage(context, page).catch(() => {});
+  context.on('page', (page) => void attachToPage(context, page).catch(() => {}));
 }
 
-/**
- * Assert that the WS protocol follows the expected sequence for a duel.
- */
+async function attachToPage(context: BrowserContext, page: Page): Promise<void> {
+  const buffer = buffers.get(context) ?? [];
+  const client = await context.newCDPSession(page);
+  await client.send('Network.enable');
+  // Gate by requestId (Network.webSocketCreated): frames fan in from ALL
+  // sockets (RPC eth_subscribe too) — filtering by type field alone would
+  // record noise. The real fixture tracks appSockets this way.
+  client.on('Network.webSocketCreated', (p: { requestId: string }) => {
+    appSockets.add(p.requestId);
+  });
+  const mirror =
+    (direction: 'sent' | 'received') =>
+    (params: { requestId: string; response?: { payloadData?: string }; timestamp: number }) => {
+      if (!appSockets.has(params.requestId)) return;
+      const data = params.response?.payloadData;
+      if (!data) return;
+      const parsed = parseFrame(data);
+      buffer.push({ direction, type: parsed?.type ?? null, payload: parsed?.payload, timestamp: params.timestamp * 1000 });
+    };
+  client.on('Network.webSocketFrameSent', mirror('sent'));
+  client.on('Network.webSocketFrameReceived', mirror('received'));
+}
+
+/** Authoritative read — never page.evaluate(() => window.__wsMessages). */
+export function getWsMessages(context: BrowserContext): WsMessage[] {
+  return buffers.get(context) ?? [];
+}
+
+/** Node-side poll with timeout (no page.waitForTimeout in a Node loop). */
+export async function waitForWsMessage(
+  context: BrowserContext,
+  predicate: (m: WsMessage) => boolean,
+  timeoutMs = 15_000,
+): Promise<WsMessage> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const hit = getWsMessages(context).find(predicate);
+    if (hit) return hit;
+    if (Date.now() >= deadline) throw new Error(`WS message not observed within ${timeoutMs}ms`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+// Doc-side helper (assertDuelWSProtocol is NOT an export of the real
+// fixture — the specs inline their assertions). Real wire types
+// (packages/shared/src/types/message-server.ts + ws schemas):
+// sent 'queue:join', received 'match:found', received 'duel:resolving'/'duel:resolved'.
+// There is no vrf_result message on the wire — the VRF callback is a worker/
+// contract event, not a WS push.
 export async function assertDuelWSProtocol(
-  messages: WSMessage[],
-): Promise<{ joinQueue: WSMessage; matched: WSMessage; vrfResult: WSMessage; duelResolved: WSMessage }> {
-  const joinQueue = messages.find(
-    (m) => m.direction === 'sent' && JSON.parse(m.data).type === 'join_queue',
-  );
-  const matched = messages.find(
-    (m) => m.direction === 'received' && JSON.parse(m.data).type === 'matched',
-  );
-  const vrfResult = messages.find(
-    (m) => m.direction === 'received' && JSON.parse(m.data).type === 'vrf_result',
-  );
+  messages: WsMessage[],
+): Promise<{ joinQueue: WsMessage; matchFound: WsMessage; duelResolved: WsMessage }> {
+  const joinQueue = messages.find((m) => m.direction === 'sent' && m.type === 'queue:join');
+  const matchFound = messages.find((m) => m.direction === 'received' && m.type === 'match:found');
   const duelResolved = messages.find(
-    (m) => m.direction === 'received' && JSON.parse(m.data).type === 'duel_resolved',
+    (m) => m.direction === 'received' && m.type === 'duel:resolved',
   );
 
-  if (!joinQueue) throw new Error('Missing join_queue WS message');
-  if (!matched) throw new Error('Missing matched WS message');
-  if (!vrfResult) throw new Error('Missing vrf_result WS message');
-  if (!duelResolved) throw new Error('Missing duel_resolved WS message');
+  if (!joinQueue) throw new Error('Missing queue:join WS message');
+  if (!matchFound) throw new Error('Missing match:found WS message');
+  if (!duelResolved) throw new Error('Missing duel:resolved WS message');
 
   // Verify chronological order
-  if (matched.timestamp < joinQueue.timestamp) throw new Error('matched before join_queue');
-  if (vrfResult.timestamp < matched.timestamp) throw new Error('vrf_result before matched');
-  if (duelResolved.timestamp < vrfResult.timestamp) throw new Error('duel_resolved before vrf_result');
+  if (matchFound.timestamp < joinQueue.timestamp) throw new Error('match:found before queue:join');
+  if (duelResolved.timestamp < matchFound.timestamp) throw new Error('duel:resolved before match:found');
 
-  return { joinQueue, matched, vrfResult, duelResolved };
+  return { joinQueue, matchFound, duelResolved };
 }
 ```
 
@@ -295,6 +327,6 @@ export const E2E_CONFIG = {
 | VRF timeout in E2E | Real VRF coordinator used instead of mock | Verify `E2E_VRF_ADDRESS` env var points to MockVRFCoordinator |
 | Matchmaking never completes | Players joined different game/tier | Assert both use identical `E2E_CONFIG.GAME` and `E2E_CONFIG.DUEL_TIER` |
 | Balance assertion fails with rounding | USDC 6 decimals vs display rounding | Use `toContainText` with regex: `expect(balance).toMatch(/9\.\d{2}/)` |
-| WS interceptor misses messages | `addInitScript` called after page load | Call `interceptWebSocket(page)` BEFORE `page.goto()` |
+| WS interceptor misses messages | frames live in the Node-side CDP buffer, not the page | `interceptWebSocket(context)` in the fixture, before any navigation; read via `getWsMessages(context)` |
 | Animation never appears | CSS animation disabled in test mode | Don't set `prefers-reduced-motion` in test context for duel result tests |
 | Flaky on CI, works locally | Timing differences in headless mode | Increase VRF_TIMEOUT, use `expect().toBeVisible({ timeout })` not `waitForTimeout` |

@@ -18,7 +18,6 @@ export const KNOWN_GATES = [
   'storage-drift',
   'doc-classes',
   'solhint',
-  'aderyn',
   'gga',
   'trufflehog',
   'type-check',

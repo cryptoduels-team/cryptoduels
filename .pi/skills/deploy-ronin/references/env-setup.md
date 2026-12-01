@@ -40,7 +40,7 @@ FEE_OPS_ADDRESS=0x...
 SAIGON_RPC_URL=https://saigon-testnet.roninchain.com/rpc
 SAIGON_USDC=0x067FBFf8990c58Ab90BaE3c97241C5d736053F77
 # Coordinador propio (ADR-0034). El oficial de Ronin 0xa60c1e07… no cumple en Saigon.
-SAIGON_VRF=0x997021d723f3d91fa6491e34c1f980c6352d144b
+SAIGON_VRF=0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776
 
 # ============================================================
 # RONIN MAINNET (Chain ID: 2020)

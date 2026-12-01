@@ -1,6 +1,6 @@
 # Solidity tests nativos (HH3) y seeds deterministas
 
-> Verificado: 2026-11-17 — Foundry **1.8.3** instalado / **1.9.0** última; solc **0.8.38**;
+> Verificado: 2026-11-24 — Foundry **1.8.3** instalado / **1.10.0** última (2026-11-19; 1.9.0 también stable); solc **0.8.38**;
 > `evm_version = "prague"` (ADR-0028). **En este repo los `.t.sol` se ejecutan con `forge test`**, no con
 > `hardhat test`: la única suite Solidity vive en `contracts/foundry/`. El detalle de cheatcodes, corpus y
 > campañas está en la skill **`foundry-fuzz-testing`**; las invariantes formales, en

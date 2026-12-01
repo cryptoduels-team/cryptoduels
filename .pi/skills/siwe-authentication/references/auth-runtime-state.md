@@ -164,4 +164,4 @@ ws 8.22.0 incluye security fixes relevantes para SIWE/WSS (8.21.3 → 8.22.0: #2
 - **permessage-deflate fix:** Server now rejects offers where `client_max_window_bits < configured`. Previene race condition de fragment counter que podría causar DoS. Reference: <https://github.com/websockets/ws/commit/e97a20eaa6f2ad7969419eed732a506453251eb9>
 - **Fragment counter race condition fixed** (8.21.2/8.21.3): <https://github.com/websockets/ws/commit/18bcb11afa5ecebb7b1e33fc359acd5b7c7fcc9b>
 
-`apps/worker/package.json` fija `ws` `8.22.2` (pin exacto, sin caret) — cubre 8.22.0 y 8.22.1. Si se activa permessage-deflate, configurar `clientMaxWindowBits` explícitamente.
+`apps/worker/package.json` usa `ws` `^8.23.0` — cubre 8.22.0/8.22.1 y el fix de DoS por ping-flood de 8.23.0 (`maxPendingAutoPongs`). Si se activa permessage-deflate, configurar `clientMaxWindowBits` explícitamente.

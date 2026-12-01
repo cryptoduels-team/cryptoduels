@@ -15,7 +15,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@2.57.16"
-    description: "viem pin exacto 2.57.16 en apps/web. npm latest = 2.58.0 (2026-11-17), minor sin breaking DENTRO del rango que aceptan tanto-widget y wagmi v2 (peer viem 2.x) — bump seguro cuando toque. Breaking 2.57.0: entrypoints modulares eliminados, logIndex/transactionIndex bigint->number, prepareRequest rename. Verificado 2026-11-17"
+    description: "viem pin exacto 2.57.16 en apps/web. npm latest = 2.58.4 (2026-11-21), sin breaking entre 2.57.16 y 2.58.4 (todos minor/patch) — bump seguro cuando toque. 2.57.18 añade iterateLogs/blockRange en getLogs (paginacion de bloques, relevante para el limite Ronin de 200 bloques por getLogs). Breaking 2.57.0: entrypoints modulares eliminados, logIndex/transactionIndex bigint->number, prepareRequest rename. Verificado 2026-11-24"
     severity: error
 
   - id: frontend-web3/react-query-version

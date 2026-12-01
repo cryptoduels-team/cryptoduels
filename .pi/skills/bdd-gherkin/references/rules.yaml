@@ -104,8 +104,8 @@ rules:
   - id: bdd-gherkin/config/world-constructor
     type: config
     target: "specs/support/hooks.ts"
-    expect: "setWorldConstructor(BDDWorld)"
-    description: "El World debe registrarse con setWorldConstructor para que this.state funcione."
+    expect: "setWorldConstructor[(]BDDWorld[)]"
+    description: "El World debe registrarse con setWorldConstructor para que this.state funcione. (Paréntesis en clases de caracteres: () sin escapar son grupos de captura en regex y no casan con el literal — R1 falsos-STALE.)"
     severity: error
 
   - id: bdd-gherkin/pattern/capa1-gate

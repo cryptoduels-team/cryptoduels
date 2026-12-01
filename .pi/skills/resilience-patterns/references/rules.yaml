@@ -1,21 +1,21 @@
 # Reglas verificables — Skill: worker-resilience
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Actualizado: 2026-11-17 — effect 4.1.2 (repo pin) / 4.1.4 latest, piso 4.1.3 (#10367 race loser); ws 8.22.2 pin vs 8.23.0 advisory; viem 2.57.16 pin, 2.58.0 latest; OTLP flushLogger en shutdown; deploy config en .railway/railway.ts
+# Actualizado: 2026-11-24 — effect 4.1.4 (repo pin) / 4.1.5 latest (2026-11-20, patch-only: #10796 raceAll loser, #10585 fiber exit), piso 4.1.3 (#10367 race loser); ws ^8.23.0 pin (advisory Ping-flood 8.23.0 ya satisfecho); viem 2.57.16 pin, 2.58.0 latest; OTLP flushLogger en shutdown; deploy config en .railway/railway.ts
 
 rules:
   - id: worker-resilience/version/effect
     type: version
     target: "apps/worker/package.json"
-    expect: "effect@4.1.2"
-    description: "Pin actual (verificado 2026-11-17). Piso requerido 4.1.3 para que race/timeout terminen el loser (#10367); hasta entonces el abort explícito del controller es obligatorio."
+    expect: "effect@4.1.4"
+    description: "Pin actual (verificado 2026-11-24). Latest 4.1.5 (2026-11-20, patch-only) sin breaking en CB/Schedule/timeout/Fiber. Piso requerido 4.1.3 para que race/timeout terminen el loser (#10367; reforzado en 4.1.5 por #10796); en el pin 4.1.4 el abort explícito del controller queda como defensa en profundidad."
     severity: warn
 
   - id: worker-resilience/version/ws
     type: version
     target: "apps/worker/package.json"
-    expect: "ws@8.22.2"
-    description: "Pin actual (verificado 2026-11-17). Expuesto al Ping-flood OOM corregido en 8.23.0; ver worker-resilience/ws-ping-flood-guard."
+    expect: "ws@8.23.0"
+    description: "Pin actual (verificado 2026-11-24): ^8.23.0, satisface el fix del Ping-flood OOM de 8.23.0 (maxPendingAutoPongs). Ver worker-resilience/ws-ping-flood-guard."
     severity: error
 
   - id: worker-resilience/circuit-breaker-on-rpc
@@ -114,7 +114,7 @@ rules:
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "maxFragments"
-    description: WebSocket server MUST configure maxFragments and maxBufferedChunks to prevent DoS (ws >= 8.21.3). Pin 8.22.2 is also exposed to the Ping-flood memory exhaustion fixed in 8.23.0 (maxPendingAutoPongs) — see worker-resilience/ws-ping-flood-guard.
+    description: WebSocket server MUST configure maxFragments and maxBufferedChunks to prevent DoS (ws >= 8.21.3). Pin ^8.23.0 includes the Ping-flood memory exhaustion fix from 8.23.0 (maxPendingAutoPongs) — see worker-resilience/ws-ping-flood-guard.
     severity: error
 
 
@@ -129,7 +129,7 @@ rules:
     type: note
     target: "apps/worker/src/infra/effect-rpc-layer.ts"
     expect: "wrapWithResilience"
-    description: "RPC resilience uses Effect-TS 4.1.2 (repo pin); 4.1.4 is latest with no breaking changes to CB/Schedule/timeout/Fiber/Layer/Ref. Upgrade floor 4.1.3 for correct race loser termination (#10367); on 4.1.2 the explicit controller.abort() in effect-rpc-layer.ts is what kills a timed-out fetch. Cause.isTimeoutError public brand (#8607)."
+    description: "RPC resilience uses Effect-TS 4.1.4 (repo pin); 4.1.5 is latest (2026-11-20, patch-only) with no breaking changes to CB/Schedule/timeout/Fiber/Layer/Ref. Upgrade floor 4.1.3 for correct race loser termination (#10367, reinforced by #10796 in 4.1.5); the explicit controller.abort() in effect-rpc-layer.ts stays as defense-in-depth. Cause.isTimeoutError public brand (#8607)."
     note: "src/infra/effect-rpc-layer.ts (isTimeoutCause uses Cause.isTimeoutError; defense-in-depth timer aborting the controller), src/shutdown.ts:84,95 (flushLogger before exit, flushLogger in src/logger.ts:367), src/health/server.ts (/healthz, /readyz, /metricsz, /sloz, /activityz, /internal/rate-limit), .railway/railway.ts:58 (drainingSeconds 30, restartPolicyType ALWAYS). viem 2.57: WS/IPC subscription leak fix, http transport timeout, waitForTransactionReceipt lost replacement tx; 2.57.18 adds signal to waitForTransactionReceipt (not in pin)."
     severity: warn
 

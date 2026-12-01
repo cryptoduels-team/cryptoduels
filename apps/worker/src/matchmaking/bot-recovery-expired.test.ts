@@ -2,7 +2,7 @@
  * T3 — expired-bot-proposal recovery (odd/tasks/bot-fallback-liveness.md T3).
  *
  * The live defect (duels 28-31, Railway logs 18:17→18:31): the bot's pending
- * proposal expired (PENDING_MATCH_TTL_MS 45s > tier-1 queue timeout 30s), the
+ * proposal expired (PENDING_MATCH_TTL_MS 90s > tier-1 queue timeout 30s), the
  * sweeper re-queued the human, and the next bot attempt died on the stale
  * `inDuel` mark — `bot:stale_induel_retries_exhausted` — leaving the human
  * stuck (B saw COOLDOWN_ACTIVE / PAIRING_IN_PROGRESS on re-joins).

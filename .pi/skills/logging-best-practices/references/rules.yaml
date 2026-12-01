@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: logging-best-practices
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# verified: 2026-11-18
+# verified: 2026-11-24
 
 rules:
   - id: logging-best-practices/single-logger
@@ -72,7 +72,7 @@ rules:
     type: config
     target: "apps/worker/package.json"
     expect: '"pino": "^10'
-    description: "Worker uses pino 10.x (10.4.0 = npm latest). v10.0.0's only breaking change is dropping Node 18; pino-std-serializers ^7 and thread-stream ^4 are dependency bumps, not API migrations. pino declares no engines field. @pinojs/redact ^0.4.0 is a hard dependency since 10.1.0, so redact.paths runs through it — the worker never imports it directly. Worker keeps redact.paths + redactDeep boundary layer."
+    description: "Worker uses pino 10.x (10.4.0 = npm latest). v10.0.0's only breaking change is dropping Node 18; pino-std-serializers ^7 and thread-stream ^4 are dependency bumps, not API migrations. pino declares no engines field. @pinojs/redact ^0.4.0 is a hard dependency since 10.1.0, so redact.paths runs through it — the worker never imports it directly. Worker keeps redact.paths + redactDeep boundary layer. v10.4.0 also fixes logging own `proto` keys without crashing (#2457) and warns against untrusted top-level log keys (#2450) — the worker is on the fix, but projecting known fields before logging still applies."
     severity: info
 
   - id: logging-best-practices/pino-timestamp-default
@@ -95,7 +95,7 @@ rules:
     type: config
     target: "apps/worker/package.json"
     expect: '"@opentelemetry/sdk-metrics": "[23]'
-    description: "Worker explicitly pins the OTel SDK: api 1.10.0 (latest), sdk-node 0.223.x, sdk-metrics 2.12.x, exporters 0.223.x, plus pino-opentelemetry-transport ^4.x. sdk-node 0.223.x depends on sdk-trace-node@2.12.x, which OTel JS v3.0.0 removed (sdk-trace-node / sdk-trace-base / sdk-trace-web -> @opentelemetry/sdk-trace, plus the ./platform subpath removal). sdk-node 0.301.2 already depends on sdk-trace@3.1.1 and, like sdk-metrics 3.1.1, requires engines.node >= 22.15.0 (CryptoDuels: Node 24). Crossing to the 3.x line is opt-in today; this rule only asserts the pin stays on a known line."
+    description: "Worker explicitly pins the OTel SDK: api 1.10.0 (latest), sdk-node 0.223.x, sdk-metrics 2.12.x, exporters 0.223.x, plus pino-opentelemetry-transport ^4.x. sdk-node 0.223.x depends on sdk-trace-node@2.12.x, which OTel JS v3.0.0 removed (sdk-trace-node / sdk-trace-base / sdk-trace-web -> @opentelemetry/sdk-trace, plus the ./platform subpath removal). sdk-node 0.301.2 already depends on sdk-trace@3.1.1 and, like sdk-metrics 3.1.1, requires engines.node >= 22.15.0 (CryptoDuels: Node 24). Pin state: the experimental 0.223.x line published patches 0.223.1/0.223.2 (Nov 2026); 0.223.2 redacts credentials and sensitive query params in url.full for instrumentation-fetch/xml-http-request — the repo's exact 0.223.0 pin does NOT include it. Bumping is a separate versioned change, not implied by this rule."
     severity: warn
 
   - id: logging-best-practices/wide-event-class

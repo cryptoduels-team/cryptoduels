@@ -31,22 +31,17 @@ const limiter = createDistributedLimiter({ limit: 30, windowMs: 60_000, name: 'w
 
 const SEVERITY = { error: 17, warn: 13, info: 9 } as const;
 
-const entrySchema = z
-  .object({
-    event: z
-      .string()
-      .min(1)
-      .max(64)
-      .regex(/^[A-Za-z0-9:_.-]+$/, 'event names are letters, digits and : _ . -'),
-    level: z.enum(['error', 'warn', 'info']).default('error'),
-    fields: z
-      .record(
-        z.string().max(MAX_FIELD_KEY),
-        z.union([z.string().max(512), z.number(), z.boolean()]),
-      )
-      .default({}),
-  })
-  .strict();
+const entrySchema = z.strictObject({
+  event: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9:_.-]+$/, 'event names are letters, digits and : _ . -'),
+  level: z.enum(['error', 'warn', 'info']).default('error'),
+  fields: z
+    .record(z.string().max(MAX_FIELD_KEY), z.union([z.string().max(512), z.number(), z.boolean()]))
+    .default({}),
+});
 
 type Entry = z.infer<typeof entrySchema>;
 

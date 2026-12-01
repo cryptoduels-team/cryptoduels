@@ -36,7 +36,7 @@ import {
 } from './fixtures/chain-helpers';
 import { expect, test } from './fixtures/two-players';
 import { connectWalletUI, PLAYER_A, PLAYER_B } from './fixtures/wallet-mock';
-import type { WsMessage } from './fixtures/ws-interceptor';
+import { getWsMessages, waitForWsMessage } from './fixtures/ws-interceptor';
 
 const TIER_AMOUNT = parseUnits('1', 6); // tier 1 = 1 USDC
 const TIER_FEE_BPS = 500; // 5%
@@ -60,8 +60,8 @@ const DEPOSIT_PER_PLAYER = parseUnits('20', 6);
  * calling this helper can fail the test.
  */
 async function verifySkillDuelForfeitFlow(
-  playerA: { page: import('@playwright/test').Page; player: typeof PLAYER_A },
-  playerB: { page: import('@playwright/test').Page; player: typeof PLAYER_B },
+  playerA: { context: import('@playwright/test').BrowserContext; page: import('@playwright/test').Page; player: typeof PLAYER_A },
+  playerB: { context: import('@playwright/test').BrowserContext; page: import('@playwright/test').Page; player: typeof PLAYER_B },
   gameLabel: string,
   gameMode: 'chess' | 'pong',
   gameStartType: string,
@@ -144,15 +144,13 @@ async function verifySkillDuelForfeitFlow(
   // on-chain SkillDuelResolved event. The WS envelope is:
   //   { type, correlationId, payload: { duelId, opponent, gameType, entryAmount } }
   // So duelId lives at msg.payload.payload.duelId, NOT msg.payload.duelId.
-  const matchFoundMsg = await playerA.page.waitForFunction(
-    () => {
-      const msgs = window.__wsMessages ?? [];
-      return msgs.find((m) => m.direction === 'received' && m.type === 'match:found');
-    },
-    undefined,
-    { timeout: 15_000 },
+  // Poll the authoritative Node-side CDP buffer (the page-local stub is not
+  // reliable — it never carries the CDP frames). So duelId lives at
+  // msg.payload.payload.duelId, NOT msg.payload.duelId.
+  const matchFoundRaw = await waitForWsMessage(
+    playerA.context,
+    (m) => m.direction === 'received' && m.type === 'match:found',
   );
-  const matchFoundRaw = (await matchFoundMsg.jsonValue()) as WsMessage;
   const duelIdFromMatch = (matchFoundRaw.payload as { payload?: { duelId?: string } }).payload
     ?.duelId;
   expect(duelIdFromMatch).toBeDefined();
@@ -199,10 +197,8 @@ async function verifySkillDuelForfeitFlow(
           { label: 'B', addr: PLAYER_B.address, ctx: playerB },
         ].map(async (p) => {
           // react-doctor-disable-next-line react-doctor/async-await-in-loop
-          const msgs = (await p.ctx.page.evaluate(() => window.__wsMessages)) as
-            | WsMessage[]
-            | undefined;
-          const goMsg = (msgs ?? []).find(
+          const msgs = getWsMessages(p.ctx.context);
+          const goMsg = msgs.find(
             (m) => m.direction === 'received' && m.type === gameOverType,
           );
           const goWinner = (goMsg?.payload as { payload?: { winner?: unknown } } | undefined)
@@ -276,19 +272,17 @@ async function verifySkillDuelForfeitFlow(
   await stepFn(
     `WS protocol order: queue:join → match:found → ${gameStartType} → duel:resolved`,
     async () => {
-      const allMsgsA = (await playerA.page.evaluate(() => window.__wsMessages)) as
-        | WsMessage[]
-        | undefined;
-      expect(allMsgsA).toBeDefined();
+      const allMsgsA = getWsMessages(playerA.context);
+      expect(allMsgsA.length).toBeGreaterThan(0);
 
-      const joined = allMsgsA!.filter((m) => m.direction === 'sent' && m.type === 'queue:join');
-      const matched = allMsgsA!.filter(
+      const joined = allMsgsA.filter((m) => m.direction === 'sent' && m.type === 'queue:join');
+      const matched = allMsgsA.filter(
         (m) => m.direction === 'received' && m.type === 'match:found',
       );
-      const gameStarted = allMsgsA!.filter(
+      const gameStarted = allMsgsA.filter(
         (m) => m.direction === 'received' && m.type === gameStartType,
       );
-      const resolvedMsgs = allMsgsA!.filter(
+      const resolvedMsgs = allMsgsA.filter(
         (m) => m.direction === 'received' && m.type === 'duel:resolved',
       );
 

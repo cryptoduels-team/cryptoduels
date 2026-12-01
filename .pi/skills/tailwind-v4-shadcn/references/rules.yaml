@@ -19,7 +19,7 @@ rules:
 
   - id: tailwind-v4-shadcn/config/no-tailwind-config
     type: config
-    target: "apps/web/app/globals.css"
+    target: "apps/web/app/tokens/*.css"
     expect: "@theme"
     description: "Tailwind v4 usa configuracion CSS-first via @theme inline en globals.css — NO tailwind.config.ts"
     severity: error
@@ -53,7 +53,7 @@ rules:
     severity: error
 
   - id: tailwind-v4-shadcn/config/components-json
-    type: config
+    type: llm-eval
     target: "apps/web/components.json"
     expect: "tailwind.config"
     description: "components.json debe tener 'tailwind.config': '' en v4"

@@ -14,19 +14,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+// Single source of truth with the pre-push gate (R2 F12): the floor regex,
+// the px parser and the floor value are imported from the gate script so a
+// change in one cannot silently diverge from the other.
+import { UNDER_FLOOR, underFloor } from '../../../../scripts/check-text-floor.mjs';
 
 const SRC_ROOT = resolve(__dirname, '..');
 
-const UNDER_FLOOR = /text-\[\d+(?:\.\d+)?(?:rem|px)(?:\/[^"]*)?\]/;
-const PX_REM_FLOOR_PX = 11;
-
-function underFloor(match: string): boolean {
-  const slash = match.indexOf('/');
-  const core = slash === -1 ? match.slice(6, -1) : match.slice(6, slash);
-  const value = parseFloat(core);
-  const px = core.endsWith('rem') ? value * 16 : value;
-  return px < PX_REM_FLOOR_PX;
-}
 const EXEMPT_DIRS = new Set(['coverage']);
 const EXEMPT_FILES = /\.test\.|\.stories\.|\.d\.ts$/;
 

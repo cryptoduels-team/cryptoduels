@@ -24,6 +24,51 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '..', '..');
 const WEB_DIR = resolve(REPO_ROOT, 'apps', 'web');
 
+// Port guard (plain Node — this file cannot import the TS spawn-helpers):
+// reap an orphan `next` server still LISTENING on :3000 from an interrupted
+// prior run. Playwright would otherwise abort with 'already used' (or worse,
+// with reuseExistingServer we would test against a stale bundle whose env
+// inlining no longer matches this run). Same rationale as ensurePortFree in
+// lib/spawn-helpers.ts — that file is TypeScript and unreachable from here.
+const FRONTEND_PORT = 3000;
+(function reapFrontendPort() {
+  const netstat = spawnSync('netstat', ['-ano'], { encoding: 'utf8', windowsHide: true });
+  const out = netstat.stdout ?? '';
+  const suffix = `:${FRONTEND_PORT}`;
+  const pids = new Set();
+  for (const line of out.split(/\r?\n/)) {
+    const cols = line.trim().split(/\s+/);
+    if (cols.length < 5) continue;
+    const [, local, foreign, state, pidStr] = cols;
+    if (!local.endsWith(suffix) || Number.isNaN(Number(pidStr))) continue;
+    const listening = foreign === '0.0.0.0:0' || foreign === '[::]:0' || state === 'LISTENING';
+    if (listening) pids.add(Number(pidStr));
+  }
+  for (const pid of pids) {
+    // Identity check before the tree kill: only reap a process whose command
+    // line matches the frontend server. An unrelated app the developer left
+    // on :3000 must fail the run loudly, not be silently killed (R2).
+    const identity = spawnSync('wmic', ['process', 'where', `ProcessId=${pid}`, 'get', 'CommandLine'], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    const cmdLine = (identity.stdout ?? '').toLowerCase();
+    if (!cmdLine.includes('next')) {
+      throw new Error(
+        `[start-frontend.saigon] :${FRONTEND_PORT} is held by pid=${pid} which is not a next server ` +
+          `(command line: ${cmdLine.slice(0, 120) || 'unavailable'}). Free the port or stop that process — ` +
+          'the guard refuses to kill unknown processes.',
+      );
+    }
+    // biome-ignore lint/suspicious/noConsole: setup trace
+    console.log(`[start-frontend.saigon] reaping orphan pid=${pid} holding :${FRONTEND_PORT}`);
+    const kill = spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)], { windowsHide: true });
+    if (kill.status !== 0) {
+      throw new Error(`[start-frontend.saigon] taskkill failed for pid=${pid} (status ${kill.status}).`);
+    }
+  }
+})();
+
 /**
  * Read the canonical Saigon addresses from the shared package without
  * resorting to a runtime TS loader. The file is small and stable; a quick

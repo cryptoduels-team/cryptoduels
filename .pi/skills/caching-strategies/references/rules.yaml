@@ -1,8 +1,8 @@
 # Reglas verificables — Skill: caching-strategies
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Versiones de referencia (2026-11-17): ioredis 6.0.0 (beta 6.1.0-beta.1),
-# @tanstack/react-query 5.108.0 (repo ^5.107.1), Redis floor 8.10.0 (MIN_REDIS_VERSION).
+# Versiones de referencia (2026-11-24): ioredis 6.1.0 (spec worker ^6.0.0, lock 6.0.0),
+# @tanstack/react-query 5.108.4 (repo ^5.107.1), Redis floor 8.10.0 (MIN_REDIS_VERSION, 8.12.0 GA sin adoptar).
 
 rules:
   - id: caching-strategies/two-layer-architecture

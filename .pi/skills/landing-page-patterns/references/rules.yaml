@@ -3,9 +3,12 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 # Target paths updated 2026-07-11: (marketing)/** → src/landing/** (project structure)
 # Rules synced 2026-09-01: WIG commit 51af38a (2026-08-18) — anti-pattern GIF, reduced-motion loops
-# Versions synced 2026-11-17 (delta: next pin 16.4.5 / latest 16.4.6 backport-only,
+# Versions synced 2026-11-24 (delta: next pin 16.4.5 / latest 16.4.6 backport-only,
 #   web-vitals latest 6.2.3, tanstack ^5.107.1, motion ^14.8.0, tailwind 4.2.4,
-#   next/image `priority` deprecated -> `preload`)
+#   next/image `priority` deprecated -> `preload`;
+#   2026-11-24: demoted DappRadar claim (no primary source), CrUX oct-2026 adds
+#   FCP + Navigation Types to soft-nav variants, WIG adds min spinner time /
+#   rubber-band suppression / never `transition: all`)
 # Upgrade CLI: pnpm dlx next@canary upgrade --agent=latest (npx prohibido en este repo)
 #   (source: nextjs.org/docs/app/guides/upgrading/version-16)
 
@@ -84,7 +87,7 @@ rules:
     severity: warn
 
   - id: landing-page-patterns/live-activity-feed
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/landing/**/*.tsx"
     expect: "DuelResolved"
     description: "Live activity feed should subscribe to DuelResolved events for real-time social proof"

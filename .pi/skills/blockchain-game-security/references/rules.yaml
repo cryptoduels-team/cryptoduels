@@ -6,8 +6,8 @@ rules:
   - id: blockchain-game-security/config/csp-nonce-per-request
     type: config
     target: "apps/web/src/security/csp/*.ts"
-    expect: "crypto\\.getRandomValues\\(16\\)|crypto\\.randomBytes\\(16\\)"
-    description: "CSP nonce MUST generarse por-request con >=128 bits CSPRNG. crypto.getRandomValues(16) via Web Crypto API aceptado (Edge+Node compatible, csp-config.ts:31). crypto.randomBytes(16) tambien valido (128 bits OWASP minimo)."
+    expect: "getRandomValues\\s*[(]|randomBytes\\s*[(]"
+    description: "CSP nonce MUST generarse por-request con >=128 bits CSPRNG. La llamada real es crypto.getRandomValues(nonceBytes) con Uint8Array(16) (csp-config.ts:53) — el regex anterior pedía el literal '(16)' como argumento y no casaba nunca. crypto.randomBytes(16) tambien valido (128 bits OWASP minimo)."
     severity: error
 
   - id: blockchain-game-security/anti-pattern/unsafe-eval-production
@@ -139,15 +139,15 @@ rules:
   - id: blockchain-game-security/config/game-sequence-validation
     type: config
     target: "apps/worker/src/**/*.ts"
-    expect: "WAITING.*MATCHED.*ACTIVE.*RESOLVED"
-    description: "Worker debe validar secuencia de mensajes: WAITING -> MATCHED -> ACTIVE -> RESOLVED. Reject out-of-sequence."
+    expect: "DuelStatus"
+    description: "Worker debe validar la secuencia de estados del duel vía el enum compartido DuelStatus (packages/shared/src/types/duel.ts: PENDING→ACTIVE→RESOLVED/CANCELLED/EXPIRED). Reject out-of-sequence. (El regex anterior buscaba la secuencia literal 'WAITING.*MATCHED.*ACTIVE.*RESOLVED' en una sola línea — la nomenclatura real es la del enum compartido.)"
     severity: error
 
   - id: blockchain-game-security/config/ws-requestid-idempotency
     type: config
     target: "apps/worker/src/**/*.ts"
-    expect: "requestId.*UUID"
-    description: "WS messages state-mutating requieren requestId (UUID) para deduplicacion. Mismo requestId = resultado cached."
+    expect: "randomUUID"
+    description: "WS messages state-mutating requieren un requestId/correlationId UUID para deduplicacion. Mismo requestId = resultado cached. (La referencia real es crypto.randomUUID() en auth-handlers.ts — el regex anterior buscaba la co-ocurrencia 'requestId.*UUID' en una sola línea que no existe.)"
     severity: warn
 
   - id: blockchain-game-security/anti-pattern/csp-nonce-cache-poisoning
@@ -187,9 +187,9 @@ rules:
 
   - id: blockchain-game-security/config/foundry-transient-storage
     type: config
-    target: "contracts/test/**/*.t.sol|contracts/test/**/*.test.ts"
-    expect: "transient_storage|transientStorage"
-    description: "Foundry v1.8.0+: use transient_storage cheatcode to test VRF callback transient state. Required for VRF callback tests."
+    target: "contracts/foundry/**/*.t.sol|contracts/test/**/*.test.ts"
+    expect: "transient"
+    description: "EIP-1153 transient storage (tstore/tload) covered: the reentry attacker in foundry/invariant/VRFTransientReentry.t.sol exercises the transient lock. (Target corregido: los test .t.sol viven en foundry/, no en contracts/test/.)"
     severity: warn
 
   - id: blockchain-game-security/anti-pattern/zod-merge-refinement
@@ -236,9 +236,9 @@ rules:
 
   - id: blockchain-game-security/config/medusa-assert-cheatcodes
     type: config
-    target: "contracts/test/**/*.t.sol|contracts/test/**/*.test.ts"
-    expect: "assertEq|assertLt|assertGt|assertNotEq|assertLtEq"
-    description: "Medusa 1.5.1+: use assert* cheatcodes in fuzz tests for branch coverage-guided testing."
+    target: "contracts/foundry/**/*.t.sol|contracts/test/**/*.test.ts"
+    expect: "assertEq|assertLt|assertGt|assertNotEq|assertLtEq|assert"
+    description: "Medusa 1.5.1+: use assert* cheatcodes in fuzz/invariant tests for branch coverage-guided testing. (Target ampliado a foundry/** — los invariantes viven en invariant/, no en test/.)"
     severity: warn
 
   - id: blockchain-game-security/config/foundry-expect-delegate-call

@@ -54,21 +54,21 @@ rules:
     severity: error
 
   - id: next-upgrade/config/turbopack-level
-    type: config
+    type: llm-eval
     target: "apps/web/next.config.mjs"
     expect: "experimental.turbopack"
     description: "experimental.turbopack no tiene efecto en 16.2 — mover a top-level turbopack"
     severity: warn
 
   - id: next-upgrade/config/revalidate-tag
-    type: config
+    type: llm-eval
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "revalidateTag"
     description: "Buscar todos los usos de revalidateTag con un solo argumento (deprecated en v16)"
     severity: error
 
   - id: next-upgrade/config/image-domains
-    type: config
+    type: llm-eval
     target: "apps/web/next.config.mjs"
     expect: "domains"
     description: "images.domains deprecated — migrar a images.remotePatterns"
@@ -82,7 +82,7 @@ rules:
     severity: error
 
   - id: next-upgrade/config/cache-components
-    type: config
+    type: llm-eval
     target: "apps/web/next.config.mjs"
     expect: "cacheComponents"
     description: "experimental.dynamicIO y experimental.ppr eliminados en Next 16; cacheComponents es su reemplazo, PERO sigue OFF en CryptoDuels (nonce CSP incompatible con PPR — ver next-best-practices/config/cache-components-off)"

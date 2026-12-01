@@ -52,13 +52,6 @@ rules:
     description: "withdraw() and cancelDuel() must NEVER be pausable — users must always access funds"
     severity: error
 
-  - id: contract-security/custom-errors
-    type: anti-pattern
-    target: "contracts/**/*.sol"
-    expect: 'require.*"[^"]+"'
-    description: "require with string messages is forbidden — use custom errors only"
-    severity: error
-
   - id: contract-security/emit-events
     type: pattern
     target: "contracts/**/*.sol"

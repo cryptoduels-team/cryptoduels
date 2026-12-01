@@ -262,19 +262,23 @@ async function _handleMessageBody(
     }
   }
 
-  // ── Capture handler output ───────────────────────────────────────
-  // Intercept ws.send to collect every message the handler sends.
-  // After handler completion, store the outcome in Redis.
+  // ── Capture handler output: intercept ws.send, then store in Redis. ──
   const sent: ServerMessage[] = [];
   const _origSend = ws.send.bind(ws);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  // biome-ignore lint/suspicious/noExplicitAny: ws.send type is opaque
-  ws.send = ((data: any): void => {
+  // @types/ws BufferLike (module-private, restated); widening fails loudly.
+  type SendBufferLike =
+    | string
+    | Buffer
+    | number
+    | ArrayBufferView
+    | ArrayBuffer
+    | SharedArrayBuffer;
+  ws.send = ((data: SendBufferLike): void => {
     try {
       const parsedMsg = JSON.parse(typeof data === 'string' ? data : String(data));
       sent.push(parsedMsg as ServerMessage);
     } catch {
-      // Not JSON — ignore (should not happen with sendMessage usage)
+      /* not JSON (should not happen with sendMessage usage) */
     }
     _origSend(data);
   }) as WebSocket['send'];

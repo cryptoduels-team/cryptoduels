@@ -16,9 +16,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # GitHub Actions Templates
 
-Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 12.5.1 + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
+Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (Node 24.x + pnpm 12.5.1 + Turborepo ^2.11.10 + Biome 2.6.6 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-11-16 (estado de CI, contra docs/runbooks/ci-runners.md). Pins: 2026-10-06. Latest: checkout@v7.0.1, setup-node@v7.0.0, upload-artifact@v7, download-artifact@v8.0.1, cache@v6.1.0, codeql-action@v4.38.x (bundle v2.27.1), pnpm/setup@v3.0.0, release-please-action@v5.0.0. Runner: ubuntu-latest → Ubuntu 26.04 rollout Oct 19 – Nov 19, 2026. **Oct 2026**: Stateless GitHub App tokens rolled out (Oct 2) — `ghs_APPID_JWT` format. npm trusted publishing configs sin validar ahora expiran (Oct 2). npm staged publishing soporta crear paquetes nuevos (Oct 2). Secret scanning añade Lovable, Supabase (Oct 5). Copilot code review: API support + new default effort level. Ubuntu 26.04 rollout Oct 19 – Nov 19. pnpm/setup@v3 BREAKING: runid in cache key, auto-detect Node version files. **Sep 2026**: `vulnerability-alerts: read` permission para GITHUB_TOKEN (Sep 3), `job.workflow_ref`/`workflow_sha`/`workflow_repository`/`workflow_file_path` context properties (Sep 3), REST API runner version deprecations (Sep 3), download-artifact@v8.0.1 CJK support (Sep 5), codeql-action@v4.37.x bundle v2.26.4+ (Sep 5), `cache-private: true` para caches read-only en triggers no confiables (Sep 3). [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]. **CRITICAL DEADLINE: Oct 1, 2026** — Actions retention expansion: checks, workflow runs y statuses pasan a seguir retention de artifacts/logs (default 90 días; antes 400+). Public repos capped a 90 días. Revisar retention setting del repo ANTES de Oct 1 si se necesita historial > 90 días. [fuente: https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/]. **Aug 2026**: pnpm/setup GA, CodeQL 2.26.3 SelfHostedQuery BREAKING, Code Quality billing path separation, Copilot Code Review effort levels GA, Dependabot branch name customization, CodeQL Action v4.37.5. **Jul 2026**: self-repository syntax `$/`, npm publish-time malware scanning, GH Actions holds malicious workflows, Dependabot alerts across ecosystems, npm bypass-2FA restrictions, Actions steps parallel execution, Dependabot package cooldown, Agentic autofix, Code scanning AI detections, GitHub Code Quality GA, npm install-time security. **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
+> Verificado: 2026-11-24 (estado de CI, contra docs/runbooks/ci-runners.md y `.github/workflows/` del árbol). Estado previo 2026-11-16. Latest 2026-11-24: actions/checkout@v7.0.1, actions/cache@v6.1.0, actions/runner@v2.338.2 (26-oct-2026). El repo corriendo usa `setup-node` con `node-version-file: 'package.json'` — la versión de Node (24.x por `engines`) vive en package.json, no en un pin literal por workflow. **2026-11-24**: Node 20 removido del runner el 2026-09-23; hosted runners dejan soporte job execution ARM32 el 2026-12-08. [runner releases](https://github.com/actions/runner/releases) [ARM32 retirement](https://github.blog/changelog/2026-11-12-actions-for-arm32-linux-windows-retirement/). **Oct 2026**: Stateless GitHub App tokens rolled out (Oct 2) — `ghs_APPID_JWT` format. npm trusted publishing configs sin validar ahora expiran (Oct 2). npm staged publishing soporta crear paquetes nuevos (Oct 2). Secret scanning añade Lovable, Supabase (Oct 5). Copilot code review: API support + new default effort level. Ubuntu 26.04 rollout Oct 19 – Nov 19. pnpm/setup@v3 BREAKING: runid in cache key, auto-detect Node version files. **Sep 2026**: `vulnerability-alerts: read` permission para GITHUB_TOKEN (Sep 3), `job.workflow_ref`/`workflow_sha`/`workflow_repository`/`workflow_file_path` context properties (Sep 3), REST API runner version deprecations (Sep 3), download-artifact@v8.0.1 CJK support (Sep 5), codeql-action@v4.37.x bundle v2.26.4+ (Sep 5), `cache-private: true` para caches read-only en triggers no confiables (Sep 3). [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]. **CRITICAL DEADLINE: Oct 1, 2026** — Actions retention expansion: checks, workflow runs y statuses pasan a seguir retention de artifacts/logs (default 90 días; antes 400+). Public repos capped a 90 días. Revisar retention setting del repo ANTES de Oct 1 si se necesita historial > 90 días. [fuente: https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/]. **Aug 2026**: pnpm/setup GA, CodeQL 2.26.3 SelfHostedQuery BREAKING, Code Quality billing path separation, Copilot Code Review effort levels GA, Dependabot branch name customization, CodeQL Action v4.37.5. **Jul 2026**: self-repository syntax `$/`, npm publish-time malware scanning, GH Actions holds malicious workflows, Dependabot alerts across ecosystems, npm bypass-2FA restrictions, Actions steps parallel execution, Dependabot package cooldown, Agentic autofix, Code scanning AI detections, GitHub Code Quality GA, npm install-time security. **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
 ## Estado actual del proyecto: CI en cadencia, solo programado
 
@@ -88,9 +88,9 @@ jobs:
         run: corepack enable
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7
         with:
-          node-version: '22'   # LTS, alineado con dev local
+          node-version-file: 'package.json'   # engines.node: 24.x — una fuente de verdad
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -114,7 +114,7 @@ jobs:
 3. `permissions: contents: read` explícito (least privilege)
 4. `timeout-minutes` por job (nunca jobs infinitos)
 5. pnpm 12.5.1 con cache nativo de `actions/setup-node@v7+`
-6. Node 22 LTS (o 24 tras cuajar post-cuaternario)
+6. La versión de Node la fija `engines.node` de `package.json` (24.x) vía `node-version-file: 'package.json'` — no un pin literal por workflow
 7. `--frozen-lockfile` explícito (default en CI pero claridad ante todo)
 8. `working-directory` por job en lugar de prefix `cd ...` en `run`
 9. `cache-primary-key` / `cache-matched-key` outputs (setup-node@v7, preferido sobre cache-key legacy)
@@ -136,10 +136,15 @@ jobs:
 - SHA pinning protege el runner, NO protege si el runtime de la action exfiltra tu OIDC token
 - Ver `references/supply-chain-2026.md` para detalle completo + mitigaciones
 
-**Impacto en CryptoDuels** (cuando reactivemos CI):
-- Añadir `pinact --min-age 14` al checklist pre-reactivación (subir de 7 a 14 días post-Wave 4)
-- NO usar `pull_request_target` — reforzado (antes era "no necesario", ahora es "vector crítico conocido")
-- Revisar que Dependabot bump de actions/pnpm pase cooldown antes de merge
+**Mecanismo estándar actual (2026)**: la pauta oficial activa de supply-chain fija **workflow lockfiles + artifact attestations** como mecanismo estándar de fijación de actions, frente a solo pinnear SHA. [docs.github.com — Secure your workflows](https://docs.github.com/en/actions/how-tos/secure-your-work). SLSA v1.2 (Approved) añade **Source Track** para niveles L2/L3: [slsa.dev](https://slsa.dev/spec/v1.2/whats-new).
+
+### Regla de método: `pull_request_target` + checkout de fork bloqueado por v7
+
+**CRÍTICO (checkout v7, 20-jul-2026)**: `actions/checkout` v7 se niega por defecto a fetchear código de PR de fork (`refs/pull/N/merge`, head.sha de fork) cuando el trigger es `pull_request_target` o `workflow_run`; backport forzado a v2–v6 el 2026-07-20. Un workflow con `pull_request_target` que checkea el head de un fork **falla** sin opt-out. [fuente: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/]
+
+- El opt-out es deliberado y explícito: input `allow-unsafe-pr-checkout`. **Regla para CryptoDuels: NUNCA usar `allow-unsafe-pr-checkout`**; si un workflow lo necesitase, el diseño está mal — usar `pull_request` (el fork no tiene acceso a secrets) o revisar la necesidad del trigger.
+- El bloqueo por defecto de `pull_request_target` se extiende el **2026-12-02 a repos PUBLICOS** (workflow execution protections; brownouts 9 y 16 de nov). **CryptoDuels es privado: no se ve afectado**, pero al migrar a repo público u org el disparador se bloquea sin cambiar nada. [fuente: https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/]
+- Los 23 workflows del repo hoy no usan `pull_request_target` ni `workflow_run` — la regla es defensiva, no correctiva.
 
 ## Version pins y seguridad (referencia fechada)
 

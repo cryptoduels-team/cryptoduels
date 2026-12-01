@@ -110,7 +110,7 @@ rules:
     severity: warn
 
   - id: gsap-performance/config-ticker-fps
-    type: config
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "ticker.fps"
     description: "Caps a 30fps en caminos de baja bateria: gsap.ticker.fps(30)"

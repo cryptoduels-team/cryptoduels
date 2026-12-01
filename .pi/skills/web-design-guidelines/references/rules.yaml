@@ -147,8 +147,8 @@ rules:
   - id: web-design-guidelines/shadcn-cn-package
     type: pattern
     target: "apps/web/src/shared/lib/cn.ts"
-    expect: "clsx.*tailwind-merge"
-    description: "shadcn v4.21.0+ provides @shadcn/cn, but repo uses custom cn via clsx+tailwind-merge (apps/web/src/shared/lib/cn.ts)"
+    expect: "clsx|tailwind-merge"
+    description: "shadcn v4.21.0+ provides @shadcn/cn, but repo uses custom cn via clsx+tailwind-merge (apps/web/src/shared/lib/cn.ts). (Los imports viven en líneas separadas: el regex anterior 'clsx.*tailwind-merge' no cruza saltos de línea con el flag 'm'.)"
     severity: info
 
   # --- WIG 2026-08 media & gestures rules ---
