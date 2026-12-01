@@ -79,7 +79,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.5",
     "fast-check": "^4.10.2",
-    "glob": "14.0.4",
+    "glob": "14.0.6",
     "jsdom": "31.0.1",
     "tailwindcss": "4.2.4",
     "typescript": "npm:@typescript/typescript6@6.0.2",
