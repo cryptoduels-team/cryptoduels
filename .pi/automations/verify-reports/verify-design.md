@@ -1,60 +1,42 @@
-# Verify-skills — Grupo design (2026-11-24)
+# Verify-skills — Grupo design (2026-12-01)
 
-Método de verificación de esta ejecución: la skill verify-skills no pudo despachar sus
-sub-agentes (el verificador dedicado del runtime solo admite cambios con `Risk:` declarado —
-ningún Skill Updater lo declara). Se aplicó la ruta alternativa con los gates SC del repo:
-`check-rules.mjs` (reglas machine-checkable de rules.yaml), `validate-skills.mjs`,
-`test:skills` y suite Vitest de apps/web, más lectura directa de los diffs del PR.
+Método: 2 sub-agentes read-only (porciones 6+5 skills) con verify-skills inline `--no-agents`;
+`pnpm check:rules` ejecutado por el orquestador (evaluated 958 | stale 0 | unresolved 0).
+Notas de límite: evaluación llm-eval no ejecutada inline (queda como Unk); verificador sin
+dato de STALE propio — la fuente de la sección STALE es `pnpm check:rules` del orquestador.
 
-## Tabla por skill
+## Resumen por skill
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|-------|----|------|-------|-------|-----|----------|--------|
+| accessibility | 16 | 1 | 0 | 0 | 0 | 94% | Violation! (1 regla error, ver hallazgos) |
+| apple-experience | 12 | 0 | 0 | 0 | 5 | 100% (12/12) | Completo |
+| brutalist-skill | 7 | 2 | 0 | 1 | 5 | 70% (7/10) | Violation! (reglas opt-in de estética no adoptada) |
+| impeccable | — | — | — | — | — | — | skill-no-rules (sin references/rules.yaml) |
+| landing-page-patterns | 17 | 0 | 0 | 0 | 0 | 100% | Completo |
+| redesign-skill | 11 | 1 | 0 | 0 | 0 | 92% (11/12) | Violation! (warn, casi-FP) |
+| seo | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
+| unslop-ui | — | — | — | — | — | — | skill-no-rules (sin references/rules.yaml) |
+| soft-skill | 12 | 0 | 0 | 0 | 1 | 100% | Completo |
+| taste-skill | 18 | 1 | 0 | 0 | 1 | 95% (18/19) | Violation! |
+| web-design-guidelines | 20 | 1 | 0 | 0 | 3 | 95% (20/21) | Violation! |
 
-| Skill | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|---|---|---|---|---|---|---|
-| accessibility | 0 | 0 | 0 | 2 | 0/6 reglas grep aplicables | OK (grep N/A: skill basada en spec W3C, claims verificados en ejecución) |
-| apple-experience | 0 | 0 | 0 | 1 | 8-10/11 reglas rules.yaml via check-rules + suite web | OK |
-| brutalist-skill | 0 | 5 STALE preexistentes | 5 STALE preexistentes | 0 | reglas sin match en código | OK con deuda ajena (ver notas) |
-| landing-page-patterns | 0 | 1 STALE preexistente | 1 STALE preexistente | 0 | idem | OK con deuda ajena |
-| redesign-skill | 0 | 0 | 0 | 0 | rules.yaml sin drift; suite web verde | OK |
-| seo | 0 | 1 STALE preexistente | 1 STALE preexistente | 0 | json-ld target desactualizado | OK con deuda ajena |
-| soft-skill | 0 | 0 | 0 | 0 | no-transition-all cohonherente; suite verde | OK |
-| taste-skill | 0 | 0 | 0 | 0 | rules.yaml exacto vs apps/web/package.json | OK |
-| web-design-guidelines | 0 | 1 STALE preexistente | 1 STALE preexistente | 0 | shadcn-cn-package target muerto | OK con deuda ajena |
+NOT_IMPL: 0 en todo el grupo (todos los candidatos evaluados resultaron falsos positivos,
+descartados con evidencia: timers de animación/juego, fixtures de test, comentarios).
 
-## NOT_IMPL / STALE detectados (todos PREEXISTENTES, no introducidos por este PR)
+## Hallazgos abiertos
+- [ ] `accessibility/no-outline-none-without-replacement` (error) — `apps/web/src/wallet/withdraw/WithdrawPage.tsx:263`, `apps/web/src/wallet/deposit/DepositPageInner.tsx:197` — falta añadir `focus-visible:ring-2` (hoy solo `active:scale`) o retarget la regla a elementos interactivos; los matches de `ConnectWalletModal.tsx:88` y `shared/ui/dialog.tsx:56` son contenedores Radix no interactivos (FP del grep crudo).
+- [ ] `taste-skill/no-hardcoded-hex` (error) — `apps/web/app/_constants/branding.ts:38-56`, `apps/web/app/opengraph-image.tsx:15-16`, `apps/web/app/(interactive)/layout.tsx:46` — hex reales en fuente no-test; falta moverlos a tokens CSS o dotar la regla de excepciones (espejo de tokens / canvas ImageResponse).
+- [ ] `web-design-guidelines/no-hex-literals` (error) — misma raíz y misma evidencia que `taste-skill/no-hardcoded-hex` — cerrar junto con la anterior.
+- [ ] `redesign-existing-projects/no-3-equal-card-rows` (warn) — `apps/web/src/queue/ui/CommitRequiredCard.tsx:54` — `sm:grid-cols-3` sobre un `<dl>` de datos (no fila de cards de marketing); falta refinamiento de regla (excluir data lists) o decisión de aceptarlo.
+- [ ] `industrial-brutalist-ui/no-gradients` + `no-drop-shadows` (error, `opt_in: true`) — `src/games/chess/ChessBoard.tsx:33,38`, `src/duels/ui/DuelNav.tsx:34`, `src/games/coin-flip/CoinVisual.tsx:72,108`, `src/games/dice/DiceField.tsx:59`, `src/lobby/ui/GameCard.tsx:52`, `src/lobby/tier-select/TierCard.tsx:45` — el proyecto no adopta la estética brutalista; falta decidir si las reglas opt-in quedan documentadas como no-aplicables o se retiran/re-targetan.
+- [ ] `industrial-brutalist-ui/tailwind-v4-theme` (drift) — target `package.json` raíz sin `tailwindcss`; el pin 4.2.4 vive en `apps/web/package.json` (devDependencies) — falta retarget a `apps/web/package.json`. Nota: `pnpm check:rules` evalúa 0 STALE; discrepancia del target anotada para revisión.
 
-Verificado comparando con `git stash` deshecho y con el diff del PR: el PR solo añadió
-reglas llm-eval (no grep) y comentarios de sync; los STALE ya existían en rules.yaml.
+## Traspasado desde el run anterior (2026-11-24)
+- [x] `landing-page-patterns/live-activity-feed` — RESUELTO: `LiveActivityFeed.tsx:4,134` fetcha `/api/activity` cada 20 s y renderiza actividad resuelta on-chain (`ResolvedDuelActivity`); requisito implementado, FP descartado este run.
+- [x] `seo/json-ld-in-server-components` — RESUELTO: `apps/web/src/app/layout.tsx:131` contiene `application/ld+json`; coverage seo 100% y `validate:skills` con 0 dead targets.
+- [x] `web-design-guidelines/shadcn-cn-package` — RESUELTO: `apps/web/src/shared/lib/cn.ts:1-2` existe (clsx+tailwind-merge) y la regla pasa; el retarget ya no aplica.
+- [x] baseline global STALE del repo — RESUELTO: `pnpm check:rules` 2026-12-01 → stale 0, unresolved 0.
+- [ ] `brutalist-skill` (5 reglas grep sin match: no-border-radius, substrate-consistency, mono-ligatures-disabled, ascii-decoration, semantic-telemetry-tags) — SIGUE ABIERTO desde 2026-11-24: estética brutalista no adoptada; coverage 70% (7/10) este run con las mismas 5 reglas sin cobertura.
 
-- [x] Descartados como falsos positivos del PR: todo finding STALE del grupo design
-      existe en el árbol base (comprobado por origen: el diff del PR no toca esas reglas
-      grep salvo llm-eval y comentarios).
-
-Deuda ajena al PR (reportar aparte, no bloquea):
-- [ ] brutalist-skill: 5 reglas grep sin match (no-border-radius `--radius.*0`,
-      substrate-consistency, mono-ligatures, ascii-decoration, `<data>` telemetry)
-      — preexistente, requiere retarget o implementación en otro PR.
-- [ ] landing-page-patterns: regla `live-activity-feed` (DuelResolved) contra
-      `apps/web/src/landing/**/*.tsx` sin match — el live feed probablemente vive fuera
-      de landing/; retarget.
-- [ ] seo: regla `json-ld-in-server-components` apunta a `apps/web/app/layout.tsx`
-      (path inexistente; el router usa `apps/web/src/app/`) — target con typo de ruta.
-- [ ] web-design-guidelines: regla `shadcn-cn-package` apunta a
-      `apps/web/src/shared/lib/cn.ts`; el archivo real está en otra ruta
-      (`apps/web/src/lib/utils.ts` o similar) — retarget.
-- [ ] baseline global: 97 reglas STALE en todo el repo (ajeno al grupo design).
-
-## Gates del PR (salida real)
-
-- [x] `pnpm run validate:skills` — OK (128 skills, 115 rules.yaml, 1917 reglas, 0 dead targets)
-- [x] `pnpm run test:skills` — 93 pass / 0 fail
-- [x] `pnpm lint` — Biome OK (1869 files, 0 errores)
-- [x] `node scripts/skills/check-rules.mjs` — exit 0 (STALE = warn, no falla el gate)
-- [x] Suite apps/web — 299 files / 2629 tests pass (post-fix de regresión ajena en
-      `apps/web/src/wallet/error.test.tsx` producida por el stash del deps-bump, no
-      originada en este PR y corregida restaurando HEAD durante la ejecución)
-
-## Reglas no machine-checkable (Unk)
-
-- accessibility (2): axerun report interpretation y manual tests de lector de pantalla —
-  no grep-ble; Las 6 reglas grep del skill apuntan a referencees, no a código de app.
-- apple-experience (1): 1 regla llm-eval sin eval automático en este run.
+## Reglas STALE nuevas
+0 — ninguna. Fuente: `pnpm check:rules` (evaluated 958 | stale 0 | unresolved 0). Solo cuenta lo que estaba verde en el run anterior.
