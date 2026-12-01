@@ -79,6 +79,16 @@ export const STAGES = Object.freeze(
       skipIf: null,
     },
     {
+      // Verify-report ledger format: [x]+[ ] same rule id and multi-date
+      // provenance (R4-K 2026-12-01, director-approved). Unit fixtures pin the
+      // gate; the differential runs on the real reports in ci:local.
+      name: 'verify-reports',
+      cwd: '.',
+      cmd: 'node --test scripts/check-verify-reports.test.mjs && node scripts/check-verify-reports.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
       // /delete-comment protocol permanent gate: unit tests plus the
       // differential itself, so a broken gate fails ci:local, not just a push.
       name: 'comment-budget',

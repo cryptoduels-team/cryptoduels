@@ -92,6 +92,14 @@ const EXPECTED_STAGES = [
     fallbackCmd: null,
   },
   {
+    name: 'verify-reports',
+    cwd: '.',
+    cmd: 'node --test scripts/check-verify-reports.test.mjs && node scripts/check-verify-reports.mjs',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
     name: 'comment-budget',
     cwd: '.',
     cmd: 'node scripts/check-comments.mjs',
