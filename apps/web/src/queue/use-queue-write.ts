@@ -42,13 +42,13 @@ const RPC_CACHE_DELAY_MS = 4_000;
  * S5 bounce predicate trusts it over a lagging zero read (the receipt proved
  * otherwise moments earlier) — trusting the read evicted players who just
  * paid into a bounce-leave-rejoin loop. Same tab/origin, survives navigation.
- * handleCancel clears it: a real leave is not masked (30s window bounds both).
+ * Real leaves (cancel or unmount cleanup) clear it: a real leave is not masked
+ * (30s window bounds both).
  */
 export const ENTRY_CONFIRMED_AT_KEY = 'cryptoduels:entryConfirmedAt';
 
-/** Grace window: 30s ≈ a handful of RPC heads behind the signature block.
- * Exported: LiveMatchmaking's recovery schedules the refetch at window close. */
-export const ENTRY_CONFIRMED_GRACE_MS = 30_000;
+/** Grace window: 30s ≈ a handful of RPC heads behind the signature block. */
+const ENTRY_CONFIRMED_GRACE_MS = 30_000;
 
 /** Stamp the confirmation; single call site is execute()'s confirmed branch. */
 function stampEntryConfirmed(now: number = Date.now()): void {
@@ -60,7 +60,6 @@ function stampEntryConfirmed(now: number = Date.now()): void {
   }
 }
 
-/** True while the confirmed-receipt grace window is open. */
 /** Shared parse: stamp epoch ms or null (absent/malformed/unreadable). */
 function readStampMs(now: number = Date.now()): number | null {
   try {

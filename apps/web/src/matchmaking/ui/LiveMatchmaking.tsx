@@ -102,31 +102,27 @@ function LiveMatchmakingInner() {
   // S5 predicate (effect + render): no live entry while still searching.
   // New gate clauses go HERE, once. The join gate mirrors the phase
   // clauses via hasLiveEntry (opposite polarity).
+  // The stale read converges via useQueueEntry's refetch; evicting flips
+  // that into a bounce-leave-rejoin loop the server side pays for.
   // !entryFetching: a cached read revalidates in the background on mount —
-  // bouncing on the stale snapshot evicted the player to /lobby before the
-  // fresh read (showing the just-signed entry) landed (obs 6990 series).
-  // !joinedRef: a player whose queue:join already shipped (or lives as an
-  // acked match:commit_required) must never be evicted back to /lobby by a
-  // stale read — the unmount cleanup would send queue:leave and destroy the
-  // pending pairing (director option B, 2026-11-29). The stale read
-  // converges via useQueueEntry's refetch; evicting flips that into a
-  // bounce-leave-rejoin loop the server side pays for.
+  // bouncing on the stale snapshot evicted the player before the fresh read
+  // landed (obs 6990 series); it is also the real remount guard. !joinedRef:
+  // a player whose queue:join already shipped must never be evicted (the
+  // unmount cleanup would send queue:leave — option B). The settled clause
+  // excludes the never-resolved state one more time (same protection).
   const noLiveEntrySearching =
     address &&
     !joinedRef.current &&
     !entryLoading &&
     !entryFetching &&
-    // settled is query-scoped (see useQueueEntry): inside the 5s staleTime
-    // window a remount serves the previous read with no refetch, so the
-    // !entryFetching clause above is the real remount guard; settled only
-    // excludes the never-resolved state. Belt-and-braces on a fund-adjacent
-    // eviction path (confirm-run 6, obs 6990 series — option B).
     entrySettled &&
     noLiveEntry &&
-    // Receipt outranks the read (see above): a fresh stamp holds the player,
-    // and a pending recovery re-judgement keeps holding — bouncing before the
-    // recovery settle re-introduces the bounce-leave-rejoin loop. Normal case
-    // (no recovery armed, stamp expired): both false → bounce proceeds.
+    // Receipt outranks the read (entryConfirmedRecently): a zero read right
+    // after paying is node lag — trusting it caused the bounce-leave-rejoin
+    // loop (director, 2026-12-01). Real absence still bounces (window 30s).
+    // A pending recovery re-judgement keeps holding — bouncing before the
+    // recovery settle re-introduces the loop (R2-M1). Normal case (no
+    // recovery armed, stamp expired): both false → bounce proceeds.
     !entryConfirmedRecently() &&
     !recoveryPending &&
     phase === 'searching' &&
@@ -289,7 +285,8 @@ function LiveMatchmakingInner() {
       // (release) from a converged live read (hold until the parse commit
       // re-runs this effect — its early gate releases the pending flag).
       void refetchEntry().then((res) => {
-        const newData = (res as { data?: unknown } | undefined)?.data;
+        const newData = res.data;
+
         if (newData === undefined || newData === rawAtFire) setRecoveryPending(false);
       });
     }, remaining);

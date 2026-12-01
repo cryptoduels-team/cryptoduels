@@ -8,6 +8,8 @@ import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { CommitRequiredCard } from '@/queue/ui/CommitRequiredCard';
 import type { useRemainingSeconds } from '@/queue/ui/QueueCountdown';
 
+import type { CommitRequired, ForceCancelledDuel } from '@/ws/state/game-state';
+
 /** Max wait in 'matching' phase before the anti-hang timeout fires.
  * Real path: submit tx → receipt → log → decode → handler → ack-able delivery;
  * 30 s covers it. Cancel CTA remains — an anti-hang net, not a forced wait.
@@ -16,7 +18,7 @@ export const PENDING_TIMEOUT_MS = 30_000;
 
 /** Shared fade transition for the state panels in LiveMatchmaking; each panel
  * keeps its own literal `key`. */
-export const FADE_PROPS = {
+const FADE_PROPS = {
   initial: { opacity: 0 },
   animate: { opacity: 1 },
   exit: { opacity: 0 },
@@ -87,13 +89,7 @@ export function WalletRequiredScreen({ onBack }: { onBack: () => void }) {
 
 /** Server-reported match error: the mapped description plus the way back.
  * Extracted under the 400-LoC cap (R2 F3-G7); presentation only. */
-export function MatchErrorScreen({
-  description,
-  onBack,
-}: {
-  description: string;
-  onBack: () => void;
-}) {
+function MatchErrorScreen({ description, onBack }: { description: string; onBack: () => void }) {
   return (
     <>
       <p className="font-body text-[15px] text-text-secondary text-center max-w-[320px]">
@@ -141,8 +137,8 @@ export function StateContent({
   onPlayAgain: () => void;
   onBackToLobby: () => void;
   errorDescription: string;
-  commitRequired: import('@/ws/state/game-state').CommitRequired | null;
-  reason: import('@/ws/state/game-state').ForceCancelledDuel['reason'] | 'emergency';
+  commitRequired: CommitRequired | null;
+  reason: ForceCancelledDuel['reason'];
   elapsedMs: number;
 }) {
   return (
