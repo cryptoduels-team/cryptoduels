@@ -22,11 +22,9 @@
 #   first (its `type-check` script), because the Next.js compiler generates
 #   imports that tsc needs. The baseline mechanism is retired.
 #
-# Trigger: pull_request to main AND push to main.
-# Adding push protects main from drifting undetected between merges —
-# without it, a PR can pass type-check, merge cleanly, and main could
-# already be in a broken state from a subsequent untested push.
-# We run the same gate on both paths to ensure main is always clean.
+# Trigger: schedule only (cron every 4 days). PR and push triggers were
+# retired on 2026-12-01 to ration the free Actions quota — the same signal
+# runs locally via `pnpm type-check` (ci:local stage) and the pre-push hook.
 
 name: Type Check
 
@@ -35,16 +33,15 @@ on:
     # Minute 00 of the */4 cadence family (docs/runbooks/ci-runners.md).
     # Since 2026-12-01 the tree is STRICTLY schedule-only: the pull_request
     # exception is retired (director, 2026-12-01). Measured with the timing
-    # API: 669 PR type-check runs in November ≈ 700-1,100 billed minutes —
-    # the single largest quota consumer of the free plan (the whole */4 sweep
-    # costs ~146 min/month). Local gates (pnpm lint, type-check via
-    # ci:local / pre-push hooks) cover the same signal at zero quota cost.
+    # API over November: 2,010 PR type-check runs (~31 s avg) ≈ 1,050 billed
+    # minutes — the second-largest quota consumer (dependabot: ~802 min),
+    # more than the whole */4 sweep (~209 min measured, all 169 runs). Local
+    # gates (pnpm lint, type-check via ci:local / pre-push hooks) cover the
+    # same signal at zero quota cost.
     - cron: '0 3 */4 * *'
-  # Also run on push to main so the gate protects main from undetected drift
-  # between merges (see header comment).
   workflow_dispatch:
-# Cancel in-flight runs of this workflow when a new commit is pushed to the
-# same PR — type-checks are deterministic, so an older run is wasted CI time.
+# Cancel in-flight scheduled runs of the same workflow/ref (deterministic
+# work; an older overlapping run is wasted CI time).
 concurrency:
   group: type-check-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -66,9 +63,8 @@ jobs:
     # the free allowance in September 2026 (2,236 of the 2,000 free minutes) and
     # blocked hosted runs for the rest of that month. The pull_request trigger
     # was retired on 2026-12-01 (director): the exception itself spent
-    # 700-1,100 billed minutes in November — more than the whole sweep. The
-    # `pull_request` guard is kept for visibility in history; with no trigger
-    # declared, no PR run can start at all.
+    # ~1,050 billed minutes in November — more than the whole sweep. With no
+    # `pull_request` trigger declared, a PR run cannot start at all.
     if: github.event_name == 'schedule'
 
     steps:

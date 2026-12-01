@@ -259,9 +259,9 @@ gh pr create \
   --label "bug,security"
 ```
 
-### Qué checks corren de verdad en un PR (desde 2026-11-11)
+### Qué checks corren de verdad en un PR (desde 2026-12-01)
 
-El CI de CryptoDuels es **schedule-only**: 22 de los 23 workflows de `.github/workflows` se disparan solo por `schedule` (`cron '0 3 */4 * *'`, una pasada completa cada 4 días) más `workflow_dispatch` bloqueado por `_policy-guard.yml`. La única excepción es `type-check.yml`, que sí corre en `pull_request` a `main` pero **filtrado por paths**: `apps/web/**`, `apps/worker/**`, `packages/shared/**`, `tsconfig*`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `turbo.json`.
+El CI de CryptoDuels es **schedule-only estricto**: TODOS los workflows de `.github/workflows` se disparan solo por `schedule` (`cron '0 3 */4 * *'`, una pasada completa cada 4 días) más `workflow_dispatch` bloqueado por `_policy-guard.yml`. **Ningún PR dispara ningún check** — la excepción type-check fue retirada el 2026-12-01 (medición de noviembre: 2 010 runs ≈ 1 050 min facturados; runbook ci-runners).
 
 Consecuencias directas para el flujo de PR:
 
@@ -562,7 +562,7 @@ gh event subscription create | view | delete
 - Cubre reviews enviadas, cambios de estado/head del PR, conflictos de merge y check suites completadas (un evento por check suite).
 - Salida: objetos CloudEvent JSON; `data.api_url` apunta al recurso que cambió.
 - No necesita endpoint webhook público: sirve aunque el agente corra en un portátil.
-- **Ojo en este repo**: el evento de check suite solo llega si el PR disparó `type-check.yml` (ver "Qué checks corren de verdad" arriba). El evento de review sí funciona siempre — es el caso de uso real aquí.
+- **Ojo en este repo**: ningún PR dispara checks desde 2026-12-01 — el evento de check suite nunca llega. El evento de review sí funciona siempre — es el caso de uso real aquí.
 
 **Línea de carga**: no es una ruta de runtime del producto — no escala con miles de jugadores ni toca `apps/web`/`apps/worker`. Lo que escala es el *número de agentes esperando el mismo PR*: con polling cada agente repite la pregunta "¿cambió algo?" y quema presupuesto de rate limit en respuestas vacías; con SSE hay una suscripción por recurso y el agente duerme hasta que hay trabajo. Un solo watcher por PR, no uno por agente.
 

@@ -25,14 +25,14 @@ Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (
 **La fuente de verdad es `docs/runbooks/ci-runners.md` (clase N, norma).** Si esta tabla y
 el runbook se contradicen, manda el runbook y este archivo se corrige.
 
-Desde 2026-11-11 **no hay CI por pull request ni por push**, con una única excepción:
+Desde 2026-12-01 **no hay CI por pull request ni por push. NINGUNA excepción**:
 
 | Disparador | Qué corre | Por qué |
 |---|---|---|
 | `schedule` `0 3 */4 * *` | los ~23 workflows del árbol, todos en el mismo minuto | una pasada completa cada 4 días |
-| `pull_request` que toca código | **solo** `type-check` | es el gate más barato y el que cazó un error de tipos que vivió en main |
-| `push` a main | nada | el PR ya validó el mismo árbol |
-| `workflow_dispatch` | nada | `_policy-guard.yml` lo rechaza a propósito |
+| `workflow_dispatch` | policy-guard + algunos jobs baratos sin guarda | rechazo cuota, pero un job hermano sin `if` sí corre — úsalo con cuenta |
+
+Histórico: del 2026-10-09 al 2026-12-01 `type-check` corrió también en `pull_request` con filtro de paths (la medición de noviembre: 2 010 runs ≈ 1 050 min — fue retirado por ser el segundo mayor consumidor de cuota).
 
 **El motivo fue el volumen, no la duración** (medido en el runbook): 2 500 ejecuciones y
 ~1 800 minutos facturables entre el 2026-11-01 y el 2026-11-11, contra los 2 000 del plan
