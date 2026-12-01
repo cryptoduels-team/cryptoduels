@@ -34,7 +34,7 @@ metadata:
     - "**/next.config*"
   priority: 75
   updated: "2026-11-17"
-  versions:
+  versions: # semántica mixta: nextjs = npm latest; ws = pin del repo (^8.23.0, lockfile 8.23.0)
     nextjs: "16.4.6"
     ws: "8.23.0"
     zod: "4.6.7"

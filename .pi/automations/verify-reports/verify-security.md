@@ -122,7 +122,7 @@ comprobó contra el árbol real y no es un falso positivo.
 pnpm validate:skills  → 131 skills | 115 rules.yaml | 1924 reglas | 0 targets muertos → OK
 pnpm test:skills      → 93 tests, 93 pass, 0 fail
 pnpm lint             → biome check: no fixes applied
-pnpm check:rules      → evaluated 958 | stale 0 | unresolved 0 — OK
+pnpm check:rules      → evaluated 958 | stale 0 | unresolved 0 — OK (conteo del run 2026-12-01 del refresh; el review enterprise del mismo día evalúa 963 tras retipear 3 reglas config→pattern — la diferencia es de cobertura de gate, no de contenido)
 ```
 
 - [ ] Verify-skills: fallo/resultado vacío el 2026-12-01 (revisar manualmente)
