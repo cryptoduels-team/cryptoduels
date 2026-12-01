@@ -26,7 +26,7 @@
 | 20 | Vercel preview WS allow-list scoped to staging worker only | Worker |
 | 21 | `next-resume` header blocked at reverse proxy/WAF (CVE-2026-27979) | Edge |
 | 22 | `ws` dependency pinned to `>=8.23.0` (GHSA-37g9 memory exhaustion via auto-pong + fragment DoS + permessage-deflate) | Worker |
-| 23 | Next.js pinned to `>=16.3.8` (GHSA-vcvr-r3jv-pc5j RCE in `next/og` + AVIF re-enabled after 16.3.3 disable + 6 GHSAs from 16.3.8) | Frontend |
+| 23 | Next.js pinned to `>=16.4.5` (cierra los 7 advisories de nov-2026: GHSA-mfr8-8qww-v76h + 6 medium; el repo pinnea 16.4.5) | Frontend |
 | 24 | `i18n.locales` multi-value if single locale → proxy bypass risk (CVE-2026-64642) | Frontend |
 | 25 | Next.js `>=16.3.0` for CVE-2025-13465 + `validateRSCRequestHeaders` default on | Frontend |
 
@@ -89,7 +89,7 @@ Full code examples: `references/security-examples.md`
 
 ## Verified 2026-11-17
 
-- **ws 8.23.0** (Nov 12: security fix). **GHSA-37g9-w4hg-h9qr** — Memory exhaustion DoS via unbounded automatic pong responses. Affects `>=8.0.0 <8.23.0` (includes 8.22.2 pinned by CryptoDuels). Mitigated by `maxPendingAutoPongs` (default 30). [Advisory](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr), [release](https://github.com/websockets/ws/releases/tag/8.23.0)
+- **ws 8.23.0** (Nov 12: security fix). **GHSA-37g9-w4hg-h9qr** — Memory exhaustion DoS via unbounded automatic pong responses. Affects `>=8.0.0 <8.23.0`. **MITIGADO en CryptoDuels (2026-11-19): pin `^8.23.0` + `maxPendingAutoPongs: 10` en `ws/server.ts`** (default de la librería: 60). [Advisory](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr), [release](https://github.com/websockets/ws/releases/tag/8.23.0)
 
 ## Verified 2026-10-06
 

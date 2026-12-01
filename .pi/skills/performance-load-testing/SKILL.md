@@ -2,7 +2,7 @@
 
 name: performance-load-testing
 description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels — WS concurrent, matchmaking queue, message flood, reconnect storm, Chromium CDP bridge con Playwright. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load, shared-array-memory, chromium-cdp.
-verified: 2026-11-18
+verified: 2026-12-01
 versions:
   k6: "2.4.0"
   k6-v1-branch: "1.8.3"
@@ -33,7 +33,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-11-18. **k6 2.4.0** (2026-11-12, stable): experimental native tracing (`--features=native-tracing` + `--traces-output=otel=...`, spans `k6.run` → `scenario` → `vu` → `iteration`), Ed25519/X25519 en WebCrypto, `http.query()`, `--http-debug-redact`. **Breaking**: `browser_data_received` ahora usa el tamaño de transferencia codificado de Chrome DevTools (incluye redirects) — revalidar thresholds existentes ([#6496](https://github.com/grafana/k6/pull/6496)). **Deprecación**: outputs `influxdb` y `experimental-prometheus-rw` se retiran en k6 v3 — migrar a `--out opentelemetry` ([#6665](https://github.com/grafana/k6/pull/6665), [release](https://github.com/grafana/k6/releases/tag/v2.4.0)). **k6 v1.x branch en 1.8.3** (2026-11-13): fixes de seguridad `x/net` v0.62.0 + `klauspost/compress` v1.20.4 ([release](https://github.com/grafana/k6/releases/tag/v1.8.3)). **web-vitals 6.2.3** (2026-09-28, latest stable v6, +1 patch from 6.2.2): Soft Nav metrics support, CrUX integration, `scheduler.yield()` support. No breaking changes from 6.0.0 — thresholds and API shapes preserved. [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md).
+> Verificado: 2026-12-01. **k6 2.4.0** (2026-11-12, stable): experimental native tracing (`--features=native-tracing` + `--traces-output=otel=...`, spans `k6.run` → `scenario` → `vu` → `iteration`), Ed25519/X25519 en WebCrypto, `http.query()`, structured gRPC error details, `--http-debug-redact`. **Advisories: 0 públicos en [grafana/k6](https://github.com/grafana/k6/security/advisories)** (revisado 2026-12-01; histórico: CVE-2026-33186 fixed en 1.7.1). **Breaking**: `browser_data_received` ahora usa el tamaño de transferencia codificado de Chrome DevTools (incluye redirects) — revalidar thresholds existentes ([#6496](https://github.com/grafana/k6/pull/6496)). **Deprecación**: outputs `influxdb` y `experimental-prometheus-rw` se retiran en k6 v3 — migrar a `--out opentelemetry` ([#6665](https://github.com/grafana/k6/pull/6665), [release](https://github.com/grafana/k6/releases/tag/v2.4.0)). **k6 v1.x branch en 1.8.3** (2026-11-13): fixes de seguridad `x/net` v0.62.0 + `klauspost/compress` v1.20.4 ([release](https://github.com/grafana/k6/releases/tag/v1.8.3)). **web-vitals 6.2.3** (2026-09-28, latest stable v6, +1 patch from 6.2.2): Soft Nav metrics support, CrUX integration, `scheduler.yield()` support. No breaking changes from 6.0.0 — thresholds and API shapes preserved. [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md).
 
 **k6 2.2.0** (2026-08-10): chromium.connectOverCDP(), log streaming cloud runs, SharedArray no longer deep-freezes JS primitives (~1GB→~100MB memory), frozen __ENV, merge-run-tags, handleSummaryTimeout configurable, WebSocket bufferedAmount/Deadlock fixes. No breaking changes. **k6 1.8.1** (2026-08-12, patch v1.x): **cloud secret source revert** (#6274) — crítica para scripts con secret-source config; **HTTP/2 negotiation fix** (#6275) under Go 1.27; security updates (grpc, x/net, x/text, crypto, otel, klauspost/compress). **k6 2.1.0** (2026-07, estable): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 v2.0.0** ya migrado (contexto abajo). **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
 
@@ -303,11 +303,11 @@ k6 run --scenario matchmaking --once tests/load/ws-matchmaking.ts
 
 ```javascript
 import { check, group } from 'k6'
-import ws from 'k6/websockets'
+import { WebSocket } from 'k6/websockets'
 
 export default async function () {
   await group('ws flow', async () => {
-    const socket = new ws.WebSocket('wss://worker/ws')
+    const socket = new WebSocket('wss://worker/ws', [], { headers: { Authorization: `Bearer ${token}` } })
     await socket.on('open', () => socket.send(JSON.stringify({ type: 'auth', payload: { signature, nonce } })))
     // Los checks después del await pertenecen a 'ws flow'
     check(socket, { 'connected': (s) => s.readyState === WebSocket.OPEN })

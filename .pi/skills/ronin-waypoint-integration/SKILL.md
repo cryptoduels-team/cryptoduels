@@ -5,8 +5,8 @@ description: >-
   tanto-widget setup, Stash (Waypoint retirado; plazo vencido 2026-10-16), verificación de tokens
   (JWKS 6-week rotation + Privy OAuth-provider token model), Gas Sponsoring,
   Fiat On-Ramp, Headless SDK delegation, multi-injected provider config.
-  Legacy: Waypoint→Stash, tanto-wagmi/tanto-connect deprecations,
-  Ronin Account deprecation.
+  Legacy: Waypoint→Stash, tanto-wagmi deprecation (NPM), tanto-connect
+  transitive, Ronin Account deprecation.
   Triggers: Stash, Waypoint, keyless, social login, Gas Sponsoring, fiat on-ramp,
   trial mode, Developer Console, JWKS, keylessWalletConfig, HeadlessClient,
   tanto-wagmi, tanto-connect, tanto-widget, Privy, Ronin Stash, Stash migration.
@@ -33,19 +33,19 @@ metadata:
       - "**/*tanto*"
     priority: 75
     verified: "2026-11-24"
-    last_refresh: "2026-11-24"
+    last_refresh: "2026-12-01"
 ---
 
-> **Verificado 2026-11-24** (Waypoint retirado y plazo consumado, Privy SDK 3.0, ERC-1271 en wallets patrocinadas, pins reales del monorepo; docs.roninchain.com reorganizado bajo `/developers/`).
+> **Verificado 2026-11-24** (Waypoint retirado y plazo consumado, ERC-1271 en wallets patrocinadas, pins reales del monorepo; docs.roninchain.com reorganizado bajo `/developers/`). **Refresh parcial 2026-12-01**: estado registry de tanto-connect, latest `@privy-io/react-auth` 3.52.1, interop webpack Next.js, atribución de la fecha canonical.
 > **CRITICAL: Ronin Waypoint → Ronin Stash (Privy). Plazo vencido el 2026-10-16; Waypoint está retirado.**
-> Ronin Stash sustituye a Waypoint (anuncio 16 jun 2026). Una cuenta Waypoint que no migró no pierde sus USDC on-chain —el vault no pierde nada— pero **pierde la capacidad de firmar** el `withdraw`: queda un saldo que su dueño no puede retirar. Fecha canonical del repo: **2026-10-16** ([announcement](https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash), [ADR-0027](../../docs/adr/0027-player-wallet-signing-only-mvp.md)).
+> Ronin Stash sustituye a Waypoint (anuncio 16 jun 2026). Una cuenta Waypoint que no migró no pierde sus USDC on-chain —el vault no pierde nada— pero **pierde la capacidad de firmar** el `withdraw`: queda un saldo que su dueño no puede retirar. La retirada la confirma la redirección oficial (enlace abajo); la fecha **2026-10-16** es canonical del repo ([ADR-0027](../../docs/adr/0027-player-wallet-signing-only-mvp.md)), no una fecha oficial de Sky Mavis con URL primaria.
 > La [documentación oficial](https://docs.skymavis.com/mavis/ronin-waypoint/overview) dice literalmente: *"Ronin Waypoint is now Ronin Stash, which utilizes Privy for wallet integration. To integrate Ronin Stash, refer to the Privy documentation."* — para Stash, Ronin ya **no** remite a `tanto-widget`.
 > **Decisión del proyecto: [ADR-0027](../../docs/adr/0027-player-wallet-signing-only-mvp.md)** — el MVP usa solo wallets de firma propia (Ronin Wallet EIP-6963 + WalletConnect/Reown); keyless pospuesto a post-MVP con Privy directo; `tanto-widget` fuera del camino crítico.
 > Referencia Privy: ([docs](https://docs.privy.io/wallets/global-wallets/overview)).
 > tanto-widget **0.0.5** es el `latest` del registro y su packument declara `"viem": "2.x"` y `"wagmi": "2.x"` como peer deps — ese peer, no un aviso, es lo que bloquea wagmi v3 en el monorepo ([registry](https://registry.npmjs.org/@sky-mavis/tanto-widget), [ADR-0032](../../docs/adr/0032-wagmi-v3-migration-plan.md)). **0.0.6** (fix Saigon chainId 202601, 2026-02-06) sigue **sin publicar** a NPM ([release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)). Proyecto: `^0.0.5`.
-> tanto-wagmi **0.0.11** — **DEPRECATED on NPM** ("Package no longer supported by Sky Mavis"), ([NPM](https://www.npmjs.com/package/@sky-mavis/tanto-wagmi)). tanto-connect **0.0.22** — **deprecated**, ([release note](https://github.com/skymavis/tanto-kit/releases/tag/tanto-connect%2F0.0.22)).
+> tanto-wagmi **0.0.11** — **DEPRECATED on NPM**: todas las versiones (0.0.1–0.0.11) llevan el flag "Package no longer supported" ([NPM](https://www.npmjs.com/package/@sky-mavis/tanto-wagmi), verificado 2026-12-01 contra [registry](https://registry.npmjs.org/@sky-mavis%2Ftanto-wagmi)). tanto-connect **0.0.22** es el `latest` del registry **sin flag de deprecated** (verificado 2026-12-01) y es dep fija interna de tanto-widget 0.0.5 — no se añade como dependencia directa ([registry](https://registry.npmjs.org/@sky-mavis%2Ftanto-widget)).
 > viem **`2.57.16` exacto** (sin caret) en los cinco `package.json` del monorepo. Las entrypoint rejections de 2.57.0 (`viem/abi`, `viem/contract`, `viem/public`, `viem/wallet`) siguen vigentes — **verificado 0 matches** en `apps/**` y `packages/**`, los imports usan `viem` root / `viem/chains` / `viem/actions` ([release](https://github.com/wevm/viem/releases/tag/viem%402.57.0)). jose **`6.2.15` exacto** (`apps/worker`): 6.2.13 renombró `PEMImportOptions` → `KeyImportOptions` (ES2022); 6.2.16-6.2.17 rechazan `maxTokenAge`/`cacheDuration`/`clockTolerance` negativos — sin break para configs positivas válidas ([changelog](https://github.com/panva/jose/blob/main/CHANGELOG.md)).
-> wagmi **`^2`** bloqueado por peer (v3 breaking: `useAccount`→`useConnection`, `useWriteContract` deja de devolver `mutateFn` — plan completo en [ADR-0032](../../docs/adr/0032-wagmi-v3-migration-plan.md)). Privy SDK **3.0** trae breaking changes con guía oficial de migración ([migration guide](https://docs.privy.io/basics/react/advanced/migrating-to-3.0)). Ronin Account — documentación deprecada ([overview](https://docs.skymavis.com/mavis/ronin-account/overview)).
+> wagmi **`^2`** bloqueado por peer (v3 breaking: `useAccount`→`useConnection`, `useWriteContract` deja de devolver `mutateFn` — plan completo en [ADR-0032](../../docs/adr/0032-wagmi-v3-migration-plan.md)). la línea `@privy-io/react-auth` 3.x va por **3.52.1** (latest del registry, snapshot 2026-11-25 — [registry](https://registry.npmjs.org/@privy-io%2Freact-auth)); el salto a 3.0 trajo breaking changes con guía oficial de migración ([migration guide](https://docs.privy.io/basics/react/advanced/migrating-to-3.0)). Ronin Account — documentación deprecada ([overview](https://docs.skymavis.com/mavis/ronin-account/overview)).
 
 ## Context Economy
 
@@ -138,7 +138,7 @@ El Headless SDK de Waypoint (`delegationAuthorize`, scopes `openid|wallet|email|
 | Pieza | Estado hoy | Fuente |
 |---|---|---|
 | `@privy-io/react-auth` | **no instalado** en `apps/web` — hay que añadirlo antes de que compile | `apps/web/package.json` |
-| Privy SDK 3.0 | breaking changes: peer deps y SDK de Solana cambian; guía oficial de migración | https://docs.privy.io/basics/react/advanced/migrating-to-3.0 |
+| `@privy-io/react-auth` 3.x — latest **3.52.1** (registry 2026-11-25) | breaking changes en el salto a 3.0 (peer deps, SDK de Solana); guía oficial de migración | [registry](https://registry.npmjs.org/@privy-io%2Freact-auth) · [migration guide](https://docs.privy.io/basics/react/advanced/migrating-to-3.0) |
 | SDKs server-side | open source: Node, Go, Ruby, Rust (Java y Python en camino) | https://docs.privy.io/changelogs/product-updates |
 | Docs MCP | servidor MCP con la documentación de Privy | https://docs.privy.io/changelogs/product-updates |
 | SOC 2 Type II | renovado en marzo de 2026 | https://privy.io/blog/privy-renews-soc-2-type-ii-compliance |
@@ -280,6 +280,8 @@ El MVP usa **solo** el segundo. Ambos resultan en sesión backend con dirección
 | Saigon Testnet L2 | 5 febrero 2026 (bloque 45,528,550) | 2021 → **202601** |
 | Ronin Mainnet L2 | **12 mayo 2026 (bloque #55577490)** | Permanece **2020** |
 
+> Los valores canon de hoy los da `packages/shared/src/constants/addresses.ts` (`RoninChainId = 2020 | 202601`, espejo tipado en `apps/web/src/contracts/addresses.ts`) — la tabla es historia de la migración, no configuración: no copiar chain IDs a docs ni a skills.
+
 Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migración.
 
 **Impacto en CryptoDuels:**
@@ -302,6 +304,7 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 8. **tanto-wagmi deprecado:** no usar; tanto-widget 0.0.5+.
 9. **Firma ERC-1271:** una wallet patrocinada por Privy puede no ser EOA. El verificador SIWE ya cubre ambos casos (§17); no sustituirlo por `verifyMessage` suelto ni por `ecrecover`.
 10. **Proveedor (riesgo):** el incidente Metabase del 2026-08-06 **no** afectó wallet ni auth de Privy (infra segregada en hardware verificable), y SOC 2 Type II sigue vigente (renovado marzo 2026). Dato para `docs/security/threat-model.md`, no para relajar el control: la firma se verifica en backend y el `sub` nunca se acepta sin verificar. ([post-mortem](https://www.privy.io/blog/post-mortem-on-august-6-2026-metabase-security-incident), [SOC 2](https://privy.io/blog/privy-renews-soc-2-type-ii-compliance))
+11. **Next.js + pnpm (WalletConnect):** el bundle exige `config.externals.push('pino-pretty','lokijs','encoding')` **y** `resolve.fallback {fs,net,tls:false}` — ya implementado en el bloque webpack de `apps/web/next.config.mjs`; borrarlo rompe el build. Requisito del troubleshooting oficial del tutorial ([tutorial](https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget)).
 
 ---
 
@@ -317,7 +320,7 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 | Omitir `audience` en JWT verify | Cualquier JWT aceptado | Validar `audience === Privy App ID` |
 | Gas Sponsoring sin allowlisting | Sponsorship no se aplica | Enviar contract + function names a Ronin |
 | `createDuel` via Stash/Waypoint user | Arquitectura incorrecta | Operador backend envía; usuario solo deposita/retira |
-| `@sky-mavis/tanto-connect` / `tanto-wagmi` en proyectos nuevos | **DEPRECATED** en NPM | `@sky-mavis/tanto-widget` |
+| `@sky-mavis/tanto-wagmi` / `tanto-connect` en proyectos nuevos | tanto-wagmi **DEPRECATED** en NPM (todas las versiones); tanto-connect es dep interna del widget, no API pública | `@sky-mavis/tanto-widget` |
 | `tanto-widget` como camino del keyless | No integra Stash/Privy; su peer es `wagmi 2.x` | Privy directo (§5) |
 | Fiat on-ramp sin wallet conectada | Sin address destino | Gate tras dirección conectada |
 | Ignorar la migración Waypoint→Stash | Plazo vencido 2026-10-16 — el usuario no puede retirar | Exigir wallet de firma propia; keyless solo con Privy |

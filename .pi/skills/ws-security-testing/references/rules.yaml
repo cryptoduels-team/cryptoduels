@@ -24,42 +24,42 @@ rules:
     type: config
     target: "apps/worker/src/ws/server.ts"
     expect: "maxPayload.*4.*1024"
-    description: "maxPayload: 4 * 1024 (4 KB) en server.ts:38 — control JSON only."
+    description: "maxPayload: 4 * 1024 (4 KB) en server.ts:44 — control JSON only."
     severity: info
 
   - id: ws-security-testing/permessage-deflate-disabled
     type: config
     target: "apps/worker/src/ws/server.ts"
     expect: "perMessageDeflate.*false"
-    description: "perMessageDeflate: false en server.ts:40 — CRIME attack prevention (CVE-2026-1526/1528)."
+    description: "perMessageDeflate: false en server.ts:46 — CRIME attack prevention (CVE-2026-1526/1528)."
     severity: info
 
   - id: ws-security-testing/client-tracking-disabled
     type: n/a
     target: "apps/worker/src/ws/server.ts"
     expect: "clientTracking.*false"
-    description: "N/A: clientTracking: false en server.ts:39 (managing sessions ourselves). No es un riesgo verificable sin clientTracking activo."
+    description: "N/A: clientTracking: false en server.ts:45 (managing sessions ourselves). No es un riesgo verificable sin clientTracking activo."
     severity: info
 
   - id: ws-security-testing/max-buffered-chunks
     type: config
     target: "apps/worker/src/ws/server.ts"
     expect: "maxBufferedChunks.*1024"
-    description: "maxBufferedChunks: 1024 en server.ts:41 — DoS defense (ws 8.21.0+)."
+    description: "maxBufferedChunks: 1024 en server.ts:47 — DoS defense (ws 8.21.0+)."
     severity: info
 
   - id: ws-security-testing/max-fragments
     type: config
     target: "apps/worker/src/ws/server.ts"
     expect: "maxFragments.*256"
-    description: "maxFragments: 256 en server.ts:42 — DoS defense (ws 8.21.0+)."
+    description: "maxFragments: 256 en server.ts:48 — DoS defense (ws 8.21.0+)."
     severity: info
 
   - id: ws-security-testing/max-pending-auto-pongs
-    type: n/a
+    type: pattern
     target: "apps/worker/src/ws/server.ts"
-    expect: "maxPendingAutoPongs.*100"
-    description: "N/A hasta subir a ws 8.23.0: el pin actual es 8.22.2 y aun no configura maxPendingAutoPongs (GHSA-37g9-w4hg-h9qr). Pasa a `type: config` cuando se aplique la mitigacion."
+    expect: "maxPendingAutoPongs[,: ]+10"
+    description: "MITIGADO 2026-11-19 (commit 7cd517fc4): ws ^8.23.0 + maxPendingAutoPongs: 10 en server.ts (DF.4 en server-dos-defense.test.ts lo verifica). GHSA-37g9-w4hg-h9qr cerrado en el repo."
     severity: info
 
   # Rate Limiting
@@ -141,7 +141,7 @@ rules:
     type: n/a
     target: "apps/worker/src/**/*.test.ts"
     expect: "maxPendingAutoPongs|GHSA-37g9-w4hg-h9qr|auto-pong"
-    description: "N/A: no existe test de memory exhaustion por pong automatico (GHSA-37g9-w4hg-h9qr). maxPayload 4KB y maxFragments ya estan configurados en server.ts; el vector nuevo requiere ws 8.23.0."
+    description: "N/A: no existe test dedicado de memory exhaustion por pong automatico (GHSA-37g9-w4hg-h9qr). El pin ^8.23.0 y maxPendingAutoPongs: 10 ya mitigaron el vector (DF.4); el test dedicado del vector queda pre-impl."
     severity: info
 
   - id: ws-security-testing/connection-exhaustion-test

@@ -3,6 +3,21 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 
 rules:
+  - id: subgraph-indexing/no-subql-common-5.8.3
+    type: anti-pattern
+    target: "pnpm-lock.yaml|subgraph/pnpm-lock.yaml|subgraph/package.json"
+    expect: '@subql/common@5\.8\.3'
+    description: "@subql/common@5.8.3 contiene payload malicioso de postinstall (robo de credenciales + shell remoto, 2026-10-05). Nunca instalar esa versión; si aparece en lockfile o package.json es BLOCKER supply-chain: rotar credenciales expuestas por ese entorno. Fuente: https://github.com/subquery/subql/issues/3047"
+    severity: error
+
+  - id: subgraph-indexing/subql-node-core-version
+    type: version
+    target: "subgraph/package.json|package.json"
+    expect: '@subql/node-core">=19.4.0'
+    description: "Si se adopta SubQuery, node-core >=19.4.0 (SQL injection fix en 19.3.1). Fuente: https://github.com/subquery/subql/releases"
+    severity: warn
+    note: "pre-impl: el workspace subgraph/ usa formato The Graph/subgraph.yaml hoy; aplica si SubQuery se adopta"
+
   - id: subgraph-indexing/spec-version
     type: config
     target: "subgraph/subgraph.yaml|packages/subgraph/subgraph.yaml"
@@ -16,6 +31,14 @@ rules:
     expect: "apiVersion.*0\\.0\\.10"
     description: "Subgraph manifest must use apiVersion 0.0.10 (Graph Node >=v0.45.0)"
     severity: error
+
+  - id: subgraph-indexing/envio-version-baseline
+    type: version
+    target: "subgraph/package.json|package.json"
+    expect: 'envio">=3.17.1'
+    description: "Si Envio HyperIndex se adopta, pin >=3.17.1 (npm latest estable; 3.19.0 en GitHub con onTransaction). Fuentes: https://github.com/enviodev/hyperindex/releases, https://registry.npmjs.org/envio"
+    severity: warn
+    note: "pre-impl: el workspace subgraph/ usa formato The Graph/subgraph.yaml hoy; aplica si Envio se adopta"
 
   - id: subgraph-indexing/network-name
     type: config

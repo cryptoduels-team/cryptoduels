@@ -44,6 +44,8 @@
     "**/package-lock.json",
     "**/yarn.lock",
     "**/contracts/scripts/**",
-    "**/docs/constitutions/**"
+    "**/docs/constitutions/**",
+    "**/design/cryptoduels-app/**",
+    "**/design/system.html"
   ]
 }

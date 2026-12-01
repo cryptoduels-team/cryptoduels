@@ -3,7 +3,7 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 # Última verificación contra apps/worker/src/**: 2026-11-17. Última actualización de versiones: 2026-11-24.
 # Versiones que la skill declara y esta tabla asume:
-#   effect 4.1.2 (piso 4.1.3), viem 2.57.16 (latest 2.58.4), ioredis 6.1.0 latest (pin ^6.0.0), ws 8.22.2,
+#   effect 4.1.4 (>= piso 4.1.3), viem 2.57.16 (latest 2.58.8), ioredis 6.1.0 latest (pin ^6.0.0), ws ^8.23.0,
 #   zod 4.6.7, xstate 5.33.4, Redis desplegado 8.2.11 / upstream 8.12.0.
 
 rules:
@@ -53,8 +53,8 @@ rules:
     description: "No hay reader que haga SCAN cryptoduels:saga:* y reanude. La recuperación tras reinicio es EventProcessor + duel-reaper + orphan-duel-keeper (ver `duel-state-recovery`). Documentar 'resume automático' es drift."
     severity: error
 
-  # La saga implementada (create-duel) tiene UN solo paso transaccional:
-  # `submitCreateDuel`. El `compensate` es restauración de estado local, y su
+  # Post-ADR-0036 la saga (create-duel) es notificación: pre-flight inDuel +
+  # match:commit_required. Su compensate es restauración de estado local, y su
   # orden lo dicta la dependencia entre pasos, no un inverso mecánico: primero se
   # limpia `inDuel`, después se re-encola, después se notifica (INV-NotifyOrdering
   # exige `duel:cancelled` después de `match:pending`). Norma: WS-SAGA-CONSTITUTION
@@ -97,7 +97,7 @@ rules:
     type: pattern
     target: "apps/worker/src/config/env-schema.ts"
     expect: "VRF_TIMEOUT_MS"
-    description: "`submitCreateDuel` debe abortar su controller con withAbortTimeout (default 300000ms vía VRF_TIMEOUT_MS). Con effect 4.1.2 el race NO liquida al loser: el abort explícito es la garantía."
+    description: "VRF_TIMEOUT_MS (default 300000ms) existe y alimenta los timeouts de espera de tx. Post-ADR-0036 la saga no firma createDuel: el timeout aplica al operator wallet (createDuel/settle, retry/RBF) y a ws/commands (withAbortTimeout); la saga es notificación y no compensa por timeout de firma. Pin 4.1.4 >= piso 4.1.3: Effect.race liquida al loser."
     severity: warn
 
   - id: saga-orchestration/outbox-producer-not-atomic
@@ -137,6 +137,6 @@ rules:
   - id: saga-orchestration/effect-floor
     type: config
     target: "apps/worker/package.json"
-    expect: "\"effect\": \"4.1.2\""
-    description: "Pin declarado del worker. Piso correcto para race/timeout: 4.1.3 (#10367). Mientras el pin sea 4.1.2, todo timeout debe abortar su controller."
+    expect: "\"effect\": \"4.1.4\""
+    description: "Pin declarado del worker. Piso correcto para race/timeout: 4.1.3 (#10367) — el pin 4.1.4 lo satisface; el abort explícito queda como defensa."
     severity: warn

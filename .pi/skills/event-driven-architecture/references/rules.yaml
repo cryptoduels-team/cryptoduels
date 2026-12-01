@@ -5,7 +5,7 @@
 rules:
   - id: event-driven-architecture/typed-event-bus
     type: pattern
-    target: "apps/worker/src/infra/event-bus.ts"
+    target: "apps/worker/src/events/**/*.ts|apps/worker/src/ws/saga/**/*.ts"
     expect: "emit\\([\x27\x22](DuelCreated|DuelResolved|BalanceChanged|DuelCancelled)[\x27\x22]"
     description: Event bus MUST use a TypedEventBus class with a DomainEvents type map to enforce compile-time safety on event names and payloads
     severity: error
@@ -47,7 +47,7 @@ rules:
 
   - id: event-driven-architecture/handler-error-boundary
     type: pattern
-    target: "apps/worker/src/infra/event-bus.ts"
+    target: "apps/worker/src/events/**/*.ts|apps/worker/src/ws/saga/**/*.ts"
     expect: "catch"
     description: Every async handler MUST be wrapped in try/catch or .catch() — the TypedEventBus enforces this at the bus level
     severity: error
@@ -77,7 +77,7 @@ rules:
     type: pattern
     target: "apps/worker/src/infra/event-bus.ts"
     expect: "node:events|EventEmitter"
-    description: Event bus MUST use Node.js built-in 'node:events' EventEmitter wrapped in TypedEventBus — no third-party event libraries
+    description: Event bus MUST use Node.js built-in 'node:events' EventEmitter wrapped in TypedEventBus — no third-party event libraries. El bus vive en infra/event-bus.ts; los producers (events/, ws/saga/) consumen deps.bus, no importan node:events.
     severity: warn
 
   - id: event-driven-architecture/no-wildcard-listeners
@@ -91,7 +91,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "effect@>=4.1.3"
-    description: "effect MUST be >=4.1.3 — below that, Effect.race/timeoutOption can let a loser finish after the race settles and drop its result (#10367). Latest stable 4.1.5 (2026-11-20, patch-only), no breaking changes in Schedule/timeout/Fiber/Ref. https://github.com/Effect-TS/effect/pull/10367"
+    description: "effect MUST be >=4.1.3 — below that, Effect.race/timeoutOption can let a loser finish after the race settles and drop its result (#10367). Latest stable 4.1.7 (2026-11-27, patch-only; 4.1.6: bounded OTLP queue #10887 + forked-fiber interrupt fix, 4.1.7: Pool.get hang fix #10988), no breaking changes in Schedule/timeout/Fiber/Ref. https://github.com/Effect-TS/effect/releases"
     severity: warn
 
   - id: event-driven-architecture/ws-ping-flood-floor

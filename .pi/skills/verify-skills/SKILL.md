@@ -229,7 +229,7 @@ Si hay ≥1 VIOLATION → el Estado se muestra como `Violation!` sin importar el
 
 ```
 === ws-protocol (8 reglas verificadas) ===
-  [OK]         perMessageDeflate: false — encontrado en apps/worker/src/ws/server.ts:42
+  [OK]         perMessageDeflate: false — encontrado en apps/worker/src/ws/server.ts:46
   [NOT_IMPL]   Heartbeat timer 30s — no hay implementacion
   [NOT_IMPL]   SIWE auth flow — no hay auth handler
   [VIOLATION]  Socket.IO banned — encontrado en apps/worker/package.json:15

@@ -1,4 +1,6 @@
-# Verify-skills — Grupo security (2026-11-17)
+# Verify-skills — Grupo security
+
+> **REVISADO 2026-12-01 (enterprise-review R2)**: el contenido semántico de este reporte es del run 2026-11-17; el run 2026-12-01 solo pegó gates mecánicos (la re-verificación semántica no se ejecutó — ver cola). Las afirmaciones marcadas `[STALE 2026-11-24]` quedaron invalidadas por el bump de ws del 24-nov y se corrigen inline.
 
 Verificación de las 13 skills del grupo contra el código real del repositorio, en la
 rama `cryptoduels-team/auto-a-skills-security-run-12-20261117T0500` (PR #1718).
@@ -12,6 +14,9 @@ regla; `DRIFT` = la skill afirma algo distinto de la realidad del repo o de la
 herramienta; `UNKNOWN` = no se puede comprobar mecánicamente.
 
 ## Tabla consolidada
+
+> **Las columnas numéricas reflejan el run 2026-11-17; las correcciones inline marcadas `[STALE 2026-11-24]` (2026-12-01) no recalculan las columnas.**
+> Leer la fila junto con su corrección inline, no solo la columna `Coverage`.
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
@@ -61,7 +66,7 @@ Totales: 13 skills, 0 violaciones de código, 21 reglas `NOT_IMPL` declaradas,
       especificación oficial; estas quedan pendientes de encontrar su advisory
       original o de retirarse.
 
-## NOT_IMPL declarados (21 reglas)
+## NOT_IMPL declarados (12 reglas itemizadas; las 9 restantes viven en reglas `type: n/a` del rules.yaml y se re-evalúan mecánicamente)
 
 Codebase no implementa todavía el comportamiento que la regla describe. Cada uno se
 comprobó contra el árbol real y no es un falso positivo.
@@ -70,9 +75,9 @@ comprobó contra el árbol real y no es un falso positivo.
 - [x] `ws-security-testing/fuzzing-property-based` — sin tests `fast-check` para WS.
 - [x] `ws-security-testing/multi-instance-rate-limit` — rate limiting por `WeakMap` en proceso, sin respaldo Redis.
 - [x] `ws-security-testing/compression-dos-test` — sin tests CRIME/DoS. `perMessageDeflate: false` cubre el vector.
-- [x] `ws-security-testing/memory-exhaustion-test` — sin test del vector GHSA-37g9; requiere ws 8.23.0.
+- [x] `ws-security-testing/memory-exhaustion-test` — [STALE 2026-11-24, corregido] el vector ya no aplica: pin `^8.23.0` + `maxPendingAutoPongs: 10`. El test dedicado del vector sigue sin existir (pre-impl), pero la mitigación está en su lugar y verificada por DF.4.
 - [x] `ws-security-testing/connection-exhaustion-test` — sin test de agotamiento de conexiones.
-- [x] `ws-security-testing/max-pending-auto-pongs` — `apps/worker/src/ws/server.ts` no configura la opción (ws 8.22.2).
+- [x] `ws-security-testing/max-pending-auto-pongs` — [STALE 2026-11-24, corregido] el server SÍ configura `maxPendingAutoPongs: 10` (`apps/worker/src/ws/server.ts:49`) y el pin es `^8.23.0` (`apps/worker/package.json:50`); DF.4 en `server-dos-defense.test.ts:163-186` verifica la mitigación.
 - [x] `vulnerability-scanner/config/socket-dev` — Socket.dev sin integrar en CI.
 - [x] `slither-analysis/upgradeability-check` — `slither-check-upgradeability` no está en el pipeline.
 - [x] `self-security-audit/config/code-freeze` — el code freeze es procedimiento operativo, no código.
@@ -88,8 +93,7 @@ comprobó contra el árbol real y no es un falso positivo.
 - [x] Next.js 16.4.5 coincide con `apps/web/package.json`.
 - [x] OpenZeppelin 5.7.0 coincide con `contracts/package.json`; sin `StorageLayoutUpgradeable`
       ni `.at()`.
-- [x] ws 8.22.2 coincide con `apps/worker/package.json`. La skill pide 8.23.0 y el repo
-      no lo tiene: es un action item declarado, no una afirmación falsa.
+- [x] [STALE 2026-11-24, corregido] `apps/worker/package.json:50` pinnea `ws ^8.23.0` desde el 2026-11-24; `node_modules/ws` resuelve 8.23.0. Las skills que decían "8.22.2 vulnerable" (blockchain-game-security, security-hardening-app, ws-security-testing) se actualizaron en el review enterprise 2026-12-01.
 - [x] Zod 4.6.7 coincide.
 - [x] Los advisories de mayo de 2026 de `ws` están correctamente descritos como ya
       parcheados en 8.22.2 (no son falsas alarmas pendientes).
@@ -118,7 +122,20 @@ comprobó contra el árbol real y no es un falso positivo.
 ## Gates de este run
 
 ```
-pnpm validate:skills  → 128 skills | 115 rules.yaml | 1645 reglas | 0 targets muertos → OK
+pnpm validate:skills  → 131 skills | 115 rules.yaml | 1924 reglas | 0 targets muertos → OK (salida del run 12-01 del refresh; el árbol final tras el review enterprise evalúa ~1930 reglas — la diferencia son reglas añadidas/retipeadas por el review, no drift)
 pnpm test:skills      → 93 tests, 93 pass, 0 fail
-pnpm lint             → Checked 1803 files, no fixes applied
+pnpm lint             → biome check: no fixes applied
+pnpm check:rules      → evaluated 958 | stale 0 | unresolved 0 — OK (conteo del run 2026-12-01 del refresh; el review enterprise del mismo día evalúa 963 tras retipear 3 reglas config→pattern — la diferencia es de cobertura de gate, no de contenido)
 ```
+
+- [ ] Verify-skills: fallo/resultado vacío el 2026-12-01 (revisar manualmente)
+  - Los 3 sub-agentes verify de esta porción (gentle-ai-verify, 5/4/4 skills) fueron
+    rechazados por el runtime antes de ejecutar: el gate de admisión exige una línea
+    `Risk: item N` de tarea high-risk, que un refresh de skills no declara. La
+    re-verificación semántica de las 13 skills NO se ejecutó en este run.
+  - Capa mecánica ejecutada inline: salida real de `pnpm check:rules` en el bloque
+    "Gates de este run" (958 reglas evaluadas, 0 STALE, 0 unresolved).
+  - Los hallazgos abiertos de la sección anterior (C5 de docs/compliance.md,
+    G# duplicados en rag-security, fuentes de terceros en mcp-security, MCP server
+    HTTP sin marcar NOT_IMPL, idioma del threat-model) quedan pendientes de una
+    pasada verify-skills completa en el próximo run.

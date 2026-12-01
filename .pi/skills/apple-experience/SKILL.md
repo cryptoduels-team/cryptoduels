@@ -13,14 +13,14 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 2.8.0
+  version: 2.8.1
   sources:
     - 'WWDC26 session 250 "Principles of great design" — 8 design principles, Delight incluido (fuente: https://developer.apple.com/videos/play/wwdc2026/250/)'
     - 'Apple HIG — Design principles: reintroducidos 2026-06-08; 8 principios Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight (fuente: https://developer.apple.com/design/human-interface-guidelines/design-principles)'
     - 'Apple HIG — Materials: Liquid Glass es capa funcional, nunca content layer; variantes regular/clear; dimming layer 35% bajo clear; revisión más reciente 2025-09-09 (fuente: https://developer.apple.com/design/human-interface-guidelines/materials)'
     - 'WWDC26 session 102 "Platforms State of the Union": Liquid Glass difunde contenido complejo, borde oscurecido + specular más brillante, slider en Settings de ultra clear a fully tinted, sidebars hasta el borde con refracción e iconos con acento, toolbar uniforme al scrollear, corner radius más cerrado, iconos más definidos (fuente: https://developer.apple.com/videos/play/wwdc2026/102/)'
     - 'Apple HIG — Tab bars: el tab bar flota sobre el contenido con fondo Liquid Glass a través del cual se ve el contenido (fuente: https://developer.apple.com/design/human-interface-guidelines/tab-bars)'
-    - 'Motion 14.14.0 latest; repo resuelve 14.14.0 (pin ^14.8.0) — pinch multitouch/rotate §14.11, spring visualDuration/bounce honran velocity §14.12, layout preserva spring velocity + mass:"auto" §14.13, LazyMotion hydration blink §14.14, press con count/hold/repeat §14.10, drag headless §14.10, Reorder keyboard a11y §14.9, transition.out §14.7, useScroll scrollXLength §14.7, scopeMotion §14.5, stagger from:"edges"/"random"/grid §14.3, animateLayout core §14.1, scaleZ §14.3, transforms independientes §14.2, isValidProp (breaking), motion.create(), Reorder multidimensional+RTL (fuente: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md)'
+    - 'Motion 14.14.0 latest; el lockfile resuelve **14.8.0** (pin ^14.8.0) — las APIs 14.9–14.14 (pinch, spring velocity, mass auto, LazyMotion fix) NO están en el bundle instalado hasta un bump del lockfile — pinch multitouch/rotate §14.11, spring visualDuration/bounce honran velocity §14.12, layout preserva spring velocity + mass:"auto" §14.13, LazyMotion hydration blink §14.14, press con count/hold/repeat §14.10, drag headless §14.10, Reorder keyboard a11y §14.9, transition.out §14.7, useScroll scrollXLength §14.7, scopeMotion §14.5, stagger from:"edges"/"random"/grid §14.3, animateLayout core §14.1, scaleZ §14.3, transforms independientes §14.2, isValidProp (breaking), motion.create(), Reorder multidimensional+RTL (fuente: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md)'
     - 'Motion 14.0.0 BREAKING: removed internal APIs restored in 13.5.1 for framer-motion compat 13.0–13.4; pinning internal framer-motion/motion-dom/motion-utils deps (fuente: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md, release 2026-10-02)'
     - 'Tailwind CSS 4.3.5 latest (2026-11-06); repo pin core 4.2.4 + @tailwindcss/postcss ^4.3.5 — achromatic oklch color model, @theme inline, CSS-first config (fuente: https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5)'
     - 'Tailwind CSS v4.3.0 (2026-05-08) — @container-size, scrollbar-*/zoom-*/tab-*, @variant apiladas y compuestas, --default(...); v4.3.3 fix de hue en achromatic oklch; v4.3.4 @tailwindcss/turbopack (fuente: https://github.com/tailwindlabs/tailwindcss/blob/main/CHANGELOG.md)'
@@ -29,7 +29,7 @@ metadata:
     - WWDC26 "Make your game great with touch" session 358
     - Apple SF Symbols 7 — dynamic icon properties, Icon Composer beta, unified design tokens
     - Apple Accessibility 2026 — 5 domains (Vision, Speech, Mobility, Cognitive, Hearing), Assistive Access, enhanced Voice Control
-    - 'GSAP 3.15.1 latest = repo pin (^3.15.1); 4.0.0-beta.4 es prerelease, no adoptar — easeReverse (adaptive directional easing), yoyoEase deprecated (fuente: https://registry.npmjs.org/gsap)'
+    - 'GSAP 3.15.1 latest = repo pin (^3.15.1); 4.0.0-beta.5 es prerelease, no adoptar — easeReverse (adaptive directional easing), yoyoEase deprecated (fuente: https://registry.npmjs.org/gsap)'
     - Motion+ 2.12.0 (2026-06-09) — curtains / useCurtains reveal transitions (paid motion-plus package)
     - Motion+ 4.0.0 (2026-10-09) — Gallery component, requires motion@^14.1.0, animateLayout moved from Motion+ to motion core
     - Motion UI 4.0.0 (2026-10-09) — Gallery component, requires motion@^14.1.0, improved tree shaking
@@ -46,7 +46,7 @@ metadata:
     - 'Tailwind CSS v4.3.0 — logical props start-/end-* deprecadas → inset-s-*/inset-e-* (también inset-bs-*/inset-be-*) (fuente: https://github.com/tailwindlabs/tailwindcss/blob/main/CHANGELOG.md)'
 ---
 
-> Verificado: 2026-11-17 (v2.8.0: HIG Materials realineado — Liquid Glass solo capa funcional, variantes regular/clear, dimming 35%; 8 principios HIG no 7; Motion 14.10.0 → 14.14.0; Tailwind 4.3.0 vs 4.3.3 corregido, 4.3.5 latest; Next 16.4.6; GSAP 3.15.1. Score frescura pre-merge 40/100 — refresh de las secciones afectadas.)
+> Verificado: 2026-12-01 (v2.8.1: pitfall top-level + View Transition classes de React <ViewTransition> en §1.16; presets Draw y Variable Rendering de SF Symbols 7 en §0.5; fuente de versiones GSAP = npm registry + blog oficial, no GitHub releases; mini-drift beta.4→beta.5.)
 
 ## Context Economy
 
@@ -296,6 +296,8 @@ Fuente: [Next.js `<Link>` API reference](https://nextjs.org/docs/app/api-referen
 - Navegación entre páginas (lobby → duelo → wallet): usar `transitionTypes` nativo primero — implementa "preserve spatial continuity" (§1.4.2) con coste cero de bundle.
 - `layoutId` de Motion queda reservado para shared-element in-page (tarjeta de juego → detalle), no para rutas.
 - Preset de timing para transiciones de página: 300-500ms (§7.3) — el navegador aplica el suyo; si se necesita control fino, `<ViewTransition>` envuelve el segmento.
+- **Pitfall documentado por React**: solo los ViewTransitions **top-level** animan enter/exit; los `<ViewTransition>` anidados dentro de otros no. En App Router, envolver el segmento que cambia de ruta en la frontera de la página (p. ej. el `children` de la página o el wrapper de layout que contiene el cambio) y no dentro de componentes hijos. Fuente: [react.dev — ViewTransition](https://react.dev/reference/react/ViewTransition).
+- **Clases de transición** (CSS, sin JS): el navegador añade `enter`/`exit`/`update`/`share`/`default` a los nodos durante la transición, y los callbacks `onEnter`/`onExit`/`onUpdate`/`onShare` (con cleanup) permiten hooks imperativos. Para el preset 300-500ms de §7.3 basta CSS sobre `.enter`/`.exit`; los callbacks son para efectos que no se pueden declarar en CSS. Fuente: [react.dev — ViewTransition](https://react.dev/reference/react/ViewTransition).
 
 ### 1.17 Curtains — Reveal/Cover Transitions (Motion+ 2.12.0, 2026-06-09)
 
@@ -303,7 +305,7 @@ Fuente: [Next.js `<Link>` API reference](https://nextjs.org/docs/app/api-referen
 
 **CryptoDuels application**: encaja con el reveal de resultado de duelo (Act 2, cobertura → revelado) y el despliegue de la ficha de juego en el lobby. **No es dependencia actual del proyecto**: antes de usarlo pasar por `evaluate-dependency` (licencia de pago contra la política de admisión de deps del repo). En motion gratuito, el equivalente aproximado es `AnimatePresence` con capas de máscara; no comprar una licencia para un solo reveal.
 
-### 1.18 Motion 14.x — Breaking & New Features (npm latest 14.14.0; repo resuelve 14.14.0 con pin `^14.8.0`)
+### 1.18 Motion 14.x — Breaking & New Features (npm latest 14.14.0; el lockfile resuelve 14.8.0 con pin `^14.8.0` — features 14.9+ requieren bump de lockfile)
 
 Motion 14 is a major release with breaking changes and significant new features.
 
@@ -366,6 +368,7 @@ SF Symbols 7 introduces **dynamic icon properties** (Icon Composer beta): icons 
 - Icon sizing: match to typographic scale (16px body, 20px section, 24px hero)
 - Prefer outline/variable-weight icons over solid for flexibility
 - **BREAKING (v2.1.8+)**: exports sin sufijo están deprecados — importar siempre con sufijo `Icon` (`import { TrophyIcon, ArrowRightIcon } from "@phosphor-icons/react"`). Lockfile resuelve `@phosphor-icons/react v2.1.10`. Fuente: [phosphor-icons/react v2.1.8 release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8) · [v2.1.10](https://registry.npmjs.org/@phosphor-icons/react/latest)
+- **Draw animation presets** (SF Symbols 7): presets de animación de trazo — Draw On/Off, Whole Symbol, By Layer, Individually. El equivalente web: para el reveal de resultado de duelo (§7.2 Reveal), un trazo animado por capas (CSS `stroke-dashoffset` o SVG animate) siguiendo el orden *by layer* se siente más nativo que un fade de icono completo. **Variable Rendering** (Variable Color / Variable Draw): el peso y el color del icono son variables animables → micro-interacción de estado (hover/press del botón de acción primaria) sin cambiar de asset. Es un patrón a replicar, no una API de `@phosphor-icons/react`. Fuente: [Apple Developer — SF Symbols](https://developer.apple.com/sf-symbols/).
 
 ---
 
@@ -499,7 +502,7 @@ gsap.to(card, {
 });
 ```
 
-Es un **property a nivel de tween**; en timelines cascadea vía `defaults: { easeReverse: ... }`. Ideal también para toggleable UI (modales, drawers, tooltips) según la propia documentación de GSAP. Fuentes: [GSAP 3.15.0 release](https://github.com/greensock/GSAP/releases/tag/3.15.0) · [GSAP 3.15 blog](https://gsap.com/blog/3-15).
+Es un **property a nivel de tween**; en timelines cascadea vía `defaults: { easeReverse: ... }`. Ideal también para toggleable UI (modales, drawers, tooltips) según la propia documentación de GSAP. Fuentes: [npm registry GSAP](https://registry.npmjs.org/gsap) (última estable 3.15.1) · [GSAP 3.15 blog](https://gsap.com/blog/3-15). Nota: la página de releases de GitHub (greensock/GSAP) no publica releases ("There aren't any releases here") — el npm registry es la fuente primaria de versiones.
 
 En Motion (in-game UI, donde no hay `easeReverse`): seguir con la regla de dos transiciones (enter/exit separados en `whileHover`). La división de herramientas no cambia: GSAP solo en landing, Motion in-game.
 

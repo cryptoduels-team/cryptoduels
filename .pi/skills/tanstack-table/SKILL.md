@@ -15,7 +15,7 @@ pnpm add @tanstack/react-table
 pnpm dlx shadcn@latest add table  # HTML shell only — no logic
 ```
 
-v9.3.1 es el `latest` publicado (2026-10-12) y coincide con el pin del proyecto, `@tanstack/react-table@^9.3.1` en `apps/web/package.json`. **No existe 9.3.2.** `useReactTable` (v8) ya no existe — `useTable` es la API v9.
+v9.3.1 es el `latest` de `@tanstack/react-table` y `table-core` (2026-10-12) y coincide con el pin del proyecto, `@tanstack/react-table@^9.3.1` en `apps/web/package.json`. La release 9.3.2 (2026-11-14) solo publica devtools y adapters svelte/solid/angular/ember — no toca react-table ni table-core, así que el pin **NO está desfasado**. `useReactTable` (v8) ya no existe — `useTable` es la API v9. ([releases](https://github.com/TanStack/table/releases), [npm registry](https://registry.npmjs.org/@tanstack/react-table))
 
 **ESM-only.** V9 eliminó UMD y CJS y publica ES2022 sin `src` ni source maps. Correcto para `apps/web` (Next.js App Router) y para Vitest/Node 24 por ESM; un `require('@tanstack/react-table')` en cualquier sitio es un break inmediato. ([migrating guide §7](https://tanstack.com/table/latest/docs/framework/react/guide/migrating))
 
@@ -89,7 +89,7 @@ Inside a cell/header render context `table` is the **core** table, so `table.Sub
 
 ### External data changes are invisible to selectors
 
-A `Subscribe` selector cannot see a refetch or a WebSocket push: replacing `data` changes no state slice, so `table.getRowModel()` returns new rows with nothing to trigger the update. That is the normal CryptoDuels path (`useDuelTableQuery` refetch, worker pushing `DuelResolved`). Two safe options: pass `data` (or the rows you render) as a prop alongside the core `table`, or read the table through `<table.AppTable>` + `useTableContext()`, which hands out a new value whenever the owner renders with new options.
+A `Subscribe` selector cannot see a refetch or a WebSocket push: replacing `data` changes no state slice, so `table.getRowModel()` returns new rows with nothing to trigger the update. That is the normal CryptoDuels path (`useDuelTableQuery` refetch, worker pushing `DuelResolved`). Two safe options: pass `data` (or the rows you render) as a prop alongside the core `table`, or read the table through `<table.AppTable>` + `useTableContext()`, which hands out a new value whenever the owner renders with new options. Before 9.3.1 this second path was broken: the `AppTable` context did not refresh under a cached (React Compiler, `useMemo`, `memo`) element, so replacing `data` left stale rows — fixed in [#6631](https://github.com/TanStack/table/pull/6631) (9.3.1, `react-table`).
 
 ### Owner-level subscriptions
 
@@ -192,4 +192,4 @@ Not implemented yet. When they ship: `manual*` only on the paginated path, `useV
 | Virtualización sin `contain: 'strict'` | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` |
 | `ref` callback sin `data-index` | Siempre `data-index={vRow.index}` |
 
-> Verificado 2026-11-17 — `@tanstack/react-table` **9.3.1** es el `latest` (2026-10-12) y el pin (`^9.3.1`); no hay 9.3.2. `@tanstack/react-virtual` `^3.14.26` → virtual-core 3.19.11. Fuentes primarias y detalle release por release: references/changelog-2026.md.
+> Verificado 2026-11-30 — `@tanstack/react-table` **9.3.1** sigue siendo el `latest` de react-table/table-core (2026-10-12) y el pin (`^9.3.1`); la release 9.3.2 (2026-11-14) solo cubre devtools y adapters svelte/solid/angular/ember. `@tanstack/react-virtual` `^3.14.26` → virtual-core 3.19.11. Fuentes primarias y detalle release por release: references/changelog-2026.md.

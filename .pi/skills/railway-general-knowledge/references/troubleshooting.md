@@ -58,7 +58,7 @@ export const redis = new Redis(process.env.REDIS_URL!, {
 | App fails to bind on legacy env | Bound a `0.0.0.0` solo | Cambia a `::` (dual-stack) — IPv6-only legacy envs lo requieren |
 | Stale service name en logs (Locomotive) | Metadata cache 10–20 min | Esperar refresh o reiniciar Locomotive; aplica solo si renombraste el servicio |
 | Cloud Agent session no aparece | `railway ca` requiere auth; anon deploys no crean sessions persistentes | Verificar `railway login` y plan activo |
-| IaC SDK: `railway.toml` no reconocido en nuevo proyecto | Los servicios nuevos no pueden optar a Config as Code (hard cutoff 2026-12-01) | Migrar con `railway config migrate` → https://docs.railway.com/infrastructure-as-code. **CryptoDuels**: ya migrado a `.railway/railway.ts`. |
+| IaC SDK: `railway.toml` no reconocido en nuevo proyecto | Los servicios nuevos no pueden optar a Config as Code (hard cutoff 2027-01-01) | Migrar con `railway config migrate` → https://docs.railway.com/infrastructure-as-code. **CryptoDuels**: ya migrado a `.railway/railway.ts`. |
 | Sandboxes GA (Sep 18 2026) | `railway sandbox` crea entornos ephemerales auto-destruidos tras 24h | Ideal para PR workflows — reemplaza Focused PR Environments en algunos casos
 
 ---
@@ -66,7 +66,7 @@ export const redis = new Redis(process.env.REDIS_URL!, {
 ## Config as Code → IaC SDK Migration (COMPLETADA)
 
 Config as Code (`railway.json` / `railway.toml`) está **deprecado** y sus archivos dejan de leerse
-el **2026-12-01**; los servicios nuevos no pueden optar a ese sistema.
+el **2027-01-01**; los servicios nuevos no pueden optar a ese sistema.
 [fuente: https://docs.railway.com/infrastructure-as-code]
 
 - **CryptoDuels**: MIGRADO — `.railway/railway.ts` con `defineRailway()`, `service()`, `partial`,

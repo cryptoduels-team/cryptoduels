@@ -9,12 +9,12 @@ auto_invoke:
   - "implementar versionado API"
   - "configurar paginacion"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-lastVerified: 2026-11-18
+lastVerified: 2026-12-01
 ---
 
 # API Patterns
 
-> API design principles and decision-making. Verificado: 2026-11-18.
+> API design principles and decision-making. Verificado: 2026-12-01.
 > **Learn to THINK, not copy fixed patterns.**
 > Primary sources: [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) (HTTP problem details) · [OpenAPI 3.2.1](https://spec.openapis.org/oas/v3.2.1.html) · [AIP-158](https://google.aip.dev/158) (pagination).
 
@@ -39,7 +39,7 @@ For CryptoDuels: **WebSocket is the API**. HTTP surfaces are auxiliary (health c
 3. **Next.js Route Handlers** — read queries for UI: balances, duel history, leaderboards
 4. **Server Actions** — only if forms appear in the UI (mutations triggered by a human from the Next.js UI)
 
-**WebSocket server** (`ws` 8.21.3) on the worker handles **all game actions**: matchmaking, duel state, notifications, and all fund-related operations.
+**WebSocket server** (`ws` 8.23.0 — pin `^8.23.0` en `apps/worker/package.json`) on the worker handles **all game actions**: matchmaking, duel state, notifications, and all fund-related operations.
 
 Auth: **SIWE (Sign-In With Ethereum, EIP-4361)** — wallet signature verification, NOT session-based auth.
 

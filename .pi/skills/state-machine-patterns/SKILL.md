@@ -13,10 +13,10 @@ auto_invoke:
   - "operator transaction states"
   - "wallet UI states"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-verified: 2026-11-24
+verified: 2026-12-01
 ---
 
-> Verificado: 2026-11-24 (XState `5.33.4` stable sigue siendo la última stable en npm — repo pin `"xstate": "^5.33.4"` (`apps/worker/package.json:51`), sin salto de versión pendiente (`https://registry.npmjs.org/xstate/latest`). `6.0.0-beta.5` (2026-11-23) es beta: **NO migrar**, tabla abajo; sin deprecation ni EOL de v5 anunciado (`https://github.com/statelyai/xstate/releases`). Effect pin `4.1.2` vs latest `4.1.4` (2026-11-11) — mismo major, ver § Effect. State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts) y la versión XState viva del worker en `apps/worker/src/vrf/vrf-request-machine.ts`.
+> Verificado: 2026-12-01 (XState `5.33.4` sigue siendo la última stable en npm — repo pin `"xstate": "^5.33.4"` (`apps/worker/package.json:51`), sin salto de versión pendiente (`https://registry.npmjs.org/xstate/latest`). `6.0.0-beta.7` (2026-11-30) es pre-release: **NO migrar**, tabla abajo; sin deprecation ni EOL de v5 anunciado (`https://github.com/statelyai/xstate/releases`). Effect pin `4.1.4` (`apps/worker/package.json:43`) vs latest `4.1.7` (2026-11-27) — mismo major, ver § Effect. State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts) y la versión XState viva del worker en `apps/worker/src/vrf/vrf-request-machine.ts`.
 
 # State Machine Patterns
 
@@ -407,7 +407,7 @@ Cierra el ciclo con [`references/cryptoduels-machines.md`](references/cryptoduel
 
 > **Seguridad**: cero security advisories publicados para `xstate` en el ecosistema npm (consulta 2026-11-24). No hay CVE de runtime que justifique un upgrade de emergencia fuera del pin. `[fuente](https://api.github.com/advisories?ecosystem=npm&affects=xstate)`
 
-> **XState 6 beta** (`6.0.0-beta.5`, 2026-11-23): beta abierta, **NO migrar**. Sin deprecation ni EOL de v5 anunciado; según el criterio de adopción del repo, una beta no entra: `5.33.x` sigue siendo la ruta principal (worker, duel lifecycle, VRF, operator tx). `[fuente](https://github.com/statelyai/xstate/releases)`
+> **XState 6 beta** (`6.0.0-beta.7`, 2026-11-30): beta abierta, **NO migrar**. Sin deprecation ni EOL de v5 anunciado; según el criterio de adopción del repo, una beta no entra: `5.33.x` sigue siendo la ruta principal (worker, duel lifecycle, VRF, operator tx). `[fuente](https://github.com/statelyai/xstate/releases)`
 >
 > **Cambio de semántica a vigilar (beta.5, SCXML)**: una transición entre regiones `parallel` ahora **salida y re-entra el estado `parallel` común** (alineación SCXML). **Impacto CryptoDuels: hoy NINGUNA máquina del repo usa `type: 'parallel'`** (verificado 2026-11-24 contra `apps/worker/src` y `packages/shared/src`), por lo que no es breaking inmediato — pero si el duel lifecycle crece con regiones paralelas (p. ej. VRF y timeout en paralelo), este es el cambio que invalida la migración: el evento inter-región reiniciaría ambas regiones. `[fuente](https://github.com/statelyai/xstate/releases)`
 >
@@ -437,7 +437,7 @@ Cierra el ciclo con [`references/cryptoduels-machines.md`](references/cryptoduel
 
 ## Effect en el worker — frontera con las máquinas
 
-La máquina decide; Effect ejecuta. `apps/worker/package.json:43` pina `"effect": "4.1.2"`; latest stable `4.1.4` (2026-11-11) — mismo major, sin migración pendiente (`[fuente](https://registry.npmjs.org/effect)`).
+La máquina decide; Effect ejecuta. `apps/worker/package.json:43` pina `"effect": "4.1.4"` (pin exacto); latest stable `4.1.7` (2026-11-27) — mismo major, sin migración pendiente (`[fuente](https://registry.npmjs.org/effect/latest)`).
 
 | Regla | Por qué |
 |---|---|
@@ -447,6 +447,10 @@ La máquina decide; Effect ejecuta. `apps/worker/package.json:43` pina `"effect"
 | Una sola capa por frontera (XState → Effect) | Dos orquestadores sobre el mismo flujo = doble resolución de duelo, fondos movidos dos veces |
 
 **Effect 4.1.3 / 4.1.4** (mismo minor, adoptables sin refactor): 4.1.3 añade el tipo `Rational` y arregla proto pollution en `Schema`; 4.1.4 añade helpers `WorkloadIdentity`, `HttpApi.RedactedNames` y arregla el finalizer de interrupción de `TestClock` (afecta tests con reloj falso — relevante aquí, donde los timeouts son eventos de reloj inyectable). Único breaking de 4.1.4: la generación de schema OpenRouter exige campos nuevos en fixtures, limitado a tool schemas MCP/OpenAI/Anthropic — ninguna ruta del worker los usa. `[4.1.3](https://github.com/Effect-TS/effect/releases/tag/effect%404.1.3)` · `[4.1.4](https://github.com/Effect-TS/effect/releases/tag/effect%404.1.4)`
+
+**Effect 4.1.5–4.1.7** (patches sobre el pin, sin breaking para 4.x): 4.1.7 (2026-11-27) arregla un `Pool.get` que podía colgar tras una adquisición fallida, cambia `ClusterCron` para que no reintente runs fallidas y reduce el bundle. Ninguna máquina del worker usa `Pool` ni `ClusterCron`; sin impacto en la frontera XState→Effect. `[releases](https://github.com/Effect-TS/effect/releases)`
+
+**Advisories (consulta 2026-12-01)**: los tres advisories públicos de Effect (`GHSA-38f7-945m-qr2g` AsyncLocalStorage, `GHSA-chp3-j5qr-2vfr` cookie injection en `@effect/platform <0.97.1`, `GHSA-7589-6fvf-x4pw` ReDoS en `Schema.TemplateLiteral <=3.22.0`) **ninguno alcanza 4.1.4** — sin upgrade de emergencia. `[GHSA-38f7-945m-qr2g](https://github.com/advisories/GHSA-38f7-945m-qr2g)` · `[GHSA-chp3-j5qr-2vfr](https://github.com/advisories/GHSA-chp3-j5qr-2vfr)` · `[GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw)`
 
 **LTS**: la línea 4.x recibe bug fixes hasta septiembre 2029 (mínimo 3 años desde cualquier 5.0), así que la máquina puede quedarse en `4.1.x` sin presión de major. `[fuente](https://effect.website/blog/releases/effect/40)`
 

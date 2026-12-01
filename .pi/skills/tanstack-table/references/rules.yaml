@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "@tanstack/react-table@^9"
-    description: "CryptoDuels usa TanStack Table v9 — usar useTable (tableOptions API). Verificado 2026-11-17: 9.3.1 es el latest publicado y el pin del proyecto es ^9.3.1"
+    description: "CryptoDuels usa TanStack Table v9 — usar useTable (tableOptions API). Verificado 2026-11-30: 9.3.1 sigue siendo el latest de react-table/table-core (la release 9.3.2 solo cubre devtools y adapters) y el pin del proyecto es ^9.3.1"
     severity: error
 
   - id: tanstack-table/version-virtual

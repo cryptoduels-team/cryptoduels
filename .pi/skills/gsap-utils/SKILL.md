@@ -18,8 +18,8 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.1"
-  verified: "2026-11-17"
-  last_updated: "2026-11-17"
+  verified: "2026-11-30"
+  last_updated: "2026-11-30"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -30,7 +30,9 @@ metadata:
   priority: 55
 ---
 
-> Actualizado 2026-11-17: gsap **3.15.1** sigue siendo `latest` (publicado 2026-11-04) https://registry.npmjs.org/gsap. `4.0.0-beta.4` es pre-release en el tag `beta` — **no migrar** (mismo registry). `@gsap/react` **2.1.2**, peerDep `react >=17` https://registry.npmjs.org/@gsap/react. Cero advisories https://github.com/greensock/GSAP/security/advisories.
+> Actualizado 2026-11-17: gsap **3.15.1** sigue siendo `latest` (publicado 2026-11-04) https://registry.npmjs.org/gsap. `4.0.0-beta.5` es pre-release en el tag `beta` — **no migrar** (mismo registry). `@gsap/react` **2.1.2**, peerDep `react >=17` https://registry.npmjs.org/@gsap/react. Cero advisories https://github.com/greensock/GSAP/security/advisories.
+>
+> Re-verificado 2026-11-30 contra el registry (https://registry.npmjs.org/gsap): sin cambios en stable (3.15.1); la beta avanza 4.0.0-beta.4 → 4.0.0-beta.5. Seguimos en 3.15.x: la beta de GSAP 4 no es un destino de migración para este repo.
 >
 > **Corrección 2026-11-17 (breaking, afecta a runtime):** la versión anterior de esta skill afirmaba `import { ... } from "gsap/helpers"`. Ese entry point **no existe**: el tarball de gsap 3.15.1 tiene 179 archivos y ninguno es `helpers.js` / `helpers/index.js` (listado completo https://data.jsdelivr.com/v1/packages/npm/gsap@3.15.1). Los helpers son **snippets copiables** de https://gsap.com/docs/v3/HelperFunctions/ — el propio código fuente del helper se muestra en su página, p. ej. https://gsap.com/docs/v3/HelperFunctions/helpers/callAfterResize. Un `import` de `gsap/helpers` lanza module-not-found.
 >

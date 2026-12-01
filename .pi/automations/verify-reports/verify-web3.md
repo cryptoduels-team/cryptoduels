@@ -1,50 +1,38 @@
-# Verify-skills — Grupo web3 (2026-11-24)
+# Verify-skills — Grupo web3 (2026-12-01)
 
-Run de verify-skills (--no-agents, inline) tras el deep refresh del grupo web3 (PR #1758, commit e613e67f3).
-División: porción 1 (frontend-web3, game-result-verification, rns-integration, ronin-waypoint-integration) y
-porción 2 (siwe-authentication, usdc-erc20-approval-flows, websocket-client-react). Read-only: no se editó
-código ni skills durante la verificación.
+Run de verify-skills (--no-agents, inline, read-only) tras el deep refresh del grupo web3 (PR #1784,
+commit de skills c32e600dd). División: porción 1 (frontend-web3, game-result-verification,
+rns-integration, ronin-waypoint-integration) y porción 2 (siwe-authentication,
+usdc-erc20-approval-flows, websocket-client-react). El verificador independiente del runtime
+(gentle-ai-verify) no fue admitido (solo aplica a cambios con item de riesgo alto declarado); la
+verificación se ejecutó inline en 2 sub-agentes explorers read-only + `pnpm check:rules` mecánico.
 
 ## Resumen por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| frontend-web3 (17) | 17 | 0 | 0 | 0 | 0 | 100% | Completo |
-| game-result-verification (15 + 1 note) | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
-| rns-integration (16) | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
-| ronin-waypoint-integration (16) | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
-| siwe-authentication (20) | 18 | 1 | 0 | 1 | 0 | 90% | Violation (preexistente) |
-| usdc-erc20-approval-flows (16) | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
-| websocket-client-react (19) | 19 | 0 | 0 | 0 | 0 | 100% | Completo |
+| frontend-web3 (17) | 17 | 0 | 0 | 0 | 0 | 100% (17/17) | Completo |
+| game-result-verification (16) | 16 | 0 | 0 | 0 | 0 | 100% (16/16) | Completo |
+| rns-integration (19) | 19 | 0 | 0 | 0 | 0 | 100% (19/19) | Completo |
+| ronin-waypoint-integration (17) | 16 | 0 | 1 | 0 | 0 | 94% (16/17) | Completo |
+| siwe-authentication (22) | 19 | 0 | 0 | 1 | 0 | 95% (19/20) | Completo |
+| usdc-erc20-approval-flows (16) | 15 | 0 | 0 | 0 | 1 | 100% (15/15) | Completo |
+| websocket-client-react (21) | 18 | 0 | 0 | 0 | 0 | 100% (18/18) | Completo |
 
-## Checklist de hallazgos
+Coverage = OK/(OK+Viol+NImpl+Drift); UNKNOWN y notas informativas fuera del denominador.
 
-- [x] **VIOLATION (1, severity: error, PREEXISTENTE) — RESUELTA en el review de skills 2026-11-30 (commit b03a0528d).
-      `siwe-authentication/no-generate-siwe-nonce` — `apps/web/app/api/auth/nonce/route.ts:3,41` usa
-      `generateSiweNonce` de `viem/siwe`. En el pin 2.57.16 genera nonces consecutivos que comparten
-      95/96 caracteres (corregido por viem #5543 en 2.58.0). El worker sí usa `randomBytes`
-      (`apps/worker/src/auth/nonce.ts`), la API route de Next no. Fix APLICADO: `randomBytes(32).toString('hex')` + tests NC.1-4
-      (forma, anti-consecutividad, 429 headers, aislamiento por IP).
-- [ ] **Drift esperado (warn, documentado en la regla)**: `siwe-authentication/viem-hardening-floor`
-      — `apps/worker/package.json` fija viem 2.57.16 < 2.58.3. Bump pendiente en PR propio; las hardenings
-      SIWE de 2.58.1–3 (incluido el DoS de parse cuadrático #5609) quedan cubiertas por gates locales en
-      `siwe.ts` mientras tanto.
-- [x] **Nota de skill resuelta**: `siwe-version-field` — implementado en main (PR #1773): la nota decía "NO IMPLEMENTADO hoy", pero `apps/worker/src/auth/siwe.ts` ya hace `fields.version === '1'`. El código superó a la
-      nota; la skill debe actualizarla en el próximo ciclo (no se editó en este run: verify es read-only).
-- [x] Porción 1: 0 violaciones, 0 NOT_IMPL, 100% coverage en las 4 skills.
-- [x] Falsos positivos descartados contra código real (verify, read-only): 4 en porción 1
-      (no-unlimited-approval → comentarios; no-ws-seed → params adyacentes de mocks; no-rns-as-identity →
-      substrings "rns"/"trust"; no-waypoint-validator → comentario doc) y 3 en porción 2
-      (exact-approval → constante USDC_DECIMALS=6, addresses.ts:36; simulate-before-write →
-      rpc.simulateContract directo en useDepositFlow.ts:234; revocation-ux → writeApprove con 0n,
-      useDepositFlow.ts:304-310).
-- [x] Versiones verificados contra package.json: wagmi ^2, viem 2.57.16 exacto,
-      @tanstack/react-query ^5.107.1, tanto-widget ^0.0.5, ws ^8.23.0 (worker, con
-      maxPendingAutoPongs: 10 en apps/worker/src/ws/server.ts:49), jose 6.2.15, zod ^4.6.7,
-      react ^19.3.1.
+## Hallazgos abiertos
 
-## Estado
+- [ ] `ronin-waypoint-integration/privy-sdk-v3` (warn) — `apps/web/package.json` — NOT_IMPL esperada por diseño: regla condicional, `@privy-io/react-auth` no instalado hasta el flujo keyless post-MVP (ADR-0027). Se cierra cuando entre en apps/web.
+- [x] `game-result-verification/safe-blocktag` (warn) — RESUELTO 2026-12-01 (R4-K): la nota de drift se corrigió en rules.yaml + SKILL.md + 2 references — el hook ya usa `getBlock({ blockTag: 'safe' })` (`useDuelResultVerification.ts:168-176`).
+- [ ] `usdc-erc20-approval-flows/simulate-before-write` (warn) — `apps/web/src/wallet/hooks/useDepositFlow.ts:233` — llm-eval UNKNOWN: la intención está implementada (`publicClient.simulateContract`) pero sin el hook `useSimulateContract` que cita la regla y con 1 instancia (G7 exige ≥3 para certeza); alinear la regla o documentar la equivalencia.
 
-- Exit code del grupo: 1 (1 VIOLATION severity:error, preexistente, ajena al diff de este PR).
-- Las 7 skills del grupo web3 quedan verificadas: 6 Completo + 1 con violación preexistente del código
-  base, reportada como bloqueo aparte según la política del flujo (no se silencia ni se comenta la regla).
+## Traspasado desde el run anterior (2026-11-24)
+
+- [x] `siwe-authentication/no-generate-siwe-nonce` (error) — RESUELTO: commit b03a0528d (2026-11-30, fix `randomBytes` + tests NC.1-4). Confirmado este run: el regex solo matchea un comentario del test (`apps/web/app/api/auth/nonce/route.test.ts:55`); el nonce real usa `randomBytes(16)` (`apps/worker/src/auth/nonce.ts:30`; línea corregida 2026-12-01).
+- [ ] `siwe-authentication/viem-hardening-floor` (warn) — SIGUE ABIERTO desde 2026-11-24: `apps/worker/package.json` sigue fijando `viem 2.57.16` (< 2.58.3). Gaps documentados (#5440/#5468/#5580/#5609) cubiertos localmente por el gate `wellFormed` (`apps/worker/src/auth/siwe.ts:141-152`) + INV-NoBypass. Requiere PR de bump propio (delta B 2026-12-01: bump 2.57.16→2.58.8 sin breaking).
+- [x] `siwe-authentication/siwe-version-field` (nota) — RESUELTO: implementado en main (PR #1773); este run confirma la nota vigente como informativa (porción 2).
+
+## Reglas STALE nuevas
+
+0 — ninguna. Fuente: `pnpm check:rules` (959 evaluadas, 0 stale, 0 unresolved). Solo cuenta lo que estaba verde en el run anterior.

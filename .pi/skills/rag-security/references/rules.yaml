@@ -299,7 +299,8 @@ rules:
     description: "N/A: Local MCP Server Compromise (G40). CryptoDuels no instala MCP servers localmente."
     severity: info
 
-  # Data Security Best Practices v2 (2026-11-17)
+  # Data Security Best Practices v2 — serie multi-part 2026
+  # (Part 1 2026-11-02, Part 2 2026-11-17, Part 3 2026-11-24 — Part 3 N/A: no entrenamos modelos)
   - id: rag-security/G46d
     type: n/a
     target: "packages/shared/**/*.ts"

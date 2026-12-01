@@ -1,6 +1,6 @@
 # Infrastructure as Code (IaC) SDK — `.railway/railway.ts`
 
-Verificado: 2026-11-18. Fuentes: [IaC docs](https://docs.railway.com/infrastructure-as-code),
+Verificado: 2026-12-01. Fuentes: [IaC docs](https://docs.railway.com/infrastructure-as-code),
 [IaC reference](https://docs.railway.com/infrastructure-as-code/reference),
 [CLI config](https://docs.railway.com/cli/config).
 
@@ -15,7 +15,7 @@ Verificado: 2026-11-18. Fuentes: [IaC docs](https://docs.railway.com/infrastruct
 Restricciones documentadas que cambian el procedimiento:
 
 - Los servicios nuevos **no** pueden optar a Config as Code. Los archivos existentes
-  **dejan de leerse el 2026-12-01** (hard cutoff).
+  **dejan de leerse el 2027-01-01** (hard cutoff).
 - Un servicio **no puede** estar gestionado por los dos sistemas a la vez;
   `railway config plan` aborta indicando qué servicio migrar.
 - **Un solo archivo de autoría por entorno.** No conviven `.ts` y `.py` en `.railway/`.

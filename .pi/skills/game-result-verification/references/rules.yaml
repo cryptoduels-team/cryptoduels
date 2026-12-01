@@ -8,21 +8,21 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@2.57.16"
-    description: "viem 2.57.16 EXACTO (sin caret) — latest de la linea 2.x es 2.58.4 (2026-11-21; sin breaking 2.57.16→2.58.4). El breaking de 2.57.0 (logIndex/transactionIndex bigint->number) ya esta aplicado. 2.58.0 trae rendimiento + caches acotadas; 2.58.1-4 son parches fuera de la ruta de verificacion (tempo/op-stack/celo/CCIP/ENS/SIWE)."
+    description: "viem 2.57.16 EXACTO (sin caret) — latest de la linea 2.x es 2.58.8 (2026-11-26; sin breaking 2.57.16→2.58.8, 2.58.0 es minor de perf + parches). El breaking de 2.57.0 (logIndex/transactionIndex bigint->number) ya esta aplicado. 2.58.x trae SIWE hardening (CR/LF/U+2028/U+2029, https default), EIP-712 getTypesForEIP712Domain backport 2.57.20 y OP Stack Lagoon 22 withdrawals fix — fuera de la ruta de verificacion. next = 3.0.0-next.16 (v3 preview). 0 advisories (GitHub Advisory DB, 2026-12-01)."
     severity: error
 
   - id: game-result-verification/wagmi-version
     type: version
     target: "apps/web/package.json"
     expect: "wagmi@^2"
-    description: "wagmi ^2 — useWatchContractEvent API sin rename. v3 (3.7.11) renombra useAccount->useConnection pero tanto-widget 0.0.5 declara peerDependencies wagmi 2.x: bloqueado."
+    description: "wagmi ^2 — useWatchContractEvent API sin rename. v3 ya es estable (latest 3.7.12, 2026-11-30) y renombra useAccount->useConnection, pero tanto-widget 0.0.5 declara peerDependencies wagmi 2.x: bloqueado (ADR-0032). 0 advisories (GitHub Advisory DB, 2026-12-01)."
     severity: error
 
   - id: game-result-verification/tanstack-query-version
     type: version
     target: "apps/web/package.json"
     expect: "@tanstack/react-query@^5"
-    description: "@tanstack/react-query ^5.107.1 (latest 5.108.0). v5 no tiene onSuccess/onError/onSettled en useQuery; fetchQuery/prefetchQuery/ensureQueryData estan deprecados a favor de queryClient.query()/infiniteQuery()."
+    description: "@tanstack/react-query ^5.107.1 (latest 5.108.4). v5 no tiene onSuccess/onError/onSettled en useQuery; fetchQuery/prefetchQuery/ensureQueryData estan deprecados a favor de queryClient.query()/infiniteQuery()."
     severity: warn
 
   # --- Anti-patterns ---
@@ -95,7 +95,7 @@ rules:
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "blockTag.*safe|blockTag.*finalized"
-    description: "Post-L2 usar blockTag: 'safe' para transicion VERIFIED -> FINALIZED. Drift conocido: useDuelResultVerification.ts usa useBlockNumber({ watch: true }) sin blockTag, asi que compara contra 'latest' y no contra el safe head."
+    description: "Post-L2 usar blockTag: 'safe' para transicion VERIFIED -> FINALIZED. Implementado en useDuelResultVerification.ts:168-176: useQuery + getBlock({ blockTag: 'safe' }) con refetchInterval 2s (viem getBlockNumber no acepta blockTag en su tipo, de ahi getBlock)."
     severity: warn
 
   - id: game-result-verification/no-query-callbacks

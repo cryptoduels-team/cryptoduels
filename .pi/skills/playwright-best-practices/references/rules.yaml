@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: playwright-best-practices
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Skill version: 2.10 — verified 2026-11-24 (Playwright 1.65.1 latest, repo pin 1.65.0; axe-core 4.14.1; agent-browser 0.44.0 latest / repo 0.43.0)
+# Skill version: 2.11 — verified 2026-12-01 (Playwright 1.65.1 latest, repo pin 1.65.0; axe-core 4.14.1; agent-browser 0.45.0 latest / repo 0.43.0)
 
 rules:
   - id: playwright-best-practices/version
@@ -108,7 +108,7 @@ rules:
     type: convention
     target: "**/SKILL.md"
     expect: "agent-browser.*DEFAULT|DEFAULT.*agent-browser"
-    description: "agent-browser es DEFAULT para QA visual; Playwright SOLO para tests CI reproducibles (repo corre 0.43.0; 0.44.0 latest 2026-11-23 añade hardening de seguridad: allowlist vacía fail-closed, session locks owner-only, Origin==Host en WS)."
+    description: "agent-browser es DEFAULT para QA visual; Playwright SOLO para tests CI reproducibles (repo corre 0.43.0; 0.45.0 latest 2026-11-25 añade motor Firefox sobre WebDriver BiDi; 0.44.0 añade hardening de seguridad: allowlist vacía fail-closed, session locks owner-only, Origin==Host en WS)."
     severity: info
 
   - id: playwright-best-practices/deprecation/font-size

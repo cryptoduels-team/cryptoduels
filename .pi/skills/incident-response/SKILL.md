@@ -15,8 +15,9 @@ scope: shared
 metadata:
   filePattern:
     - "docs/runbooks/**"
-  updated: "2026-11-24"
-verified: "2026-11-24"
+  updated: "2026-12-01"
+version: "2026-12-01"
+verified: "2026-12-01"
 ---
 
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
@@ -68,8 +69,10 @@ leaked upstream), the order is **contain then diagnose**: rotate the exposed
 credentials before investigating, because diagnosis under a live credential is
 theatre. Railway went through exactly this on 2026-10-21 (unauthorized access
 to internal systems; ~1.85% of workspaces (~100k) with variables decrypted,
-targeting AI provider keys; official recommendation: rotate every sensitive
-credential created before 21-oct — [final incident report](https://blog.railway.com/p/incident-report-october-security-incident)).
+targeting AI provider keys — resulting in ~$740k of fraud against those
+providers; official recommendation: rotate every sensitive credential created
+before 21-oct — [final incident report](https://blog.railway.com/p/incident-report-october-security-incident)). Railway rebuilt build isolation per-VM in
+two layers before restoring builds on 2026-10-22.
 Two operational gotchas for CryptoDuels: builds were paused 2026-10-20 17:03 →
 2026-10-22 22:49 and commits pushed during that window **did not deploy** —
 after any platform-side incident, verify the worker actually runs the expected
@@ -128,7 +131,9 @@ ones:
 ## Postmortems
 
 Template: `docs/runbooks/postmortem-template.md`. Blameless, timeline-driven,
-root cause + action items with owners. Every fund-moving SEV1/SEV2 gets one;
+root cause + action items with owners — the method follows SRE Workbook
+[Postmortem Culture](https://sre.google/workbook/postmortem-culture/) (blameless,
+single owner, preventive P0/P1 action items, broad sharing), re-verified 2026-12-01. Every fund-moving SEV1/SEV2 gets one;
 link it from `docs/product/PRE-MAINNET-CHECKLIST.md` when it exposes a gap.
 Capture **MTTD** (first symptom to first alert) and **MTTR** (start to mitigated)
 in the UTC timeline, and update the runbook you actually used while the pain is

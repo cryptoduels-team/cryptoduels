@@ -62,6 +62,14 @@ Both give end-to-end TS types. Pick:
 - **tRPC** when API is purely internal, no public consumers. RPC-shaped (no HTTP semantics).
 - **Hono `hc()`** when same API also serves non-TS clients. REST-shaped, Web Standards.
 
+## Security floor (2025 advisories)
+
+If a project ever considers tRPC v11, **never below 11.8.0**:
+- [CVE-2025-43855](https://github.com/advisories/GHSA-pj3v-9cm8-gvj8) — DoS en el servidor WS de `@trpc/server` ≥11.0.0 <11.1.1, parche 11.1.1 (CVSS 8.7).
+- [CVE-2025-68130](https://github.com/trpc/trpc/security/advisories/GHSA-43p4-m455-4f4j) — prototype pollution en `formDataToObject` del adapter Next.js App Router, afectado 10.27.0–10.45.3 y 11.0.0–11.7.x, parche 11.8.0.
+
+Latest stable v11 a 2026-12-01: **11.35.1** (30 nov 2026, [releases](https://github.com/trpc/trpc/releases)); v11.35.0 deprecia `createTRPCClient<AppRouter>()` a favor de `router: routerType<AppRouter>()`. CryptoDuels no usa tRPC (ver abajo), así que el piso solo aplica si el stance cambia.
+
 ## CryptoDuels Stance
 
 **NOT used.** Frontend (Next.js on Vercel) and worker (Node + ws on Railway) are deployed independently. Type sharing already happens via `packages/shared/` Zod schemas — adding tRPC would couple deployment artifacts without meaningful benefit.

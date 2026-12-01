@@ -76,18 +76,19 @@ rules:
 
   # --- Sync 2026-11-17: pin de version + reloj inyectable (XState 5.33.4 / Effect 4.1.x) ---
   # --- Sync 2026-11-24: v6 beta.5 (parallel-region SCXML semantic) + @xstate/effect beta.3; v5 sigue en 5.33.4 ---
+  # --- Sync 2026-12-01: pin Effect 4.1.2 -> 4.1.4 (repo), latest 4.1.7; v6 ahora beta.7 ---
   - id: state-machine-patterns/xstate-v5-pin
     type: config
     target: "apps/worker/package.json"
     expect: "\"xstate\": \"\\^5\\."
-    description: "XState must stay on 5.33.x — v6 (6.0.0-beta.5, 2026-11-23) is beta and must NOT be adopted (see SKILL.md § XState 6 beta). Watch item for duel machines: v6 beta.5 exits/re-enters the common parallel state on cross-region transitions (SCXML); no machine in the repo uses type: 'parallel' today"
+    description: "XState must stay on 5.33.x — v6 (6.0.0-beta.7, 2026-11-30) is pre-release and must NOT be adopted (see SKILL.md § XState 6 beta). Watch item for duel machines: v6 beta.5 exits/re-enters the common parallel state on cross-region transitions (SCXML); no machine in the repo uses type: 'parallel' today"
     severity: error
 
   - id: state-machine-patterns/effect-4-pin
     type: config
     target: "apps/worker/package.json"
     expect: "\"effect\": \"4\\."
-    description: "Effect pin is 4.1.2 at verification time; latest stable 4.1.4 (2026-11-11). Stay on major 4 (LTS bugfixes until Sep 2029) — no 5.x migration"
+    description: "Effect pin is exactly 4.1.4 (apps/worker/package.json:43); latest stable 4.1.7 (2026-11-27). Stay on major 4 (LTS bugfixes until Sep 2029) — no 5.x migration. No public Effect advisory reaches 4.1.4 (checked 2026-12-01)"
     severity: warn
 
   - id: state-machine-patterns/vrf-injectable-clock

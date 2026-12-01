@@ -4,7 +4,7 @@ description: Deploy applications and websites to Vercel. Use when the user reque
 metadata:
   author: vercel (adapted for CryptoDuels)
   version: "4.5.0"
-verified: "2026-11-24"
+verified: "2026-12-01"
 scope: root
 auto_invoke:
   - "Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\""
@@ -18,8 +18,9 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
-> Verificado: 2026-11-18. Deltas Nov 2026: (a) **Next.js 16.4.5** cierra los 7 advisories del 03-nov-2026 (todos `medium`) y ya cubre los críticos de oct-2026; **16.4.6** es el último stable en npm (09-nov) — `apps/web` pinnea 16.4.5 ([advisories](https://github.com/vercel/next.js/security/advisories)); (b) **Daemons** entra en Public Beta — solo producción, sin preview; se evalúa como alternativa al worker de Railway, **no se migra** (ver sección Daemons); (c) **Standard builds** pasan a usage-based billing para equipos **nuevos** (17-nov-2026), los existentes no cambian; (d) preset **pull-request-only** para preview builds (17-nov-2026) — recorta build minutes; (e) Speed Insights mide **soft navigations** por defecto (17-nov-2026); (f) deployment check de **feature flags** (23-nov-2026) — no aplica, ver ADR-0018; (g) `vercel help search` (19-nov-2026).
-> Verificado: 2026-11-24. Deltas 2026-11-23/24: (a) **Next.js 16.4.6** confirma bugfixes-only (route-handler compression, Turbopack GC, pin Tailwind 4.3.3) — `apps/web` sigue en 16.4.5, sin breaking ([release](https://github.com/vercel/next.js/releases/tag/v16.4.6)); 16.5.0 solo en canary; (b) **Vercel Drives** (23-nov) y request bodies de 20 MiB en Functions (20-nov, Public Beta) — sin uso en `apps/web` hoy (serverless sin estado persistente; worker en Railway); no se documentan hasta que haya un caso real.
+> Verificado: 2026-12-01. Deltas 25-30 nov: (a) **Standard builds**: los equipos Pro **existentes** también pasaron a usage-based billing (25-nov) — corrige la nota 17-nov "los existentes no cambian" (ver sección Billing); (b) security release nov-2026: el batch de 7 issues incluye **1 High** (GHSA-mfr8-8qww-v76h, cross-tenant cache disclosure, solo con Cache Components — `apps/web` lo tiene OFF), 16.4.5 es la rama **Active LTS** y ya lo parchea ([blog oficial](https://nextjs.org/blog/november-2026-security-release)); (c) **16.5.0-rc.1** (30-nov) es pre-release — no subir; el pin 16.4.5 sigue cubierto y no hay obligación de actualizar ([npm](https://www.npmjs.com/package/next), [releases](https://github.com/vercel/next.js/releases)); (d) **Firewall management centralizado** en public beta: los agentes pueden gestionar firewall (OWASP, Bot Protection, AI Bots) vía CLI (30-nov) ([changelog](https://vercel.com/changelog)); (e) Vercel Sandbox webhooks/desktop streaming (30-nov) — no aplica al repo.
+> Verificado: 2026-11-18. Deltas Nov 2026: (a) **Next.js 16.4.5** cierra los 7 advisories del 03-nov-2026 (6 `medium` + 1 `High` — GHSA-mfr8-8qww-v76h, solo con Cache Components) y ya cubre los críticos de oct-2026; **16.4.6** es el último stable en npm — `apps/web` pinnea 16.4.5 ([advisories](https://github.com/vercel/next.js/security/advisories), [security release](https://nextjs.org/blog/november-2026-security-release)); (b) **Daemons** entra en Public Beta — solo producción, sin preview; se evalúa como alternativa al worker de Railway, **no se migra** (ver sección Daemons); (c) **Standard builds** pasan a usage-based billing para equipos **nuevos** (17-nov-2026), los existentes no cambian; (d) preset **pull-request-only** para preview builds (17-nov-2026) — recorta build minutes; (e) Speed Insights mide **soft navigations** por defecto (17-nov-2026); (f) deployment check de **feature flags** (23-nov-2026) — no aplica, ver ADR-0018; (g) `vercel help search` (19-nov-2026).
+> Verificado: 2026-11-24. Deltas 2026-11-23/24: (a) **Next.js 16.4.6** confirma bugfixes-only (route-handler compression, Turbopack GC, pin Tailwind 4.3.3) — `apps/web` sigue en 16.4.5, sin breaking ([release](https://github.com/vercel/next.js/releases/tag/v16.4.6)); 16.5.0 solo en pre-release (`16.5.0-rc.1`, 30-nov); (b) **Vercel Drives** (23-nov) y request bodies de 20 MiB en Functions (20-nov, Public Beta) — sin uso en `apps/web` hoy (serverless sin estado persistente; worker en Railway); no se documentan hasta que haya un caso real.
 > Verificado: 2026-09-03. Deltas May 2026: (a) Next.js security release — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.mjs` cuando se define un bloque `images` custom; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
 > Aug 2026: **Next.js August 2026 Security Release** — 2 Critical CVEs (ver sección CVEs). **Speed Insights free tier** (Aug 25). **Vercel aplicaciones protegidas** de los CVEs de Aug 2026 sin acción requerida.
 > Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo pagás CPU activa, no I/O idle.
@@ -201,11 +202,11 @@ Para CryptoDuels (`apps/web` es Next.js 16.4.5 en monorepo Turborepo): **Elastic
 
 > Source: [Vercel Changelog — Sep 3, 2026](https://vercel.com/changelog/basic-build-machines)
 
-### Billing de builds — Standard builds (17-nov-2026)
+### Billing de builds — Standard builds (25-nov-2026)
 
-Los **Standard builds pasan a usage-based billing para equipos nuevos**; los equipos existentes no se ven afectados. Si el proyecto de Vercel se crea desde cero (por ejemplo, un entorno de staging separado para CryptoDuels), asumí consumo variable de build minutes en vez de una cuota plana por asiento.
+**Los Standard builds pasaron a usage-based billing para los equipos Pro existentes** (25-nov). La nota previa de 17-nov — "solo equipos nuevos, los existentes no se ven afectados" — quedó desactualizada: si el plan de CryptoDuels es Pro (existente o nuevo), asumí **consumo variable de build minutes** en vez de una cuota plana por asiento, y revisá el consumo real antes de planear deploys masivos o agentes con pushes frecuentes.
 
-> Source: [Vercel Changelog — 17 Nov 2026](https://vercel.com/changelog/standard-build-billing-new-teams).
+> Source: [Vercel Changelog — 25 Nov 2026](https://vercel.com/changelog)
 
 ### Preset pull-request-only para preview builds (17-nov-2026)
 
@@ -519,7 +520,7 @@ Then link and deploy as above.
 | `vercel httpstat <path>` | Visualizar timing HTTP del deployment |
 | `vercel rolling-release configure/start/approve/complete` | Gradual rollout (ver `deployment-strategies` skill) |
 | `vercel redirects list` / `vercel redirects add /old /new --status 301` | Gestionar redirects sin tocar `apps/web/next.config.mjs` |
-| `vercel firewall` | Gestionar reglas de firewall, IP blocks, attack mode desde CLI |
+| `vercel firewall` | Gestionar reglas de firewall, IP blocks, attack mode desde CLI. **Firewall management centralizado en public beta** (30-nov): OWASP, Bot Protection y AI Bots administrables vía CLI, incluidos desde agentes ([changelog](https://vercel.com/changelog)) |
 | `vercel discover --format=json` / `vercel guide` | Para AI agents: Marketplace integrations e instrucciones |
 | `vercel env update KEY` | Actualizar variable de entorno |
 | `vercel help search <texto>` | Buscar comandos CLI por descripción natural (23-nov-2026: [changelog](https://vercel.com/changelog)) |

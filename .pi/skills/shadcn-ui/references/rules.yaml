@@ -6,7 +6,7 @@
 #   versions.latest: 4.23.0 | versions.skill_current: 4.23.0 | versions.react_latest: 0.3.1
 #   versions.cn: 0.5.2 | versions.tw_animate_css_project: 1.2.0 (latest 1.4.0)
 #   versions.tailwind_project: 4.2.4 | versions.tailwind_latest: 4.3.5
-#   versions.verified: 2026-11-16
+#   versions.verified: 2026-11-30
 #   sources.releases: https://github.com/shadcn/ui/releases
 #   sources.source: https://github.com/shadcn/ui
 #   sources.docs: https://ui.shadcn.com

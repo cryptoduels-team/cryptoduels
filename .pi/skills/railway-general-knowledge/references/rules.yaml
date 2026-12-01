@@ -2,8 +2,8 @@
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 # Config source: .railway/railway.ts (IaC, GA) — Config as Code (railway.json/railway.toml)
-# está deprecado con hard cutoff 2026-12-01. https://docs.railway.com/infrastructure-as-code
-# Verificado: 2026-11-24
+# está deprecado con hard cutoff 2027-01-01. https://docs.railway.com/infrastructure-as-code
+# Verificado: 2026-12-01
 
 rules:
   - id: railway-general-knowledge/config-builder
@@ -129,6 +129,6 @@ rules:
     type: config
     target: ".railway/railway.ts"
     expect: "railway/iac"
-    description: "Config as Code (railway.json/toml) is deprecated with hard cutoff 2026-12-01; IaC .railway/railway.ts is GA and imports the SDK from 'railway/iac'. Migration complete in this repo."
+    description: "Config as Code (railway.json/toml) is deprecated with hard cutoff 2027-01-01; IaC .railway/railway.ts is GA and imports the SDK from 'railway/iac'. Migration complete in this repo."
     note: "IaC is NOT applied during a deploy — `railway config plan` + `railway config apply` (or railwayapp/config@v1). Gate: scripts/check-railway-iac.mjs"
     severity: warn

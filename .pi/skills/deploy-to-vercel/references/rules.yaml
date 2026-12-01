@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: deploy-to-vercel
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Verificado: 2026-11-24
+# Verificado: 2026-12-01
 
 rules:
   - id: deploy-to-vercel/config-root-directory
@@ -95,5 +95,5 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "16.4.5"
-    description: "Next.js floor is 16.4.5 (7 medium advisories of 2026-11-03 + criticals of Aug/Oct 2026). 16.4.6 is latest stable on npm (2026-11-09)."
+    description: "Next.js floor is 16.4.5 (security release nov-2026: 7 issues incl. 1 High GHSA-mfr8-8qww-v76h, only with Cache Components; plus criticals of Aug/Oct 2026). 16.4.6 is latest stable on npm; 16.5.0 only as pre-release rc.1 (2026-11-30)."
     severity: error

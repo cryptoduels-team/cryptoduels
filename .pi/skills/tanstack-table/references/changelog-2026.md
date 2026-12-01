@@ -44,12 +44,14 @@ versión y el resumen de una línea viven en `SKILL.md`; aquí está el detalle
 
 ## Verification snapshots
 
-> Actualizado 2026-11-17: `@tanstack/react-table` **9.3.1** es el `latest` publicado
-> (2026-10-12) y coincide con el proyecto (`^9.3.1`); **no hay 9.3.2 en el registry ni
-> en el CHANGELOG** [verified] https://registry.npmjs.org/@tanstack/react-table +
+> Actualizado 2026-11-30: `@tanstack/react-table` y `@tanstack/table-core` **9.3.1** siguen siendo el `latest` publicado
+> (2026-10-12) y coinciden con el proyecto (`^9.3.1`). La release 9.3.2 (2026-11-14) solo publica
+> `@tanstack/react-table-devtools` y los adapters svelte/solid/angular/ember — sin cambios en
+> react-table/table-core [verified] https://registry.npmjs.org/@tanstack/react-table +
+> https://github.com/TanStack/table/releases +
 > https://raw.githubusercontent.com/TanStack/table/main/packages/react-table/CHANGELOG.md
 
-> Verificado 2026-11-17 — @tanstack/react-table 9.3.1 (tree-shaking 9.2.8 #6623 +
+> Verificado 2026-11-30 — @tanstack/react-table 9.3.1 (tree-shaking 9.2.8 #6623 +
 > 9.3.1 #6626; .d.ts TS2883 fix #6620; Intent skills refactor 9.2.6 #6611;
 > parent-first hierarchical/grouped `flatRows` + filter-metadata preservation +
 > nested-data round-trip 9.2.3 #6568 #6576; stale worker row-model crash fix 9.2.4

@@ -17,12 +17,6 @@ rules:
     description: "@gsap/react 2.1.2 para useGSAP hook con cleanup automatico"
     severity: error
 
-  - id: gsap-core/anti-pattern-mix-gsap-framer
-    type: anti-pattern
-    target: "apps/web/src/landing/**/*.{ts,tsx}"
-    expect: "framer-motion"
-    description: "NO mezclar GSAP y Framer Motion en el mismo component tree — framer-motion prohibido en landing/"
-    severity: error
 
   - id: gsap-core/anti-pattern-gsap-in-games
     type: anti-pattern

@@ -53,7 +53,7 @@ Packages pinneados hoy: `@opentelemetry/sdk-node` 0.223.0, `exporter-trace-otlp-
 >
 > Acción mínima: sube los 4 paquetes 0.223.0 a **0.223.2** y `sdk-metrics` a **2.12.1** — el worker no instrumenta fetch/XHR de clientes, pero `instrumentation-http` está en el camino caliente (viem → RPC) y es el paquete nombrado en el GHSA-3v2p.
 
-> **Breaking de la linea 3.x** (migration guide [doc/3.x/migration-guide.md](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/3.x/migration-guide.md)): `envDetector` deprecado → `resourceAttributesEnvDetector` + `serviceNameEnvDetector`; peer dep mínima `@opentelemetry/api` **1.10.0** (el worker ya pinnea 1.10.0). No aplica hoy — el repo vive en la linea 0.223/2.12 — pero es lo que hay que resolver si algún día se migra a core 3.x.
+> **Breaking de la linea 3.x** (migration guide [doc/3.x/migration-guide.md](https://github.com/open-telemetry/opentelemetry-js/blob/main/doc/3.x/migration-guide.md)): `envDetector` deprecado → `resourceAttributesEnvDetector` + `serviceNameEnvDetector`; peer dep mínima `@opentelemetry/api` **1.10.0** (el worker ya pinnea 1.10.0). La linea stable 2.x se soporta **un año desde la release de 3.0.0 (2026-11-05, [blog](https://opentelemetry.io/blog/2026/otel-js-sdk-3-0/))** — el repo vive en 0.223/2.12 con fecha de caducidad conocida (≈nov-2027), no infinita. No aplica hoy — la migration es lo que hay que resolver si algún día se migra a core 3.x.
 >
 > **pino**: latest 10.4.0 ([registry](https://registry.npmjs.org/pino/latest)), compatible con el pin `^10.4.0` del worker — sin acción.
 

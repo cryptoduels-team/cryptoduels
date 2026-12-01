@@ -62,8 +62,8 @@ rules:
   - id: github-pr/config-gh-min-version
     type: config
     target: ".pi/skills/github-pr/SKILL.md"
-    expect: ">=2.105.0"
-    description: "gh CLI minimum pinned to the latest stable release. 2.102.0 is the hard security floor (4 CVEs); below 2.105.0 the token/--attach fixes are missing. Sources: https://github.com/cli/cli/releases/tag/v2.105.0"
+    expect: ">=2.106.0"
+    description: "gh CLI minimum pinned to the latest stable release (2.106.0, 2026-11-25). 2.102.0 is the hard security floor (4 CVEs); 2.106.0 fixes 7 GHSAs including escape-sequence injection in gh repo read-file (GHSA-45h6-2fh4-pr93), a command this skill uses in PR pre-flight. Sources: https://github.com/cli/cli/releases, https://github.com/cli/cli/releases/tag/v2.106.0"
     severity: warn
 
   - id: github-pr/config-verification-evidence

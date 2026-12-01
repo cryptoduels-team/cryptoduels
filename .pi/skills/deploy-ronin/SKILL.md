@@ -14,7 +14,7 @@ description: >-
   preconfirmation, health check, tier configuration, TVL cap, soft launch, TDS, verified domain.
 trigger: "cuando deploys contratos, configures .env, verifiques en Sourcify, o hagas post-deploy init"
 scope: contracts
-verified: 2026-11-18
+verified: 2026-12-01
 auto_invoke:
   - "deploy en Saigon/mainnet"
   - "verificar en Sourcify"
@@ -42,7 +42,7 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-11-18** (refresh mensual). OZ v5.7.0. hardhat `^3.21.2` / hardhat-deploy `^2.3.0` / rocketh `^0.26.2` (pineados en `contracts/package.json`). Sourcify: instancia global v2 + endpoint Ronin. VRF: piso 21 gwei de `gasPrice`, recomendado `basefee * 2 + 20 gwei`. EIP-1559 activo en Saigon y mainnet.
+> **Verificado: 2026-12-01** (refresh mensual). OZ v5.7.0. hardhat `^3.21.2` / hardhat-deploy `^2.3.0` / rocketh `^0.26.2` (pineados en `contracts/package.json`). Sourcify: instancia global v2 + endpoint Ronin. VRF: piso 21 gwei de `gasPrice`, recomendado `basefee * 2 + 20 gwei`. EIP-1559 activo en Saigon y mainnet.
 > **Upstream actual (2026-11-18):** hardhat 3.22.0, hardhat-deploy 2.4.0, rocketh 0.26.3, `@rocketh/verifier` 0.19.34 (no instalado aquí) — ver [Version deltas](#version-deltas--upstream-vs-project-pin).
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
@@ -218,7 +218,7 @@ Si un script se invoca a mano (`hardhat deploy --network saigon`) el preflight n
 
 ### Step 3: Verify on Sourcify
 
-Sourcify server v4.0.0 (2026-08-20) — **API v1 eliminada**, solo v2 (`/v2/verify/metadata`) ([PR #2877](https://github.com/argotorg/sourcify/pull/2877)). Dos caminos reales en este repo:
+Sourcify server **4.4.1** (release 2026-11-30; también monitor 1.6.8 / database 2.16.1) — **API v1 eliminada**, solo v2 (`/v2/verify/metadata`) ([PR #2877](https://github.com/argotorg/sourcify/pull/2877), [releases](https://github.com/argotorg/sourcify/releases)). El repo canónico se movió a [argotorg/sourcify](https://github.com/argotorg/sourcify) (`ethereum/sourcify` redirige) y el paquete npm `@ethereum-sourcify/verification` está **deprecado** ([registry](https://registry.npmjs.org/@ethereum-sourcify/verification)): no lo instales — la verificación es la API REST v2 o el CLI, como abajo. Dos caminos reales en este repo:
 
 ```bash
 # A) Instancia global de Sourcify v2 — el camino cableado y probado

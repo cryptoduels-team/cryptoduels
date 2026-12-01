@@ -45,7 +45,7 @@ The MISMATCH state is a **high-severity security event**. It means the WebSocket
 **Post-L2 hardfork (2026-05-12)**: do NOT count raw blocks. Block times of ~150ms make
 3-block windows (≈450ms) meaningless to users AND to security (no real reorg protection).
 
-Use `useBlockNumber` with `blockTag: 'safe'` instead of arithmetic on block numbers. The hook watches the safe block and transitions once `event.blockNumber <= safeBlock`.
+Use the `'safe'` block head (`getBlock({ blockTag: 'safe' })`) instead of arithmetic on block numbers. The hook watches the safe block and transitions once `event.blockNumber <= safeBlock` (with a `> 0` guard on the safe head).
 
 **Display:** During VERIFIED, show "Confirmando finalidad..." (no counter). On FINALIZED,
 show a checkmark + "Finalizado". This communicates security guarantee, not arbitrary block math.

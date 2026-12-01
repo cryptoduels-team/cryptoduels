@@ -34,7 +34,7 @@ metadata:
     - "**/next.config*"
   priority: 75
   updated: "2026-11-17"
-  versions:
+  versions: # semántica mixta: nextjs = npm latest; ws = pin del repo (^8.23.0, lockfile 8.23.0)
     nextjs: "16.4.6"
     ws: "8.23.0"
     zod: "4.6.7"
@@ -112,8 +112,8 @@ CryptoDuels uses `ws 8.x` for WebSocket server/client. Security updates are crit
 - **GHSA-37g9-w4hg-h9qr — Memory exhaustion DoS via unbounded automatic pong responses** ([source](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr)). An unauthenticated peer can flood the server with WebSocket Close frames, causing the server to respond with automatic Pong frames without limit. In vulnerable versions, this consumes memory linearly with the number of connections — a low-bandwidth DoS that can bring the server down by exhausting RAM.
 - Vulnerable: `>= 8.0.0 < 8.23.0` (includes all of CryptoDuels' 8.21.x and 8.22.x range).
 - Fixed: `8.23.0` (and older LTS branches: 5.2.8, 6.2.7, 7.5.14).
-- **Mitigation**: `maxPendingAutoPongs` — limits the pending auto-pong queue to 30 by default (configurable). This caps the memory blow-up even if the attack path exists.
-- **CryptoDuels action (immediate)**: bump `ws` from `8.22.2` to `>=8.23.0`. The `OriginValidator` + `maxPayload: 4 * 1024` already limits attack surface, but the auto-pong DoS is connection-level (not payload-based) and bypasses `maxPayload` entirely. The 8.23.0 default of 30 pending auto-pongs provides defense-in-depth.
+- **Mitigation**: `maxPendingAutoPongs` — limits the pending auto-pong queue (default de la librería: 60; el repo fija 10). This caps the memory blow-up even if the attack path exists.
+- **CryptoDuels: MITIGADO 2026-11-19** (commit 7cd517fc4) — `apps/worker` pinnea `ws ^8.23.0` y `ws/server.ts` fija `maxPendingAutoPongs: 10` (default de la librería: 60). The `OriginValidator` + `maxPayload: 4 * 1024` already limits attack surface, but the auto-pong DoS is connection-level (not payload-based) and bypasses `maxPayload` entirely — el cap de auto-pongs es la defensa específica de este vector.
 
 **CryptoDuels action items:**
 - Ensure `ws` dependency pinned to `>=8.23.0` (memory exhaustion DoS via fragments + auto-pong + permessage-deflate fixes)

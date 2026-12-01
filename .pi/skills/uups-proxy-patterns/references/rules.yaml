@@ -1,6 +1,8 @@
-# Reglas verificables — Skill: uups-proxy-patterns
+# Reglas verificables — Skill: uups-proxy-patterns (refresh 2026-12-01)
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# OZ ^5.7.0 (latest 2026-12-01) · Hardhat ^3.21.2 (npm latest 3.23.0; HH 2.30.0 = último hardfork soportado por HH2) ·
+# solc pin 0.8.38 (latest 0.8.39 — SOL-2026-8 lo cubre la skill solidity-ronin, no se duplica aquí).
 
 rules:
   - id: uups-proxy-patterns/uups-only
@@ -89,4 +91,12 @@ rules:
     expect: "UUPSUpgradeable|proxiableUUID"
     description: "New implementation must retain proxiableUUID() returning keccak256('eip1967.proxy.implementation')"
     note: "DECISION: proxiableUUID() is inherited from the OpenZeppelin UUPSUpgradeable base (CryptoDuelsVaultAdmin imports it); no explicit override in repo contracts"
+    severity: error
+
+  - id: uups-proxy-patterns/hardhat-major
+    type: pattern
+    target: "contracts/package.json"
+    expect: '"hardhat": "[^0-9]3[.]'
+    description: "Hardhat 2 is EOL for upgrades: 2.30.0 is the last hardfork HH2 supports; project must stay on Hardhat 3.x"
+    note: "pattern (grep-evaluable por check:rules): el campo hardhat de contracts/package.json debe empezar por ^3. HH2.30.0 = último hardfork soportado → migración oficial a HH3 (repo ya en ^3.21.2)."
     severity: error
