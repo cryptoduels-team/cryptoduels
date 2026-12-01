@@ -15,7 +15,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "ws@^8.23.0"
-    description: "ws >= 8.23.0 — corrige el DoS de agotamiento de memoria por flood de Ping (maxPendingAutoPongs, default 60). RESUELTO 2026-11-24: apps/worker fija ^8.23.0; el cliente navegador no usa ws, el riesgo era del servidor del worker. https://github.com/websockets/ws/releases/tag/8.23.0"
+    description: "ws >= 8.23.0 — corrige el DoS de agotamiento de memoria por flood de Ping (GHSA-37g9-w4hg-h9qr / CVE-2026-140009; maxPendingAutoPongs, default 60). RESUELTO 2026-11-24: apps/worker fija ^8.23.0; 8.23.1 (2026-11-27) endurece el handshake (RFC-7692 window-bits, Sec-WebSocket-Version estrictos) y queda cubierto por el caret. El cliente navegador no usa ws; el riesgo era del servidor del worker. https://github.com/websockets/ws/releases/tag/8.23.0 · https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr"
     severity: error
 
   - id: websocket-client-react/max-pending-auto-pongs

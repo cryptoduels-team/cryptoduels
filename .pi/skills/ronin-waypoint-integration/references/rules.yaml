@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: ronin-waypoint-integration
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Última sincronización: 2026-11-24 (delta familia A: tanto-widget 0.0.5 sigue latest; claims Privy + app_client_id; pointer Delegate.xyz; docs.roninchain.com bajo /developers/)
+# Última sincronización: 2026-12-01 (delta familia A: tanto-connect 0.0.22 latest sin flag deprecated en NPM; @privy-io/react-auth latest 3.52.1; interop webpack Next.js ya implementado en next.config.mjs; fecha 2026-10-16 atribuida solo a ADR-0027)
 
 rules:
   # --- Version rules ---
@@ -37,7 +37,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "@privy-io/react-auth@\\^3"
-    description: "Si se añade Privy para keyless debe ser SDK 3.x: 3.0 tiene breaking changes con guía oficial (https://docs.privy.io/basics/react/advanced/migrating-to-3.0). Hoy NO está instalado — regla condicional"
+    description: "Si se añade Privy para keyless debe ser SDK 3.x (la línea va por 3.52.1, latest del registry 2026-11-25, https://registry.npmjs.org/@privy-io/react-auth): 3.0 tiene breaking changes con guía oficial (https://docs.privy.io/basics/react/advanced/migrating-to-3.0). Hoy NO está instalado — regla condicional"
     severity: warn
 
   # --- Anti-patterns ---
@@ -66,7 +66,7 @@ rules:
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "@sky-mavis/(tanto-connect|tanto-wagmi)"
-    description: "No usar tanto-connect ni tanto-wagmi — ambos DEPRECATED en NPM; usar tanto-widget"
+    description: "No importar tanto-connect ni tanto-wagmi directamente: tanto-wagmi es DEPRECATED en NPM (todas las versiones 0.0.1–0.0.11); tanto-connect 0.0.22 (latest, sin flag deprecated en NPM, verificado 2026-12-01) es dep interna de tanto-widget 0.0.5 — usar tanto-widget"
     severity: error
 
   - id: ronin-waypoint-integration/no-waypoint-validator
@@ -103,6 +103,13 @@ rules:
     target: "apps/web/src/wallet/config/wagmi.ts"
     expect: "transports"
     description: "Especificar transports con RPC de terceros (Alchemy/Chainstack/dRPC) o el oficial api.roninchain.com/rpc"
+    severity: error
+
+  - id: ronin-waypoint-integration/webpack-wallet-interop
+    type: pattern
+    target: "apps/web/next.config.mjs"
+    expect: "pino-pretty.*lokijs.*encoding"
+    description: "Next.js + pnpm: externals pino-pretty/lokijs/encoding y resolve.fallback {fs,net,tls:false} para WalletConnect (requisito del troubleshooting oficial, https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). Borrarlos rompe el build"
     severity: error
 
   - id: ronin-waypoint-integration/siwe-erc1271

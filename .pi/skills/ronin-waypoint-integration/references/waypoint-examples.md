@@ -80,14 +80,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
 ### Next.js Config Fix (pnpm + WalletConnect)
 
 ```ts
-// next.config.ts — fix pino-pretty / lokijs / encoding resolution errors
-const nextConfig = {
-  webpack: (config: any) => {
-    config.externals.push('pino-pretty', 'lokijs', 'encoding');
-    return config;
-  },
+// Implementado en apps/web/next.config.mjs (bloque webpack) — requisito del
+// troubleshooting oficial para Next.js + pnpm + WalletConnect (2026-12-01,
+// fuente: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget)
+config.resolve.fallback = {
+  ...config.resolve.fallback,
+  fs: false,
+  net: false,
+  tls: false,
 };
-export default nextConfig;
+config.externals.push('pino-pretty', 'lokijs', 'encoding');
 ```
 
 ---
