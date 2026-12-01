@@ -1009,6 +1009,43 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     }
   });
 
+  it('LM.S5-recovery-converged — the recovery refetch finds the entry ACTIVE: keep the player, queue:join ships (R2-H2)', async () => {
+    // The lag-node happy path of the recovery: read 1 is zero (lagging node),
+    // the window-close refetch hits a converged node and returns the LIVE
+    // entry. The player must stay and the join must fire — the mirror defect
+    // (bounce despite a converged read) evicts a player with escrowed funds.
+    const now = Math.floor(Date.now() / 1000);
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    const liveAnswer = queueEntryOfAnswer(1_000_000n, BigInt(now + 300), 1, 0);
+    let entryReads = 0;
+    const h = harness({
+      eth_call: () => {
+        entryReads += 1;
+        return entryReads === 1 ? zeroAnswer : liveAnswer;
+      },
+    });
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 28_500));
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      await waitFor(
+        () => {
+          // The recovery refetch ran (read 2) and the join shipped on the
+          // converged live entry.
+          expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+        },
+        { timeout: 5_000 },
+      );
+      expect(entryReads).toBeGreaterThan(1);
+      expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+    } finally {
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+      h.restore();
+    }
+  });
+
   it('LM.S5-just-signed-expired — the same zero read AFTER the grace window: bounce still fires (case against)', async () => {
     // The window is bounded: a stale-zero read older than the grace period is
     // a REAL absence (the reaper released the entry, or the player left). The

@@ -93,7 +93,7 @@ describe('createIntegrationConfig chain selection', () => {
     const { getWagmiConfig } = await import('./wagmi');
     const config = getWagmiConfig();
     expect(config.chains[0].id).toBe(31337);
-  }, 60_000);
+  }, 10_000);
 
   it('CFG-1b — the wallet receives the resolved redirect URI as appUrl', async () => {
     // Explicit mainnet chain, so IS_INTEGRATION is false by construction rather
@@ -114,7 +114,7 @@ describe('createIntegrationConfig chain selection', () => {
         appMetadata: expect.objectContaining({ appUrl: REDIRECT_URL }),
       }),
     );
-  }, 60_000);
+  }, 10_000);
 
   it('CFG-1c — the production config wires both chains, their transports and the singleton', async () => {
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
@@ -137,7 +137,7 @@ describe('createIntegrationConfig chain selection', () => {
     // The memoised singleton keeps the connector reference stable; recreating the
     // config on every call would cycle wallet connections.
     expect(getWagmiConfig()).toBe(config);
-  }, 60_000);
+  }, 10_000);
 
   it('CFG-1d — saigon transport upgrades to a fallback chain when NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS is set', async () => {
     vi.resetModules();
@@ -184,7 +184,7 @@ describe('createIntegrationConfig chain selection', () => {
     expect(chainId).toBe('0x7e2');
     expect(seenUrls.some((u) => u.includes('ronin-saigon.drpc.org'))).toBe(true);
     vi.unstubAllGlobals();
-  }, 60_000);
+  }, 10_000);
 
   it('CFG-1e — an empty/whitespace fallback env leaves the plain http transport (no degenerate fallback)', async () => {
     vi.resetModules();
@@ -220,7 +220,7 @@ describe('createIntegrationConfig chain selection', () => {
     expect(seenUrls.length).toBeGreaterThan(0);
     expect(seenUrls.every((u) => u.includes('roninchain.com'))).toBe(true);
     vi.unstubAllGlobals();
-  }, 60_000);
+  }, 10_000);
 
   it('CFG-2 — chain id 202601 selects Saigon Testnet (no multicall)', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');
@@ -237,6 +237,16 @@ describe('createIntegrationConfig chain selection', () => {
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '99999');
     const { getWagmiConfig } = await import('./wagmi');
     expect(() => getWagmiConfig()).toThrow(/unsupported.*chain/i);
+  }, 20_000);
+
+  it('CFG-3b — a malformed fallback endpoint URL throws a named [env] error at config build', async () => {
+    // The boundary check (R1-L2) must be seen failing: a future edit deleting
+    // the new URL() guard leaves every other gate green (correction policy).
+    vi.resetModules();
+    vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
+    vi.stubEnv('NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS', 'https://ok.example/rpc, not-a-url');
+    const { getWagmiConfig } = await import('./wagmi');
+    expect(() => getWagmiConfig()).toThrow(/\[env\].*invalid endpoint/);
   }, 20_000);
 });
 

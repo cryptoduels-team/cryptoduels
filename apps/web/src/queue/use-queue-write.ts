@@ -61,28 +61,31 @@ function stampEntryConfirmed(now: number = Date.now()): void {
 }
 
 /** True while the confirmed-receipt grace window is open. */
-export function entryConfirmedRecently(now: number = Date.now()): boolean {
+/** Shared parse: stamp epoch ms or null (absent/malformed/unreadable). */
+function readStampMs(now: number = Date.now()): number | null {
   try {
     const raw = sessionStorage.getItem(ENTRY_CONFIRMED_AT_KEY);
-    if (raw === null) return false;
+    if (raw === null) return null;
     const at = Number(raw);
-    return Number.isFinite(at) && now - at >= 0 && now - at < ENTRY_CONFIRMED_GRACE_MS;
+    // Clock skew (future stamp) is treated as absent — a backdated system
+    // clock must never manufacture grace. Both readers share this guard.
+    if (!Number.isFinite(at) || at > now) return null;
+    return at;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function entryConfirmedRecently(now: number = Date.now()): boolean {
+  const at = readStampMs(now);
+  return at !== null && now - at < ENTRY_CONFIRMED_GRACE_MS;
 }
 
 /** Milliseconds left in the grace window (>= 0); 0 when absent/expired. */
 export function entryGraceRemainingMs(now: number = Date.now()): number {
-  try {
-    const raw = sessionStorage.getItem(ENTRY_CONFIRMED_AT_KEY);
-    if (raw === null) return 0;
-    const at = Number(raw);
-    if (!Number.isFinite(at)) return 0;
-    return Math.max(ENTRY_CONFIRMED_GRACE_MS - (now - at), 0);
-  } catch {
-    return 0;
-  }
+  const at = readStampMs(now);
+  if (at === null) return 0;
+  return Math.max(ENTRY_CONFIRMED_GRACE_MS - (now - at), 0);
 }
 
 /** Clear the stamp (a real leave). No-op when absent. */

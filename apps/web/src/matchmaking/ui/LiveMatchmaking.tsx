@@ -3,8 +3,6 @@
 // `type GameType` import intentionally absent: assignedGameId is already narrowed by
 // validateGameId / GameState.matchedGameType, so no `as GameType` cast appears below.
 import { GAME_META } from '@cryptoduels/shared/constants/games';
-// `type GameType` import intentionally absent: assignedGameId is already narrowed by
-// validateGameId / GameState.matchedGameType, so no `as GameType` cast appears below.
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -65,6 +63,7 @@ function LiveMatchmakingInner() {
     isLoading: entryLoading,
     isFetching: entryFetching,
     settled: entrySettled,
+    entryRaw,
     refetch: refetchEntry,
   } = useQueueEntry();
   const hasLiveEntry = entry?.active === true; // `entry === null` = read pending
@@ -92,6 +91,11 @@ function LiveMatchmakingInner() {
   });
 
   const joinedRef = useRef(false);
+  // R2-M1 race fix: recoveryPending holds the bounce from arm to settle —
+  // mount-post-expiry never arms, so those immediately bounce.
+  const [recoveryPending, setRecoveryPending] = useState(false);
+  const entryRawAnchorRef = useRef(entryRaw);
+  entryRawAnchorRef.current = entryRaw;
   // Tracks the previous WS state so the join effect detects the rising edge into 'connected' (reconnect) vs. first connect.
   const prevWsStateRef = useRef<WsConnectionState>('disconnected');
 
@@ -119,11 +123,12 @@ function LiveMatchmakingInner() {
     // eviction path (confirm-run 6, obs 6990 series — option B).
     entrySettled &&
     noLiveEntry &&
-    // Receipt outranks the read: a zero read seconds after a confirmed
-    // signature is a lagging RPC node, not a real absence — trusting it
-    // caused the bounce-leave-rejoin loop (director, 2026-12-01). A real
-    // absence still bounces: cancel clears the stamp, the window is 30s.
+    // Receipt outranks the read (see above): a fresh stamp holds the player,
+    // and a pending recovery re-judgement keeps holding — bouncing before the
+    // recovery settle re-introduces the bounce-leave-rejoin loop. Normal case
+    // (no recovery armed, stamp expired): both false → bounce proceeds.
     !entryConfirmedRecently() &&
+    !recoveryPending &&
     phase === 'searching' &&
     ws.commitRequired === null;
 
@@ -268,16 +273,30 @@ function LiveMatchmakingInner() {
     }
   }, [noLiveEntrySearching, replace]);
 
-  // Grace recovery (R1-H1, refuter-confirmed): nothing else re-renders this
-  // page after a confirmed signature (focus off, ponons, no join timer), so the
-  // one refetch at window-close is the recovery — the S5 bounce takes over if
-  // the read is still zero, the join fires if a node converged. One-shot.
+  // Grace recovery (R1-H1): nothing else re-renders this page after a
+  // confirmed signature — without the window-close refetch a player stays on
+  // "Buscando" with escrowed funds. One-shot; recoveryPending gates the bounce.
   useEffect(() => {
     if (!entrySettled || !noLiveEntry || phase !== 'searching') return;
     const remaining = entryGraceRemainingMs();
     if (remaining === 0) return;
-    const timer = setTimeout(() => void refetchEntry(), remaining);
-    return () => clearTimeout(timer);
+    setRecoveryPending(true);
+    const rawAtFire = entryRawAnchorRef.current;
+    const timer = setTimeout(() => {
+      // Hold through settle AND parse (R2-M1, converged test caught it RED):
+      // TanStack structural sharing keeps an unchanged answer's identity, so
+      // comparing res.data to the raw at fire distinguishes zero-again
+      // (release) from a converged live read (hold until the parse commit
+      // re-runs this effect — its early gate releases the pending flag).
+      void refetchEntry().then((res) => {
+        const newData = (res as { data?: unknown } | undefined)?.data;
+        if (newData === undefined || newData === rawAtFire) setRecoveryPending(false);
+      });
+    }, remaining);
+    return () => {
+      clearTimeout(timer);
+      setRecoveryPending(false);
+    };
   }, [entrySettled, noLiveEntry, phase, refetchEntry]);
 
   if (tierId === null) return null;

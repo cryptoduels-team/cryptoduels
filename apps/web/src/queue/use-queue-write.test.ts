@@ -14,6 +14,7 @@ import { QUEUE_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './errors';
 import {
   ENTRY_CONFIRMED_AT_KEY,
   entryConfirmedRecently,
+  entryGraceRemainingMs,
   type QueueWriteOutcome,
   useQueueWrite,
 } from './use-queue-write';
@@ -190,7 +191,7 @@ describe('useQueueWrite — outcome mapping (the navigation gate contract)', () 
       const { Wrapper, settle } = makeWalletWrapper({
         eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x1'),
       });
-      const { result } = renderHook(() => useQueueWrite(fnName), { wrapper: Wrapper });
+      const { result, unmount } = renderHook(() => useQueueWrite(fnName), { wrapper: Wrapper });
       await settle();
       let outcome: QueueWriteOutcome | undefined;
       await act(async () => {
@@ -198,6 +199,7 @@ describe('useQueueWrite — outcome mapping (the navigation gate contract)', () 
       });
       expect(outcome).toBe('confirmed');
       expect(entryConfirmedRecently()).toBe(false);
+      unmount(); // R2-L5: no provider trees coexisting across iterations
     }
     sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
   });
@@ -218,6 +220,23 @@ describe('useQueueWrite — outcome mapping (the navigation gate contract)', () 
     sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, 'not-a-number');
     expect(entryConfirmedRecently(now)).toBe(false); // malformed → closed
     sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+  });
+
+  it('UQW.10 — entryGraceRemainingMs mirrors entryConfirmedRecently on every boundary class (skew symmetry)', async () => {
+    // R2-M3: the recovery scheduler and the bounce gate read the same stamp;
+    // they must agree or the recovery arms on windows the gate considers
+    // closed. Both share readStampMs (single skew guard).
+    const now = 1_000_000_000_000;
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 29_999));
+    expect(entryGraceRemainingMs(now)).toBe(1); // just inside
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now - 30_000));
+    expect(entryGraceRemainingMs(now)).toBe(0); // at the edge
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now + 5_000));
+    expect(entryGraceRemainingMs(now)).toBe(0); // future/skew → no recovery armed (symmetric)
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, 'not-a-number');
+    expect(entryGraceRemainingMs(now)).toBe(0); // malformed
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+    expect(entryGraceRemainingMs(now)).toBe(0); // absent
   });
 
   it('UQW.4 — failed: a pre-send rejection resolves execute() with "failed"', async () => {

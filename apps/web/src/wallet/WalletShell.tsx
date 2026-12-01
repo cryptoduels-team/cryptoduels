@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { WalletErrorBoundary } from '@/wallet/error';
 
 /**
  * MockWalletShellInner — loaded only when NEXT_PUBLIC_MOCK_MODE=true.
@@ -42,5 +43,12 @@ export function WalletShell({ children }: { children: ReactNode }) {
     return <MockWalletShellInner>{children}</MockWalletShellInner>;
   }
 
-  return <Web3ShellInner>{children}</Web3ShellInner>;
+  // The config throw (malformed NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS) and any
+  // wallet-provider crash must not take the whole route tree down: R2-M2 wired
+  // the previously-unconsumed boundary the fund routes already promised.
+  return (
+    <WalletErrorBoundary>
+      <Web3ShellInner>{children}</Web3ShellInner>
+    </WalletErrorBoundary>
+  );
 }

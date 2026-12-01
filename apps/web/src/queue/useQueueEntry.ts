@@ -138,6 +138,11 @@ export function useQueueEntry() {
 
   return {
     entry: entry ?? null,
+    // Raw read result (pre-parse). Exposed for the S5 bounce gate: between a
+    // settling read and the parse effect's commit, `entry` still holds the
+    // previous state — bouncing on that render would evict a player whose
+    // fresh read just arrived live (R2-M1 race, converged-recovery test).
+    entryRaw: entryRaw ?? null,
     error,
     isLoading: readLoading,
     /** True while any entry revalidation is in flight (incl. cached reads). */
