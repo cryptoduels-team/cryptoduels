@@ -185,7 +185,15 @@ comparan solo dentro del mismo cluster.
 
 ```bash
 # Escanear en modo dry-run primero para ver qué se detectaría
-printf 'y\n' | ENGRAM_AGENT_CLI=claude engram conflicts scan --project cryptoduels --semantic --dry-run --max-insert 50 --max-semantic 20 2>&1
+# Runner verificado (W49, #1777): `opencode` es un shim local en
+# ~/AppData/Local/engram/bin que ejecuta **Pi headless** (pi -p --mode json
+# --no-session --no-tools --no-extensions --no-mcp --no-skills, prompt por
+# stdin) y sintetiza el NDJSON que el parser de engram espera.
+# Motivo: `claude` no está autenticado headless; opencode >= 2.x eliminó el
+# flag --pure y emite timestamps NUMÉRICOS que el parser v3.6.0 descarta como
+# línea malformada ("no text event found"). El timeout y la concurrencia son
+# obligatorios (juicios reales: 10-60s).
+printf 'y\n' | ENGRAM_AGENT_CLI=opencode engram conflicts scan --project cryptoduels --semantic --dry-run --max-insert 50 --max-semantic 20 --timeout-per-call 120 --concurrency 2 2>&1
 ```
 
 **Interpretación del output**:
@@ -194,13 +202,14 @@ printf 'y\n' | ENGRAM_AGENT_CLI=claude engram conflicts scan --project cryptodue
 - Si el output muestra `scan completed — no candidates found`: skip, no hay nada
   que aplicar
 - Si falla porque `ENGRAM_AGENT_CLI` no está configurado (debería estarlo: prefix
-  ENGRAM_AGENT_CLI=claude en los comandos, CLI verificada en PATH): skip con
+  ENGRAM_AGENT_CLI=opencode en los comandos, CLI verificada en PATH; `claude`
+  headless no sirve: no está autenticado, ver W49/#1777): skip con
   warning, no bloquee la automatización
 
 **Gate de calidad** (solo si hay candidatos):
 1. Si hay ≤ 5 candidatos y todos tienen score alto → aplicar auto:
    ```bash
-   printf 'y\n' | ENGRAM_AGENT_CLI=claude engram conflicts scan --project cryptoduels --semantic --apply --max-insert 50 --max-semantic 20 2>&1
+   printf 'y\n' | ENGRAM_AGENT_CLI=opencode engram conflicts scan --project cryptoduels --semantic --apply --max-insert 50 --max-semantic 20 --timeout-per-call 120 --concurrency 2 2>&1
    ```
 2. Si hay > 5 candidatos → NO aplicar automáticamente. Incluir la lista
    de candidatos en el issue final como "Propuestos por conflicts scan"
