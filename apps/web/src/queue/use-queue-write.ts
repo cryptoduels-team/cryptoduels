@@ -38,6 +38,52 @@ export type QueueWriteOutcome = 'confirmed' | 'failed' | 'sent';
 const RPC_CACHE_DELAY_MS = 4_000;
 
 /**
+ * sessionStorage key stamped when a write's receipt CONFIRMS. /matchmaking's
+ * S5 bounce predicate reads it: a queueEntryOf read that resolves active=false
+ * within the grace window is a lagging RPC node (the receipt proved otherwise
+ * moments earlier), not a real absence — trusting it evicts a player who just
+ * paid, and the bounce-leave-rejoin loop re-signs (AlreadyQueued revert) and
+ * re-joins. sessionStorage scope is right: same tab, same origin, survives the
+ * client-side navigation. Cleared by the game reducer on a server queue:left
+ * and by handleCancel — a REAL leave must not be masked.
+ */
+export const ENTRY_CONFIRMED_AT_KEY = 'cryptoduels:entryConfirmedAt';
+
+/** Grace window: 30s ≈ a handful of RPC heads behind the signature block. */
+export const ENTRY_CONFIRMED_GRACE_MS = 30_000;
+
+/** Stamp the confirmation; exported for tests, single call site is onConfirmed. */
+export function stampEntryConfirmed(now: number = Date.now()): void {
+  try {
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(now));
+  } catch {
+    // Storage may be unavailable (privacy mode): the stamp is best-effort —
+    // without it the pre-fix bounce behavior returns, nothing breaks harder.
+  }
+}
+
+/** True while the confirmed-receipt grace window is open. */
+export function entryConfirmedRecently(now: number = Date.now()): boolean {
+  try {
+    const raw = sessionStorage.getItem(ENTRY_CONFIRMED_AT_KEY);
+    if (raw === null) return false;
+    const at = Number(raw);
+    return Number.isFinite(at) && now - at >= 0 && now - at < ENTRY_CONFIRMED_GRACE_MS;
+  } catch {
+    return false;
+  }
+}
+
+/** Clear the stamp (a real leave). No-op when absent. */
+export function clearEntryConfirmed(): void {
+  try {
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+  } catch {
+    // Best-effort, same as the stamp.
+  }
+}
+
+/**
  * The args of one queue write, typed straight from the shared fragments.
  * `execute` takes them as parameters, so a wrong arg count is a compile error
  * and an empty-args send before the caller's setup is structurally impossible.
@@ -221,6 +267,11 @@ export function useQueueWrite<FnName extends QueueWriteFnName>(fnName: FnName) {
       }
       dispatch({ type: 'RESET' });
       scheduleEntryInvalidation(address);
+      // Receipt outranks the read: stamp the moment so /matchmaking's S5
+      // bounce predicate can hold the player while the (node-balanced) RPC
+      // read catches up with the signature block. enterQueue only — a
+      // leaveQueue/renewEntry receipt says nothing about a live entry.
+      if (fnName === 'enterQueue') stampEntryConfirmed();
       return 'confirmed';
     } catch (err) {
       // A throw after the hash exists means the write left the wallet: the

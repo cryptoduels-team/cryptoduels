@@ -22,6 +22,7 @@ import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { CommitRequiredCard } from '@/queue/ui/CommitRequiredCard';
+import { clearEntryConfirmed, entryConfirmedRecently } from '@/queue/use-queue-write';
 import { useQueueEntry } from '@/queue/useQueueEntry';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { trackEvent } from '@/shared/lib/analytics';
@@ -119,6 +120,14 @@ function LiveMatchmakingInner() {
     // eviction path (confirm-run 6, obs 6990 series — option B).
     entrySettled &&
     noLiveEntry &&
+    // Receipt outranks the read: a zero read resolved seconds after the
+    // lobby's confirmed signature is a lagging RPC node (public Saigon RPC is
+    // node-balanced), not a real absence. Trusting it bounced the player to
+    // /lobby right after they paid, and the re-sign reverted AlreadyQueued →
+    // auto-leave-retry → the bounce-leave-rejoin loop the director reported
+    // (2026-12-01). Bounded: a REAL absence (queue:left, reaper release)
+    // bounces once the window closes or clears the stamp outright.
+    !entryConfirmedRecently() &&
     phase === 'searching' &&
     ws.commitRequired === null;
 
@@ -301,6 +310,8 @@ function LiveMatchmakingInner() {
     joinedRef.current = false; // prevent unmount double-send
     ws.dispatch({ type: 'RESET_MATCH' });
     ws.send({ type: 'queue:leave' });
+    // A real leave: the grace stamp must not outlive the entry it vouched for.
+    clearEntryConfirmed();
     push('/lobby');
   }
 

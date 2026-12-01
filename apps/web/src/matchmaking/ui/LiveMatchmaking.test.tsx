@@ -297,6 +297,17 @@ describe('LiveMatchmaking — handleCancel during searching', () => {
     expect(mockWs.send).toHaveBeenCalledWith({ type: 'queue:leave' });
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
   });
+
+  it('LM.12b — cancel clears the S5 grace stamp: a real leave is not masked', () => {
+    // The stamp vouches for a live entry; a real cancel invalidates it. If the
+    // stamp survived a cancel, the next /matchmaking visit within 30s would
+    // show "Buscando" with the read (correctly) reporting no entry.
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    sessionStorage.setItem('cryptoduels:entryConfirmedAt', String(Date.now() - 1_000));
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
+    expect(sessionStorage.getItem('cryptoduels:entryConfirmedAt')).toBeNull();
+  });
 });
 
 describe('LiveMatchmaking — unmount cleanup', () => {
@@ -900,5 +911,76 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     });
     expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
     h.restore();
+  });
+
+  it('LM.S5-just-signed — RESOLVED zero read seconds after a confirmed signature: no bounce (receipt outranks the read)', async () => {
+    // The lobby signs the entry, the receipt confirms, and the player lands on
+    // /matchmaking. The first full read on this page can resolve with the ZERO
+    // struct while the RPC head the read landed on lags the signature block
+    // (public Saigon RPC is node-balanced; the 400/retry storm widens the
+    // window). Trusting that resolved-zero read bounces the player to /lobby
+    // seconds after they PAID — then the lobby re-signs (AlreadyQueued revert
+    // → auto-leave-retry on the worker) and re-joins: the bounce-leave-rejoin
+    // loop the director reported. The receipt is the strong signal; a zero
+    // read younger than the confirmation window must not evict the player.
+    // The stamp lives in sessionStorage ('cryptoduels:entryConfirmedAt'),
+    // written by useQueueWrite on a confirmed receipt — same tab, same origin,
+    // survives the lobby → /matchmaking navigation.
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    // The zero read RESOLVES immediately (no gate): this test pins the moment
+    // AFTER the read settled — entryFetching=false, entrySettled=true,
+    // entry={active:false} — with the confirmation stamp fresh in storage.
+    const h = harness({ eth_call: () => zeroAnswer });
+    sessionStorage.setItem('cryptoduels:entryConfirmedAt', String(Date.now() - 3_000));
+
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      await waitFor(
+        () => {
+          // The zero read has fully resolved (not fetching anymore): the bounce
+          // window the guard would normally fire in is open, and the stamp is
+          // the only thing holding the player.
+          expect(mockWs.send).not.toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'queue:join' }),
+          );
+        },
+        { timeout: 2_000 },
+      );
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+    } finally {
+      sessionStorage.removeItem('cryptoduels:entryConfirmedAt');
+      h.restore();
+    }
+  });
+
+  it('LM.S5-just-signed-expired — the same zero read AFTER the grace window: bounce still fires (case against)', async () => {
+    // The window is bounded: a stale-zero read older than the grace period is
+    // a REAL absence (the reaper released the entry, or the player left). The
+    // S5 bounce must keep working there — the guard may not disable S5.
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    const h = harness({ eth_call: () => zeroAnswer });
+    sessionStorage.setItem('cryptoduels:entryConfirmedAt', String(Date.now() - 60_000));
+
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      await waitFor(
+        () => {
+          expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
+        },
+        { timeout: 5_000 },
+      );
+    } finally {
+      sessionStorage.removeItem('cryptoduels:entryConfirmedAt');
+      h.restore();
+    }
   });
 });

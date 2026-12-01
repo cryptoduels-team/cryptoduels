@@ -11,7 +11,12 @@ import { receiptWithoutEvents } from '@/test/harness-receipts';
 import { HARNESS_TX_HASH, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWalletWrapper } from '@/test/wallet-context';
 import { QUEUE_TX_SENT_MESSAGE, TX_REVERTED_MESSAGE } from './errors';
-import { type QueueWriteOutcome, useQueueWrite } from './use-queue-write';
+import {
+  ENTRY_CONFIRMED_AT_KEY,
+  entryConfirmedRecently,
+  type QueueWriteOutcome,
+  useQueueWrite,
+} from './use-queue-write';
 import { useEnterQueue } from './useEnterQueue';
 import { useQueueEntry } from './useQueueEntry';
 
@@ -138,6 +143,41 @@ describe('useQueueWrite — outcome mapping (the navigation gate contract)', () 
     });
     expect(outcome).toBe('confirmed');
     expect(result.current.step).toBe('idle');
+  });
+
+  it('UQW.7 — a confirmed enterQueue stamps the S5 grace window; a failed one does not', async () => {
+    // The /matchmaking S5 predicate trusts this stamp over a lagging zero
+    // read (bounce-leave-rejoin fix, 2026-12-01). The stamp must come from a
+    // CONFIRMED receipt only: a rejected signature leaves no stamp, or a
+    // player who never paid would ride the grace window into the queue UI.
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+    // 1) A pre-send rejection: no stamp.
+    const rejected = makeWalletWrapper({
+      eth_sendTransaction: () => {
+        throw new Error('User rejected the request.');
+      },
+    });
+    const rejectedHook = renderHook(() => useEnterQueue(), { wrapper: rejected.Wrapper });
+    await rejected.settle();
+    await act(async () => {
+      await rejectedHook.result.current.enter(0, 1);
+    });
+    expect(rejectedHook.result.current.step).toBe('failed');
+    expect(entryConfirmedRecently()).toBe(false);
+
+    // 2) A confirmed receipt: the stamp exists and is inside the window.
+    const confirmed = makeWalletWrapper({
+      eth_getTransactionReceipt: receiptWithoutEvents(VAULT, '0x1'),
+    });
+    const confirmedHook = renderHook(() => useEnterQueue(), { wrapper: confirmed.Wrapper });
+    await confirmed.settle();
+    let outcome: QueueWriteOutcome | undefined;
+    await act(async () => {
+      outcome = await confirmedHook.result.current.enter(0, 1);
+    });
+    expect(outcome).toBe('confirmed');
+    expect(entryConfirmedRecently()).toBe(true);
+    sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
   });
 
   it('UQW.4 — failed: a pre-send rejection resolves execute() with "failed"', async () => {

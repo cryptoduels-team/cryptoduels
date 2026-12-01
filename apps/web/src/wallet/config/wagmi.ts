@@ -11,7 +11,7 @@
  * so it MUST NOT execute during SSR.
  */
 import { getDefaultConfig } from '@sky-mavis/tanto-widget';
-import { defineChain, type EIP1193Provider, http } from 'viem';
+import { defineChain, type EIP1193Provider, fallback, http } from 'viem';
 import { ronin, saigon } from 'viem/chains';
 import { createConfig, createStorage, noopStorage } from 'wagmi';
 import { injected } from 'wagmi/connectors';
@@ -190,6 +190,20 @@ function createWagmiConfig() {
   const roninRpc = process.env.NEXT_PUBLIC_RONIN_RPC_URL ?? 'https://api.roninchain.com/rpc';
   const saigonRpc =
     process.env.NEXT_PUBLIC_SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
+  // Fallback endpoints (docs/product/RONIN.md "RPC Endpoints Alternativos"):
+  // the public Saigon RPC is a node-balanced single endpoint — a 400/retry
+  // storm or a node-skewed read (the queueEntryOf zero that fired the S5
+  // bounce-leave-rejoin loop, 2026-12-01) lands with no second option. viem's
+  // fallback transport tries the primary first and transparently moves on.
+  // Comma-separated env (worker-side RONIN_RPC_FALLBACK_URLS convention).
+  const saigonFallbacks = (process.env.NEXT_PUBLIC_SAIGON_RPC_FALLBACK_URLS ?? '')
+    .split(',')
+    .map((url) => url.trim())
+    .filter((url) => url.length > 0);
+  const saigonTransport =
+    saigonFallbacks.length > 0
+      ? fallback([http(saigonRpc), ...saigonFallbacks.map((url) => http(url))])
+      : http(saigonRpc);
 
   return getDefaultConfig({
     appMetadata: {
@@ -200,7 +214,7 @@ function createWagmiConfig() {
     },
     transports: {
       [ronin.id]: http(roninRpc),
-      [saigon.id]: http(saigonRpc),
+      [saigon.id]: saigonTransport,
     },
     ...(waypointClientId
       ? {
