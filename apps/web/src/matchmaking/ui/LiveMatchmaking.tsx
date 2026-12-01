@@ -35,6 +35,7 @@ import { ERROR_DESCRIPTIONS } from '@/ws/state/game-state';
 import { useWsContext } from '@/ws/WebSocketProvider';
 import {
   AccentBackToLobbyButton,
+  EntryErrorScreen,
   FADE_PROPS,
   LiveMatchmakingFallback,
   PENDING_TIMEOUT_MS,
@@ -272,21 +273,11 @@ function LiveMatchmakingInner() {
 
   if (entryError !== null) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
-        <p role="alert" className="font-body text-[15px] text-text-secondary">
-          {entryError}
-        </p>
-        <AccentBackToLobbyButton onClick={() => push('/lobby')} />
-        <m.button
-          type="button"
-          onClick={() => void refetchEntry()}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          className="rounded-full border border-border px-6 py-2.5 font-display text-[14px] font-semibold text-text-secondary hover:text-text-primary"
-        >
-          Reintentar
-        </m.button>
-      </div>
+      <EntryErrorScreen
+        error={entryError}
+        onBack={() => push('/lobby')}
+        onRetry={() => void refetchEntry()}
+      />
     );
   }
 

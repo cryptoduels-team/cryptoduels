@@ -35,3 +35,33 @@ export function AccentBackToLobbyButton({ onClick }: { onClick: () => void }) {
     </m.button>
   );
 }
+
+/** The entry read failed on /matchmaking: explicit error + retry. Extracted
+ * from LiveMatchmakingInner under the 400-LoC cap (F3-G7); presentation only. */
+export function EntryErrorScreen({
+  error,
+  onBack,
+  onRetry,
+}: {
+  error: string;
+  onBack: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
+      <p role="alert" className="font-body text-[15px] text-text-secondary">
+        {error}
+      </p>
+      <AccentBackToLobbyButton onClick={onBack} />
+      <m.button
+        type="button"
+        onClick={onRetry}
+        whileHover={{ scale: 1.03 }}
+        whileTap={{ scale: 0.97 }}
+        className="rounded-full border border-border px-6 py-2.5 font-display text-[14px] font-semibold text-text-secondary hover:text-text-primary"
+      >
+        Reintentar
+      </m.button>
+    </div>
+  );
+}
