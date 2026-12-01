@@ -37,15 +37,15 @@ Fall back to the no-auth deploy script (see above).
 
 ### CVE-2026-23870 (RSC DoS) y batch nov-2026 — bloqueante producción ⚠️
 
-**`next@16.4.5`** es el floor actual en `apps/web/package.json`. Cubre todas las advisories publicadas hasta 2026-11-03, incluidos los críticos de ago/oct 2026. `16.4.6` (2026-11-09) es el último stable en npm; subir es cosmético-salvo-regresión, no un requisito de seguridad. Verificar `apps/web/package.json` antes de cada deploy a producción.
+**`next@16.4.5`** es el floor actual en `apps/web/package.json`. Cubre todas las advisories publicadas hasta 2026-11-03, incluidos los críticos de ago/oct 2026. `16.4.5` es la rama **Active LTS** según el blog oficial de seguridad de nov-2026 ([source](https://nextjs.org/blog/november-2026-security-release)). `16.4.6` es el último stable en npm; subir es cosmético-salvo-regresión, no un requisito de seguridad (16.5.0 solo existe como `rc.1` pre-release). Verificar `apps/web/package.json` antes de cada deploy a producción.
 
 Advisories cubiertos por `next@16.4.5`:
 
-**Nov 2026 (7 `medium`, publicadas 2026-11-03, parcheadas en 16.4.5):**
-- [GHSA-f3mh-rxg3-f5g2](https://github.com/vercel/next.js/security/advisories/GHSA-f3mh-rxg3-f5g2) — exposición de cookie HttpOnly vía header interno en Edge runtime.
+**Nov 2026 (7 issues publicadas 2026-11-03, parcheadas en 16.4.5 — la más grave es `High`):**
+- [GHSA-f3mh-rxg3-f5g2](https://github.com/advisories/GHSA-f3mh-rxg3-f5g2) (CVE-2026-119346) — cookies expuestas vía header `x-middleware-set-cookie` en rutas Edge runtime. Relativo a nuestro stack: `proxy.ts` corre en Edge middleware; no usamos route handlers Edge (regla `anti-edge-runtime`), así que la superficie es mínima y el parche ya está en el pin.
 - [GHSA-7qx7-33qx-rqx2](https://github.com/vercel/next.js/security/advisories/GHSA-7qx7-33qx-rqx2) — bypass del rechazo de SVG en Image Optimization.
 - [GHSA-pc58-hwjq-p385](https://github.com/vercel/next.js/security/advisories/GHSA-pc58-hwjq-p385) — cross-client response injection en self-hosted (detrás de proxy HTTP/1.1 con pipelining).
-- `GHSA-rhh4-g77r-r9qj`, `GHSA-vvgp-ww4w-46vf`, `GHSA-vc7v-qv4w-wrv8`, `GHSA-mfr8-8qww-v76h` — leaks/poisoning en `use cache` y Cache Components (no aplican con `cacheComponents: false`, pero entran igual por el paquete).
+- `GHSA-mfr8-8qww-v76h` (**High**) — cross-tenant cache disclosure combinando `unstable_cache` + `use cache`, solo con Cache Components; el resto del batch (`GHSA-rhh4-g77r-r9qj`, `GHSA-vvgp-ww4w-46vf`, `GHSA-vc7v-qv4w-wrv8`, `medium`) son leaks/poisoning en `use cache` y Cache Components. Ninguno aplica con `cacheComponents: false` (config obligatoria por nonces), pero entran igual por el paquete. [Security release nov-2026](https://nextjs.org/blog/november-2026-security-release)
 
 **Oct 2026 (Critical):**
 - [GHSA-673q-mjm6-r5xr](https://github.com/vercel/next.js/security/advisories/GHSA-673q-mjm6-r5xr) — RCE no autenticado en `use cache` con typed args (parcheado 16.4.1).

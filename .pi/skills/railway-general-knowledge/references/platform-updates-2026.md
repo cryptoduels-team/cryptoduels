@@ -26,7 +26,7 @@
 
 - **Estado real, no proyección**: `railway.json` / `railway.toml` figuran como **Deprecated**;
   `.railway/railway.ts` es **GA** (Python/Go en beta). Los archivos de Config as Code dejan de
-  leerse el **2026-12-01** (hard cutoff) y los servicios nuevos no pueden optar a ese sistema.
+  leerse el **2027-01-01** (hard cutoff oficial; el 2026-12-01 que circuló antes era erróneo) y los servicios nuevos no pueden optar a ese sistema.
   [fuente: https://docs.railway.com/infrastructure-as-code]
 - **CryptoDuels ya migró**: `.railway/railway.ts` declara el servicio `worker` como partial y es
   la fuente de verdad de build/start/healthcheck/draining. El gate `scripts/check-railway-iac.mjs`

@@ -3,7 +3,7 @@ name: monitoring-observability
 description: Monitoring y observabilidad para Next.js en produccion con Vercel Analytics, Speed Insights, logs estructurados, alertas, accounting invariant monitoring, y game analytics. Use when setting up performance monitoring, Core Web Vitals, alerting, production dashboards, log aggregation, fund safety checks, or game event analytics. Triggers on error-tracking, monitoring, observability, Core-Web-Vitals, alerting, performance-dashboard, tracing, Speed-Insights, production-health, invariant, accounting, game-analytics, win-rate, sybil, anomaly-detection.
 trigger: "cuando configures monitoring, observabilidad, alertas, o dashboards de produccion"
 scope: shared
-verified: 2026-11-24
+verified: 2026-12-01
 auto_invoke:
   - "implementar monitoring produccion"
   - "crear alertas/dashboards"
@@ -28,7 +28,7 @@ Stack de observabilidad para el proyecto en Vercel + Railway:
 
 | Capa | Herramienta | Coste |
 |------|-------------|-------|
-| Web Vitals | **Vercel Speed Insights** | Incluido |
+| Web Vitals | **Vercel Speed Insights** | Incluido (RES + FCP/LCP); breakdowns CWV → Plus |
 | Analytics | **Vercel Analytics** | Incluido |
 | Logs | **Vercel Logs / Railway stdout** + logger estructurado (Pino) | Incluido |
 | Uptime | **Vercel Checks** o BetterUptime free | Gratis |
@@ -115,7 +115,9 @@ Para instrumentar estos SLIs CWV con nombres semconv en el worker (si Speed Insi
 
 > **v2.1.0** (latest; `apps/web` fija `^2.1.0`). v2.0.0 (2026-03) trajo resilient intake — endpoints dinamicos en vez de path predecible, sin cambios de config. Licencia: MIT. ([package.json en unpkg](https://unpkg.com/@vercel/speed-insights@2.1.0/package.json))
 >
-> > **Tiers (doc actualizada 2026-09-01, [docs](https://vercel.com/docs/speed-insights))**: Speed Insights es gratis en todos los planes; **Speed Insights Plus** desbloquea CWV individuales por pagina + Drains (enviar el data a otro destino). El filtro de navegaciones soft (All/Hard/Soft) esta incluido — relevante porque CryptoDuels es un App Router con transiciones soft donde TTFB no se mide.
+> > **Tiers (doc actualizada 2026-12-01, [docs](https://vercel.com/docs/speed-insights), [metrics](https://vercel.com/docs/speed-insights/metrics))**: Speed Insights es gratis en todos los planes e incluye el **Real Experience Score (RES)** — RUM real con scoring **Lighthouse 10** (criterios nuevos frente a Lighthouse 6; los umbrales de la tabla de métricas de abajo siguen coincidiendo: LCP 2.5s, CLS 0.1, INP 200ms, FCP 1.8s, TTFB 800ms). **Speed Insights Plus** es ahora el requisito para los **breakdowns detallados de TODOS los Core Web Vitals** (CLS/INP por página) y para Drains (enviar el data a otro destino). El filtro de navegaciones All/Hard/Soft está incluido — relevante porque CryptoDuels es un App Router con transiciones soft donde TTFB no se mide.
+>
+> > ⚠️ **Impacto en los SLI/SLO gratuitos**: el free tier da RES + FCP/LCP; el SLO de LCP < 2.5s y RES cubren la capa gratuita, pero los SLO de **CLS y INP requieren Plus** o se miden auto-informados (web-vitals en wide events → Axiom). No prometer dashboards CWV por página en un plan sin Plus.
 >
 > > ⚠️ **FID fuera, INP manda**: el doc de Speed Insights ya no lista First Input Delay; la metrica interactiva es INP (verificado 2026-11-18 en https://vercel.com/docs/speed-insights). CryptoDuels no necesita cambios de setup; solo no reintroducir FID en dashboards internos.
 >

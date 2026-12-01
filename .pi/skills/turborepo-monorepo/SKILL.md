@@ -11,7 +11,7 @@ description: >-
   --affected, pnpm workspace, shared types, packages/shared.
 trigger: "cuando se configura el monorepo o se trabaja con workspaces"
 scope: root
-verified: 2026-11-24
+verified: 2026-12-01
 auto_invoke:
   - "Setting up or modifying turbo.json"
   - "Configuring workspace dependencies"
@@ -38,7 +38,9 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-11-24. Repo pin **`turbo ^2.11.10`** (root `package.json`); latest stable upstream **2.11.13** (2026-11-18; canary 2.11.14). Sin breaking changes entre 2.11.10 y 2.11.13 — solo fixes y features ([releases](https://github.com/vercel/turborepo/releases)); ver §14.12.
+> Verificado: 2026-12-01. Repo pin **`turbo ^2.11.10`** (root `package.json`); latest stable upstream **2.11.13** (2026-11-18; canary 2.11.14). Sin breaking changes entre 2.11.10 y 2.11.13 — solo fixes y features ([releases](https://github.com/vercel/turborepo/releases)); ver §14.12.
+>
+> **Reposicionamiento vendor (2026-11): "the build system for coding agents"** ([turborepo.dev](https://turborepo.dev/)). La superficie CLI se amplió para agentes con `turbo docs` (busca la doc desde el terminal — ej. `turbo docs "remote caching"`; API ref: [turborepo.dev/docs/reference/docs](https://turborepo.dev/docs/reference/docs)), `turbo query --schema` (obtiene el schema GraphQL del monorepo sin abrir el playground: [turborepo.dev/docs/reference/query](https://turborepo.dev/docs/reference/query)) y **Agent Skills** (`turborepo@add` skill, 2.11.12, [PR #15014](https://github.com/vercel/turborepo/pull/15014)) que inyectan best practices de Turborepo a agentes de código. Efecto práctico en este repo: un agente puede resolver dudas de `turbo.json`/cache/`--affected` contra la doc oficial sin salir del terminal, y el schema del grafo se consulta con `turbo query --schema`. No cambia nada del pipeline actual (§3): son comandos de consulta, no de build. Ver §13.10.
 >
 > **Docs canonicas: `turborepo.dev`.** `turbo.build/repo/docs/core-concepts/caching` hoy responde **301** a [`turborepo.dev/docs/crafting-your-repository/caching`](https://turborepo.dev/docs/crafting-your-repository/caching). El schema del repo sigue siendo `https://turbo.build/schema.json` (sirve el JSON, no redirige).
 >
@@ -93,6 +95,8 @@ packages:
 ```
 
 Ese archivo es tambien donde viven **todos** los settings de pnpm 11+ (`nodeLinker: hoisted`, `overrides`, `minimumReleaseAge`, `patchedDependencies`, `audit`). pnpm lee los settings pnpm-especificos solo de aqui: en `.npmrc` se ignoran en silencio. Unico escritor del lockfile: `pnpm install`.
+
+**Estado de la línea pnpm 12 (2026-12-01)**: sigue activa; `latest-12` = **12.25.1** ([npm dist-tags](https://www.npmjs.com/package/pnpm)). El repo pinnea `pnpm@12.5.1` (resuelto por `packageManager` en Vercel/Railway); un bump dentro de la 12 no trae breaking (los breaking de la 12 son de 12.0: `--frozen-lockfile=false` eliminado → `--no-frozen-lockfile`, git deps como identidades, [pnpm 12.0 release notes](https://pnpm.io/blog/releases/12.0)). Nueva feature de la línea: **registry revisions** (pin `<version>+rN` y `pnpm update --patches`). Solo relevante al migrar el pin.
 
 
 **Root `package.json`** — lo que Turborepo consume: `packageManager` (pnpm 12.5.1, de ahi lo resuelve Vercel/Railway), `engines.node` (`24.x`), `devDependencies.turbo` (`^2.11.10`) y los scripts que delegan en turbo:
@@ -535,7 +539,7 @@ Los workflows reales fijan el pnpm con un step previo que compara `pnpm --versio
 
 | # | Feature | Fuente | Impacto CryptoDuels |
 |---|---------|--------|---------------------|
-| 14.12.1 | **`turbo trace` experimental** — perfila el task graph; desde 2.11.13 el directorio de grafos respeta `cacheMaxAge`/`cacheMaxSize` | [#14992](https://github.com/vercel/turborepo/pull/14992), [#15051](https://github.com/vercel/turborepo/pull/15051) | Sirve para ver **por que** `--filter=web...` re-ejecuta shared. Experimental: no meterlo en CI ni en scripts del repo |
+| 14.12.1 | **`turbo trace` experimental** (2.11.12) — traza dependencias de tests (vitest) y glob imports del task graph; desde 2.11.13 el directorio de grafos respeta `cacheMaxAge`/`cacheMaxSize` | [#14992](https://github.com/vercel/turborepo/pull/14992), [#15051](https://github.com/vercel/turborepo/pull/15051) | Sirve para ver **por que** `--filter=web...` re-ejecuta shared (traza hasta los imports de tests vitest y los glob imports). Experimental: no meterlo en CI ni en scripts del repo. Fixes de trazado de vitest/globs entraron en canary 2.11.14 (no usar) |
 | 14.12.2 | Soporte de lockfile **pnpm v13** | [#15042](https://github.com/vercel/turborepo/pull/15042) | Repo en pnpm 12.5.1: solo importa al migrar |
 | 14.12.3 | Root deps JS **acotadas** a tasks JS y del root (dos global hashes) | [#15053](https://github.com/vercel/turborepo/pull/15053) | Ver §5: bump de un devDependency raiz invalida todas las tasks JS y `--affected` las selecciona todas |
 | 14.12.4 | Affected: `globalDependencies` antes del mapeo, lockfile por task, `.gitattributes` raiz = todas las tasks, renames staged | [#15007](https://github.com/vercel/turborepo/pull/15007), [#14963](https://github.com/vercel/turborepo/pull/14963), [#15010](https://github.com/vercel/turborepo/pull/15010), [#14855](https://github.com/vercel/turborepo/pull/14855) | Ver §8. Importante aqui: el `.gitattributes` raiz normaliza `eol=lf` en `.mjs/.json/.yaml/.sh` |
@@ -543,6 +547,7 @@ Los workflows reales fijan el pnpm con un step previo que compara `pnpm --versio
 | 14.12.6 | Cache remote: se mantienen las **lecturas** con token read-only o upload prohibido; restauracion sin nombres temporales; manifiesto escrito antes de retornar | [#14797](https://github.com/vercel/turborepo/pull/14797), [#14898](https://github.com/vercel/turborepo/pull/14898), [#14872](https://github.com/vercel/turborepo/pull/14872) | Si algun dia se configura `TURBO_TOKEN` de solo lectura en CI, los hits siguen funcionando |
 | 14.12.7 | `turbo setup` ya no exige `.turbo/` en `.gitignore` | [#14822](https://github.com/vercel/turborepo/pull/14822) | El repo lo mantiene igualmente (§5) |
 | 14.12.8 | `turbo query` expone **hash** y **log file** de cada task | [#14995](https://github.com/vercel/turborepo/pull/14995), [#14996](https://github.com/vercel/turborepo/pull/14996) | Debug de cache sin `--dry=json` completo: el hash de `worker#build` es consultable |
+| 14.12.9 | **Superficie para agentes** (2.11.12): `turborepo@add` skill (Agent Skills de Turborepo) + reposicionamiento "build system for coding agents" con `turbo docs` y `turbo query --schema` | [PR #15014](https://github.com/vercel/turborepo/pull/15014), [releases](https://github.com/vercel/turborepo/releases), [turborepo.dev](https://turborepo.dev/) | Comandos de consulta, no de build: el pipeline (§3) no cambia. Ver §13.10 |
 
 ## 14.7 v2.11.3 — Sep 22, 2026
 
@@ -685,6 +690,7 @@ Los workflows reales fijan el pnpm con un step previo que compara `pnpm --versio
 | 13.7 | `futureFlags` (prep 3.0) | Ignorar por ahora; revisar antes del 3.0 release. Flags nuevos: `affectedUsingTaskInputs` (--affected contra `inputs` por task), `watchUsingTaskInputs`, `filterUsingTasks` (--filter resolution task-level), `strictTaskEntrypointSelection`, `longSignatureKey`, `pruneIncludesGlobalFiles`. Ver §14.x. |
 | 13.8 | Schema URL real | `turbo.build/schema.json` — el repo ya usa esta URL. No `.dev` ni `.com` |
 | 13.9 | `turbo prune` para Docker | Crea sub-monorepo con lockfile filtrado. `--scope` deprecado → usar posicional `turbo prune worker`. Nuevo: `pruneIncludesGlobalFiles` future flag. 2.10.x fix: pnpm patches con version range keys se preservan en prune [PR #13307](https://github.com/vercel/turborepo/pull/13307). Ver `references/turbo-prune-deployment.md` |
+| 13.10 | Superficie para agentes: `turbo docs`, `turbo query --schema`, Agent Skills | Consulta de doc/schema sin salir del terminal; `turborepo@add` skill (2.11.12, [PR #15014](https://github.com/vercel/turborepo/pull/15014)) añade las Agent Skills de Turborepo al workspace del agente. Útil al debuggear `--affected`/cache (§5, §8) o validar `turbo.json` contra el schema del grafo. No cambia el pipeline. Fuentes: [turborepo.dev](https://turborepo.dev/), [reference/docs](https://turborepo.dev/docs/reference/docs), [reference/query](https://turborepo.dev/docs/reference/query) |
 
 **Highlight Batch 2026**: Turbo 2.0+ ya incluye TS flags en el cache key (68-74% reduccion en builds incrementales) — esto NO requiere config nueva, viene activo por defecto.
 

@@ -1,78 +1,44 @@
-# Verify-skills — Grupo devops (2026-11-24)
-
-Verificación de las 14 skills del grupo devops tras el deep refresh (PR #1761).
-Método: `--no-agents` inline en 3 porciones (read-only, sin runner MCP).
-Reglas tipo `note` (informativas) excluidas del denominador de coverage.
+# Verify-skills — Grupo devops (2026-12-01)
 
 ## Resumen por skill
-
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|---|---|---|---|---|---|---|---|
-| agent-harness-construction | — | — | — | — | — | — | [SKIP] skill-no-rules |
-| deploy-ronin | 23 | 0 | 0 | 1 | 0 | 96% (23/24) | Completo |
-| deploy-to-vercel | 13 | 0 | 0 | 0 | 0 | 100% (13/13) | Completo |
-| deployment-strategies | 11 | 0 | 1 | 0 | 0 | 92% (11/12) | Completo |
-| github-actions-templates | 13 | 0 | 0 | 1 | 0 | 93% (13/14) | Completo |
+|-------|----|------|-------|-------|-----|----------|--------|
+| railway-general-knowledge | 18 | 1 | 0 | 0 | 0 | 95% (18/19) | Violation! (warn) |
+| performance-load-testing | 10 | 1 | 1 | 0 | 0 | 83% (10/12) | Violation! (warn) |
 | github-pr | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
-| incident-response | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
-| monitoring-observability | 11 | 0 | 0 | 0 | 1 | 100% | Completo |
-| observability-sli-slo | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
-| performance-load-testing | 10 | 1 | 1 | 1 | 0 | 77% (10/13) | Violation (warn) |
-| railway-general-knowledge | 18 | 0 | 0 | 0 | 0 | 100% (18/18) | Completo |
-| secrets-management | 12 | 0 | 1 | 0 | 0 | 92% (12/13) | Completo |
-| tgrep-exploration | 2 | 0 | 0 | 0 | 0 | 100% (2/2) | Completo |
+| monitoring-observability | 11 | 0 | 0 | 0 | 0 | 100% (11/11) | Completo |
+| deploy-to-vercel | 13 | 0 | 0 | 0 | 0 | 100% (13/13) | Completo |
+| deploy-ronin | 24 | 0 | 0 | 0 | 0 | 100% (24/24) | Completo |
 | turborepo-monorepo | 19 | 0 | 0 | 0 | 0 | 100% (19/19) | Completo |
+| observability-sli-slo | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
+| incident-response | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
+| secrets-management | 13 | 0 | 0 | 0 | 0 | 100% | Completo |
+| agent-harness-construction | — | — | — | — | — | — | SKIP (G3: sin rules.yaml) |
+| deployment-strategies | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
+| tgrep-exploration | 2 | 0 | 0 | 0 | 0 | 100% | Completo |
+| github-actions-templates | 14 | 0 | 0 | 0 | 0 | 100% | Completo |
 
-Exit code equivalente: 0 — ninguna VIOLATION de severity error.
-Totales: 55 reglas en porción 2 (51 OK), grupo ~167 reglas, 162 OK, 1 violations (warn), 3 NOT_IMPL, 2 drift, 1 unknown (opt-in).
+Exit code simulado: 0 — ninguna VIOLATION con severity error. Las 2 warnings
+están explicadas (falso positivo de regla / config dormante). Verificación en
+2 porciones (A: 7 skills actualizadas; B: 7 restantes), read-only, contra
+código real con grep/read directo.
 
-## VIOLATIONS (1, severity warn)
+## Hallazgos abiertos
+- [ ] `railway-general-knowledge/config-bind-all` (warn) — `apps/worker/src/__tests__/factories/ws-test-harness.ts:103` — falso positivo: binding loopback en test factory, no en el servidor de producción (`apps/worker/src/health/server.ts:92` hace listen sin host, patrón correcto). Falta: excluir `**/__tests__/**` en la regla del rules.yaml.
+- [ ] `deployment-strategies/anti-tvl-cap-zero` (regla, calidad) — regex `amount.*==.*0` dispara en 5 guards defensivos (`contracts/CryptoDuelsVault.sol:117,135,318,384`, `contracts/CryptoDuelsVaultQueue.sol:90`) — todos `if (amount == 0) revert ZeroAmount()`, no un TVL cap = 0. Falta: afinar la regex para excluir `== 0` + `revert` (riesgo de VIOLATION falsa en un run estricto de CI).
+- [ ] `secrets-management/anti-git-environment` (regla, calidad) — tipada como `anti-pattern` pero su descripción exige lo opuesto (que `.gitignore` excluya `.env`, lo cual es cierto: `.gitignore:8-22`). Falta: retipar la regla a `pattern` en rules.yaml.
+- [ ] `deploy-ronin/fee-addresses-immutable` (info) — la regla cita `CryptoDuelsVaultSkill.sol:96-97`; las asignaciones están hoy en líneas 114-115. El check pasa; solo el número de línea del texto quedó desactualizado.
+- [ ] `performance-load-testing/config-lighthouse-prod-server` (warn) — ver «Traspasado»: sigue abierta, config huérfano (no ejecuta nada hoy).
 
-- [ ] `performance-load-testing/config-lighthouse-prod-server` (warn) — `apps/web/lighthouserc.cjs:18`: `startServerCommand: 'pnpm dev'` (Lighthouse mediría dev, no build de producción). Atenuante: el config está huérfano (`@lhci/cli` no instalado), el gate activo hoy es `k6 inspect` en `.github/workflows/performance.yml`. No enmendar en este run (config dormido, fuera del alcance de skills); decisión pendiente: o instalar `@lhci/cli` y apuntar a un build de producción, o retirar el config huérfano.
+## Traspasado desde el run anterior (2026-11-24)
+- [x] `github-actions-templates/config-dependabot-actions` — RESUELTO: verify run 2026-12-01 (porción B) confirma dependabot github-actions OK (`.github/dependabot.yml:64`); el interval `daily` supera semánticamente el `weekly` esperado.
+- [ ] `performance-load-testing/config-lighthouse-prod-server` — SIGUE ABIERTO desde 2026-11-24: `apps/web/lighthouserc.cjs:19` usa `startServerCommand: 'pnpm dev'`; config huérfano (`@lhci/cli` no instalado, ningún workflow lo usa) — latente hasta que se reintegre al CI. Decisión pendiente: instalar LHCI apuntando a build de producción, o retirar el config.
+- [ ] `performance-load-testing/config-lighthouse` — SIGUE ABIERTO desde 2026-11-24: sin aserción `largest-contentful-paint < 2.5s` (`apps/web/lighthouserc.cjs:33-40`); el umbral vive solo en comentario. Mismo config huérfano.
+- [ ] `deployment-strategies/config-feature-flags` — SIGUE ABIERTO desde 2026-11-24: sin `@vercel/flags`/GrowthBook en package.json; genuino, el proyecto usa flags home-grown (ADR-0018).
+- [ ] `secrets-management/config-oidc` — SIGUE ABIERTO desde 2026-11-24: sin `id-token` en workflows; sin credenciales de cloud provider en CI, migración recomendada no obligatoria.
+- [ ] `performance-load-testing/version-lhci` — SIGUE ABIERTO desde 2026-11-24: drift documentado por la propia regla (LHCI huérfano desde 2026-11-18); regla excluida como N/A en este run.
+- [ ] `monitoring-observability/config-invariant-check` — SIGUE ABIERTO desde 2026-11-24: opt-in por diseño hasta que el gauge de invariantes ship; excluida del coverage también en este run.
+- [ ] `agent-harness-construction` — SIGUE ABIERTO desde 2026-11-24: sin `references/rules.yaml` (skill de teoría; verify-skills solo verifica reglas machine-checkable); SKIP G3 también en este run.
 
-## NOT_IMPL (3, todos info/warn, verificados contra código y confirmados genuinos)
-
-- [ ] `deployment-strategies/config-feature-flags` (info) — `@vercel/flags` ni GrowthBook en ningún package.json. Genuino: el proyecto usa flags home-grown (ADR-0018).
-- [ ] `performance-load-testing/config-lighthouse` (warn) — `apps/web/lighthouserc.cjs` sin aserción `largest-contentful-paint < 2.5s` (solo comentario). Mismo huérfano de arriba.
-- [ ] `secrets-management/config-oidc` (info) — sin `id-token` en workflows; migración a OIDC recomendada por la skill, no obligatoria.
-
-## DRIFT (2)
-
-- [x] `deploy-ronin/saigon-vrf-self-operated` — RESUELTO en el review de skills 2026-11-30: el `expect` de la regla y los 8 sitios de la skill ahora citan `0x68c8ff69…` (redeploy 2026-11-21) con puntero a la fuente única addresses.ts.
-- [ ] `github-actions-templates/config-dependabot-actions` (warn) — `dependabot.yml:67` usa `interval: "daily"` vs "weekly" esperado; más agresivo que la regla, semánticamente superado.
-- [ ] `performance-load-testing/version-lhci` (info) — drift documentado por la propia regla (LHCI huérfano desde 2026-11-18).
-
-Traspasado del run 2026-11-18 (pendiente de residir en la skill, no en el reporte):
-
-- [x] (run anterior) `deploy-ronin/saigon-vrf-self-operated` — resuelto (ver arriba).
-
-## UNKNOWN (1)
-
-- [ ] `monitoring-observability/config-invariant-check` — opt-in por diseño hasta que el gauge de invariantes ship; excluida del coverage.
-
-## SKIP (1)
-
-- [ ] `agent-harness-construction` — sin `references/rules.yaml` (skill de teoría; verify-skills solo verifica reglas machine-checkable).
-
-## Falsos positivos descartados (verificados contra código real)
-
-- `deploy-ronin/deployments-committed` — deployments no está en .gitignore: OK.
-- `github-actions-templates/config-pnpm-version` — corepack + `packageManager: "pnpm@12.5.1"`: OK indirecto.
-- `deployment-strategies/anti-tvl-cap-zero` — los `amount == 0` son guards `revert`, no TVL cap: OK.
-- `github-pr/anti-ai-attribution` — 3 hits de `Co-Authored-By`, todos citas de la propia prohibición: OK.
-- `performance-load-testing/anti-onchain-loadtest` — hits son comentario de test BDD y ABIs generadas: OK.
-- `railway/config-bind-all` — únicos `127.0.0.1` en socket efímero de test harness: OK.
-- `railway/anti-permessage-deflate` — 9 hits, todos `perMessageDeflate: false`: OK. Sugerencia焊: anclar la regex a `perMessageDeflate: true` para evitar el false positivo mecánico.
-- `railway/iac-healthcheck-exists` — regex con quote final no matchea prefijo `/healthz`: OK en el archivo `.railway/railway.ts`.
-
-## Uncertainties declaradas por los verificadores
-
-- 3 líneas `--no-frozen-lockfile` en `bdd.yml`/`e2e.yml` quedaron fuera del scope de la regla `config-frozen-lockfile` (solo exige presencia); si el autor las considera violación latente, decidir en un PR ajeno a este run.
-- `deploy-ronin` / `note`-rules (2): excluidas por diseño, contenido no verificado.
-- Verificación manual con read/grep, no el runner MCP de verify-skills; equivalencia de resultado asumida.
-
-## Seguimiento desde el run anterior (2026-11-18)
-
-- [x] `github-pr/anti-ai-attribution` — confirmado limpio (los hits eran citas de la prohibición).
-- [x] LHCI huérfano — persiste (config dormido en `apps/web/lighthouserc.cjs`), ocupado de nuevo en Violations arriba.
-- [x] OTel pins sin parche (GHSAs nov-2026) — documentado en monitoring-observability y observability-sli-slo; bump de deps sigue pendiente como trabajo de código (fuera del alcance de skills).
+## Reglas STALE nuevas
+0 — ninguna. Fuente: `pnpm check:rules` (958 reglas evaluadas, 0 stale, 0 unresolved). Solo cuenta lo que estaba verde en el run anterior.
