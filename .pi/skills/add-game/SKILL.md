@@ -43,8 +43,9 @@ metadata:
 >
 > VRF-instant games (CoinFlip, Dice, HigherLower, RPS): the VRF seed assigns both player values and determines the winner via `GamePlugin.winnerFromAssignment()` — the player never chooses (except CoinFlip with pre-choice). Skill games (Chess, Pong): worker is authoritative.
 
-> Verificado: 2026-11-17.
+> Verificado: 2026-12-01.
 > **Current stack**: Next.js 16.4.5 + React 19.3.1 + Wagmi v2 + viem 2.57.16 + Tailwind 4.2.4 + `motion@^14.8.0` (Framer Motion rebrand) + ws ^8.23.0 (worker) + Zod 4.6.7 + chess.js 1.4 + Solidity 0.8.38 + Hardhat ^3.21.2 + Foundry 1.8.3 (pin de CI) + OpenZeppelin 5.7.0 + rocketh 0.26.2 + xstate 5.33 + ioredis ^6.0.0 + Effect 4.1.4.
+> **Upstream pendiente (pins del repo NO cambian)** — 2026-12-01: Solidity 0.8.39 (2026-11-19) es stable upstream con fix de storage corruption al sobrescribir structs recursivos (seguridad, no breaking API); el repo queda pinned 0.8.38. [fuente](https://github.com/ethereum/solidity/releases/tag/v0.8.39). Foundry 1.10.1 (2026-11-26) soporta solc 0.8.39; subir del 1.8.3 de CI implica action-required (vm.bound cubre todo el rango → fuzz seed/replay cambia; gas snapshots vuelven a comportamiento previo; CREATE2 deployer hereda cheatcode access; configs de dependencias cargan sin overrides FOUNDRY_*). [fuente](https://github.com/foundry-rs/foundry/releases/tag/v1.10.1). Hardhat 3.22.0 solo mejora experimental Amsterdam (EIP-8038), sin breaking declarado. [fuente](https://hardhat.org/). OpenZeppelin 5.7.0 = última stable; repo al día.
 > **VRF callback**: No blockchain event — coordinator calls `rawFulfillRandomSeed()` → `_fulfillRandomSeed()` → resolve → emit `DuelResolved`. Worker/filters listen on `DuelResolved`, not on a VRF callback event. — ver §8.
 > **Critical architecture**: VRF games use `GamePlugin` interface + `GamePluginRegistry` in shared for resolution logic. `GameResolver.sol` mirrors on-chain. Skill games use `resolutionMode: 'skill'` in `GamePlugin` discriminated union + worker state machines.
 
