@@ -7,9 +7,31 @@ process.env.SERWIST_SUPPRESS_TURBOPACK_WARNING = '1';
 
 const require = createRequire(import.meta.url);
 
+// Build-time inlining for the client's env-context (packages/shared/lib/
+// env-context.ts): without NEXT_PUBLIC_* the browser bundle can never see
+// APP_VERSION/GIT_SHA (server envs are not inlined), so every structured
+// client log carried version=unknown commit=unknown (director report
+// 2026-12-01). Vercel exposes VERCEL_GIT_COMMIT_SHA; local builds resolve
+// the SHA with git — the same pattern the Serwist revision below uses.
+const resolveBuildSha = () => {
+  const envSha = (process.env.VERCEL_GIT_COMMIT_SHA ?? '').trim();
+  if (envSha.length > 0) return envSha;
+  try {
+    return require('node:child_process')
+      .execSync('git rev-parse HEAD', { encoding: 'utf-8' })
+      .trim();
+  } catch {
+    return '';
+  }
+};
+
 const nextConfig = {
   turbopack: {},
   reactCompiler: true,
+  env: {
+    NEXT_PUBLIC_APP_VERSION: process.env.APP_VERSION ?? 'dev',
+    NEXT_PUBLIC_GIT_SHA: resolveBuildSha(),
+  },
   // transpilePackages for workspace TS packages that ship dist/
   // but Next.js still needs to resolve the source mapping.
   transpilePackages: ['@cryptoduels/shared'],
@@ -57,19 +79,8 @@ if (!process.env.VERCEL) {
     // Official @serwist/next offline pattern: precache the fallback page with a
     // build revision (git SHA, so a changed offline page is re-fetched). A stale
     // revision is safe; a git failure must not disable the whole service worker.
-    let revision = 'offline-1';
-    try {
-      const envSha = (process.env.VERCEL_GIT_COMMIT_SHA ?? '').trim();
-      const resolvedSha =
-        envSha.length > 0
-          ? envSha
-          : require('node:child_process')
-              .execSync('git rev-parse HEAD', { encoding: 'utf-8' })
-              .trim();
-      if (resolvedSha.length > 0) revision = resolvedSha;
-    } catch {
-      // keep the static fallback revision
-    }
+    // Same resolver as the env-context inlining above (R1 DRY dedupe).
+    const revision = resolveBuildSha() || 'offline-1';
     configWithSerwist = withSerwist({
       swSrc: 'src/sw.ts',
       swDest: 'public/sw.js',

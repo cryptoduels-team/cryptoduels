@@ -73,6 +73,7 @@ vi.mock('next/navigation', () => ({
 import type { ReactNode } from 'react';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { ENTRY_CONFIRMED_AT_KEY } from '@/queue/use-queue-write';
 import { type Harness, harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
@@ -296,6 +297,22 @@ describe('LiveMatchmaking — handleCancel during searching', () => {
     expect(mockWs.dispatch).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
     expect(mockWs.send).toHaveBeenCalledWith({ type: 'queue:leave' });
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
+  });
+
+  it('LM.12b — cancel clears the S5 grace stamp: a real leave is not masked', () => {
+    // The stamp vouches for a live entry; a real cancel invalidates it. If the
+    // stamp survived a cancel, the next /matchmaking visit within 30s would
+    // show "Buscando" with the read (correctly) reporting no entry.
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 1_000));
+    try {
+      render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
+      expect(sessionStorage.getItem(ENTRY_CONFIRMED_AT_KEY)).toBeNull();
+    } finally {
+      // R1-N7: a failing assertion must not leak the stamp into later tests.
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+    }
   });
 });
 
@@ -900,5 +917,196 @@ describe('LiveMatchmaking — entry-less direct access (ADR-0036 T5 S5)', () => 
     });
     expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
     h.restore();
+  });
+
+  it('LM.S5-just-signed — RESOLVED zero read seconds after a confirmed signature: no bounce (receipt outranks the read)', async () => {
+    // The lobby signs the entry, the receipt confirms, and the player lands on
+    // /matchmaking. The first full read on this page can resolve with the ZERO
+    // struct while the RPC head the read landed on lags the signature block
+    // (public Saigon RPC is node-balanced; the 400/retry storm widens the
+    // window). Trusting that resolved-zero read bounces the player to /lobby
+    // seconds after they PAID — then the lobby re-signs (AlreadyQueued revert
+    // → auto-leave-retry on the worker) and re-joins: the bounce-leave-rejoin
+    // loop the director reported. The receipt is the strong signal; a zero
+    // read younger than the confirmation window must not evict the player.
+    // The stamp lives in sessionStorage ('cryptoduels:entryConfirmedAt'),
+    // written by useQueueWrite on a confirmed receipt — same tab, same origin,
+    // survives the lobby → /matchmaking navigation.
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    // The zero read RESOLVES immediately (no gate): this test pins the moment
+    // AFTER the read settled — entryFetching=false, entrySettled=true,
+    // entry={active:false} — with the confirmation stamp fresh in storage.
+    const h = harness({ eth_call: () => zeroAnswer });
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 3_000));
+
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      // T10: the player must be visibly IN matchmaking, not bounced and not
+      // blank — a regression that suppresses the bounce AND renders nothing
+      // (the worst fund-adjacent state) must fail here.
+      await waitFor(() => {
+        expect(
+          screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
+        ).toBeInTheDocument();
+      });
+      expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+    } finally {
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+      h.restore();
+    }
+  });
+
+  it('LM.S5-just-signed-recovery — a fresh stamp expiring while mounted triggers exactly ONE bounce (R1-H1 fix)', async () => {
+    // The HIGH the refuter confirmed: with a fresh stamp + settled zero read,
+    // NOTHING re-evaluated the bounce predicate after the 30s window expired
+    // (no refetch interval, focus off, pong returns same state, balance poll
+    // notifies nothing) — the player sat on "Buscando" with escrowed funds and
+    // no join until manual cancel. The component now owns its recovery: one
+    // refetch at window close. Real timers (no fake timers: they contaminate
+    // react-query's internal scheduling and the pin would pass for the wrong
+    // reason — found the hard way in R2). The stamp is 28.5s old at mount, so
+    // the recovery lands ~1.5s in; the bounce is the observable outcome.
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    let entryReads = 0;
+    const h = harness({
+      eth_call: () => {
+        entryReads += 1;
+        return zeroAnswer;
+      },
+    });
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 28_500));
+
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      // The window is still open: no bounce yet (bounded wait, well under the
+      // 30s the stamp has left... 1.5s left, to be exact).
+      await new Promise((r) => setTimeout(r, 500));
+      expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+      // The window expires WHILE MOUNTED: the recovery refetch is the
+      // mechanism's observable signature (a SECOND eth_call counts it); the
+      // bounce alone can also arrive via other drivers, so the wire count is
+      // what pins THIS fix — found the hard way when the break-by-hand kept
+      // passing on an unattributed re-render driver.
+      await waitFor(
+        () => {
+          expect(entryReads).toBeGreaterThan(1);
+        },
+        { timeout: 5_000 },
+      );
+      expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
+      // Exactly one bounce: the recovery is a fallback, not a polling loop.
+      await new Promise((r) => setTimeout(r, 1_500));
+      expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    } finally {
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+      h.restore();
+    }
+  });
+
+  it('LM.S5-recovery-converged — the recovery refetch finds the entry ACTIVE: keep the player, queue:join ships (R2-H2)', async () => {
+    // The lag-node happy path of the recovery: read 1 is zero (lagging node),
+    // the window-close refetch hits a converged node and returns the LIVE
+    // entry. The player must stay and the join must fire — the mirror defect
+    // (bounce despite a converged read) evicts a player with escrowed funds.
+    const now = Math.floor(Date.now() / 1000);
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    const liveAnswer = queueEntryOfAnswer(1_000_000n, BigInt(now + 300), 1, 0);
+    let entryReads = 0;
+    const h = harness({
+      eth_call: () => {
+        entryReads += 1;
+        return entryReads === 1 ? zeroAnswer : liveAnswer;
+      },
+    });
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 28_500));
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      await waitFor(
+        () => {
+          // The recovery refetch ran (read 2) and the join shipped on the
+          // converged live entry.
+          expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
+        },
+        { timeout: 5_000 },
+      );
+      expect(entryReads).toBeGreaterThan(1);
+      expect(mockRouter.replace).not.toHaveBeenCalledWith('/lobby');
+    } finally {
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+      h.restore();
+    }
+  });
+
+  it('LM.S5-recovery-inactive — the recovery refetch settles with changed-but-inactive data: the bounce still fires (JD-M-1806)', async () => {
+    // Read 1 is zero (lagging node). The window-close refetch answers with a
+    // STRUCTURALLY DIFFERENT yet still-inactive entry: the expired struct the
+    // reaper leaves behind via queueEntryOf (amount>0, expiresAt in the past),
+    // or the post-releaseExpiredEntry zero. The old release discriminator
+    // (newData === rawAtFire) never fired — no dependency changed, so
+    // recoveryPending latched: the player sat on "Buscando" with escrowed
+    // USDC, no bounce, no join. Today this test latches (RED before the fix).
+    const now = Math.floor(Date.now() / 1000);
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    const expiredAnswer = queueEntryOfAnswer(1_000_000n, BigInt(now - 10), 1, 0);
+    let entryReads = 0;
+    const h = harness({
+      eth_call: () => {
+        entryReads += 1;
+        return entryReads === 1 ? zeroAnswer : expiredAnswer;
+      },
+    });
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 28_500));
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      await waitFor(
+        () => {
+          expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
+        },
+        { timeout: 5_000 },
+      );
+      // The recovery refetch ran (read 2): the release came from its settle,
+      // not from some other render driver.
+      expect(entryReads).toBeGreaterThan(1);
+    } finally {
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+      h.restore();
+    }
+  });
+
+  it('LM.S5-just-signed-expired — the same zero read AFTER the grace window: bounce still fires (case against)', async () => {
+    // The window is bounded: a stale-zero read older than the grace period is
+    // a REAL absence (the reaper released the entry, or the player left). The
+    // S5 bounce must keep working there — the guard may not disable S5.
+    const zeroAnswer = queueEntryOfAnswer(0n, 0n, 0, 0);
+    const h = harness({ eth_call: () => zeroAnswer });
+    sessionStorage.setItem(ENTRY_CONFIRMED_AT_KEY, String(Date.now() - 60_000));
+
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.state = 'connected';
+    mockWs.matchPhase = 'searching';
+    try {
+      render(<LiveMatchmaking />, { wrapper: withHarness(h) });
+      await waitFor(
+        () => {
+          expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
+        },
+        { timeout: 5_000 },
+      );
+    } finally {
+      sessionStorage.removeItem(ENTRY_CONFIRMED_AT_KEY);
+      h.restore();
+    }
   });
 });

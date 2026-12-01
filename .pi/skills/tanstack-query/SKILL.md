@@ -51,7 +51,7 @@ https://raw.githubusercontent.com/TanStack/query/main/docs/framework/react/guide
 
 | Optimización | Regla operativa en este repo |
 |---|---|
-| **structural sharing** (default `true`) | El `queryFn` debe devolver datos JSON-compatible. `BigInt` rompe la comparación → USDC siempre como `string` (ya es invariante de `AGENTS.md`). |
+| **structural sharing** (default `true`) | Comparación profunda sin serializar JSON (query-core `replaceEqualDeep`, ≥5: primitivas con `===`, BigInt mantiene identidad). La convención USDC-como-`string` se mantiene por serialización de borde (WS/wire), no por structural sharing. |
 | **identidad referencial** | El objeto top-level de `useQuery` **no** es estable entre renders; `data` y `error` sí lo son mientras no cambien. Depende de `data` en `useEffect`/deps, nunca del resultado completo. |
 | **tracked properties** (`Proxy`) | Solo re-renderiza por las props que el componente realmente lee. Rest destructuring lo desactiva (ver abajo). |
 
@@ -232,7 +232,7 @@ Detalle: `references/api-recipes.md`
 
 Wagmi v2 declares `@tanstack/react-query` as **mandatory peer dependency**. Single `QueryClient` for everything (Wagmi + own queries).
 
-> **BigInt + structuralSharing (wevm/wagmi #4233)**: Wagmi activates `structuralSharing` by default — requires JSON-serializable data. If any `queryFn` returns `BigInt`, all queries can break. CryptoDuels convention: always return `string` for USDC.
+> **BigInt + structuralSharing (verificado en query-core 5.107.1)**: `replaceEqualDeep` compara profundo sin serializar JSON — primitivas (BigInt incluido) con `===`; un `queryFn` que devuelve BigInt NO rompe la comparación de structural sharing. El claim contrasentido de wevm/wagmi #4233 aplica a problemas de JSON.stringify en caches custom, no al query-core. La convención CryptoDuels de devolver USDC como `string` sigue vigente por el borde de serialización (WS/wire), no por este motivo.
 
 | Dato | Herramienta | Por qué |
 |------|-------------|---------|

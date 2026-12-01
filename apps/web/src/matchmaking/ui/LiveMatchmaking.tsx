@@ -1,13 +1,11 @@
 'use client';
 
-import { GAME_META } from '@cryptoduels/shared/constants/games';
 // `type GameType` import intentionally absent: assignedGameId is already narrowed by
 // validateGameId / GameState.matchedGameType, so no `as GameType` cast appears below.
+import { GAME_META } from '@cryptoduels/shared/constants/games';
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
-import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { CancelledState } from '@/duels/ui/CancelledState';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
@@ -15,13 +13,12 @@ import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { derivePhase, PENDING_TIMEOUT_CODE } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
-import { BotOfferCard } from '@/matchmaking/ui/BotOfferCard';
-import { ConfirmingState } from '@/matchmaking/ui/ConfirmingState';
-import { FoundState } from '@/matchmaking/ui/FoundState';
-import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
-import { SearchingState } from '@/matchmaking/ui/SearchingState';
-import { CommitRequiredCard } from '@/queue/ui/CommitRequiredCard';
+import {
+  clearEntryConfirmed,
+  entryConfirmedRecently,
+  entryGraceRemainingMs,
+} from '@/queue/use-queue-write';
 import { useQueueEntry } from '@/queue/useQueueEntry';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { trackEvent } from '@/shared/lib/analytics';
@@ -33,10 +30,11 @@ import { wsLog } from '@/ws/lib/ws-log';
 import { ERROR_DESCRIPTIONS } from '@/ws/state/game-state';
 import { useWsContext } from '@/ws/WebSocketProvider';
 import {
-  AccentBackToLobbyButton,
-  FADE_PROPS,
+  EntryErrorScreen,
   LiveMatchmakingFallback,
   PENDING_TIMEOUT_MS,
+  StateContent,
+  WalletRequiredScreen,
 } from './live-matchmaking-chrome';
 
 /**
@@ -65,6 +63,8 @@ function LiveMatchmakingInner() {
     isLoading: entryLoading,
     isFetching: entryFetching,
     settled: entrySettled,
+    entryRaw,
+    entryRawAtCommit,
     refetch: refetchEntry,
   } = useQueueEntry();
   const hasLiveEntry = entry?.active === true; // `entry === null` = read pending
@@ -92,33 +92,35 @@ function LiveMatchmakingInner() {
   });
 
   const joinedRef = useRef(false);
+  // R2-M1 race fix: recoveryPending holds the bounce from arm to settle —
+  // mount-post-expiry never arms, so those immediately bounce.
+  const [recoveryPending, setRecoveryPending] = useState(false);
   // Tracks the previous WS state so the join effect detects the rising edge into 'connected' (reconnect) vs. first connect.
   const prevWsStateRef = useRef<WsConnectionState>('disconnected');
 
   // S5 predicate (effect + render): no live entry while still searching.
-  // New gate clauses go HERE, once. The join gate mirrors the phase
-  // clauses via hasLiveEntry (opposite polarity).
-  // !entryFetching: a cached read revalidates in the background on mount —
-  // bouncing on the stale snapshot evicted the player to /lobby before the
-  // fresh read (showing the just-signed entry) landed (obs 6990 series).
-  // !joinedRef: a player whose queue:join already shipped (or lives as an
-  // acked match:commit_required) must never be evicted back to /lobby by a
-  // stale read — the unmount cleanup would send queue:leave and destroy the
-  // pending pairing (director option B, 2026-11-29). The stale read
-  // converges via useQueueEntry's refetch; evicting flips that into a
-  // bounce-leave-rejoin loop the server side pays for.
+  // New gate clauses go HERE, once; the join gate mirrors it via hasLiveEntry
+  // (opposite polarity). Stale reads converge via useQueueEntry's refetch —
+  // evicting on the stale snapshot is the bounce-leave-rejoin loop (obs 6990).
+  // !entryFetching guards the background revalidation on mount (also the real
+  // remount guard); !joinedRef: a shipped queue:join must never be evicted
+  // (unmount cleanup would send queue:leave); entrySettled excludes the
+  // never-resolved state; entryRaw===entryRawAtCommit holds while a settled
+  // raw is one render ahead of the parsed entry (converged recovery).
   const noLiveEntrySearching =
     address &&
     !joinedRef.current &&
     !entryLoading &&
     !entryFetching &&
-    // settled is query-scoped (see useQueueEntry): inside the 5s staleTime
-    // window a remount serves the previous read with no refetch, so the
-    // !entryFetching clause above is the real remount guard; settled only
-    // excludes the never-resolved state. Belt-and-braces on a fund-adjacent
-    // eviction path (confirm-run 6, obs 6990 series — option B).
     entrySettled &&
     noLiveEntry &&
+    entryRaw === entryRawAtCommit &&
+    // Receipt outranks the read (entryConfirmedRecently): a zero read right
+    // after paying is node lag (director, 2026-12-01); real absence still
+    // bounces (window 30s). A pending recovery re-judgement keeps holding —
+    // bouncing before its settle re-introduces the loop (R2-M1).
+    !entryConfirmedRecently() &&
+    !recoveryPending &&
     phase === 'searching' &&
     ws.commitRequired === null;
 
@@ -197,6 +199,10 @@ function LiveMatchmakingInner() {
       if (joinedRef.current) {
         ws.send({ type: 'queue:leave' });
         ws.dispatch({ type: 'RESET_MATCH' });
+        // Same leave-intent contract as handleCancel: the stamp must not
+        // outlive a real leave (R1 dedupe — symmetry, not fund risk: the
+        // entry is on-chain alive ≤30s, but the contract is cleaner true).
+        clearEntryConfirmed();
       }
     };
   });
@@ -247,37 +253,48 @@ function LiveMatchmakingInner() {
     ws.send,
   ]);
 
-  // S5 bounce: no live entry while still searching → /lobby.
-  // joinedRef read INSIDE the effect, not at render time: effects run after
-  // the render pass, so the join effect (queued in the same commit) may have
-  // already flipped it — evicting on the render-time snapshot bounced the
-  // player out before the join effect ever ran (obs 6990 series, option-B
-  // runs: send-side ok, browser bounced by the same-commit race).
+  // S5 bounce: no live entry while still searching → /lobby. joinedRef is
+  // read INSIDE the effect: the join effect (same commit) may have already
+  // flipped it — evicting on the render-time snapshot bounced the player
+  // before the join ran (obs 6990, option-B runs).
   useEffect(() => {
     if (noLiveEntrySearching && !joinedRef.current) {
       replace('/lobby');
     }
   }, [noLiveEntrySearching, replace]);
 
+  // Grace recovery (R1-H1): nothing else re-renders this page after a
+  // confirmed signature — without the window-close refetch a player stays on
+  // "Buscando" with escrowed funds. One-shot; recoveryPending gates the bounce.
+  useEffect(() => {
+    if (!entrySettled || !noLiveEntry || phase !== 'searching') return;
+    const remaining = entryGraceRemainingMs();
+    if (remaining === 0) return;
+    setRecoveryPending(true);
+    const timer = setTimeout(() => {
+      // .finally, not then/catch (JD-M-1806): a refetch that settles with
+      // changed-but-inactive data (expired struct, post-releaseExpiredEntry
+      // zero) or errors must also release — refetch() never rejects (TanStack attaches promise.catch(noop)) — the old identity discriminator
+      // latched recoveryPending forever. The re-judgement is the S5 gate:
+      // the parse reflects the raw (entryRaw===entryRawAtCommit) and the
+      // stamp is past its window.
+      void refetchEntry().finally(() => setRecoveryPending(false));
+    }, remaining);
+    return () => {
+      clearTimeout(timer);
+      setRecoveryPending(false);
+    };
+  }, [entrySettled, noLiveEntry, phase, refetchEntry]);
+
   if (tierId === null) return null;
 
   if (entryError !== null) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
-        <p role="alert" className="font-body text-[15px] text-text-secondary">
-          {entryError}
-        </p>
-        <AccentBackToLobbyButton onClick={() => push('/lobby')} />
-        <m.button
-          type="button"
-          onClick={() => void refetchEntry()}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          className="rounded-full border border-border px-6 py-2.5 font-display text-[14px] font-semibold text-text-secondary hover:text-text-primary"
-        >
-          Reintentar
-        </m.button>
-      </div>
+      <EntryErrorScreen
+        error={entryError}
+        onBack={() => push('/lobby')}
+        onRetry={() => void refetchEntry()}
+      />
     );
   }
 
@@ -289,18 +306,15 @@ function LiveMatchmakingInner() {
 
   // Block access without connected wallet
   if (!address) {
-    return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background">
-        <p className="font-body text-[15px] text-text-secondary">Conecta tu billetera para jugar</p>
-        <AccentBackToLobbyButton onClick={() => push('/lobby')} />
-      </div>
-    );
+    return <WalletRequiredScreen onBack={() => push('/lobby')} />;
   }
 
   function handleCancel() {
     joinedRef.current = false; // prevent unmount double-send
     ws.dispatch({ type: 'RESET_MATCH' });
     ws.send({ type: 'queue:leave' });
+    // A real leave: the grace stamp must not outlive the entry it vouched for.
+    clearEntryConfirmed();
     push('/lobby');
   }
 
@@ -342,55 +356,30 @@ function LiveMatchmakingInner() {
 
       {/* State content */}
       <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
-        <AnimatePresence mode="wait">
-          {isError ? (
-            <m.div key="error" {...FADE_PROPS} className="flex flex-col items-center gap-4">
-              <p className="font-body text-[15px] text-text-secondary text-center max-w-[320px]">
-                {(ws.lastError && ERROR_DESCRIPTIONS[ws.lastError]) ??
-                  'No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'}
-              </p>
-              <AccentBackToLobbyButton onClick={() => push('/lobby')} />
-            </m.div>
-          ) : isFound ? (
-            <m.div key="found" {...FADE_PROPS}>
-              <FoundState
-                countdown={countdown}
-                gameName={assignedGameName}
-                gameId={assignedGameId ?? undefined}
-              />
-            </m.div>
-          ) : isConfirming ? (
-            <m.div key="confirming" {...FADE_PROPS}>
-              <ConfirmingState onCancel={handleCancel} />
-            </m.div>
-          ) : isMatching ? (
-            <m.div key="matching" {...FADE_PROPS}>
-              <MatchingState onCancel={handleCancel} />
-            </m.div>
-          ) : isCancelled ? (
-            <m.div key="cancelled" {...FADE_PROPS}>
-              <CancelledState
-                reason={ws.forceCancelledDuel?.reason ?? 'emergency'}
-                onPlayAgain={() =>
-                  push(`/matchmaking?game=${assignedGameId ?? preselectedGameId}&tier=${tierId}`)
-                }
-                onBackToLobby={() => push('/lobby')}
-              />
-            </m.div>
-          ) : isCommitting && ws.commitRequired !== null ? (
-            <m.div key="commit" {...FADE_PROPS} className="flex justify-center">
-              <CommitRequiredCard commitRequired={ws.commitRequired} />
-            </m.div>
-          ) : isOffering ? (
-            <m.div key="bot-offer" {...FADE_PROPS} className="flex justify-center">
-              <BotOfferCard />
-            </m.div>
-          ) : (
-            <m.div key="searching" {...FADE_PROPS}>
-              <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
-            </m.div>
-          )}
-        </AnimatePresence>
+        <StateContent
+          isError={isError}
+          errorDescription={
+            (ws.lastError && ERROR_DESCRIPTIONS[ws.lastError]) ??
+            'No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'
+          }
+          isFound={isFound}
+          isConfirming={isConfirming}
+          isMatching={isMatching}
+          isCancelled={isCancelled}
+          isCommitting={isCommitting}
+          isOffering={isOffering}
+          countdown={countdown}
+          assignedGameName={assignedGameName}
+          assignedGameId={assignedGameId}
+          onCancel={handleCancel}
+          onPlayAgain={() =>
+            push(`/matchmaking?game=${assignedGameId ?? preselectedGameId}&tier=${tierId}`)
+          }
+          onBackToLobby={() => push('/lobby')}
+          commitRequired={ws.commitRequired}
+          reason={ws.forceCancelledDuel?.reason ?? 'emergency'}
+          elapsedMs={elapsedMs}
+        />
       </div>
     </div>
   );
