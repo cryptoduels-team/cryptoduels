@@ -280,7 +280,7 @@ The hook exposes a discriminated union state (`pending | optimistic | verified |
 - **Absorbing terminal states:** a `useRef` guard makes `verified`/`finalized`/`mismatch` monotonic — late `onLogs` replays (StrictMode double-invoke, WS reconnect, reorg) cannot silently downgrade a `mismatch` back to `verified`. State machine resets only on `duelId` change
 - Error tracking on mismatch is a **required pattern not yet wired** — the hook only sets the `mismatch` state; see §8 and rule `game-result-verification/mismatch-alert`
 - `markOptimistic()` is monotonic: effective only from `pending`
-- `FINALIZED` is implemented (grv-04): the event's `blockNumber` is compared against the safe head read by `getBlock({ blockTag: 'safe' })` with a 2s `refetchInterval` (`useDuelResultVerification.ts:168-176`; viem's `getBlockNumber` silently ignores `blockTag`, hence `getBlock`). Rule `game-result-verification/safe-blocktag` (`warn`) is satisfied at that call site. Same hazard as raw block counts: on 100–200ms blocks a "few more blocks" window is not a security boundary.
+- `FINALIZED` is implemented (grv-04): the event's `blockNumber` is compared against the safe head read by `getBlock({ blockTag: 'safe' })` with a 2s `refetchInterval` (`useDuelResultVerification.ts:168-176`; `getBlockNumber` does not take a `blockTag` in its parameters type, hence `getBlock`). Rule `game-result-verification/safe-blocktag` (`warn`) is satisfied at that call site. Same hazard as raw block counts: on 100–200ms blocks a "few more blocks" window is not a security boundary.
 - sessionStorage persistence + restore with 60s TTL (grv-03), cleaned up on `verified`/`mismatch`/`finalized`
 - `chainId` passed to `useWatchContractEvent` for correct chain targeting
 

@@ -64,7 +64,7 @@ The `useDuelResultVerification` hook handles WS-first ordering (optimistic → v
 
 **What this pattern guarantees:**
 - The safe head comes from `getBlock({ blockTag: 'safe' })` — viem's `getBlockNumber` does NOT take a `blockTag` in its parameters type (2.57.16: only `cacheTime`), so a `blockTag` there is a silent no-op that keeps reading `latest`; `getBlock` is the call that actually reads the safe head
-- Transition from `verified` to `finalized` occurs only when `event.blockNumber <= safeBlock` and `safeBlock > 0` (the code guards a `0n` safe head from a failed fetch)
+- Transition from `verified` to `finalized` occurs only when `state.blockNumber > 0n` and `state.blockNumber <= safeBlock` (the > 0n guard rejects a stale/zero event block number; a failed safe-head fetch exits earlier via the `!safeBlock` check)
 - **No drift:** the call site passes `blockTag: 'safe'` (`useDuelResultVerification.ts:168-176`), so rule `game-result-verification/safe-blocktag` is satisfied there — fix the call site, never this rule, only if that changes.
 
 See `on-chain-event-listener` skill for the full L2 finality model.

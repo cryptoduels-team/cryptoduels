@@ -95,7 +95,7 @@ rules:
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "blockTag.*safe|blockTag.*finalized"
-    description: "Post-L2 usar blockTag: 'safe' para transicion VERIFIED -> FINALIZED. Implementado en useDuelResultVerification.ts:168-176: useQuery + getBlock({ blockTag: 'safe' }) con refetchInterval 2s (viem getBlockNumber ignora blockTag en silencio, de ahi getBlock)."
+    description: "Post-L2 usar blockTag: 'safe' para transicion VERIFIED -> FINALIZED. Implementado en useDuelResultVerification.ts:168-176: useQuery + getBlock({ blockTag: 'safe' }) con refetchInterval 2s (viem getBlockNumber no acepta blockTag en su tipo, de ahi getBlock)."
     severity: warn
 
   - id: game-result-verification/no-query-callbacks
