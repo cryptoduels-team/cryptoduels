@@ -101,13 +101,13 @@ comprobó contra el árbol real y no es un falso positivo.
 ## Contradicciones entre skills
 
 - [x] CVSS: `threat-model`, `vulnerability-scanner` y `bountyforge` usan CVSS 4.0 con
-      la misma referencia a FIRST. Sin contradicción.
+      la misma referencia a FIRST. Sin contradicción. <!-- vr: scope=cvss-consistency -->
 - [x] ws 8.22.2 vulnerable: `security-hardening-app`, `ws-security-testing` y
       `blockchain-game-security` coinciden en versión afectada, versión de parche y
       opción de mitigación.
 - [x] Alcance: las cuatro skills advisory (`compliance-check`, `threat-model`,
       `vulnerability-scanner`, `rag-security`) siguen declarándose advisory y ninguna
-      se presenta como gate. Sin violación de alcance.
+      se presenta como gate. Sin violación de alcance. <!-- vr: scope=advisory-scope -->
 
 ## Gaps conocidos, no bloqueantes
 

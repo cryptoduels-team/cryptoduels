@@ -13,7 +13,8 @@
 //
 // Exit codes: 0 ok, 1 findings, 2 usage/configuration error.
 //
-// Exemption syntax (both markers must sit on the checkbox's own line):
+// Exemption syntax (markers may sit on the checkbox line or any continuation
+// line of the same item):
 //   - [x] `skill/rule` <!-- vr: scope=caso-setOracleKey -->   (separate case)
 //   - [x] `skill/rule` <!-- vr: same-case -->                 (same finding)
 // A `[x]` line annotated with `vr: scope=` or `vr: same-case` does not clash
@@ -22,6 +23,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const REPORTS_DIR = '.pi/automations/verify-reports';
 
@@ -45,14 +47,27 @@ export function parseCheckboxes(content) {
   const items = [];
   const lines = content.split('\n');
   for (let i = 0; i < lines.length; i++) {
-    const m = /^- \[([ xX])\] `([^`]+)`/.exec(lines[i]);
+    // Bullet prefix (`-`, `*`, `+`, any indentation) and the id anywhere
+    // before the first sentence break — judge findings M2/F3: stricter
+    // shapes silently parsed 0 items and the gate passed a malformed ledger.
+    const m = /^\s*[-*+]\s+\[([ xX])\]\s+(?:[^-#\n]{0,40})?`([^`]+)`/.exec(lines[i]);
     if (!m) continue;
+    // The item's own text continues on indented lines until the next bullet:
+    // an exemption comment may sit on any of those continuation lines.
+    let continuation = '';
+    for (
+      let j = i + 1;
+      j < lines.length && !/^\s*[-*+]\s+\[/.test(lines[j]) && !/^#{1,6} /.test(lines[j]);
+      j++
+    ) {
+      continuation += ` ${lines[j]}`;
+    }
     items.push({
       checked: m[1] !== ' ',
-      id: m[2],
+      id: m[2].trim(),
       lineNo: i + 1,
       line: lines[i],
-      exempt: /<!--\s*vr:\s*(scope|same-case)\b/.test(lines[i]),
+      exempt: /<!--\s*vr:\s*(scope|same-case)\b/.test(lines[i] + continuation),
     });
   }
   return items;
@@ -68,11 +83,13 @@ export function parseCheckboxes(content) {
  */
 export function findDualStates(content) {
   const items = parseCheckboxes(content);
-  // Lines of `## Traspasado ...` section headers — history rows, out of scope.
+  // Lines of a `Traspasado` section — history rows, out of scope. A section
+  // ends at the next heading of ANY level (judge finding F2: a `###` inside
+  // `## Traspasado` must re-enable the check).
   const carriedLines = new Set();
   let inCarried = false;
   for (const [i, line] of content.split('\n').entries()) {
-    if (/^## /.test(line)) inCarried = /Traspasado/.test(line);
+    if (/^#{1,6} /.test(line)) inCarried = /^#{1,6} .*Traspasado/.test(line);
     if (inCarried) carriedLines.add(i + 1);
   }
   const byId = new Map();
@@ -95,27 +112,38 @@ export function findDualStates(content) {
 
 /**
  * Rule 2 — when the body cites ≥2 distinct run dates (ISO yyyy-mm-dd) the
- * summary table needs a provenance marker: within 4 lines above / 3 below the
- * `| Skill |` table header there must be either a dated-run statement
- * (`run <date>` / `columnas`) or the standard refresh header — a title of the
- * form `Grupo <name> (<date>)` right above the table pins the columns to that
- * run. Reports whose title already carries the date are unambiguous.
+ * summary table needs a provenance marker. The marker is an explicit,
+ * dated-run statement anywhere in the document: `> Columns = run <date>`,
+ * `columns reflect run <date>`, `run: <date>`, or a first-level title with
+ * the report's own run date (`# ... (2026-12-01)`). Dates inside URLs are
+ * not run dates and don't count (judge finding F4/L1, 2026-12-01).
  * @returns {{dates: string[]} | null} null when unambiguous, else finding
  */
 export function findMissingProvenance(content) {
-  const dates = [...new Set(content.match(/\b20\d{2}-\d{2}-\d{2}\b/g) ?? [])];
+  // Strip URLs before counting dates: a link like /2026-11-24/ is not a run
+  // reference. Also count slash-format dates (2026/11/24) so spelling
+  // variants can't dodge the requirement.
+  const withoutUrls = content.replace(/https?:\/\/\S+/g, ' ');
+  const iso = withoutUrls.match(/\b20\d{2}-\d{2}-\d{2}\b/g) ?? [];
+  const slash = withoutUrls.match(/\b20\d{2}\/\d{2}\/\d{2}\b/g) ?? [];
+  const dates = [
+    ...new Set(
+      iso.map((d) => d.replaceAll('/', '-')).concat(slash.map((d) => d.replaceAll('/', '-'))),
+    ),
+  ];
   if (dates.length < 2) return null;
-  const lines = content.split('\n');
-  const tableHeader = lines.findIndex(
-    (l) => /^\|\s*Skill\s*\|/.test(l) || /^\|\s*skill\s*\|/.test(l),
-  );
-  if (tableHeader === -1) return { dates };
-  const provenanceWindow = lines.slice(Math.max(0, tableHeader - 6), tableHeader + 3).join('\n');
-  if (/run 20\d{2}|columnas/i.test(provenanceWindow)) return null;
-  // Standard refresh header: `# Verify-skills — Grupo <name> (<date>)` within
-  // the first lines of the file pins the table's run date.
-  const title = lines.slice(0, 3).join('\n');
-  if (/^# Verify-skills.*20\d{2}-\d{2}-\d{2}/m.test(title) && /Grupo/m.test(title)) return null;
+  // Explicit provenance statement anywhere in the document clears it. The
+  // bare word "columnas" does NOT (judge finding F4): the statement must tie
+  // the columns to a dated run — `Columns = run <date>` or equivalent.
+  if (
+    /columns?[^.\n]{0,30}(=|reflect|reflejan|corresponden a)\s*(el )?run\s*20\d{2}|columns?[^.\n]{0,20}20\d{2}-\d{2}-\d{2}|columnas[^.\n]{0,30}(=|reflejan|corresponden a)[^.\n]{0,30}20\d{2}|run\s*:?\s*20\d{2}-\d{2}-\d{2}/i.test(
+      withoutUrls,
+    )
+  ) {
+    return null;
+  }
+  // The report's own title pins the run: `# ... (<date>)` as the H1.
+  if (/^# .*\(20\d{2}-\d{2}-\d{2}\)/m.test(content)) return null;
   return { dates };
 }
 
@@ -155,8 +183,7 @@ export function main(argv = process.argv.slice(2)) {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) ===
-    path.resolve(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
 ) {
   process.exit(main());
 }

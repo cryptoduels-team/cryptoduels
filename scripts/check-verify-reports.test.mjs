@@ -92,11 +92,42 @@ test('G2 RED — multiple dates + no marker near table fails', () => {
 |-------|----|------|
 | a | 1 | 0 |
 
-Hallazgos del run 2026-12-01; traspasados del 2026-11-24.
+Corrida del 2026-12-01; traspasados del 2026-11-24.
 `;
   const finding = findMissingProvenance(multi);
   assert.ok(finding);
   assert.equal(finding.dates.length, 2);
+});
+
+test('G2 RED — the bare word columnas without a run date does NOT satisfy (F4)', () => {
+  // F4: provenance faked by mentioning the word columnas anywhere. The marker
+  // must tie columns to a dated run.
+  const fake = `# Verify — Grupo x
+
+| Skill | OK | Viol |
+|-------|----|------|
+| a | 1 | 0 |
+
+Las columnas de abajo son de otro run. Corrida 2026-12-01; anterior 2026-11-24.
+`;
+  const finding = findMissingProvenance(fake);
+  assert.ok(finding, 'word-only provenance must not clear the finding');
+});
+
+test('G2 GREEN — explicit run statement clears (H1: no table at all)', () => {
+  const noTable = `# Verify — backend\n\n> Columnas = run 2026-11-17; correcciones 2026-12-01 inline.\n\nHallazgos del run 2026-11-17 y traspasados del 2026-11-24.\n`;
+  assert.equal(findMissingProvenance(noTable), null);
+});
+
+test('G2 GREEN — dates only inside URLs do not count (F4)', () => {
+  const urls = 'Refs https://github.com/x/2026-11-24/log y https://x.dev/2026-11-30/\n';
+  assert.equal(findMissingProvenance(urls), null);
+});
+
+test('G2 GREEN — report title date pins the run (F5)', () => {
+  const titled =
+    '# Verify-skills — Grupo design (2026-12-01)\n\nrefs 2026-11-24\n| Skill | OK |\n|---|---|\n';
+  assert.equal(findMissingProvenance(titled), null);
 });
 
 test('G2 GREEN — provenance blockquote above the table satisfies', () => {
