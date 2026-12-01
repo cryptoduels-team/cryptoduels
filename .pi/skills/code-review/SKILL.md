@@ -6,7 +6,7 @@ description: >-
   modelo de cualquier potencia. Usar desde enterprise-review o standalone.
   Trigger: revisar un diff/PR de forma agnóstica.
 trigger: "revisar codigo o PR de forma agnostica al agente"
-verified: 2026-11-18
+verified: 2026-12-01
 scope: root
 auto_invoke:
   - "revisar diff multidimension"
@@ -14,7 +14,7 @@ auto_invoke:
 allowed-tools: Read, Glob, Grep, Bash
 ---
 
-# Code Review — Motor agnóstico multi-dimensión (actualizado 2026-11-18)
+# Code Review — Motor agnóstico multi-dimensión (actualizado 2026-12-01)
 
 ## Por qué existe
 
@@ -62,14 +62,14 @@ Responsabilidad #1: **cumplimiento explícito de `AGENTS.md`** (imports, convenc
 - Falta de `redactDeep` en logs que contienen datos sensibles (signatures, addresses) → HIGH
 - WideEvent sin campos obligatorios (`action`, `playerId`, `success`, `timestamp`) → MEDIUM
 
-**Biome 2.6.x linting** (repo pin 2.6.6 — `biome.json` `$schema` 2.6.6; línea de patch 2.6.8 sin breaking, solo reglas nursery nuevas que no están activas porque el preset es `recommended`): las reglas `correctness.noUnusedImports`, `correctness.noUnusedVariables` y `suspicious.noExplicitAny` están **activas como `error`** (no `warn` como en 2.5.x), junto con `correctness.noUnusedFunctionParameters`, `suspicious.noImportCycles`, `style.noEnum` y `style.useImportType`. El lint lo ejecuta Biome CLI — no lo reimplementes con grep: cita `pnpm lint` o la línea de `biome.json`. Un finding D1 debe flaggear:
+**Biome 2.6.x linting** (repo pin 2.6.6 — `biome.json` `$schema` 2.6.6; línea de patch 2.6.9 (estable 2026-11-24) sin breaking, solo reglas nursery opt-in que no están activas porque el preset es `recommended`): las reglas `correctness.noUnusedImports`, `correctness.noUnusedVariables` y `suspicious.noExplicitAny` están **activas como `error`** (no `warn` como en 2.5.x), junto con `correctness.noUnusedFunctionParameters`, `suspicious.noImportCycles`, `style.noEnum` y `style.useImportType`. El lint lo ejecuta Biome CLI — no lo reimplementes con grep: cita `pnpm lint` o la línea de `biome.json`. Un finding D1 debe flaggear:
 - `noUnusedImports` → el import no se usa en el diff ni en el archivo → MEDIUM
 - `noUnusedVariables` → variable declarada sin uso → MEDIUM
 - `noExplicitAny` en business logic → debería ser `unknown` + type guard → MEDIUM
 - `suspicious.noConsole` (allow `error`/`warn`/`info`) → `console.log` / `console.debug` en cualquier zona → HIGH
 - `style.noRestrictedImports` → `sonner` (usar Sileo), `lucide-react` y `@fortawesome/*` (usar `@phosphor-icons/react`) → MEDIUM
 
-Biome v2.6 promovió 59 reglas nursery a grupos estables (2026-10-15) y este repo usa `preset: recommended` + `domains: next/react/playwright`: ya disparan en el gate, así que el finding debe coincidir con lo que reporta `pnpm lint`. correctness (error, recommended): `noComponentHookFactories` (el repo ya lo apaga en los overrides de tests), `noJsxNamespace`, `useReactAsyncServerFunction`, `noPlaywrightMissingAwait` · suspicious: `noReactStringRefs`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightForceOption`, `noPlaywrightPagePause`, `noPlaywrightWaitForNavigation` · security (error): `useIframeSandbox` · performance (warn): `useDomNodeTextContent`. Las reglas Tailwind v4-aware (`noTailwindRawColors`, `noTailwindRestyledComponents`, `useTailwindStaticClassStrings`) son el candidato mecánico al «cero hex literals / todo por token `@theme`», pero confirma su severidad efectiva con `biome inspect config` antes de citarlas como gate. [Sources: [Biome v2.6](https://biomejs.dev/blog/biome-v2-6/), [releases 2.6.3–2.6.8](https://github.com/biomejs/biome/releases)]
+Biome v2.6 promovió 59 reglas nursery a grupos estables (2026-10-15) y este repo usa `preset: recommended` + `domains: next/react/playwright`: ya disparan en el gate, así que el finding debe coincidir con lo que reporta `pnpm lint`. correctness (error, recommended): `noComponentHookFactories` (el repo ya lo apaga en los overrides de tests), `noJsxNamespace`, `useReactAsyncServerFunction`, `noPlaywrightMissingAwait` · suspicious: `noReactStringRefs`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightForceOption`, `noPlaywrightPagePause`, `noPlaywrightWaitForNavigation` · security (error): `useIframeSandbox` · performance (warn): `useDomNodeTextContent`. Las reglas Tailwind v4-aware (`noTailwindRawColors`, `noTailwindRestyledComponents`, `useTailwindStaticClassStrings`) son el candidato mecánico al «cero hex literals / todo por token `@theme`», pero confirma su severidad efectiva con `biome inspect config` antes de citarlas como gate. [Sources: [Biome v2.6](https://biomejs.dev/blog/biome-v2-6/), [releases 2.6.3–2.6.9](https://github.com/biomejs/biome/releases)]
 
 **DRY (jscpd 5.4.3) + dead-code (knip 6.44.1)** — dos herramientas distintas; jscpd no detecta código muerto aquí:
 - `pnpm test:dry` / `test:dry:gate` → `jscpd --baseline-from-ref origin/main --fail-on-new-clones`, `.jscpd.json` con `minTokens 100`, `minLines 10`, `threshold 5`; solo falla en clones **nuevos**.

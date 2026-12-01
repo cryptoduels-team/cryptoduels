@@ -94,7 +94,7 @@ rules:
     type: config
     target: "**/package.json"
     expect: "zod.*\\^4\\.(6|[7-9]|[1-9][0-9]+)"
-    description: "Zod >=4.6 required — compiled schemas fast path (zod/compile), z.validate() 35x perf (PR #6547), lazy error maps (PR #6519). Floor also covers the 4.3.6 prototype pollution fix (CWE-1321). Latest stable checked: 4.6.7 (2026-10-12) — repo pins ^4.6.7 / 4.6.7"
+    description: "Zod >=4.6 required — compiled schemas fast path (zod/compile), .validate()/.validateAsync() 35x perf (PR #6547), lazy error maps (PR #6519). Floor also covers the 4.3.6 prototype pollution fix (CWE-1321) and the 4.6.6 oversized-collection exhaustion mitigation (CVE-2023-54404: array/set/map bounds checked before parsing elements). Latest stable checked: 4.6.7 (2026-10-12) — repo pins ^4.6.7 / 4.6.7"
     severity: error
 
   - id: zod-4/worker-compile-import-present
@@ -114,6 +114,6 @@ rules:
   - id: zod-4/validate-hot-path
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "z\\.validate\\(|zod/compile"
-    description: "Hot-path boolean checks should use z.validate(), not safeParse().success — up to 35x faster. z.compile() precompilation (apps/worker/src/index.ts:12) is the primary hot-path mechanism."
+    expect: "\\.validate\\(|zod/compile"
+    description: "Hot-path boolean checks should use .validate()/.validateAsync() schema methods (4.6+ recommended, up to 35x faster with z.compile()) or z.validate() static, not safeParse().success — safeParse stays reserved for the WS boundary. z.compile() precompilation (apps/worker/src/index.ts:12) is the primary hot-path mechanism."
     severity: warn

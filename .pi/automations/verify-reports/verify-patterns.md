@@ -1,88 +1,62 @@
-# Verify-skills — Grupo patterns (2026-11-24)
+# Verify-skills — Grupo patterns (2026-12-01)
 
-Run: update-skills --deep --group patterns (auto-a-skills-patterns-run-12). PR #1763.
-Ejecución: 2 sub-agentes read-only inline (--no-agents), 17 skills, 215 reglas verificadas contra el código real.
+Run: update-skills --deep --group patterns (auto-a-skills-patterns-run-13). PR #1783.
+Ejecución: 3 sub-agentes read-only inline (--no-agents), 18 skills, ~220 reglas verificadas contra el código real.
+Fuente de las tablas: porciones 1-3 de verify-skills (mx40or0x-q/r/s). `pnpm check:rules`: 958 evaluadas, stale 0.
 
-## Resumen
-
-- OK: 110 + 94 = ~204 reglas · Violations: 8 (4 error, 4 warn) · NOT_IMPL: 8 · Drift: 0 · Unk: 1
-- Skills completas (100% coverage): clean-architecture, caching-strategies, idempotency-patterns, error-handling-patterns, state-machine-patterns, logging-best-practices, analyze-new-repo, api-patterns, verification-before-completion
-- Exit del verificador: 1 (por la violation error de code-review y las 2 error de clean-code/typescript-advanced-types)
-
-## Tabla por skill (porción 1 — 9 skills)
+## Resumen por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| typescript-advanced-types | 7 | 1 | 1 | 0 | 0 | 88% | Violation! |
-| typescript-expert | 12 | 1 | 0 | 0 | 0 | 92% | Violation! |
-| clean-code | 11 | 3 | 0 | 0 | 1 | 79% | Violation! |
-| clean-architecture | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
-| zod-4 | 12 | 1 | 3 | 0 | 0 | 75% | Violation! (warn) |
-| data-validation-patterns | 13 | 0 | 1 | 0 | 0 | 93% | Completo |
-| caching-strategies | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
-| idempotency-patterns | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
-| error-handling-patterns | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
-
-## Tabla por skill (porción 2 — 8 skills)
-
-| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|---|---|---|---|---|---|---|---|
-| money-decimal-handling | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
+| typescript-expert | 10 | 0 | 2 | 0 | 0 | 83% (10/12) | Completo (NImpl mecánicos: strict heredado por extends; decorators estándar) |
+| typescript-advanced-types | 8 | 1 | 0 | 0 | 0 | 89% (8/9) | Violation! (`: any` solo en tests/test-support/specs; cero en producción) |
+| zod-4 | 16 | 0 | 0 | 0 | 0 | 100% (16/16) | Completo |
+| data-validation-patterns | 14 | 0 | 0 | 0 | 0 | 100% (14/14) | Completo |
+| caching-strategies | 15 | 0 | 0 | 0 | 0 | 100% (15/15) | Completo |
+| money-decimal-handling | 11 | 0 | 0 | 0 | 0 | 100% (11/11) | Completo (2 regex anchas: ruido, no defecto) |
 | state-machine-patterns | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
-| logging-best-practices | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
-| analyze-new-repo | 9 | 0 | 0 | 0 | 0 | 100% | Completo |
-| api-patterns | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
-| code-review | 23 | 2 | 0 | 0 | 0 | 92% | Violation! |
-| systematic-debugging | 8 | 0 | 2 | 0 | 0 | 80% | Completo |
-| verification-before-completion | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
+| error-handling-patterns | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
+| idempotency-patterns | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
+| logging-best-practices | 14 | 1 | 0 | 0 | 0 | 93% (14/15) | Violation! (2 console.log en tooling dev/test; FP probable de target) |
+| api-patterns | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
+| analyze-new-repo | 9 | 0 | 0 | 0 | 0 | 100% (9/9) | Completo |
+| clean-code | 13 | 1 | 0 | 0 | 2 | 93% (13/14) | Violation! (mecánica FP: `any` en tests; Unk: english-identifiers, no-magic-numbers) |
+| clean-architecture | 15 | 0 | 0 | 0 | 0 | 100% (15/15) | Completo |
+| code-review | 17 | 8 | 0 | 0 | 0 | 68% (17/25) | Violation! (2 reales: casino-terminology, TODO sin issue; 6 FP de contexto/diseño) |
+| delete-comment | — | — | — | — | — | — | [SKIP] skill sin rules.yaml (procedimiento del repo) |
+| systematic-debugging | 9 | 1 | 0 | 0 | 0 | 90% (9/10) | Violation! (regla invertida genie-behavior-guard; FP mecánico) |
+| verification-before-completion | 15 | 0 | 0 | 0 | 0 | 100% (15/15) | Completo |
 
-## VIOLATIONS (8)
+Nota: las violaciones de severidad error de este run son defectos de target/regla o código preexistente, no regresiones del refresh de skills (los diffs de este run solo tocan .pi/skills/**).
 
-### Error (4)
+## Hallazgos abiertos
 
-- [ ] **clean-code/no-implicit-any** y **typescript-advanced-types/unknown-not-any** (regla duplicada) — `: any` en código de producción:
-  - `apps/worker/src/vrf/vrf-request-machine.ts:162` (`buildContext(init: any)`)
-  - `apps/worker/src/ws/handlers.ts:272` (`ws.send = ((data: any)`)
-  - (matches extra en tests: `pubsub.test.ts:87`, `matchmaking-stress.test.ts:145`, `specs/.../pong-resolution-validation.steps.ts:405`)
-  - [x] Verificado contra código real por el verificador (2 vértices de producción confirmados; los de tests son deuda menor)
-- [ ] **clean-code/max-file-lines** — 3 archivos >400 líneas: `apps/worker/src/infra/slo.ts` (563), `apps/worker/src/duels/state.ts` (452), `apps/worker/src/games/pong/game-manager.ts` (404). Nota de la regla desfasada: lista 4 deudas, `events/processor.ts` ya mide 375. Gate ratchet `check:file-size` existe.
-- [ ] **typescript-expert/strict-true** — `apps/web/tsconfig.json` hereda `"strict"` por `extends` (línea 1) y no lo declara explícito; la regla exige la forma explícita (Next.js reescribe tsconfig). Bajo riesgo real: strict SÍ está activo.
-- [ ] **code-review/d1-curl-shell-exec** — `curl | sh` en docs/runbooks propios (SUBGRAPH-DEPLOY.md:159, wsl-setup.md:85/119, stockfish-provisioning.md:120, aderyn-analysis/SKILL.md:46). Juicio: instaladores legítimos de dominios de confianza; la intención de la regla es detectar payloads maliciosos en skills, no instaladores oficiales documentados. Candidato a refinamiento de regla (falso positivo de intención), no a borrado de docs.
+- [ ] `code-review/d1-casino-terminology` (error) — `subgraph/src/mapping.ts:183` (comentario "wager"; también `apps/web/src/shared/lib/format.property.test.ts:42`) — decidir: renombrar la prosa del comentario o excluir comentarios del patrón de la regla.
+- [ ] `typescript-advanced-types/unknown-not-any` (error) — `contracts/test/*`, `apps/worker/test-support/mock-redis-events.ts:15,24,27,42`, `specs/step-definitions/game-resolution/*.steps.ts` — cero instancias en src de producción; alinear el target con `typescript-expert/no-implicit-any` (excluir `*.test.ts`, `test-support/**`, `specs/**`).
+- [ ] `clean-code/no-implicit-any` (error) — mismos hits que unknown-not-any (regla duplicada) — refinar target, no tocar código.
+- [ ] `logging-best-practices/no-unstructured-strings` (error) — `apps/web/e2e/cls-measurement.spec.ts:259`, `apps/worker/tests/golden/make-synthetic-fixtures.ts:262` — tooling dev/test, no servicios; refinar target a `apps/*/src/**` y el gate queda 15/15.
+- [ ] `logging-best-practices/otel-v3` (defecto de regla) — expect regex imposible (`'"@opentelemetry/sdk-metrics": "[23'` exige bracket inexistente en package.json) — corregir expect a `2\.12`; el pin real 2.12.0 satisface la intención.
+- [ ] `code-review/d1-wide-event-missing` (defecto de regla) — lista de exenciones desactualizada: los fallbacks console hoy viven en `infra/otel.ts`, `infra/log-file-path.ts`, `logger.ts` (biome permite error/warn/info; 0 `console.log/debug` en repo) — actualizar exenciones o reancorar al allowlist de biome.json.
+- [ ] `code-review/d2-jscpd-semantic-clone` (defecto de regla) — regex `function.*create.{20,}` detecta naming, no clones; el gate real es `pnpm check:semantic` — retirar la regla-proxi o reancorarla a jscpd.
+- [ ] `systematic-debugging/genie-behavior-guard` (warn) — anti-pattern `expect|assert` dispara en cualquier test válido; regla invertida — reformular como paso de proceso, no como patrón de código.
+- [ ] `typescript-expert/strict-true` + `decorators-standard` (NOT_IMPL mecánicos) — `apps/web/tsconfig.json` hereda por `extends` y no declara claves explícitas (Next 16 reescribe tsconfig) — decidir si la regla exige declaración explícita o acepta herencia efectiva.
 
-### Warn (4)
+## Traspasado desde el run anterior (2026-11-24)
 
-- [ ] **clean-code/no-emoji-ui** — `apps/web/src/games/rock-paper-scissors/RockPaperScissorsVisual.tsx:59` usa emojis 🪨📄✂️; la skill manda Phosphor/SVG. Decisión de producto pendiente.
-- [ ] **zod-4/strict-object** — `apps/web/app/api/log/route.ts:49` usa `z.object({...}).strict()` (forma method deprecada en v4); migrar a `z.strictObject()`.
-- [ ] **code-review/d2-dead-code** — TODOs commitados: `packages/shared/src/types/brands.test-d.ts:16`, `apps/worker/scripts/capture-golden-events.ts:38` (TODO(deploy) — esperado hasta mainnet).
+- [x] `clean-code/no-implicit-any` + `typescript-advanced-types/unknown-not-any` (`: any` en producción) — RESUELTO: verificación 2026-12-01 — cero `: any` en src de producción (solo tests/test-support/specs); el residuo es mismatch de target y queda como hallazgo nuevo de refinement.
+- [ ] `clean-code/max-file-lines` — SIGUE ABIERTO desde 2026-11-24: F3-G7 pre-push lista 7 archivos sobre límite (slo.ts 563, state.ts 451, game-manager.ts 403…); el ratchet diferencial no obliga hasta tocarlos.
+- [ ] `typescript-expert/strict-true` — SIGUE ABIERTO desde 2026-11-24: NOT_IMPL reproducido este run (heredado por extends, ver hallazgo abierto).
+- [ ] `code-review/d1-curl-shell-exec` — SIGUE ABIERTO desde 2026-11-24: mismos 4 hits (docs/runbooks propios + aderyn-analysis/SKILL.md:46); FP de intención, candidato a refinement de regla.
+- [ ] `clean-code/no-emoji-ui` — SIGUE ABIERTO desde 2026-11-24: sin evidencia de cierre este run; decisión de producto pendiente (RockPaperScissorsVisual.tsx).
+- [x] `zod-4/strict-object` — RESUELTO: grep `\.strict\(|\.passthrough\(` vacío sobre `**/*.ts` (2026-12-01); la línea citada del run anterior era stale (`level: z.enum(...)`).
+- [ ] `code-review/d2-dead-code` — SIGUE ABIERTO desde 2026-11-24 (parcial): `apps/worker/scripts/capture-golden-events.ts:38` TODO(deploy) persiste (esperado hasta mainnet); `brands.test-d.ts:16` ya no se reporta.
+- [ ] `typescript-advanced-types/const-type-params` (warn) — SIGUE ABIERTO desde 2026-11-24: llm-eval OK por 0 instancias (sin uso).
+- [ ] `zod-4/loose-record`, `zod-4/overwrite-normalization`, `zod-4/interface-recursive` — SIGUE ABIERTO desde 2026-11-24: APIs documentadas sin uso en código.
+- [ ] `data-validation-patterns/looseObject-forward-compatible` (warn) — SIGUE ABIERTO desde 2026-11-24: sin uso en `packages/shared/`.
+- [ ] `money-decimal-handling/usdc-formatter-es-ES` (warn) — SIGUE ABIERTO desde 2026-11-24: no re-verificado este run (drift de target: formatter compartido vs local).
+- [ ] `systematic-debugging/vitest-inspect` (info) — SIGUE ABIERTO desde 2026-11-24: capability existe (`test:inspect`), patrón sin uso.
+- [ ] `systematic-debugging/git-bisect` (info) — SIGUE ABIERTO desde 2026-11-24: harness real es `scripts/bisect.mjs`, fuera del target `**/*.sh`.
 
-## NOT_IMPL (8) — verificados contra código real, sin falsos positivos
+## Reglas STALE nuevas
 
-- [ ] typescript-advanced-types/const-type-params (warn) — sin `<const T` en producción
-- [ ] zod-4/loose-record (info), zod-4/overwrite-normalization (warn), zod-4/interface-recursive (info) — APIs documentadas en la skill, sin uso todavía en código
-- [ ] data-validation-patterns/looseObject-forward-compatible (warn) — `looseObject` sin uso en `packages/shared/`
-- [ ] money-decimal-handling/usdc-formatter-es-ES (warn) — drift de TARGET, no de implementación: el formatter vive en `packages/shared/src/lib/format.ts:81`; `apps/web/src` usa su propio `formatUSDC` (`apps/web/src/shared/lib/format.ts:10`). Acción sugerida: retarget de la regla o adoptar el formatter compartido.
-- [ ] systematic-debugging/vitest-inspect (info) — capability existe (`package.json:65` test:inspect), patrón sin uso en tests
-- [ ] systematic-debugging/git-bisect (info) — harness real es `scripts/bisect.mjs`, fuera del target `**/*.sh`
-
-## Drift menor (sin conteo, para próximo refresh)
-
-- state-machine-patterns/effect-4-pin: descripción de la REGLA dice pin 4.1.2; instalado 4.1.4 (la SKILL.md ya quedó corregida este run; la regla no)
-- verification-before-completion/aderyn-static-analysis: el gate `security:aderyn` sigue declarado en contracts/package.json aunque Aderyn está retirado (skill aderyn-analysis, 13-nov-2026) — inconsistencia cross-skill
-
-## Unk
-
-- clean-code/bug-fix-first-test (llm-eval) — requiere historial git; no evaluado en modo inline read-only
-
-## Falsos positivos descartados (verificados por los verificadores)
-
-- `NextResponse.json({nonce})` — match por substring; nota de regla lo exime
-- `error.format()/flatten()` — solo comentario documentando la deprecación
-- `z.string().email()` — solo en SKILL.md, no en código
-- `require(cond,"msg")` en vendor VRF.sol/mocks — código vendado, no contratos propios
-- `no-bigint-number-mix` — todos los matches son Number×Number (CSS/jitter/bot)
-- `api-patterns/duel-id-on-chain` — substring "duel" en generateUlidBranded; no hay generación off-chain de duelId
-- code-review `d1-casino-terminology` ("between"/"better"), `d4-any-type` (solo tests con override de biome), `d1-base64-obfuscation` (exception declarada), `d1-prompt-injection` (auto-referencia), `d2-deep-nesting` (template literal)
-
-## Conclusión
-
-La capa de skills del grupo patterns está consistente con el código real: 0 drift de conocimiento después del refresh de este run. Las 8 violations son deuda preexistente del código (no introducidas por este refresh) y las 2 de severidad error más la de curl merecen decisión de tratamiento separada — ninguna bloquea este PR de documentación.
+0 — ninguna. Fuente: `pnpm check:rules` (958 evaluadas, 0 stale, 0 unresolved). Solo cuenta lo que estaba verde en el run anterior.

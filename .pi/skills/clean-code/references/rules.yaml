@@ -86,7 +86,7 @@ rules:
     type: config
     target: "package.json"
     expect: "2.6.6"
-    description: "@biomejs/biome pin del repo; 2.6.8 es el ultimo patch de la linea 2.6 (nursery rules opt-in, sin breaking changes). Actualizar pin + biome.json $schema juntos"
+    description: "@biomejs/biome pin del repo; 2.6.9 es el ultimo patch de la linea 2.6 (nursery rules opt-in, sin breaking changes). Actualizar pin + biome.json $schema juntos"
     severity: warn
 
   - id: clean-code/dry-check

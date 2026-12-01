@@ -1,7 +1,7 @@
 ---
 name: typescript-expert
-version: "7.0.2 (root/worker/contracts/shared) + @typescript/typescript6@6.0.2 (apps/web)"
-verified: 2026-11-24
+version: "7.0.2 (root/worker/contracts/shared) + @typescript/typescript6@6.0.2 (apps/web; patch 6.0.3 disponible)"
+verified: 2026-12-01
 description: TypeScript expert - type-level programming, performance optimization, migration strategies, modern tooling, debugging. Use for complex TS issues, type gymnastics, build performance, and architectural decisions.
 trigger: "cuando trabajes con TypeScript avanzado, migracion TS, build performance, o type gymnastics"
 scope: shared
@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-11-24. CryptoDuels **ya type-checkea con TS 7.0.2** (Go-native) en root, `apps/worker`, `contracts` y `packages/shared`. `apps/web` es la única excepción y lleva `"typescript": "npm:@typescript/typescript6@6.0.2"` **a propósito**: `eslint-config-next` arrastra `typescript-eslint`, que importa la API del compilador JS y no soporta TS 7 (`typescript-eslint does not support TS 7.0`). Condición de salida verificada 2026-11-06: issue https://github.com/typescript-eslint/typescript-eslint/issues/10940 (abierto). TS 7.0.2 = latest stable (7.0 GA 08 jul 2026) (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). TS 7.1 beta 2026-10-20 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/). `tsc` ya **no** emite en nuestro pipeline: worker emite con `tsup`, web con Next/Turbopack; TS 7 se usa para `--noEmit` y tipos.
+> Verificado: 2026-12-01. CryptoDuels **ya type-checkea con TS 7.0.2** (Go-native) en root, `apps/worker`, `contracts` y `packages/shared`. `apps/web` es la única excepción y lleva `"typescript": "npm:@typescript/typescript6@6.0.2"` **a propósito**: `eslint-config-next` arrastra `typescript-eslint`, que importa la API del compilador JS y no soporta TS 7 (`typescript-eslint does not support TS 7.0`). Condición de salida verificada 2026-11-06: issue https://github.com/typescript-eslint/typescript-eslint/issues/10940 (abierto). TS 7.0.2 = latest stable (7.0 GA 08 jul 2026) (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). TS 7.1 beta 2026-10-20 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/). `tsc` ya **no** emite en nuestro pipeline: worker emite con `tsup`, web con Next/Turbopack; TS 7 se usa para `--noEmit` y tipos.
 
 ## Context Economy
 
@@ -30,7 +30,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 | Version | Status | Key Features |
 |---------|--------|-------------|
-| **6.0.3** | **Latest 6.x stable (abr 2026 patch)** | Patch sobre 6.0 GA con bugfixes y ajustes de DOM types Temporal |
+| **6.0.3** | **Latest 6.x stable (2026-04-16)** | Patch sobre 6.0 GA con bugfixes y ajustes de DOM types Temporal. **apps/web declara 6.0.2 — 6.0.3 disponible sin breaking** (fuente: https://github.com/microsoft/TypeScript/releases) |
 | **6.0** | **GA Mar 23, 2026** | Nuevos defaults (strict, esModuleInterop always on), ES2025 support, `using` keyword, Temporal API types, `--stableTypeOrdering`, Map upsert methods, `--ignoreConfig`, `#/` subpath imports, `--moduleResolution bundler` + `--module commonjs`. Deprecated: target ES5, moduleResolution `node10`/`classic`/`node`, `outFile`, `module` AMD/UMD/SystemJS — removed en 7.0 |
 | **5.9.3** | Previous stable | `import defer` (stage-3), `--module node20`, type instantiation caching |
 | **7.1.0-beta** | **Beta (2026-10-20)** | Import Attributes in Ambient Modules, Source Phase Imports, `--target es2026`, `Promise.allKeyed`, `Iterator.zip`, nueva API Go. `typescript-eslint` ya tiene branch con soporte TS 7.1. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/ |
