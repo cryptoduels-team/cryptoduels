@@ -1,6 +1,6 @@
 'use client';
 
-import { namehash } from 'viem';
+import { type Address, namehash } from 'viem';
 import { useReadContracts } from 'wagmi';
 import { truncateAddress } from '@/shared/lib/format';
 import { RNS_NAME_ABI, RNS_RESOLVER_ADDRESSES } from '@/shared/lib/rns';
@@ -37,8 +37,13 @@ export function useBatchRnsNames({
 }: UseBatchRnsNamesOptions): RnsNameResult[] {
   const resolverAddress = RNS_RESOLVER_ADDRESSES[chainId];
 
+  // viem's multicall generics require a concrete `Address` per entry (a
+  // possibly-`undefined` entry degrades the inferred result to `unknown`).
+  // The `enabled` guard below is what keeps a miss from ever reaching the
+  // chain — the cast documents that the address is only consumed when the
+  // resolver exists.
   const contracts = addresses.map((address) => ({
-    address: resolverAddress,
+    address: resolverAddress as Address,
     abi: RNS_NAME_ABI,
     functionName: 'name' as const,
     args: [namehash(`${address.toLowerCase().slice(2)}.addr.reverse`)] as const,
@@ -47,13 +52,19 @@ export function useBatchRnsNames({
 
   const { data, isLoading } = useReadContracts({
     contracts,
+    // A miss (non-Ronin chainId) has no resolver — disable the read instead
+    // of flowing `undefined` into wagmi.
+    query: { enabled: !!resolverAddress },
   });
 
   // Map results back to address-name pairs
   return addresses.map((address, index) => {
     const result = data?.[index];
     const rnsName = result?.status === 'success' ? result.result : null;
-    const isError = result?.status === 'failure' || (data === undefined && !isLoading);
+    // Only an actual read failure is an error: `data === undefined` also means
+    // the read was disabled (unknown chainId has no resolver), which is a
+    // miss, not a mass failure.
+    const isError = result?.status === 'failure';
 
     return {
       address,

@@ -4,15 +4,11 @@
  * Extracted from create-duel-saga.ts to keep that file under the 400-line
  * AGENTS cap. `clearDuelWithRetry` restores a player's inDuel flag with retry
  * + escalation; `compensate` restores both players to their pre-match state
- * when createDuel fails; `checkReceiptBeforeCompensate` implements the
- * trust-chain receipt check before compensation.
+ * when the saga fails.
  *
- * @trust-chain compensate is only reached when the on-chain tx did NOT
- * create a live duel: the saga runs `checkReceiptBeforeCompensate` first,
- * and a receipt of `success` (or an unreachable RPC) skips compensation
- * entirely — the EventProcessor/materialize path owns a live duel. A
- * `failure` receipt means the tx reverted, so there is nothing on-chain
- * to cancel and no cancelDuel happens here.
+ * After ADR-0036: no receipt check, no trust-chain — the worker no longer
+ * submits a transaction, so there is nothing on-chain to verify. Compensation
+ * runs unconditionally on saga failure.
  */
 
 import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
@@ -20,7 +16,7 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { wideLogger } from '../../infra/wide-logger.js';
-import { logger, WideEvent } from '../../logger.js';
+import { logger } from '../../logger.js';
 import type { SagaDeps } from './create-duel-saga.js';
 import { errorMsg } from './create-duel-saga-idempotency.js';
 
@@ -87,82 +83,7 @@ export async function clearDuelWithRetry(
 }
 
 /**
- * Check on-chain tx receipt before compensating.
- * Returns true if compensation should be skipped (trust-chain).
- */
-export async function checkReceiptBeforeCompensate(
-  txHash: `0x${string}`,
-  player1: `0x${string}`,
-  player2: `0x${string}`,
-  deps: SagaDeps,
-): Promise<boolean> {
-  if (!txHash || !deps.receiptCheck) return false;
-
-  // Stryker disable next-line CallExpression,BooleanLiteral: log line and telemetry flags; removal alters no behavior
-  logger.info('saga:receipt-check', { hasTxHash: true, txHash, hasReceiptCheck: true });
-
-  try {
-    const result = await deps.receiptCheck(txHash);
-    if (result?.status === 'success') {
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.info('saga:duel:receipt_success', {
-        player1,
-        player2,
-        txHash,
-        note: 'Receipt confirmed on-chain — not compensating, EventProcessor will handle DuelCreated',
-      });
-      // Stryker disable next-line ConditionalExpression: equivalent — with an absent callback the call throws into the log-only catch below, so the trust-chain skip is identical
-      if (deps.onReceiptSuccess) {
-        try {
-          await deps.onReceiptSuccess(txHash);
-        } catch (onErr) {
-          // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-          // Stryker disable next-line CallExpression: log line; removal alters no behavior
-          logger.error('saga:on_receipt_success:failed', {
-            player1,
-            player2,
-            txHash,
-            error: errorMsg(onErr),
-          });
-        }
-      }
-      return true;
-    }
-  } catch (receiptErr) {
-    // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.error('saga:duel:receipt_unavailable', {
-      player1,
-      player2,
-      error: errorMsg(receiptErr),
-      note: 'RPC unreachable — NOT compensating (trust-chain). Reconciliation will resolve.',
-    });
-    try {
-      // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is caught by the adjacent log-only catch, same trust-chain outcome
-      deps.bus?.emit('CompensationEscalation', {
-        player: player1,
-        error: 'receipt_check_failed_trust_chain',
-        step: 'createDuel_receipt_unavailable',
-        txHash,
-      });
-      // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is caught by the adjacent log-only catch, same trust-chain outcome
-      deps.bus?.emit('CompensationEscalation', {
-        player: player2,
-        error: 'receipt_check_failed_trust_chain',
-        step: 'createDuel_receipt_unavailable',
-        txHash,
-      });
-    } catch (busErr) {
-      // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.warn('saga:bus:escalation_failed', { error: errorMsg(busErr) });
-    }
-    return true;
-  }
-  return false;
-}
-
-/**
- * Compensation — called when createDuel fails.
+ * Compensation — called when the saga fails.
  * Restores both players to their pre-match state.
  */
 export async function compensate(
@@ -213,12 +134,24 @@ export async function compensate(
   }
 
   // 2. Re-add to the queue (they get fresh timestamps — fair, since the match failed)
+  // H4 (bot-consent-settlement-fix): the BOT is NEVER re-queued by
+  // compensation. The bot's Redis entry would let the atomic Lua pair it with
+  // a fresh human — a pairing nobody consented to (constitution #8). The bot
+  // re-enters only via the liveness path: a human's queue timeout fires, the
+  // player accepts a bot offer, and executeBotMatch re-runs (re-signing
+  // enterQueue — the B1 pre-flight re-checks the on-chain entry). The human
+  // keeps their fresh timestamp and the H1 timer re-arm.
   let r1 = { success: false };
   let r2 = { success: false };
-  try {
-    r1 = await deps.matchmaking.addPlayer(player1, tierId, gameType);
-  } catch (err) {
-    errors.push({ step: 'requeue:p1', error: errorMsg(err) });
+  const botAddress = deps.botAddress?.toLowerCase();
+  const requeueP1 = !botAddress || player1.toLowerCase() !== botAddress;
+  const requeueP2 = !botAddress || player2.toLowerCase() !== botAddress;
+  if (requeueP1) {
+    try {
+      r1 = await deps.matchmaking.addPlayer(player1, tierId, gameType);
+    } catch (err) {
+      errors.push({ step: 'requeue:p1', error: errorMsg(err) });
+    }
   }
   if (r1.success) {
     // Stryker disable next-line BlockStatement,CallExpression: defensive — onRequeuedTimeout is best-effort; failure must not block compensation
@@ -228,10 +161,12 @@ export async function compensate(
       errors.push({ step: 'requeue:timeout:p1', error: errorMsg(err) });
     }
   }
-  try {
-    r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
-  } catch (err) {
-    errors.push({ step: 'requeue:p2', error: errorMsg(err) });
+  if (requeueP2) {
+    try {
+      r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
+    } catch (err) {
+      errors.push({ step: 'requeue:p2', error: errorMsg(err) });
+    }
   }
   if (r2.success) {
     // Stryker disable next-line BlockStatement,CallExpression: defensive — onRequeuedTimeout is best-effort; failure must not block compensation
@@ -315,46 +250,4 @@ export async function compensate(
     p2Requeued: r2.success,
   });
   return { p1Cleared, p2Cleared, escalated };
-}
-
-/**
- * Post-failure trust chain: if the saga's own txHash exists and the receipt
- * confirms the duel was created on-chain, compensation must NOT run (funds
- * are escrowed on a live duel) — the caller emits the outcome='ok' wide
- * event and returns. Returns true when compensation must be skipped.
- * Also logs the timeout-possible-success warning when a txHash exists
- * despite the saga failing.
- */
-export async function receiptConfirmsNoCompensation(
-  ctx: { txHash?: `0x${string}`; error?: string },
-  match: Readonly<{ player1: `0x${string}`; player2: `0x${string}` }>,
-  gameType: GameType,
-  tierId: number,
-  deps: SagaDeps,
-  wideStart: number,
-): Promise<boolean> {
-  const txHash = ctx.txHash;
-  // Stryker disable next-line ConditionalExpression,BlockStatement: guards a log-only warn; flipping it changes telemetry only
-  if (txHash) {
-    // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry fallback; removal alters no behavior
-    logger.warn('saga:duel:timeout_possible_success', {
-      player1: match.player1,
-      player2: match.player2,
-      txHash,
-      error: ctx.error ?? 'unknown',
-    });
-  }
-
-  if (txHash && (await checkReceiptBeforeCompensate(txHash, match.player1, match.player2, deps))) {
-    new WideEvent('saga:duel:create')
-      .add('playerId', match.player1)
-      .add('duelId', txHash.toString())
-      .add('gameType', gameType)
-      .add('tierId', tierId)
-      .add('outcome', 'ok')
-      .add('latencyMs', Date.now() - wideStart)
-      .info();
-    return true;
-  }
-  return false;
 }

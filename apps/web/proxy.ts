@@ -106,8 +106,8 @@ export const config = {
     // Apply to all paths except:
     //   _next/static — compiled assets (no HTML, no nonce needed)
     //   _next/image  — image optimization endpoint
-    //   favicon.ico, icon, apple-icon, manifest.json — static PWA assets
+    //   favicon.ico, icon, apple-icon — static PWA assets
     //   monitoring   — Sentry tunnel route (must not be intercepted)
-    '/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|manifest.json|monitoring).*)',
+    '/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|monitoring).*)',
   ],
 };

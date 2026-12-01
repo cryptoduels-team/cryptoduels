@@ -8,12 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
 
 describe('HistoryEmptyState', () => {
-  it('HES.1 — renders the page-level h1 "Historial de duelos" + eyebrow', () => {
+  it('HES.1 — renders the page-level h1 "Historial de duelos", no kicker (eyebrow ban)', () => {
     render(<HistoryEmptyState />);
     expect(
       screen.getByRole('heading', { level: 1, name: 'Historial de duelos' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Tu historial')).toBeInTheDocument();
+    expect(screen.queryByText('Tu historial')).not.toBeInTheDocument();
   });
 
   it('HES.2 — renders the empty-state card with role=status and aria-label', () => {

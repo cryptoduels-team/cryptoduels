@@ -1,7 +1,8 @@
 # Reglas verificables — Skill: duel-state-recovery
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Viem: pnpm-lock resuelve 2.56.7; npm latest 2.57.17. No breaking changes entre versiones.
+# viem: pin real apps/worker/package.json = 2.57.16; latest estable 2.58.4 (2026-11-21). Sin breaking changes 2.57.16→2.58.4 (2.58.1-2.58.4 patch-only; fixes de transporte 2.58.1: #5597, #5584, #5578).
+# Block time oficial Ronin: ~2s mainnet y Saigon (https://docs.roninchain.com/developers/network/).
 
 rules:
   - id: duel-state-recovery/checkpoint-redis-key
@@ -15,14 +16,14 @@ rules:
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "CHUNK_SIZE"
-    description: On-chain event replay MUST use chunked getLogs (200 blocks pre-L2, 500 blocks post-L2) to avoid RPC errors
+    description: On-chain event replay MUST use chunked getContractEvents (200 blocks pre- and post-L2 by default, override via RONIN_MAX_BLOCK_RANGE[_PRE_L2|_POST_L2]) to avoid RPC errors — 500/1000 are tuning values, not the shipped default
     severity: error
 
   - id: duel-state-recovery/hardfork-split
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "HARDFORK_BLOCK"
-    description: Backfill spanning the L1↔L2 hardfork boundary MUST split into pre-fork and post-fork queries with different chunk sizes
+    description: Backfill spanning the L1↔L2 hardfork boundary MUST split into pre-fork and post-fork segments (sweepBlocks cuts the chunk at HARDFORK_BLOCK - 1n and resolves the chunk size per segment)
     severity: error
 
   - id: duel-state-recovery/sort-by-block-index
@@ -48,10 +49,18 @@ rules:
 
   - id: duel-state-recovery/incremental-vs-full
     type: config
-    target: "apps/worker/src/events/listener.ts"
+    target: "apps/worker/src/events/listener-recovery-strategy.ts"
     expect: "INCREMENTAL_THRESHOLD_SECONDS"
-    description: Recovery strategy MUST use time-based threshold (INCREMENTAL_THRESHOLD_SECONDS = 1800s post-L2) for incremental vs full — not block-count based
+    description: Recovery strategy MUST use time-based threshold (INCREMENTAL_THRESHOLD_SECONDS = 1800s) for incremental vs full — not block-count based
     severity: warn
+
+  - id: duel-state-recovery/block-time-seconds-per-block
+    type: config
+    target: "apps/worker/src/events/listener-recovery-strategy.ts"
+    expect: "RON_SECONDS_PER_BLOCK\\s*=\\s*2\\b"
+    description: gapSeconds conversion MUST use the official ~2s block time (mainnet 2020 / Saigon 202601). Dropping it to 0.25 (unsourced 250ms figure) shrinks the effective threshold to 7200 blocks and forces unnecessary full rebuilds
+    note: "Fuente primaria: https://docs.roninchain.com/developers/network/"
+    severity: error
 
   - id: duel-state-recovery/health-gates
     type: pattern

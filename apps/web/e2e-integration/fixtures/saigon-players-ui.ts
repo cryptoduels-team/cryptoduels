@@ -31,7 +31,7 @@ import { type BrowserContext, test as base, type Page } from '@playwright/test';
 import type { Address, Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { resetBridgeApproval } from './wallet-mock';
-import { interceptWebSocket } from './ws-interceptor';
+import { interceptWebSocket, startBrowserLevelWsTracing } from './ws-interceptor';
 
 export type SaigonUIPlayer = {
   readonly label: 'A' | 'B';
@@ -92,6 +92,13 @@ async function injectSaigonWallet(
   // behavior: no Authorization header is sent when no token is configured.
   const authToken = process.env.BRIDGE_AUTH_TOKEN ?? '';
 
+  // Per-document identity stamp: init scripts run on EVERY document load, so
+  // the value changes iff the page fully reloaded — the WS-churn root-cause
+  // probe in spec 03 reads it ([docid] logs).
+  await context.addInitScript(() => {
+    (window as unknown as { __docId: string }).__docId = crypto.randomUUID();
+  });
+
   await context.addInitScript(
     ({ address, port, label, chainIdHex, token }) => {
       const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
@@ -147,6 +154,7 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
     // in two-players.ts. Engram tech-debt/integration-bridge-hasuserapproved-persistence (#1669).
     await resetBridgeApproval(BRIDGE_PORT_A);
     await interceptWebSocket(context);
+    await startBrowserLevelWsTracing(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_A);
     const page = await context.newPage();
     // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -159,6 +167,7 @@ export const saigonUITest = base.extend<SaigonUIFixtures>({
     const context = await browser.newContext();
     await resetBridgeApproval(BRIDGE_PORT_B);
     await interceptWebSocket(context);
+    await startBrowserLevelWsTracing(context);
     await injectSaigonWallet(context, player, BRIDGE_PORT_B);
     const page = await context.newPage();
     // eslint-disable-next-line react-hooks/rules-of-hooks

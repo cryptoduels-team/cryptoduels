@@ -48,6 +48,7 @@ import {
   toHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { assertFreshProductionArtifact } from './lib/assert-fresh-artifact.js';
 import { saigon } from './lib/saigon.js';
 import {
   type LoadedArtifact,
@@ -289,6 +290,7 @@ async function main() {
     import.meta.dirname ?? '.',
     '../artifacts/contracts/CryptoDuelsVault.sol/CryptoDuelsVault.json',
   );
+  assertFreshProductionArtifact(artifactPath);
   const artifact = loadArtifact(artifactPath);
   console.log(`Artifact loaded. Bytecode length: ${artifact.bytecode.length} chars`);
 
@@ -302,6 +304,15 @@ async function main() {
     data: deployData,
     maxFeePerGas,
     maxPriorityFeePerGas,
+    // Explicit gas: the node rejects eth_estimateGas on this creation with
+    // CreateContractSizeLimit (92KB of initcode); a fixed limit skips
+    // estimation. Must stay under the node's per-tx gas cap (25M was rejected
+    // as "gas limit too high"; ~10M is the measured deploy cost, 12M headroom).
+    // Explicit gas: the node rejects eth_estimateGas on this creation with
+    // CreateContractSizeLimit; a fixed limit skips estimation. The node's
+    // per-tx gas cap sits between 12M (accepted) and 20M ("gas limit too
+    // high"), so 12M is the ceiling this script can request.
+    gas: 12_000_000n,
   });
   console.log(`Deploy tx: ${deployHash}`);
   const deployReceipt = await publicClient.waitForTransactionReceipt({ hash: deployHash });

@@ -52,9 +52,6 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2)', () => {
       onRequeuedTimeout,
     } as unknown as Partial<HandlerDeps>);
 
-    // Force createDuel to fail so the saga enters the compensate() path.
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('on-chain failed'));
-
     await compensate(makeMatch(), COIN_FLIP, TIER_1, deps, new Error('boom'));
 
     // Both players must have been requeued with their original tier and game.
@@ -77,8 +74,6 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2)', () => {
       matchmaking: queue,
       onRequeuedTimeout,
     } as unknown as Partial<HandlerDeps>);
-
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
 
     await compensate(makeMatch(), COIN_FLIP, TIER_1, deps, new Error('boom'));
 
@@ -103,8 +98,6 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2)', () => {
       onRequeuedTimeout,
     } as unknown as Partial<HandlerDeps>);
 
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
-
     // Both addPlayer calls always fail.
     queue.addPlayer = vi.fn(async () =>
       Promise.resolve({
@@ -128,8 +121,6 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2)', () => {
    */
   it('REQ.4 — absent onRequeuedTimeout (undefined) → compensate does not throw', async () => {
     const deps = makeDeps(); // no onRequeuedTimeout
-
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
 
     // Must NOT throw — the optional chaining guard must hold.
     await expect(
@@ -156,8 +147,6 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2)', () => {
       matchmaking: queue,
       onRequeuedTimeout,
     } as unknown as Partial<HandlerDeps>);
-
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('boom'));
 
     // compensate must not propagate the callback error.
     await expect(

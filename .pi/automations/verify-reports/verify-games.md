@@ -1,92 +1,57 @@
-# Verify-skills — Grupo games (2026-11-10)
+# Verify-skills — Grupo games (2026-11-24)
 
-Verificación de las 3 skills del grupo `games` contra el código real del monorepo,
-ejecutada al cierre del refresh semanal `update-skills --deep --group games`
-(PR #1650). `verify-skills` es read-only: ningún hallazgo de este reporte se
-corrigió aquí.
+Reporte versionado, Fase 6.1 de `.pi/automations/update-skills-games.md`. Verificación read-only (sub-agente verify Skills, --no-agents) contra el código real.
 
-## Resolución (2026-11-10, rama `feat/verify-games-remediation`)
+## Modo de ejecución
 
-Los cuatro hallazgos se cerraron al comprobarlos contra el código y los ADR. Dos
-resultaron ser defectos de las reglas, no del producto.
+- [x] Modo degradado: node_modules no disponible al momento de la verificación → verificación manual read/grep directo de cada `references/rules.yaml` contra el código real. Cobertura complete (el núcleo mecánico de verify-skills es read/grep); llm-eval por sub-agente no ejecutado (la única regla con nota estructural, `game-in-animate-presence`, se evaluó inline).
 
-- [x] `add-game/evm-version-explicit` — la regla era un anti-pattern que prohibía
-      `evmVersion`; ADR-0028 fija `'prague'` a propósito. Ahora es un `pattern` que
-      lo exige explícitamente.
-- [x] `add-game/phosphor-ssr-import` — los dos archivos señalados son `'use client'`,
-      donde el entry `/dist/ssr` (que es de Server Components) sería el error
-      contrario. Sustituida por `add-game-phosphor-only`, que prohíbe librerías de
-      iconos ajenas, y la guía de entrypoints pasa a la prosa del SKILL.md.
-- [x] `add-game/motion-version` — target corregido a `apps/web/package.json`, donde
-      vive `motion@^14` en este workspace pnpm.
-- [x] `chess-anti-cheat/replay-hash` — falso negativo del verificador: el hash ya se
-      calcula en `apps/worker/src/chess/resolver.ts:220` (`computeReplayHash` con
-      `keccak256`). La regla buscaba la cadena `hash` en minúsculas y el símbolo real
-      es `computeReplayHash`; ahora exige el símbolo real y sube a `error`.
-
-Evidencia: `node scripts/skills/check-rules.mjs` lista las cuatro reglas como
-vigentes (ninguna aparece como STALE) y `validate:skills` sigue en OK.
-
-También cerrado en la misma rama, fuera de este reporte: `effect` pasó de
-`4.0.0-rc.115` a `4.1.2` estable (ADR-0009 fija esa revisión) y ADR-0032 planifica
-la migración a wagmi v3 en fases.
-
-## Resumen
+## Tabla por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|---|---|---|---|---|---|---|---|
-| add-game | 18 | 2 | 1 | 0 | 0 | 85% | Violation |
-| chess-anti-cheat | 11 | 0 | 1 | 0 | 0 | 92% | Parcial |
+|-------|----|------|-------|-------|-----|----------|--------|
+| add-game | 22 | 0 | 0 | 0 | 0 | 100% | Completo |
+| chess-anti-cheat | 13 | 0 | 0 | 0 | 0 | 100% | Completo |
 | framer-motion-game-animations | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
 
-Totales: 41 reglas OK, 2 violaciones, 2 no implementadas, 0 drift.
+**Total grupo games: 47/47 reglas OK · 0 Violation · 0 NOT_IMPL · 0 Drift · 0 Unknown**
 
-## Violaciones (requieren decisión)
+## Regla nueva de este run
 
-- [ ] `add-game/evm-version-explicit` — `contracts/hardhat.config.ts:34` declara
-      `evmVersion: 'prague'`. La skill lo lista como anti-pattern ("not needed"),
-      pero el repo lo fija explícitamente y el ADR-0028 lo respalda. Acción:
-      corregir la skill (una `evmVersion` explícita sí es la decisión del
-      proyecto) en lugar de tocar el config. Severidad: error.
-- [ ] `add-game/phosphor-ssr-import` — import desde `@phosphor-icons/react` sin
-      `/dist/ssr` en `apps/web/src/games/chess/ChessControls.tsx:3` y
-      `apps/web/src/games/pong/PongForfeitButton.tsx:3`. La skill exige el
-      sub-path SSR para RSC. Acción: migrar los dos imports. Severidad: error.
+- [x] `chess-anti-cheat/react-chessboard-version` (config, warn, target `apps/web/package.json`): `apps/web/package.json` declara `"react-chessboard": "^5.12.1"` — coincide con `expect 'react-chessboard.*5\.12'`. La última 5.12.4 (2026-11-22, bug fix #238) cae dentro del rango. Worker no depende de la lib (solo `chess.js ^1.4.0`) — descripción de la regla coherente.
+- [x] `chess-anti-cheat/chess-js-version` sigue verificando `apps/worker/package.json` → `chess.js ^1.4.0` presente.
 
-## No implementadas
+## NOT_IMPL (verificados contra código real)
 
-- [ ] `add-game/motion-version` — el target de la regla apunta a `package.json`
-      (raíz) pero en el monorepo `motion` vive en `apps/web/package.json`
-      (`^14.8.0`). Acción: corregir el `target` de la regla a
-      `apps/web/package.json`. La versión real sí cumple `motion@^14`.
-- [ ] `chess-anti-cheat/replay-hash` — no existe implementación de replay hash
-      on-chain para ajedrez en el worker (`apps/worker/src/chess/`). Es un
-      pendiente de producto, no un defecto de la skill.
+- [x] Ninguno. Las 47 reglas tienen evidencia de implementación.
 
-## Verificadas conformes
+## VIOLATION
 
-- [x] `add-game` — 18 reglas OK: `pragma solidity 0.8.38` en los 5 contratos,
-      `hardhat ^3.21.2` en `contracts/package.json`, paridad GamePlugin ↔
-      GameResolver (`contracts/test/game-parity.test.ts`), `INSTANT_GAME_TYPES`,
-      `SKILL_GAME_TYPE`, `data-game-animation` y `aria-live` en las 4 animaciones
-      instantáneas, y ausencia de los anti-patterns (`Number()` sobre seed,
-      `RandomSeedFulfilled`, `setGameResolver` con duelos activos,
-      `framer-motion` legacy).
-- [x] `chess-anti-cheat` — 11 reglas OK: sin auto-ban (la cadena solo aparece en
-      tests y comentarios que documentan que no ocurre), sin confiscación de
-      fondos, sin timestamps de cliente, motor autoritativo en servidor,
-      `stdCpl`/`stdCplThreshold` en `engine-metrics.ts`, score multi-partida en
-      Redis (`anti-cheat-multigame.ts`), `chess.js ^1.4.0`.
-- [x] `framer-motion-game-animations` — 12/12 reglas OK: `motion@^14.8.0` en
-      `apps/web/package.json`, imports desde `motion/react` en las 7 animaciones,
-      `MotionConfig reducedMotion="user"` en `MotionFeaturesProvider.tsx`,
-      `data-game-animation` presente, transforms 3D fuera de `AnimatePresence`,
-      `perspective: 800` + `backface-visibility: hidden`, sin `gsap` en juegos.
+- [x] Ninguna real. Falsos positivos descartados con evidencia:
+  - [x] `add-game/set-game-resolver-with-active-duels`: único hit en `.ts` es string literal de log (`contracts/scripts/post-deploy/transfer-ownership.ts:190`), sin llamadas en `scripts/`.
+  - [x] `chess-anti-cheat/no-autoban`: 4 hits, todos negaciones que codifican la regla (`engine-metrics.ts:145`, `engine-detection-wiring.ts:234`, `anti-cheat-multigame.test.ts:39`, `anti-cheat-multigame-redis.test.ts:133`).
+  - [x] `framer-motion/anti-pattern/motion-div-lazy`: `motion.div` solo en comentarios (`CoinVisual.tsx:12`, `DiceVisual.tsx:8`); el código usa `m` desde `motion/react`.
+  - [x] `framer-motion/anti-pattern/gsap-game`: hits de `gsap` solo en `landing/` (`StatsCounter.tsx:4` etc.); 0 en `games/`, `duels/`, `lobby/`.
 
-## Notas del verificador
+## Evidencia clave por regla
 
-- `chess-anti-cheat/no-autoban` es un falso positivo mecánico de la comprobación
-  por texto: "auto-ban" aparece únicamente en nombres de test y en comentarios
-  que afirman que no existe auto-ban. Se clasifica OK.
-- Sin drift de versiones en las 3 skills: las versiones declaradas coinciden con
-  `contracts/package.json`, `apps/web/package.json` y `apps/worker/package.json`.
+- [x] `add-game/solidity-version`: `contracts/contracts/GameResolver.sol:2` (`pragma solidity 0.8.38`) y todos los top-level `.sol`.
+- [x] `add-game/hardhat/rocketh/evm`: `contracts/package.json` (`hardhat ^3.21.2`, `rocketh ^0.26.2`); `contracts/hardhat.config.ts:34` (`evmVersion: 'prague'`).
+- [x] `add-game/parity-test-vrf`: `contracts/test/game-parity.test.ts:59,77,223` (200 seeds fuzz).
+- [x] `add-game/aria-live + data-game-animation`: `CoinFlipAnimation.tsx:109,111`, `DiceAnimation.tsx:55,57`, `HigherLowerAnimation.tsx:51,53`, `RockPaperScissorsAnimation.tsx:66,68`.
+- [x] `add-game/distinctPair`: `GameResolver.sol:55,96,116,125,141,153`.
+- [x] `add-game/SKILL_GAME_TYPE`: `packages/shared/src/schemas/ws-messages.ts:37`; `INSTANT_GAME_TYPES` en `types/duel.ts:27`.
+- [x] `chess/replay-hash`: `apps/worker/src/chess/resolver.ts:141` (`computeReplayHash(result.replayLog)`), def `:226`.
+- [x] `chess/stdCpl/engineSuspected`: `apps/worker/src/chess/domain/engine-metrics.ts:126,166,187`; wiring `engine-detection-wiring.ts:110`.
+- [x] `chess/multi-game`: `apps/worker/src/chess/anti-cheat-multigame.ts:165` (`updateAntiCheatScore`).
+- [x] `framer/motion-config`: `apps/web/src/shared/providers/MotionFeaturesProvider.tsx:10` (`<MotionConfig reducedMotion="user">`).
+- [x] `framer/3d-flip`: `CoinFlipAnimation.tsx:161` (`perspective: 800`); `DiceField.tsx:69,89` (`perspective: 600`).
+- [x] `framer/import-path`: `motion/react` en ~40 imports (games/, duels/, lobby/, matchmaking/…).
+
+## Estructura
+
+- [x] Sin skills huerfanas: las 3 del grupo games están en `groups.yaml`.
+
+## Pendientes para próximos runs
+
+- [ ] Eje de estándares de detección anti-cheat (publicaciones Lichess/Chess.com de 2026): no verificable esta ejecución (motores de búsqueda degradados) — sin claims escritos en la skill.

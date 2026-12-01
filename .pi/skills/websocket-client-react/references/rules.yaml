@@ -7,15 +7,28 @@ rules:
   - id: websocket-client-react/react-version
     type: version
     target: "apps/web/package.json"
-    expect: "react@^19.2"
-    description: "React ^19.2 — useEffectEvent estable, useSyncExternalStore canónico"
+    expect: "react@^19.3.1"
+    description: "React ^19.3.1 — useEffectEvent estable, useSyncExternalStore canónico, Activity y ViewTransition estables"
     severity: error
+
+  - id: websocket-client-react/ws-server-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ws@^8.23.0"
+    description: "ws >= 8.23.0 — corrige el DoS de agotamiento de memoria por flood de Ping (maxPendingAutoPongs, default 60). RESUELTO 2026-11-24: apps/worker fija ^8.23.0; el cliente navegador no usa ws, el riesgo era del servidor del worker. https://github.com/websockets/ws/releases/tag/8.23.0"
+    severity: error
+
+  - id: websocket-client-react/max-pending-auto-pongs
+    type: note
+    target: "apps/worker/**/*.{ts,js}"
+    description: "Si el WebSocketServer se construye explícitamente, fijar maxPendingAutoPongs (default 60 en 8.23.0; 0 lo desactiva y reabre el DoS). IMPLEMENTADO 2026-11-24: apps/worker/src/ws/server.ts:49 fija maxPendingAutoPongs: 10 (test DF.4 en server-dos-defense.test.ts). Ver https://github.com/websockets/ws/blob/master/doc/ws.md"
+    severity: warn
 
   - id: websocket-client-react/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.56.7"
-    description: "viem ^2.56.7 — SIWE RFC 3339 fix; 2.56.x seguro (breaking solo en viem/tempo, cero viem/siwe). 2.57.x queda DENTRO del caret y solo el lockfile lo fija en 2.56.7: un pnpm update traeria los breaking de 2.57 (entrypoints modulares, logIndex bigint->number)"
+    expect: "viem@2.57.16"
+    description: "viem 2.57.16 EXACTO (sin caret) en los 5 package.json — un pnpm update no lo mueve y no hay riesgo de arrastrar los breaking de 2.58 (entrypoints modulares, logIndex/transactionIndex bigint->number). Cero impacto en viem/siwe"
     severity: error
 
   - id: websocket-client-react/zod-version
@@ -66,7 +79,14 @@ rules:
     type: pattern
     target: "apps/web/**/useWebSocket*"
     expect: "useEffectEvent"
-    description: "Usar useEffectEvent para onMessage handler — no en dep array"
+    description: "Usar useEffectEvent para onMessage handler — nunca en el dep array. Solo invocable desde dentro de un efecto; NO es un mecanismo para saltarse deps reales (url, address, chainId). https://react.dev/reference/react/useEffectEvent"
+    severity: error
+
+  - id: websocket-client-react/ws-above-activity
+    type: anti-pattern
+    target: "apps/web/**/*.tsx"
+    expect: "<Activity[^>]*>[\\s\\S]{0,400}(useWebSocket|WebSocketProvider)"
+    description: "El WS nunca dentro de un boundary <Activity>: al ocultarse, Activity destruye los Effects del subárbol y el hook cierra el socket. La conexión vive en layout/provider por encima. https://react.dev/reference/react/Activity"
     severity: error
 
   - id: websocket-client-react/abort-signal-bridge
@@ -124,4 +144,11 @@ rules:
     target: "apps/web/**/*.{ts,tsx}"
     expect: "useSyncExternalStore"
     description: "Para per-selector subscriptions en Concurrent Mode, usar useSyncExternalStore"
+    severity: info
+
+  - id: websocket-client-react/ws-bfcache-close
+    type: note
+    target: "apps/web/src/ws/**/*.{ts,tsx}"
+    expect: "pageshow.*persisted|pagehide"
+    description: "bfcache (MDN 2026-11-12): un socket abierto puede bloquear el bfcache. Recomendación: cerrar WS en pagehide y reabrir en pageshow con event.persisted. NO IMPLEMENTADA — criterio de adopción: solo exigible cuando haya navegación back/forward medible con bfcache en producción real. https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API"
     severity: info

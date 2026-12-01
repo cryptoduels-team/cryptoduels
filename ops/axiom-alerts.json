@@ -12,9 +12,9 @@
     {
       "name": "duels-expiring",
       "severity": "critical",
-      "why": "The Phase 3 exit criterion, verbatim: zero duels EXPIRED by technical failure. Any single occurrence means the oracle or the keeper did not resolve a duel and the safety net had to open. One is a warning; a second one in the same window is an incident.",
+      "why": "A refund attempt that FAILED. The previous version alerted on duel_expiration, which also fires for a duel that nobody joined and was correctly refunded — measured 2026-11-16: duels 7 to 11 expired with no join event at all, so that signal would have cried wolf four times in a week and taught the channel to be ignored. The expiration event carries no field to tell an abandoned creation from a technical failure, so the honest alert is the failure of the refund itself.",
       "type": "threshold",
-      "apl": "['cryptoduels-worker'] | where ['attributes.action'] == 'duel_expiration' | summarize count() by bin(_time, 5m)",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] == 'duel:reaper_expire_failed' | summarize count() by bin(_time, 5m)",
       "frequencyMinutes": 5,
       "rangeMinutes": 15,
       "threshold": 0,

@@ -2,12 +2,14 @@
  * Focused tests for attemptExpire — the ADR-0021 reaper attempt.
  *
  * Covers: success (writeContract → read EXPIRED → reap), already handled,
- * still active (revert), and no vault address.
+ * still active (revert), no vault address, and nonce-queue routing (S3 gate).
+ * Every deps object carries the operator nonce queue — it is required.
  */
 
 import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { makeNonceQueue } from './creator-test-helpers.js';
 import { attemptExpire } from './duel-reaper-attempts.js';
 import { type Mocks, makeDuel } from './duel-reaper-test-helpers.js';
 
@@ -84,6 +86,7 @@ describe('attemptExpire', () => {
         matchmaking: mocks.matchmaking as never,
         sessions: mocks.sessions as never,
         vaultAddress: VAULT,
+        nonceQueue: makeNonceQueue() as never,
       },
       duel,
       '1',
@@ -93,6 +96,47 @@ describe('attemptExpire', () => {
     expect(result).toBe(true);
     // reapDuel internally calls duelState.cancelDuel()
     expect(mocks.duelState.cancelDuel).toHaveBeenCalledWith('1');
+  });
+
+  it('A.7 — injected nonce queue serializes the refund and its nonce reaches writeContract', async () => {
+    const duel = makeDuel();
+    mocks.publicClient.writeContract.mockResolvedValue('0xtx' as `0x${string}`);
+    // After write, readContract returns EXPIRED status
+    mocks.publicClient.readContract.mockResolvedValueOnce([
+      PLAYER_A,
+      PLAYER_B,
+      1_000_000n,
+      0,
+      1,
+      BigInt(DuelStatus.EXPIRED),
+      100n,
+      '0x0000000000000000000000000000000000000000000000000000000000000000',
+    ]);
+    const enqueue = vi.fn(async (_id: string, send: (nonce: number) => Promise<string>) => send(7));
+
+    const result = await attemptExpire(
+      {
+        publicClient: mocks.publicClient as never,
+        creator: mockCreator as never,
+        duelState: mocks.duelState as never,
+        matchmaking: mocks.matchmaking as never,
+        sessions: mocks.sessions as never,
+        vaultAddress: VAULT,
+        nonceQueue: { enqueue } as never,
+      },
+      duel,
+      '1',
+      Date.now(),
+    );
+
+    expect(result).toBe(true);
+    // The queue owns the nonce; the key must not start with 'createDuel:' so
+    // the hourly volume cap never gates a player refund.
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue.mock.calls[0]?.[0]).toBe('expireDuel:1');
+    expect(mocks.publicClient.writeContract).toHaveBeenCalledWith(
+      expect.objectContaining({ functionName: 'expireDuel', nonce: 7 }),
+    );
   });
 
   it('A.2 — writeContract reverts → still active → return false', async () => {
@@ -121,6 +165,7 @@ describe('attemptExpire', () => {
         matchmaking: mocks.matchmaking as never,
         sessions: mocks.sessions as never,
         vaultAddress: VAULT,
+        nonceQueue: makeNonceQueue() as never,
       },
       duel,
       '1',
@@ -141,6 +186,7 @@ describe('attemptExpire', () => {
         matchmaking: mocks.matchmaking as never,
         sessions: mocks.sessions as never,
         vaultAddress: undefined,
+        nonceQueue: makeNonceQueue() as never,
       },
       duel,
       '1',
@@ -177,6 +223,7 @@ describe('attemptExpire', () => {
         matchmaking: mocks.matchmaking as never,
         sessions: mocks.sessions as never,
         vaultAddress: VAULT,
+        nonceQueue: makeNonceQueue() as never,
       },
       duel,
       '1',
@@ -210,6 +257,7 @@ describe('attemptExpire', () => {
         matchmaking: mocks.matchmaking as never,
         sessions: mocks.sessions as never,
         vaultAddress: VAULT,
+        nonceQueue: makeNonceQueue() as never,
       },
       duel,
       '1',
@@ -244,6 +292,7 @@ describe('attemptExpire', () => {
         matchmaking: mocks.matchmaking as never,
         sessions: mocks.sessions as never,
         vaultAddress: VAULT,
+        nonceQueue: makeNonceQueue() as never,
       },
       duel,
       '1',
@@ -280,6 +329,7 @@ describe('attemptExpire', () => {
         matchmaking: mocks.matchmaking as never,
         sessions: mocks.sessions as never,
         vaultAddress: VAULT,
+        nonceQueue: makeNonceQueue() as never,
       },
       duel,
       '1',

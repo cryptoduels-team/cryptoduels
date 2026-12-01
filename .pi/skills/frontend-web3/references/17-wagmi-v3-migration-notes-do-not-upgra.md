@@ -2,32 +2,36 @@
 
 ## 17. Wagmi v3 Migration Notes (DO NOT UPGRADE YET)
 
-> **Wagmi v3.7.7** (latest, 2026-08-27) tiene BREAKING CHANGES vs v2; 3.7.7 en sí es patch-only (Tempo Zone compat con viem 2.56.0 + Metro connector crash fix; @wagmi/core 3.6.5, @wagmi/connectors 8.2.0). tanto-widget sigue en v2 — pin `wagmi: ^2`. [fuente: wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7)
+> **Wagmi v3.7.11** (2026-11-03) es la línea vigente de npm y tiene BREAKING CHANGES vs v2; 3.7.11 es patch-only (bump de `@wagmi/core` 3.6.9 + `@wagmi/connectors` 8.2.4). Las docs de v2 siguen en `2.x.wagmi.sh/react`. `@sky-mavis/tanto-widget@0.0.5` declara peer `wagmi: 2.x` — pin `wagmi: ^2` es decisión forzada, no preferencia. [fuente: wagmi releases](https://github.com/wevm/wagmi/releases), [fuente: migration guide](https://wagmi.sh/react/guides/migrate-from-v2-to-v3)
 
 ### Breaking changes resumidos
 
 1. **Connectors como peer deps** (#4857): cada connector requiere instalar dep externa. MetaMask: `@metamask/sdk` → `@metamask/connect-evm` (#5190).
-2. **Hook renames**: `useAccount` → `useConnection`, `useSwitchAccount` → `useSwitchConnection`, `watchAccount` → `watchConnection`, `switchAccountMutationOptions` → `switchConnectionMutationOptions`.
-3. **Tempo Amount objects** (#5188): balance/allowance reads retornan `Amount { raw, decimals, symbol }`, no bigint.
-4. **TS ≥5.9.3** requerido (antes 5.0.4).
-5. **`waitForTransactionReceipt` reverted fix** (#5190): ahora bounded — no se queda pending para reverted txs con fallback transports.
-6. **`getTransaction` index:0 fix** (#5197): query disabled para index 0 (first tx in block).
-7. **Transfer action rename** (#5121): `Actions.wallet.send` → `Actions.wallet.transfer`, `useSend` → `useTransfer`. CryptoDuels usa `useWriteContract` + `writeContractAsync` de Wagmi core → sin impacto.
-8. **`signTransaction` action nuevo** (#4995): nuevo action en Wagmi core para firmar transacciones sin enviar. CryptoDuels no requiere — se envian directo via `useWriteContract`.
-9. **`writeContractSync` action nuevo** (#dfe79042): version sync de `writeContract`. CryptoDuels usa async patterns → sin impacto.
-10. **Tempo: `getDepositStatus` removido** (#5204): `useDepositStatus` removido → usar `useWaitForTempoBlock`. `Hooks.zone.useDepositStatus` eliminado. CryptoDuels no usa Tempo DeFi → sin impacto.
-11. **`porto` connector removed** (#5214): connector legacy eliminado de Wagmi. CryptoDuels no lo usa.
-12. **EIP-6963 provider setup** (#5128): v3 cambia de `multiInjectedProviderDiscovery` a `providerDiscovery` en `getDefaultConfig()`. CryptoDuels: `providerDiscovery: true` (default) reemplaza `multiInjectedProviderDiscovery: true`.
+2. **Hook renames**: `useAccount` → `useConnection`, `useAccountEffect` → `useConnectionEffect`, `useSwitchAccount` → `useSwitchConnection`, `watchAccount` → `watchConnection`, `switchAccountMutationOptions` → `switchConnectionMutationOptions`.
+3. **`.connectors` fuera de los hooks de conexión**: `useConnect().connectors` y `useReconnect().connectors` → `useConnectors()`; `useDisconnect().connectors` y `useSwitchConnection().connectors` → `useConnections().map(c => c.connector)`. [fuente](https://wagmi.sh/react/guides/migrate-from-v2-to-v3)
+4. **`useSwitchChain().chains` eliminado** → `useChains()`. [fuente](https://wagmi.sh/react/guides/migrate-from-v2-to-v3)
+5. **Nombres de mutación custom**: `connect.connect`/`connect.connectAsync` y `writeContract.writeContractAsync` → `mutate`/`mutateAsync` (alineado con TanStack Query). Impacta `connectAsync` en `Web3WalletBridge.tsx` / `MockWalletProvider.tsx` y `writeContractAsync` en `useDepositFlow.ts`. [fuente](https://wagmi.sh/react/guides/migrate-from-v2-to-v3)
+6. **Tempo Amount objects** (#5188): balance/allowance reads retornan `Amount { raw, decimals, symbol }`, no bigint.
+7. **TS ≥5.9.3** requerido (antes 5.0.4).
+8. **`waitForTransactionReceipt` reverted fix** (#5190): ahora bounded — no se queda pending para reverted txs con fallback transports.
+9. **`getTransaction` index:0 fix** (#5197): query disabled para index 0 (first tx in block).
+10. **Transfer action rename** (#5121): `Actions.wallet.send` → `Actions.wallet.transfer`, `useSend` → `useTransfer`. CryptoDuels usa `useWriteContract` + `writeContractAsync` de Wagmi core → sin impacto.
+11. **`signTransaction` action nuevo** (#4995): nuevo action en Wagmi core para firmar transacciones sin enviar. CryptoDuels no requiere — se envian directo via `useWriteContract`.
+12. **`writeContractSync` action nuevo** (#dfe79042): version sync de `writeContract`. CryptoDuels usa async patterns → sin impacto.
+13. **Tempo: `getDepositStatus` removido** (#5204): `useDepositStatus` removido → usar `useWaitForTempoBlock`. `Hooks.zone.useDepositStatus` eliminado. CryptoDuels no usa Tempo DeFi → sin impacto.
+14. **`porto` connector removed** (#5214): connector legacy eliminado de Wagmi. CryptoDuels no lo usa.
+15. **EIP-6963 provider setup** (#5128): v3 cambia de `multiInjectedProviderDiscovery` a `providerDiscovery` en `getDefaultConfig()`. CryptoDuels: `providerDiscovery: true` (default) reemplaza `multiInjectedProviderDiscovery: true`.
 
 ### Cuando migrar
 
-- Esperar release de tanto-widget compatible con wagmi v3.
+- Esperar release de tanto-widget compatible con wagmi v3 (peer range actual: `wagmi: 2.x`, `viem: 2.x`).
 - Watch: `skymavis/tanto-kit` releases.
-- Planificar en sprint dedicado — no hotfix.
+- Planificar en sprint dedicado — no hotfix. Superficie concreta en `apps/web/src` a 2026-11-17: `useAccount` (10 archivos, incl. `ws/hooks/useWebSocket.ts`, `wallet/providers/*Bridge.tsx`), `useConnect().connectors` (`Web3WalletBridge`, `MockWalletProvider`), `connectAsync`, `writeContractAsync` (`wallet/hooks/useDepositFlow.ts`).
+- Gate: `pnpm --filter web type-check` falla en cada rename, así que el compilador es la lista de tareas.
 
 ### Full migration guide
 
-- Docs: `https://wagmi.sh/core/guides/migrate-from-v2-to-v3`
+- Docs: `https://wagmi.sh/react/guides/migrate-from-v2-to-v3` (v2: `https://2.x.wagmi.sh/react`)
 - PR de conectores: `https://github.com/wevm/wagmi/pull/4857`
 - TX reverted fix: `https://github.com/wevm/wagmi/pull/5190`
 - getTransaction index:0 fix: `https://github.com/wevm/wagmi/pull/5197`

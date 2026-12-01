@@ -25,7 +25,7 @@ import {
   openClientWithServerSide,
   type WsHarness,
 } from '../__tests__/factories/ws-test-harness.js';
-import { cancelBotMatch } from '../matchmaking/bot.js';
+import { logger } from '../logger.js';
 import type { MatchmakingQueue } from '../matchmaking/queue.js';
 import { cancelQueueTimeout } from '../matchmaking/queue-timeout.js';
 import type { SessionManager } from './sessions.js';
@@ -41,7 +41,6 @@ vi.mock('../logger.js', () => ({
 }));
 
 vi.mock('../matchmaking/bot.js', () => ({
-  cancelBotMatch: vi.fn(),
   scheduleBotMatch: vi.fn(),
 }));
 
@@ -94,16 +93,17 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
     expect(removePlayerSpy).toHaveBeenCalledWith(PLAYER, true);
   });
 
-  // ── D.3: cancelBotMatch called when player was in queue ──────────────
+  // ── D.3: grace removal for a queued player (S4c: bot cancel is gone) ──
 
-  it('D.3 — on close, if player was in queue, cancelBotMatch is called', async () => {
+  it('D.3 — on close, if player was in queue, removePlayer runs with the grace flag', async () => {
     const { client, serverSide } = await connectAndAuth(harness, PLAYER);
     const matchmaking = harness.deps.matchmaking as unknown as MatchmakingQueue;
     await matchmaking.addPlayer(PLAYER, TIER, GAME);
+    const removePlayerSpy = vi.spyOn(matchmaking, 'removePlayer');
 
     await closeAndAwaitServerSide(client, serverSide);
 
-    expect(cancelBotMatch).toHaveBeenCalledWith(TIER, GAME);
+    expect(removePlayerSpy).toHaveBeenCalledWith(PLAYER, true);
   });
 
   // ── D.14: cooldown released on close ─────────────────────────────────
@@ -194,7 +194,6 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
 
     // No cleanup triggered because the close handler guards on `if (ws.address)`
     expect(cancelQueueTimeout).not.toHaveBeenCalled();
-    expect(cancelBotMatch).not.toHaveBeenCalled();
   });
 
   // ── D.9: Multiple disconnects — idempotent ──────────────────────────
@@ -223,37 +222,31 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
     expect(vi.mocked(cancelQueueTimeout)).toHaveBeenCalledTimes(1);
   });
 
-  // ── H1.1: cancelBotMatch sync throw does not crash close handler ────
+  // ── H1.1/H1.2 (S4c): removePlayer rejection does not crash close handler ─
 
-  it('H1.1 — cancelBotMatch sync throw does not crash close handler', async () => {
+  it('H1.1 — removePlayer rejection does not crash close handler', async () => {
     const { client, serverSide } = await connectAndAuth(harness, PLAYER);
     const matchmaking = harness.deps.matchmaking as unknown as MatchmakingQueue;
     await matchmaking.addPlayer(PLAYER, TIER, GAME);
 
-    vi.mocked(cancelBotMatch).mockImplementation(() => {
-      throw new Error('sync boom');
-    });
+    vi.spyOn(matchmaking, 'removePlayer').mockRejectedValue(new Error('redis boom'));
 
-    // Should NOT throw — the try/catch in the close handler swallows the error
+    // Should NOT throw — the catch in the close handler logs the error
     await closeAndAwaitServerSide(client, serverSide);
 
-    expect(cancelBotMatch).toHaveBeenCalledWith(TIER, GAME);
+    expect(vi.mocked(logger.error)).toHaveBeenCalled();
   });
 
-  // ── H1.2: Close handler completes normally after cancelBotMatch throw ─
-
-  it('H1.2 — close handler completes normally after cancelBotMatch throw', async () => {
+  it('H1.2 — close handler completes normally after removePlayer rejection', async () => {
     const { client, serverSide } = await connectAndAuth(harness, PLAYER);
     const matchmaking = harness.deps.matchmaking as unknown as MatchmakingQueue;
     await matchmaking.addPlayer(PLAYER, TIER, GAME);
 
-    vi.mocked(cancelBotMatch).mockImplementation(() => {
-      throw new Error('sync boom');
-    });
+    vi.spyOn(matchmaking, 'removePlayer').mockRejectedValue(new Error('redis boom'));
 
     await closeAndAwaitServerSide(client, serverSide);
 
-    // Session was removed BEFORE cancelBotMatch is reached
+    // Session was removed BEFORE the queue cleanup is reached
     const sessions = harness.deps.sessions as unknown as SessionManager;
     expect(sessions.get(PLAYER)).toBeUndefined();
     expect(cancelQueueTimeout).toHaveBeenCalledWith(PLAYER);
@@ -274,9 +267,9 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
     await closeClient(client);
   });
 
-  // ── BOT participates: cancelBotMatch still receives bot address args ───
-  // (smoke test for the bot/non-bot symmetry — the close handler uses queue
-  // info regardless of who the disconnecting player is)
+  // ── BOT participates: cleanup is player-agnostic (symmetry smoke) ────
+  // (the close handler uses queue info regardless of who the disconnecting
+  // player is — the bot wallet gets the same timeout cancellation)
 
   it('D.11 — cleanup is symmetric for the bot wallet (smoke)', async () => {
     const { client, serverSide } = await connectAndAuth(harness, BOT);
@@ -286,7 +279,6 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
     await closeAndAwaitServerSide(client, serverSide);
 
     expect(cancelQueueTimeout).toHaveBeenCalledWith(BOT);
-    expect(cancelBotMatch).toHaveBeenCalledWith(TIER, GAME);
   });
 });
 

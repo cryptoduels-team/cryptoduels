@@ -137,86 +137,85 @@ Two browser contexts (Player A + Player B), each with a connected wallet, execut
 ### `twoPlayers` Fixture
 
 ```typescript
-// tests/e2e/fixtures/two-players.ts
+// apps/web/e2e-integration/fixtures/two-players.ts (abridged — see the real
+// file for the bridge ports and the approval reset)
 import { test as base, type BrowserContext, type Page } from '@playwright/test';
-import { WalletPage } from '../pages/WalletPage';
-import { interceptWebSocket } from '../helpers/ws-interceptor';
+import { type TestPlayer, injectWallet } from './wallet-mock';
+import { interceptWebSocket } from './ws-interceptor';
 
-type TwoPlayersFixture = {
-  playerA: { context: BrowserContext; page: Page; wallet: WalletPage };
-  playerB: { context: BrowserContext; page: Page; wallet: WalletPage };
-};
+type PlayerHandle = { context: BrowserContext; page: Page; player: TestPlayer };
+
+type TwoPlayersFixture = { playerA: PlayerHandle; playerB: PlayerHandle };
 
 export const test = base.extend<TwoPlayersFixture>({
   playerA: async ({ browser }, use) => {
     const context = await browser.newContext();
+    await interceptWebSocket(context); // BEFORE any page exists/navigates
+    await injectWallet(context, PLAYER_A, BRIDGE_PORT_A);
     const page = await context.newPage();
-    await interceptWebSocket(page); // BEFORE page.goto
-    await page.goto('/');
-    const wallet = new WalletPage(page);
-    await wallet.connectWallet();
-    await use({ context, page, wallet });
+    // No goto here: tests own navigation (real two-players.ts contract) so
+    // they can control when intercept/inject are in place relative to load.
+    await use({ context, page, player: PLAYER_A });
     await context.close();
   },
   playerB: async ({ browser }, use) => {
     const context = await browser.newContext();
+    await interceptWebSocket(context);
+    await injectWallet(context, PLAYER_B, BRIDGE_PORT_B);
     const page = await context.newPage();
-    await interceptWebSocket(page);
-    await page.goto('/');
-    const wallet = new WalletPage(page);
-    await wallet.connectWallet();
-    await use({ context, page, wallet });
+    await use({ context, page, player: PLAYER_B });
     await context.close();
   },
 });
 export { expect } from '@playwright/test';
 ```
 
-### The Test (condensed — full version in `references/duel-lifecycle-e2e.md`)
+### The Test (illustrative — the repo specs inline their steps; Playwright options like `lock`/`subtitle` are doc-flavor, not repo patterns)
 
 ```typescript
-// tests/e2e/duel-lifecycle.spec.ts
+// Illustrative spec shape — the real one is apps/web/e2e-integration/03-two-player-match.integration.spec.ts (assertions inline, no page-object layer)
 import { test, expect } from './fixtures/two-players';
-import { DuelPage } from './pages/DuelPage';
-import { assertDuelWSProtocol } from './helpers/ws-interceptor';
+import { getWsMessages } from './fixtures/ws-interceptor';
 
 test('full duel lifecycle: deposit -> queue -> match -> VRF -> result -> balance',
   { lock: 'mock-vrf' },  // v1.63: prevents concurrent access to MockVRFCoordinator
   async ({ playerA, playerB }) => {
     // 1. Both deposit USDC
     await test.step('Deposit USDC', async () => {
-      await Promise.all([playerA.wallet.deposit('10.00'), playerB.wallet.deposit('10.00')]);
-      await Promise.all([playerA.wallet.expectBalance('10.00'), playerB.wallet.expectBalance('10.00')]);
+      // deposit via the UI (see the real spec 02/03 steps)
     }, { subtitle: 'Both players', params: { amount: '10.00', token: 'USDC' } });  // v1.63: structured data
 
-    const duelA = new DuelPage(playerA.page);
-    const duelB = new DuelPage(playerB.page);
+    // page objects are illustrative; the real spec asserts via getByRole directly
+    
 
     // 2. Select same game + tier, join queue
     await test.step('Join queue and match', async () => {
-      for (const d of [duelA, duelB]) { await d.selectGame('Cara o cruz'); await d.selectTier('1 USDC'); }
-      await Promise.all([duelA.joinQueue(), duelB.joinQueue()]);
-      await Promise.all([duelA.waitForMatch(), duelB.waitForMatch()]);
+      // select game + tier via getByRole (see the real spec 03)
+      await Promise.all([
+        playerA.page.getByRole('button', { name: /buscar oponente/i }).click(),
+        playerB.page.getByRole('button', { name: /buscar oponente/i }).click(),
+      ]);
+      // waitForURL('**/matchmaking**') in both pages + the searching heading
     }, { subtitle: 'Cara o cruz / 1 USDC', params: { game: 'coinflip', tier: '1000000' } });  // v1.63
 
     // 3. VRF resolution + result animation
     await test.step('VRF resolution and result', async () => {
-      await Promise.all([duelA.waitForResult(), duelB.waitForResult()]);
-      const results = await Promise.all([duelA.getResult(), duelB.getResult()]);
-      expect(results).toContainEqual(expect.stringMatching(/ganaste/i));
-      expect(results).toContainEqual(expect.stringMatching(/perdiste/i));
+      // Result: the duel view asserts the winner/loser text via getByText —
+      // see the real spec's result step
     }, { subtitle: 'MockVRFCoordinator', params: { mockVrf: true } });  // v1.63
 
     // 4. Balance verification (winner ~+0.96, loser -1, total = 20 - 0.04 fee)
     await test.step('Balance verification', async () => {
-      const [balA, balB] = await Promise.all([playerA.wallet.getBalance(), playerB.wallet.getBalance()]);
+      // balances read from the wallet page (see the real spec 04 — it asserts
+      // via the rendered BalanceCard text)
       expect(parseFloat(balA) + parseFloat(balB)).toBeCloseTo(20 - 0.04, 2);
     }, { subtitle: 'Fee invariant check', params: { expectedTotal: '19.96' } });  // v1.63
 
     // 5. WS protocol correctness
     await test.step('WebSocket protocol', async () => {
-      const msgs = await playerA.page.evaluate(() => (window as any).__wsMessages);
-      await assertDuelWSProtocol(msgs);
+      const msgs = getWsMessages(playerA.context);
+      // assertDuelWSProtocol: doc-side helper in duel-lifecycle-e2e.md — the
+      // real specs inline their protocol assertions.
     });
   },
 );
@@ -245,13 +244,15 @@ Deploy with: `E2E_VRF_MOCK=true npx hardhat deploy --network saigon --tags mock-
 
 ### WebSocket Test Helpers
 
-Inject a WS interceptor **before** `page.goto()` via `page.addInitScript()`. It hooks the native `WebSocket` constructor to capture all sent/received messages with timestamps. Then assert the expected protocol sequence:
+Trace WS frames with CDP: `interceptWebSocket(context)` once per `BrowserContext`, before any `page.goto()` — a `page.addInitScript()` hook on the native `WebSocket` constructor only sees the observed document's realm (a reconnected socket is invisible to it), and `CDPSession.send` has no `sessionId` routing so child targets stay out of reach. Read the frames Node-side via `getWsMessages(context)` / `waitForWsMessage(context, …)`. Then assert the expected protocol sequence:
 
 ```
-sent: join_queue -> received: matched -> received: vrf_result -> received: duel_resolved
+sent: queue:join -> received: match:found -> received: duel:resolved
 ```
 
-See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `assertDuelWSProtocol()` implementations.
+(Real wire types — `packages/shared/src/types/message-server.ts`. There is no `vrf_result` WS message: the VRF callback is a worker/contract event.)
+
+See `references/duel-lifecycle-e2e.md` for the full `interceptWebSocket()` / `getWsMessages()` / `assertDuelWSProtocol()` implementations.
 
 ### Assertions at Each Phase
 
@@ -263,7 +264,7 @@ See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `asse
 | Matchmaking | "Oponente encontrado" text visible | 15s |
 | VRF result | Result animation visible, result text appears | 20s (testnet VRF) |
 | Balance | Winner ~+0.96 USDC, loser -1 USDC | 15s |
-| WS protocol | 4 messages in chronological order | Instant (post-hoc) |
+| WS protocol | 3 messages in chronological order (`queue:join` → `match:found` → `duel:resolved`) | Instant (post-hoc) |
 
 ### Timeout Strategy
 
@@ -280,7 +281,7 @@ See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `asse
 | Single browser context for both players | Same wallet = same player | Separate `browser.newContext()` per player |
 | `waitForTimeout(6000)` for VRF | Flaky — VRF timing varies | `expect(resultAnimation).toBeVisible({ timeout: 20_000 })` |
 | Asserting exact balance amounts | Fee calculation may change | `toBeCloseTo()` with tolerance, or check relative change |
-| Intercepting WS after page load | Misses the initial connection messages | `interceptWebSocket(page)` BEFORE `page.goto()` |
+| Intercepting WS after page load | Misses the initial connection messages | `interceptWebSocket(context)` in the fixture, BEFORE any `page.goto()` |
 | **v1.63**: Multiple tests sharing MockVRFCoordinator without lock | Concurrent access corrupts VRF state | `test('...', { lock: 'mock-vrf' }, ...)` en todos los tests que lo usen |
 
 
@@ -313,8 +314,8 @@ await expect(page.getByText('Depósito confirmado')).toBeVisible({ timeout: 30_0
 | Patron 2026 | Por que importa | One-liner |
 |-------------|-----------------|-----------|
 | **v1.63 Test locks** | MockVRFCoordinator es shared resource — 2 tests concurrently lo rompen | `test('duel A', { lock: 'mock-vrf' }, async () => {...})` |
-| Regla del 5-10 | Test que pasa 1 vez NO es estable | `npx playwright test x.spec.ts --repeat-each=10 --max-failures=1` |
-| `trace: 'on-first-retry'` (solo duel-lifecycle) | `on-all-retries` solo recomendado en `duel-lifecycle.spec.ts` y `withdraw.spec.ts` (VRF + on-chain reads). Resto: `on-first-retry` para reducir storage CI |
+| Regla del 5-10 | Test que pasa 1 vez NO es estable | `pnpm --filter web exec playwright test x.spec.ts --repeat-each=10 --max-failures=1` |
+| `trace: 'retain-on-failure'` (CI) / `off` (local) | `on-all-retries` solo recomendado en `duel-lifecycle.spec.ts` y `withdraw.spec.ts` (VRF + on-chain reads). El resto ya corre sin trace en local y con trace del fallo en CI |
 | Fixtures JSON versionados | Mock + codigo en el mismo PR cuando cambia API | Externos al test, NO inline |
 | `route.continue()` fallback | Unmatched request cuelga 30s sin error util | SIEMPRE: `if (...) fulfill else continue` |
 | `serviceWorkers: 'block'` | Serwist (PWA CryptoDuels) intercepta antes que `page.route()` | `browser.newContext({ serviceWorkers: 'block' })` |
@@ -323,18 +324,18 @@ await expect(page.getByText('Depósito confirmado')).toBeVisible({ timeout: 30_0
 
 ### v1.59 highlights aplicables a CryptoDuels
 
-- `npx playwright test duel-lifecycle --debug=cli` — agente Claude Code ataca tests fallidos
-- `npx playwright init-agents --loop=claude` — genera agent files para Claude
+- `pnpm --filter web exec playwright test duel-lifecycle --debug=cli` — agente Claude Code ataca tests fallidos
+- `pnpm --filter web exec playwright init-agents --loop=claude` — genera agent files para Claude
 - `page.screencast.start()` + `showOverlay({ html })` — video receipts con chapter titles para PRs del flow connect→deposit→duel→withdraw
 - `browser.bind('session-name')` — multi-agente debugging compartiendo el mismo navegador
 
 ### CryptoDuels — Reglas no-tx en CI (CRITICO)
 
-1. **NEVER** correr E2E contra mainnet Ronin. Solo Saigon o mock RPC (`tests/e2e/fixtures/ronin-rpc.ts`).
+1. **NEVER** correr E2E contra mainnet Ronin. Solo Saigon o mock RPC (`apps/web/e2e/fixtures/ronin-rpc.ts`).
 2. **NEVER** wallets con fondos reales en CI. Generar ephemeras desde seed conocido.
 3. **MockVRFCoordinator** desplegado en Saigon es la unica forma sana del flujo completo (real VRF: 3-12s rompe CI).
 4. **WS interceptor antes de `page.goto()`** + `serviceWorkers: 'block'` — Serwist precachea y rompe la 1ra conexion WS.
-5. **trace `on-all-retries` solo** en flujos con VRF + on-chain reads. Resto: `on-first-retry`.
+5. **trace `on-all-retries` solo** en flujos con VRF + on-chain reads. Resto: `retain-on-failure` en CI / `off` en local (config del repo).
 6. **`retryStrategy: 'isolated'`** en `testConfig` para `duel-lifecycle` — retries VRF en un worker unico, no compiten por mock.
 7. **WebP screenshots** — usar `.webp` como extension del nombre en `toHaveScreenshot()` para reducir CI storage. Misma API, 40-60% menos disk. `page.screenshot()` acepta `type: 'webp'` con calidad configurable.
 8. **`locator.waitForFunction()`** en lugar de `waitForTimeout()` para Framer Motion animations — esperar paint frame, no delay arbitrario.

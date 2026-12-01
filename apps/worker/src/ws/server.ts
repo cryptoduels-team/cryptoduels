@@ -11,7 +11,6 @@ import type { Duplex } from 'node:stream';
 import { type WebSocket, WebSocketServer } from 'ws';
 import type { NonceManager } from '../auth/nonce.js';
 import { logger } from '../logger.js';
-import { cancelBotMatch } from '../matchmaking/bot.js';
 import { cancelQueueTimeout } from '../matchmaking/queue-timeout.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { extractClientIp } from './extract-client-ip.js';
@@ -47,12 +46,12 @@ export class WsServer {
       perMessageDeflate: false, // CRIME attack prevention
       maxBufferedChunks: 1024, // DoS defense: limit fragmented chunks before assembly
       maxFragments: 256, // DoS defense: limit fragments per message
+      maxPendingAutoPongs: 10, // ws 8.23.0 hardening: cap auto-pongs so a ping flood cannot exhaust memory
     };
-    // @types/ws doesn't expose maxBufferedChunks/maxFragments — targeted cast preserves partial checking
+    // @types/ws doesn't declare maxPendingAutoPongs — targeted cast preserves partial checking
     this.wss = new WebSocketServer(
       wssOptions as ConstructorParameters<typeof WebSocketServer>[0] & {
-        maxBufferedChunks?: number;
-        maxFragments?: number;
+        maxPendingAutoPongs?: number;
       },
     );
 
@@ -284,7 +283,6 @@ export class WsServer {
               this.deps.pongManager.handleDisconnect(addr, process.hrtime.bigint());
             }
             this.deps.sessions.remove(addr);
-            // Look up queue info before removal to cancel bot timer
             cancelQueueTimeout(addr);
             void this.deps.matchmaking
               .getPlayerQueueInfo(addr)
@@ -293,14 +291,7 @@ export class WsServer {
                   .removePlayer(addr, true)
                   .then((removed) => {
                     if (removed && queueInfo) {
-                      try {
-                        cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
-                      } catch (err) {
-                        logger.error('ws:close_cancel_bot_error', {
-                          address: addr,
-                          error: String(err),
-                        });
-                      }
+                      logger.debug('ws:close_removed', { address: addr, tierId: queueInfo.tierId });
                     }
                   })
                   .catch((err) => {

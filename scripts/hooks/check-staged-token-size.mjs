@@ -60,6 +60,11 @@ export const EXCLUDED_PATTERNS = Object.freeze([
   /\.min\.(js|css)$/,
   // Editor leftovers that should never be committed anyway.
   /\.(bak|orig|rej)$/,
+  // Vendored agent skills: copied verbatim from their upstream repo (Apache-2.0
+  // impeccable, MIT unslop-ui). Same grounds as vendor/: nobody authors these
+  // bytes here, and splitting upstream skill references would desynchronize
+  // them from the source they must stay identical to.
+  /(^|\/)\.pi\/skills\/(impeccable|unslop-ui)\//,
 ]);
 
 /** Estimate the tokens a file costs an agent to read. */

@@ -8,6 +8,7 @@ import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contract
 import { vaultAbi } from '@/contracts/vault-abi';
 import { trackEvent } from '@/shared/lib/analytics';
 import { logEvent } from '@/shared/lib/log-event';
+import { isReceiptWaitTimeout, RECEIPT_WAIT_TIMEOUT_MS } from '@/shared/lib/receipt-wait';
 import { computeNextDepositStep, preflightGuard } from '@/wallet/application/deposit-use-case';
 import { useWallet } from '@/wallet/context/WalletContext';
 import {
@@ -75,7 +76,6 @@ export function useDepositFlow() {
     () => INITIAL_DEPOSIT_STATE,
   );
 
-  // Current allowance — live read, auto-refreshes
   const {
     data: currentAllowance,
     error: allowanceError,
@@ -187,6 +187,12 @@ export function useDepositFlow() {
 
     dispatch({ type: 'START' } as DepositEvent);
 
+    // The hashes of every tx already sent: on a receipt-wait timeout the flow
+    // must not report a generic error (whose CTA offers a retry), it must stay
+    // in its pending-verifiable step with the hash kept.
+    let approveTxHash: `0x${string}` | undefined;
+    let depositTxHash: `0x${string}` | undefined;
+
     try {
       // Re-fetch allowance right before acting (avoid stale cache)
       const { data: freshAllowance } = await refetchAllowance();
@@ -195,7 +201,7 @@ export function useDepositFlow() {
       if (nextStep === 'approve') {
         // Step 1: Approve exact amount — NEVER MaxUint256
         dispatch({ type: 'NEEDS_APPROVAL' } as DepositEvent);
-        const approveTxHash = await writeApprove({
+        approveTxHash = await writeApprove({
           address: USDC_ADDRESS,
           abi: erc20Abi,
           functionName: 'approve',
@@ -203,7 +209,11 @@ export function useDepositFlow() {
           chainId: CHAIN_ID,
         });
         dispatch({ type: 'APPROVE_SUBMITTED', approveTxHash } as DepositEvent);
-        await rpc.waitForTransactionReceipt({ hash: approveTxHash });
+        // Bounded (RECEIPT_WAIT_TIMEOUT_MS): a dropped tx must not pin the flow.
+        await rpc.waitForTransactionReceipt({
+          hash: approveTxHash,
+          timeout: RECEIPT_WAIT_TIMEOUT_MS,
+        });
 
         // After approve confirms, optimistically update allowance so deposit step
         // doesn't re-read a stale zero from RPC
@@ -228,7 +238,7 @@ export function useDepositFlow() {
           account: playerAddress,
         });
 
-        const depositTxHash = await writeDeposit({
+        depositTxHash = await writeDeposit({
           address: VAULT_ADDRESS,
           abi: vaultAbi,
           functionName: 'deposit',
@@ -236,8 +246,20 @@ export function useDepositFlow() {
           chainId: CHAIN_ID,
         });
         dispatch({ type: 'DEPOSIT_SUBMITTED', depositTxHash } as DepositEvent);
-        depositReceipt = await rpc.waitForTransactionReceipt({ hash: depositTxHash });
+        // Bounded (RECEIPT_WAIT_TIMEOUT_MS): a dropped tx must not pin the flow.
+        depositReceipt = await rpc.waitForTransactionReceipt({
+          hash: depositTxHash,
+          timeout: RECEIPT_WAIT_TIMEOUT_MS,
+        });
       } catch (depositErr) {
+        // A receipt-wait timeout after the deposit tx left the wallet: it may
+        // still confirm, so a retry would double-deposit. Stay in
+        // deposit-confirming (pending, verifiable, no retry) — the machine
+        // already holds the hash. Pre-send failures (simulation, wallet)
+        // rethrow into the outer catch as before.
+        if (isReceiptWaitTimeout(depositErr) && depositTxHash !== undefined) {
+          return;
+        }
         // Log full error for debugging — parseWriteError strips detail
         logEvent('ui:deposit_step_failed', { error: String(depositErr) });
         throw depositErr;
@@ -294,6 +316,17 @@ export function useDepositFlow() {
       // Schedule delayed invalidation to reconcile with fresh RPC data
       scheduleDelayedInvalidation(playerAddress);
     } catch (err: unknown) {
+      // A receipt-wait timeout after a tx left the wallet: it may still
+      // confirm, so a retry would double-send. Stay in the current
+      // pending-verifiable step (approve-confirming, or deposit-confirming via
+      // the inner catch above) with the hash kept — no error, no retry.
+      if (
+        isReceiptWaitTimeout(err) &&
+        (approveTxHash !== undefined || depositTxHash !== undefined)
+      ) {
+        logEvent('ui:deposit_flow_error', { error: String(err) });
+        return;
+      }
       logEvent('ui:deposit_flow_error', { error: String(err) });
       const msg = parseWriteError(err);
       dispatchError(msg);

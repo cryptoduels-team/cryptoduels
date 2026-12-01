@@ -461,6 +461,8 @@ describe('WebSocketProvider exports', () => {
       pendingPongGameStart: null,
       pongOpponentDisconnect: null,
       lastDuelId: null,
+      commitRequired: null,
+      botOffer: null,
     });
   });
 });

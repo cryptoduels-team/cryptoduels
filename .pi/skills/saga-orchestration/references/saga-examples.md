@@ -1,412 +1,131 @@
-# Saga Orchestration — Code Examples
+# saga-orchestration — ejemplos reales
 
-## 1. `saga-orchestrator.ts` — Generic Orchestrator
+> Reescrito 2026-11-17. La versión anterior mostraba un orquestador, unos steps
+> (`lock-players`, `wait-vrf`, `resolve-duel`) y un `saga-recovery.ts` que **no
+> existen** en el repo. Todo lo de abajo está copiado de `apps/worker/src/ws/saga/`
+> (nombres y firmas reales); si el código cambia, esta página es la que se corrige.
+
+## 0. Lo que NO existe (y no debes documentar como si existiera)
+
+| Idea habitual | Realidad en el repo |
+|---|---|
+| `apps/worker/src/duels/saga/*` | La saga vive en `apps/worker/src/ws/saga/` |
+| Step `waitVrf` / `resolveDuel` dentro de la saga | La espera del seed está en `vrf/vrf-request-machine.ts`; el resolve lo firma el path de VRF |
+| Step `lockPlayers` / `unlockPlayers` | El mutex por jugador vive en el join de matchmaking; la saga solo adquiere un `FencingToken` |
+| Step de balance en Redis | No hay balances en Redis: el ledger es on-chain |
+| `saga-recovery.ts` que escanea y reanuda | No hay reader de `cryptoduels:saga:*` |
+| Compensación que firma `cancelDuel` | `compensate` no manda ninguna tx |
+
+## 1. Arrancar la saga (real)
 
 ```typescript
-// apps/worker/src/duels/saga/saga-orchestrator.ts
+// apps/worker/src/ws/saga/create-duel-saga.ts (resumido)
+const steps: SagaStep<DuelSagaContext>[] = [
+  createNotifyPendingStep(deps),
+  createOnChainInDuelCheckStep(deps),
+  createFencingTokenStep(deps),
+  createSubmitDuelStep(deps),
+  createOnReceiptSuccessStep(deps),
+];
 
-export type SagaStatus =
-  | 'running'
-  | 'compensating'
-  | 'completed'
-  | 'compensated'
-  | 'failed';
+const sagaId = generateUlidBranded(); // el duelo aún no existe: la clave es el ULID
 
-export interface SagaState {
-  sagaId: string;
-  status: SagaStatus;
-  currentStep: number;
-  startedAt: string;
-  updatedAt: string;
-  error?: string;
-}
-
-export interface SagaStep<TContext> {
-  name: string;
-  execute(ctx: TContext): Promise<void>;
-  compensate(ctx: TContext): Promise<void>;
-}
-
-export interface SagaStateStore {
-  save(sagaId: string, state: Partial<SagaState>): Promise<void>;
-  get(sagaId: string): Promise<SagaState | null>;
-  scanPending(): Promise<SagaState[]>;
-}
-
-export class SagaOrchestrator<TContext> {
-  constructor(
-    private readonly steps: SagaStep<TContext>[],
-    private readonly store: SagaStateStore,
-    private readonly logger: { info: (msg: string, meta?: object) => void; error: (msg: string, meta?: object) => void },
-  ) {}
-
-  async execute(sagaId: string, ctx: TContext): Promise<void> {
-    await this.store.save(sagaId, {
-      sagaId,
-      status: 'running',
-      currentStep: 0,
-      startedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    });
-
-    const completedSteps: number[] = [];
-
-    for (let i = 0; i < this.steps.length; i++) {
-      const step = this.steps[i];
-      this.logger.info(`[saga:${sagaId}] executing step ${i}: ${step.name}`);
-
-      await this.store.save(sagaId, {
-        currentStep: i,
-        updatedAt: new Date().toISOString(),
-      });
-
-      try {
-        await step.execute(ctx);
-        completedSteps.push(i);
-        this.logger.info(`[saga:${sagaId}] step ${i} (${step.name}) completed`);
-      } catch (err) {
-        const error = err instanceof Error ? err.message : String(err);
-        this.logger.error(`[saga:${sagaId}] step ${i} (${step.name}) failed`, { error });
-        await this.store.save(sagaId, { error, updatedAt: new Date().toISOString() });
-        await this.runCompensation(sagaId, completedSteps, ctx);
-        throw err;
-      }
-    }
-
-    await this.store.save(sagaId, {
-      status: 'completed',
-      updatedAt: new Date().toISOString(),
-    });
-    this.logger.info(`[saga:${sagaId}] completed successfully`);
-  }
-
-  async resume(sagaId: string, ctx: TContext): Promise<void> {
-    const state = await this.store.get(sagaId);
-    if (!state) throw new Error(`Saga ${sagaId} not found in store`);
-
-    if (state.status === 'compensating' || state.status === 'running') {
-      // Resume compensation from last known step
-      const toCompensate = Array.from(
-        { length: state.currentStep },
-        (_, i) => i,
-      );
-      await this.runCompensation(sagaId, toCompensate, ctx);
-    }
-  }
-
-  private async runCompensation(
-    sagaId: string,
-    completedSteps: number[],
-    ctx: TContext,
-  ): Promise<void> {
-    await this.store.save(sagaId, {
-      status: 'compensating',
-      updatedAt: new Date().toISOString(),
-    });
-
-    for (const i of [...completedSteps].reverse()) {
-      const step = this.steps[i];
-      this.logger.info(`[saga:${sagaId}] compensating step ${i}: ${step.name}`);
-      try {
-        await step.compensate(ctx);
-        this.logger.info(`[saga:${sagaId}] step ${i} (${step.name}) compensated`);
-      } catch (err) {
-        const error = err instanceof Error ? err.message : String(err);
-        this.logger.error(`[saga:${sagaId}] compensation step ${i} (${step.name}) FAILED`, { error });
-        // Continue compensating remaining steps — never abort compensation loop
-      }
-    }
-
-    await this.store.save(sagaId, {
-      status: 'compensated',
-      updatedAt: new Date().toISOString(),
-    });
-  }
-}
+const engine = deps.redis
+  ? createRedisSagaEngine<DuelSagaContext>(steps, ctx, deps.redis, 'cryptoduels:saga:create-duel')
+  : createSagaEngine<DuelSagaContext>(steps, ctx); // tests / sin Redis
 ```
 
----
+El engine corre los pasos en orden y **relanza** el error del que falló; no compensa solo.
 
-## 2. `duel-saga.ts` — CryptoDuels Duel Saga Definition
+## 2. Persistencia por paso (real)
 
 ```typescript
-// apps/worker/src/duels/saga/duel-saga.ts
-
-import { SagaOrchestrator } from './saga-orchestrator';
-import { lockPlayersStep } from './steps/lock-players';
-import { createDuelStep } from './steps/create-duel';
-import { waitVrfStep } from './steps/wait-vrf';
-import { resolveDuelStep } from './steps/resolve-duel';
-import { notifyPlayersStep } from './steps/notify-players';
-import { unlockPlayersStep } from './steps/unlock-players';
-import type { RedisSagaStateStore } from './redis-saga-store';
-import type { DuelContext } from './types';
-
-export interface DuelContext {
-  duelId: string;
-  player1: string; // wallet address
-  player2: string;
-  entryAmount: bigint; // USDC in 6-decimal units
-  gameType: 'coinflip' | 'dice' | 'higher-lower';
-  vrfRequestId?: string; // set after createDuel tx
-  winnerId?: string;     // set after resolveDuel
-}
-
-export function buildDuelSaga(deps: {
-  store: RedisSagaStateStore;
-  logger: { info: (msg: string, meta?: object) => void; error: (msg: string, meta?: object) => void };
-  playerMutex: PlayerMutex;
-  operatorWallet: OperatorWallet;
-  vrfBus: VrfCallbackBus;
-  wsBroadcaster: WsBroadcaster;
-}): SagaOrchestrator<DuelContext> {
-  return new SagaOrchestrator(
-    [
-      lockPlayersStep(deps.playerMutex),
-      createDuelStep(deps.operatorWallet),
-      waitVrfStep(deps.vrfBus),
-      resolveDuelStep(),
-      notifyPlayersStep(deps.wsBroadcaster),
-      unlockPlayersStep(deps.playerMutex),
-    ],
-    deps.store,
-    deps.logger,
-  );
-}
-
-// Usage in matchmaker:
-// const saga = buildDuelSaga(deps);
-// await saga.execute(`duel:${duelId}`, ctx);
+// apps/worker/src/ws/saga/saga-step.ts — createRedisSagaEngine
+const key = `${prefix}:${ctx.sagaId}`;   // cryptoduels:saga:create-duel:01J...
+await redis
+  .pipeline()
+  .hset(key, {
+    status: ctx.status,
+    currentStep: String(ctx.currentStep),
+    error: ctx.error ?? '',
+  })
+  .expire(key, 86_400)   // todo expira en 24h, también los estados terminales
+  .exec();
+// un fallo de persistencia se loguea ('saga:persist_failed') y la saga CONTINÚA
 ```
 
----
-
-## 3. `saga-recovery.ts` — Startup Recovery
+## 3. Gate de idempotencia (real)
 
 ```typescript
-// apps/worker/src/duels/saga/saga-recovery.ts
+// apps/worker/src/ws/saga/create-duel-saga-idempotency.ts
+export const PROCESSED_EVENTS_KEY = 'saga:processed-events';
 
-import type { RedisSagaStateStore } from './redis-saga-store';
-import type { SagaOrchestrator } from './saga-orchestrator';
-import type { DuelContext } from './duel-saga';
-
-export async function recoverPendingSagas(
-  store: RedisSagaStateStore,
-  saga: SagaOrchestrator<DuelContext>,
-  logger: { info: (msg: string, meta?: object) => void; error: (msg: string, meta?: object) => void },
-): Promise<void> {
-  const pending = await store.scanPending();
-  logger.info(`[saga-recovery] found ${pending.length} pending sagas`);
-
-  for (const state of pending) {
-    const ageMs = Date.now() - new Date(state.startedAt).getTime();
-    const isStuck = ageMs > 5 * 60 * 1000; // 5 minutes
-
-    if (state.status === 'compensating') {
-      logger.info(`[saga-recovery] resuming compensation for ${state.sagaId}`);
-      const ctx = await store.getContext<DuelContext>(state.sagaId);
-      if (ctx) {
-        await saga.resume(state.sagaId, ctx).catch((err) => {
-          logger.error(`[saga-recovery] compensation resume failed for ${state.sagaId}`, {
-            error: err instanceof Error ? err.message : String(err),
-          });
-        });
-      }
-    } else if (state.status === 'running' && isStuck) {
-      logger.info(`[saga-recovery] stuck saga detected: ${state.sagaId} (age: ${ageMs}ms) — compensating`);
-      const ctx = await store.getContext<DuelContext>(state.sagaId);
-      if (ctx) {
-        await saga.resume(state.sagaId, ctx).catch((err) => {
-          logger.error(`[saga-recovery] stuck saga compensation failed for ${state.sagaId}`, {
-            error: err instanceof Error ? err.message : String(err),
-          });
-        });
-      }
-    }
-  }
-}
+const pipeline = redis.pipeline();
+pipeline.sadd(PROCESSED_EVENTS_KEY, eventKey);
+pipeline.expire(PROCESSED_EVENTS_KEY, withJitter(604_800));
+const results = await pipeline.exec();
+if (!results?.length) throw new Error('saga:dedup: pipeline returned no reply');
+const cmdErr = results.find(([err]) => err)?.[0];
+if (cmdErr) throw cmdErr;                    // un error NO es un duplicado
+return results[0][1] === 1 ? 'claimed' : 'already-claimed';
 ```
 
----
+Sin Redis cae a un `Set` en memoria (10 000 claves, evicta la mitad más vieja).
+El `eventKey` se libera con `removeProcessedSafe` **solo** en el path de fallo,
+para que el reintento pueda volver a entrar.
 
-## 4. `steps/lock-players.ts` — Lock Players Step
+## 4. Compensación (real, sin tx)
 
 ```typescript
-// apps/worker/src/duels/saga/steps/lock-players.ts
-
-import type { SagaStep } from '../saga-orchestrator';
-import type { DuelContext } from '../duel-saga';
-
-export interface PlayerMutex {
-  acquire(playerId: string): Promise<() => void>;
-  release(playerId: string): Promise<void>;
-}
-
-export function lockPlayersStep(mutex: PlayerMutex): SagaStep<DuelContext> {
-  return {
-    name: 'lockPlayers',
-
-    async execute(ctx) {
-      // Acquire in deterministic order (lower address first) to avoid deadlock
-      const [first, second] = [ctx.player1, ctx.player2].sort();
-      await mutex.acquire(first);
-      try {
-        await mutex.acquire(second);
-      } catch (err) {
-        await mutex.release(first);
-        throw err;
-      }
-    },
-
-    async compensate(ctx) {
-      // Idempotent: release is safe even if not held
-      await mutex.release(ctx.player1).catch(() => {});
-      await mutex.release(ctx.player2).catch(() => {});
-    },
-  };
-}
+// apps/worker/src/ws/saga/create-duel-compensate.ts — compensate()
+// 1. clearDuelWithRetry(p1) + clearDuelWithRetry(p2)   // 3 intentos, backoff con jitter
+// 2. matchmaking.addPlayer(p1, tierId, gameType) + addPlayer(p2) + onRequeuedTimeout
+// 3. onCompensationRequeue(tierId, gameType)          // despierta el bot scheduler
+// 4. sessions.notifyPlayers([p1, p2], { type: 'duel:cancelled', correlationId, ... })
+// 5. wideLogger.operatorTx({ action: 'createDuel', success: false, ... })
+// errores parciales -> logger.error('saga:compensate:partial_failure') + CompensationEscalation
 ```
 
----
-
-## 5. `steps/create-duel.ts` — Create Duel On-Chain
+Guard previo, obligatorio:
 
 ```typescript
-// apps/worker/src/duels/saga/steps/create-duel.ts
-
-import type { SagaStep } from '../saga-orchestrator';
-import type { DuelContext } from '../duel-saga';
-
-export interface OperatorWallet {
-  createDuel(params: {
-    duelId: string;
-    player1: string;
-    player2: string;
-    entryAmount: bigint;
-    gameType: string;
-  }): Promise<{ txHash: string; vrfRequestId: string }>;
-
-  cancelDuel(duelId: string): Promise<{ txHash: string }>;
-  getDuelStatus(duelId: string): Promise<'NONE' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED'>;
-}
-
-export function createDuelStep(wallet: OperatorWallet): SagaStep<DuelContext> {
-  return {
-    name: 'createDuel',
-
-    async execute(ctx) {
-      // Idempotency check — duel may already exist from a crashed previous attempt
-      const status = await wallet.getDuelStatus(ctx.duelId);
-      if (status === 'ACTIVE' || status === 'COMPLETED') {
-        // Already created — skip tx, saga continues
-        return;
-      }
-      if (status === 'CANCELLED') {
-        throw new Error(`Duel ${ctx.duelId} was already cancelled on-chain`);
-      }
-
-      const { vrfRequestId } = await wallet.createDuel({
-        duelId: ctx.duelId,
-        player1: ctx.player1,
-        player2: ctx.player2,
-        entryAmount: ctx.entryAmount,
-        gameType: ctx.gameType,
-      });
-
-      // Write back to context (mutable — orchestrator owns ctx)
-      ctx.vrfRequestId = vrfRequestId;
-    },
-
-    async compensate(ctx) {
-      const status = await wallet.getDuelStatus(ctx.duelId);
-      if (status === 'NONE' || status === 'CANCELLED') {
-        // Nothing to cancel
-        return;
-      }
-      await wallet.cancelDuel(ctx.duelId);
-    },
-  };
-}
+// receiptConfirmsNoCompensation → checkReceiptBeforeCompensate
+//   receipt success     -> NO compensar (el duelo está vivo; EventProcessor manda)
+//   receipt failure     -> compensar (no hay nada on-chain que cancelar)
+//   RPC inalcanzable    -> NO compensar, escalar, reconciliar después
 ```
 
----
-
-## 6. `redis-saga-store.ts` — Redis State Store
+## 5. Outbox (real, no atómico)
 
 ```typescript
-// apps/worker/src/duels/saga/redis-saga-store.ts
+// apps/worker/src/Notifications/outbox.ts
+const claimed = await redis.set(
+  `ws:processed:${txHash}:${logIndex}`, '1', 'EX', 86_400, 'NX',
+);
+if (!claimed) return { enqueued: false, dedupKey };
 
-import type Redis from 'ioredis';
-import type { SagaState, SagaStateStore } from './saga-orchestrator';
+await redis.xadd('ws:outbox', '*', fields);   // segundo round-trip: hay gap real
+```
 
-const SAGA_TTL_RUNNING = 24 * 60 * 60;    // 24h TTL for in-flight sagas
-const SAGA_TTL_COMPLETED = 60 * 60;        // 1h TTL for completed sagas
-const SAGA_KEY_PREFIX = 'saga:duel:';
-const CONTEXT_KEY_SUFFIX = ':ctx';
+Sin consumidor `XREAD` todavía. La entrega al cliente la hace
+`ws/delivery-manager.ts` (ACK por `correlationId`, 5s, 3 intentos).
 
-export class RedisSagaStateStore implements SagaStateStore {
-  constructor(private readonly redis: Redis) {}
+## 6. DLQ (real)
 
-  async save(sagaId: string, update: Partial<SagaState>): Promise<void> {
-    const key = SAGA_KEY_PREFIX + sagaId;
-    const existing = await this.redis.get(key);
-    const current: SagaState = existing ? JSON.parse(existing) : {};
-    const next = { ...current, ...update };
+```typescript
+// apps/worker/src/ws/saga/dlq.ts
+export const DLQ_KEY = 'dlq:sagas';
+await store.lpush(DLQ_KEY, JSON.stringify(entry));
+logger.error('saga:dlq:enqueued', { sagaId, failedStep, irreversible: true });
+// startDlqMonitor(store): cada 60s, >0 warn, >3 error, >10 critical_depth
+```
 
-    const ttl =
-      next.status === 'completed' || next.status === 'compensated'
-        ? SAGA_TTL_COMPLETED
-        : SAGA_TTL_RUNNING;
+## 7. Frontera irreversible (real, esperando su primer paso)
 
-    await this.redis.setex(key, ttl, JSON.stringify(next));
-  }
-
-  async get(sagaId: string): Promise<SagaState | null> {
-    const raw = await this.redis.get(SAGA_KEY_PREFIX + sagaId);
-    return raw ? (JSON.parse(raw) as SagaState) : null;
-  }
-
-  async saveContext<T>(sagaId: string, ctx: T): Promise<void> {
-    const key = SAGA_KEY_PREFIX + sagaId + CONTEXT_KEY_SUFFIX;
-    // Serialize BigInt as string
-    await this.redis.setex(
-      key,
-      SAGA_TTL_RUNNING,
-      JSON.stringify(ctx, (_, v) => (typeof v === 'bigint' ? v.toString() : v)),
-    );
-  }
-
-  async getContext<T>(sagaId: string): Promise<T | null> {
-    const raw = await this.redis.get(SAGA_KEY_PREFIX + sagaId + CONTEXT_KEY_SUFFIX);
-    return raw ? (JSON.parse(raw) as T) : null;
-  }
-
-  async scanPending(): Promise<SagaState[]> {
-    const keys: string[] = [];
-    let cursor = '0';
-    do {
-      const [nextCursor, found] = await this.redis.scan(
-        cursor,
-        'MATCH',
-        SAGA_KEY_PREFIX + '*',
-        'COUNT',
-        100,
-      );
-      cursor = nextCursor;
-      // Exclude context keys
-      keys.push(...found.filter((k) => !k.endsWith(CONTEXT_KEY_SUFFIX)));
-    } while (cursor !== '0');
-
-    const states: SagaState[] = [];
-    for (const key of keys) {
-      const raw = await this.redis.get(key);
-      if (!raw) continue;
-      const state = JSON.parse(raw) as SagaState;
-      if (state.status === 'running' || state.status === 'compensating') {
-        states.push(state);
-      }
-    }
-    return states;
-  }
-}
+```typescript
+// apps/worker/src/ws/saga/create-duel-saga-irreversible.ts
+// Hoy NINGÚN step declara irreversibleBoundaryIndex, así que este handler no se
+// invoca desde createDuelSaga. Se activa cuando la saga gane un paso posterior a
+// resolveDuel (hoy el resolve vive fuera). Semántica: no compensar, marcar
+// failed-needs-manual, emitir WideEvent ANTES de tocar Redis, encolar en DLQ.
 ```

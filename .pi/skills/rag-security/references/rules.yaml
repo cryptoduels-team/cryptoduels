@@ -299,6 +299,35 @@ rules:
     description: "N/A: Local MCP Server Compromise (G40). CryptoDuels no instala MCP servers localmente."
     severity: info
 
+  # Data Security Best Practices v2 (2026-11-17)
+  - id: rag-security/G46d
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "governed.*ingress.*data"
+    description: "N/A: Punto de ingesta gobernada (G46d). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G46e
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "propagacion.*metadata.*clasificacion"
+    description: "N/A: Propagación de metadata de clasificación (G46e). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G46f
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "ciclo.*vida.*dato.*retention"
+    description: "N/A: Ciclo de vida del dato (G46f). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G53
+    type: n/a
+    target: "docs/security/**/*"
+    expect: "red.*teaming.*cycle"
+    description: "N/A: Red Teaming como prueba de integración (G53). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
   # MCP SEP-2575 (Stateless) Breaking Changes
   - id: rag-security/G40a
     type: note

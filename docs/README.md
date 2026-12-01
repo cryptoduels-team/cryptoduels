@@ -83,7 +83,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | Clase | Documentos |
 |---|---|
 | **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`REDIS-KEYSPACE`](product/REDIS-KEYSPACE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md), [`MOTION`](product/MOTION.md), [`security/code-freeze`](security/code-freeze.md), [`runbooks/ci-runners`](runbooks/ci-runners.md), y las 17 constituciones de [`constitutions/`](constitutions/) (clase derivada de la ruta) |
-| **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md), [`HOOKS-INVENTORY`](HOOKS-INVENTORY.md), [`compliance`](compliance.md), [`dependencies`](dependencies.md), [`security/threat-model`](security/threat-model.md) |
+| **F — Ficha técnica** | [`SKILL-VS-GAMBLING-MEMO`](product/SKILL-VS-GAMBLING-MEMO.md), [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md), [`HOOKS-INVENTORY`](HOOKS-INVENTORY.md), [`compliance`](compliance.md), [`dependencies`](dependencies.md), [`security/threat-model`](security/threat-model.md) |
 | **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md), y los 15 runbooks de incidente de [`runbooks/`](runbooks/) |
 | **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables, clase derivada de la ruta |
 | **X — Registro** | [`security/slither-triage`](security/slither-triage.md), [`security/static-analysis-2026-10-20`](security/static-analysis-2026-10-20.md), [`verify-resolution-2026-09-30`](verify-resolution-2026-09-30.md), [`dead-code-backlog`](dead-code-backlog.md), [`escaped-defects`](escaped-defects.md), [`runbooks/ci-exit-code-channel`](runbooks/ci-exit-code-channel.md), [`runbooks/wsl-setup`](runbooks/wsl-setup.md) (retirado), [`NOTICE-alfred-dev`](NOTICE-alfred-dev.md) |
@@ -129,25 +129,26 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [product/VISION.md](product/VISION.md) | **N** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-26 |
-| [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-11-01 |
+| [product/VISION.md](product/VISION.md) **N** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-11-18 |
+| [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-11-18 |
 | [product/CAPACITY.md](product/CAPACITY.md) | **N** — qué debe cumplir el sistema para poder crecer: pregunta de control, cuatro corolarios, definición de éxito bajo carga | 2026-10-26 |
-| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-11-01 |
-| [product/REDIS-KEYSPACE.md](product/REDIS-KEYSPACE.md) | **N** — qué vive en Redis: convención de nombres, política de cambio de forma, inventario por familia con clase de durabilidad, y cómo se verifica | 2026-11-08 |
+| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-11-18 |
+| [product/REDIS-KEYSPACE.md](product/REDIS-KEYSPACE.md) | **N** — qué vive en Redis: convención de nombres, política de cambio de forma, inventario por familia con clase de durabilidad, y cómo se verifica | 2026-11-22 |
 | [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos, hueco real del lint. Medido y fechado | 2026-10-27 |
 | [product/DEPLOY-SAIGON.md](product/DEPLOY-SAIGON.md) | **R** — desplegar, configurar tipos de juego, verificar, límites conocidos del pipeline | 2026-10-26 |
 | [product/STACK.md](product/STACK.md) | **F** — stack y dependencias por workspace, leídas de los `package.json` | 2026-11-09 |
-| [product/ECONOMY.md](product/ECONOMY.md) | **N** — tiers, escalera de fees, reparto, quién paga qué, reembolso, coste marginal medido | 2026-10-26 |
-| [product/GAMES.md](product/GAMES.md) | **N** — reglas de juego, animaciones, plugin system, anti-cheat | 2026-11-01 |
+| [product/ECONOMY.md](product/ECONOMY.md) | **N** — tiers, escalera de fees, reparto, quién paga qué, reembolso a 15 min, coste marginal medido | 2026-11-21 |
+| [product/GAMES.md](product/GAMES.md) | **N** — reglas de juego, animaciones, plugin system, anti-cheat | 2026-11-18 |
 | [product/RONIN.md](product/RONIN.md) | **F** — ecosistema Ronin (post-L2), SDKs, gas, account abstraction, direcciones | 2026-10-26 |
-| [product/SECURITY.md](product/SECURITY.md) | **N** — invariantes, edge cases, colusión, checklist auditoría | 2026-11-15 |
+| [product/SECURITY.md](product/SECURITY.md) | **N** — invariantes, edge cases, colusión, checklist auditoría | 2026-11-18 |
+| [product/SKILL-VS-GAMBLING-MEMO.md](product/SKILL-VS-GAMBLING-MEMO.md) | **F** — memo de decisión: clasificación skill-vs-azar por juego, opciones A/B/C, requisito de decisión pre-mainnet | 2026-11-22 |
 | [product/ENVIRONMENTS.md](product/ENVIRONMENTS.md) | **F** — direcciones canónicas de Saigon, configuración leída de cadena, clasificación de juegos, vaults retirados. Mainnet no existe | 2026-10-26 |
-| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-11-15 |
+| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-11-18 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | **N** — convenciones de desarrollo: ejecutable, documento y decisión | 2026-11-15 |
 | [product/MOTION.md](product/MOTION.md) | **N** — movimiento: cuándo se justifica una animación, revelado sin movimiento, qué no se anima nunca | 2026-11-07 |
-| [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida, política de red, de bloqueo y de autonomía | 2026-11-16 |
+| [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida verificables (formato triple, sin falsos positivos), política de red, de bloqueo y de autonomía | 2026-11-18 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | **F** — snapshot de mercado (2026-03); registro histórico, re-verificar antes de usarlo en decisiones | 2026-10-26 |
-| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-11-16 |
+| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 73 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-11-21 |
 | [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-26 |
 | [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-27 |
 
@@ -155,21 +156,21 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Dominio | Último cambio |
 |---|---|---|
-| **N** — [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-11-01 |
+| **N** — [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-11-18 |
 | **N** — [constitutions/RESOLVER-CONSTITUTION.md](constitutions/RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-10-14 |
 | **N** — [constitutions/SIWE-CONSTITUTION.md](constitutions/SIWE-CONSTITUTION.md) | worker/auth | 2026-11-06 |
 | **N** — [constitutions/SCHEMAS-CONSTITUTION.md](constitutions/SCHEMAS-CONSTITUTION.md) | shared/schemas | 2026-11-06 |
 | **N** — [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-11-06 |
 | **N** — [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-11-06 |
 | **N** — [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-10-14 |
-| **N** — [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-11-06 |
+| **N** — [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-11-18 |
 | **N** — [constitutions/NONCE-QUEUE-CONSTITUTION.md](constitutions/NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-11-06 |
 | **N** — [constitutions/WS-SAGA-CONSTITUTION.md](constitutions/WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-11-06 |
-| **N** — [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-10-05 |
-| **N** — [constitutions/WS-SERVER-CONSTITUTION.md](constitutions/WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-11-06 |
-| **N** — [constitutions/CHESS-CONSTITUTION.md](constitutions/CHESS-CONSTITUTION.md) | worker/chess | 2026-09-19 |
+| **N** — [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-11-23 |
+| **N** — [constitutions/WS-SERVER-CONSTITUTION.md](constitutions/WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-11-23 |
+| **N** — [constitutions/CHESS-CONSTITUTION.md](constitutions/CHESS-CONSTITUTION.md) | worker/chess | 2026-11-23 |
 | **N** — [constitutions/WALLET-CONSTITUTION.md](constitutions/WALLET-CONSTITUTION.md) | web/wallet | 2026-09-19 |
-| **N** — [constitutions/DUEL-GAMES-CONSTITUTION.md](constitutions/DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-11-01 |
+| **N** — [constitutions/DUEL-GAMES-CONSTITUTION.md](constitutions/DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-11-23 |
 | **N** — [constitutions/MATCHMAKING-WS-CONSTITUTION.md](constitutions/MATCHMAKING-WS-CONSTITUTION.md) | web/matchmaking + web/ws cliente | 2026-09-20 |
 | **N** — [constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md](constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md) | web/auth + web/lobby + web/shared | 2026-09-19 |
 | **N** — [constitutions/METHODOLOGY-counterexample-pinning.md](constitutions/METHODOLOGY-counterexample-pinning.md) | transversal — pineado de counterexamples de fast-check (§12 de cada constitución) | 2026-11-06 |
@@ -199,11 +200,11 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [security/threat-model.md](security/threat-model.md) | **F** — STRIDE sobre las 6 trust boundaries | 2026-11-15 |
+| [security/threat-model.md](security/threat-model.md) | **F** — STRIDE sobre las 6 trust boundaries | 2026-11-21 |
 | [security/code-freeze.md](security/code-freeze.md) | **N** — Política de code freeze y gates de CI efectivos en el runner actual | 2026-10-27 |
 | [security/slither-triage.md](security/slither-triage.md) | **X** — Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-10-27 |
 | [security/static-analysis-2026-10-20.md](security/static-analysis-2026-10-20.md) | **X** — Run manual de Slither (0 hallazgos en los 5 contratos de fondos) y estado del gate de Aderyn | 2026-10-27 |
-| [compliance.md](compliance.md) | **F** — Matriz RGPD + CRA (NIS2 excluida) | 2026-11-01 |
+| [compliance.md](compliance.md) | **F** — Matriz RGPD + CRA (NIS2 excluida) | 2026-11-19 |
 | [dependencies.md](dependencies.md) | **F** — Inventario y admisión de dependencias (evaluate-dependency) | 2026-11-15 |
 | [dead-code-backlog.md](dead-code-backlog.md) | **X** — Backlog de código muerto: gate knip con baseline + deuda triada | 2026-11-06 |
 | [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | **X** — Atribución MIT de archivos derivados de alfred-dev | 2026-10-27 |
@@ -241,6 +242,11 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0033-chance-duel-resolution-single-owner.md](adr/0033-chance-duel-resolution-single-owner.md) | **D** — Los duelos de azar tienen un único dueño de resolución: VRF si responde, fallback blockhash si no, expiración solo al final; el oráculo nunca bloquea el resultado | 2026-11-12 |
 | [adr/0034-saigon-vrf-self-operated-coordinator.md](adr/0034-saigon-vrf-self-operated-coordinator.md) | **D** — Saigon operará su propio coordinador VRF ECVRF (interfaz idéntica a mainnet, verificador witnet MIT, oráculo del keeper); mainnet conserva el coordinador canónico | 2026-11-12 |
 | [adr/0035-operator-wallet-custody-and-spending-limits.md](adr/0035-operator-wallet-custody-and-spending-limits.md) | **D** — custodia sellada, rotación con ventana aceptada, saldo en duelos servibles y tope de gasto | 2026-11-16 |
+| [adr/0036-entry-per-player-replaces-duel-intent.md](adr/0036-entry-per-player-replaces-duel-intent.md) | **D** — una entrada por jugador sustituye la intención de duelo; el jugador paga gas y fee | 2026-11-16 |
+| [adr/0037-refund-window-and-deterministic-queue-cleanup.md](adr/0037-refund-window-and-deterministic-queue-cleanup.md) | **D** — reembolso a los 15 min con comisión retenida; ningún duelo jugado se reembolsa; `releaseExpiredEntry` limpia la cola | 2026-11-17 |
+| [adr/0038-chess-disconnect-clock-no-grace.md](adr/0038-chess-disconnect-clock-no-grace.md) | **D** — la desconexión no pausa el reloj del ajedrez: sin gracia paralela; el handler muerto se elimina | 2026-11-18 |
+| [adr/0039-ci-speed-strategy.md](adr/0039-ci-speed-strategy.md) | **D** — una sola pasada instrumentada por paquete en ci:local; sin Bun ni shards (cuota congelada) | 2026-11-21 |
+| [adr/0040-pending-proposal-window-90s.md](adr/0040-pending-proposal-window-90s.md) | **D** — la ventana de firma del emparejamiento sube de 45 s a 90 s; sigue dentro del TTL de 600 s de la entrada on-chain | 2026-11-30 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -251,21 +257,21 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/README.md](runbooks/README.md) | **R** — Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-11-11 |
 | [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | **R** — Operator wallet caída/agotada | 2026-10-27 |
 | [runbooks/redis-loss.md](runbooks/redis-loss.md) | **R** — Pérdida de Redis (total o parcial): diagnóstico, reconstrucción por clase de durabilidad y ensayo | 2026-11-08 |
-| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa corregida a la escalera de ADR-0033) | 2026-11-12 |
+| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa corregida a la escalera de ADR-0033) | 2026-11-23 |
 | [runbooks/vrf-coordinator-mismatch.md](runbooks/vrf-coordinator-mismatch.md) | **R** — Coordinador VRF desalineado: arranque rechazado o firma pausada | 2026-11-09 |
 | [runbooks/vrf-forensics.md](runbooks/vrf-forensics.md) | **R** — Forense de un duelo de azar: qué coordinador usa el vault (immutable, no storage), los dos relojes del respaldo, y si el VRF se pidió y se cumplió | 2026-11-14 |
-| [runbooks/vrf-coordinator-deploy.md](runbooks/vrf-coordinator-deploy.md) | **R** — Poner en marcha el coordinador VRF propio: clave del oráculo, deploy, upgrade del vault, calibración del coste y comprobación de punta a punta | 2026-11-13 |
+| [runbooks/vrf-coordinator-deploy.md](runbooks/vrf-coordinator-deploy.md) | **R** — Poner en marcha el coordinador VRF propio: clave del oráculo, deploy, upgrade del vault, calibración del coste y comprobación de punta a punta | 2026-11-30 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-27 |
 | [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | **R** — Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-27 |
 | [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | **R** — Consent flip de bots | 2026-10-27 |
 | [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | **R** — Salida del shadow mode de detección de motores | 2026-10-27 |
 | [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | **R** — Provision/upgrade del binary de Stockfish | 2026-11-10 |
-| [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | **R** — Dónde viven los logs y cómo consultarlos | 2026-10-27 |
+| [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | **R** — Dónde viven los logs y cómo consultarlos | 2026-11-23 |
 | [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | **R** — Envío de logs worker → Axiom (OTLP) | 2026-11-02 |
 | [runbooks/performance-measurement.md](runbooks/performance-measurement.md) | **R** — Medir p95 antes/después: histograma op.duration, SLOWLOG, calibración de k6 | 2026-11-11 |
 | [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | **R** — Variables de Railway que van sealed | 2026-10-27 |
-| [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | **R** — Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-27 |
-| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-11-15 |
+| [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | **R** — Expiración de duelos (refund permissionless, ADR-0021/0037) | 2026-11-17 |
+| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-11-30 |
 | [runbooks/vercel-preview-domain.md](runbooks/vercel-preview-domain.md) | **R** — Dominio propio (`preview.cryptoduels.gg`) para los previews de Vercel, para que QA inicie sesión sin abrir el dominio de autenticación | 2026-11-15 |
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | **R** — Cache build de Vercel envenenada (stub pnpm) | 2026-10-27 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | **T** — Plantilla de postmortem | 2026-10-27 |
@@ -280,13 +286,13 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-11-06 |
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-11-29 |
 
 ## Templates — `docs/templates/`
 
 | Template | Uso | Último cambio |
 |---|---|---|
-| [templates/adr.md](templates/adr.md) | **T** — Nuevos ADRs (formato 0008, NNNN-slug) | 2026-09-19 |
+| [templates/adr.md](templates/adr.md) | **T** — Nuevos ADRs (formato 0008, NNNN-slug) | 2026-11-28 |
 | [templates/test-plan.md](templates/test-plan.md) | **T** — Planes de test por feature/release | 2026-09-19 |
 | [templates/threat-model.md](templates/threat-model.md) | **T** — Modelos STRIDE | 2026-09-19 |
 | [templates/sbom.md](templates/sbom.md) | **T** — SBOM CycloneDX por workspace | 2026-09-19 |

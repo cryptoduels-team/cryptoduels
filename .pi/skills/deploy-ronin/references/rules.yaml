@@ -14,7 +14,7 @@ rules:
     type: config
     target: "contracts/scripts/post-deploy/verify-programmatic.ts"
     expect: 'sourcify\.roninchain\.com/server'
-    description: "Sourcify on Ronin endpoint — no trailing slash (v2 API). Trailing slash was eliminated in Sourcify 4.0.0. URL lives in verify-programmatic.ts line 42."
+    description: "Sourcify v2 endpoint default without trailing slash in verify-programmatic.ts. The Ronin-hosted instance answers automated clients with a Cloudflare challenge (403), which is why scripts/verify-sourcify.ts submits to the global v2 instance (sourcify.dev/server/v2). Official docs still print /server/ for hardhat sourcify and forge verify-contract."
     severity: warn
 
 
@@ -34,16 +34,23 @@ rules:
 
   - id: deploy-ronin/health-check-script
     type: pattern
-    target: "contracts/scripts/post-deploy/*.ts"
-    expect: "verify.*config|verifyConfig"
-    description: "Post-deploy must include a verify_config script to check all contract state"
+    target: "contracts/scripts/**/*.ts"
+    expect: "verify-vault-config|health-check"
+    description: "Post-deploy must include a verify script that asserts contract state (scripts/verify-vault-config.ts, scripts/health-check.ts)."
     severity: warn
 
   - id: deploy-ronin/tier-configuration
     type: pattern
-    target: "contracts/scripts/post-deploy/*.ts"
+    target: "contracts/scripts/**/*.ts"
     expect: "setTier"
-    description: "Post-deploy must configure tiers via setTier for all active tiers"
+    description: "Tiers are configured with setTier from scripts/configure-tiers.ts, which reads TIERS from packages/shared (single source) instead of hardcoding amounts."
+    severity: error
+
+  - id: deploy-ronin/tiers-from-shared
+    type: pattern
+    target: "contracts/scripts/configure-tiers.ts"
+    expect: "constants/tiers"
+    description: "Tier amounts/fees must come from packages/shared/src/constants/tiers.ts (6 tiers, USDC 6 decimals), never duplicated in the script."
     severity: error
 
   - id: deploy-ronin/ownership-transfer
@@ -55,16 +62,51 @@ rules:
 
   - id: deploy-ronin/deployments-committed
     type: config
-    target: ".gitignore"
-    expect: "!deployments|^deployments"
-    description: "deployments/ artifacts must be committed to git (not ignored)"
+    target: "contracts/deployments/saigon/VRFCoordinator.json"
+    expect: "0x"
+    description: "deployments/ artifacts must be committed to git (not ignored). Grep target: the Saigon coordinator artifact is the tracked, load-bearing one (git check-ignore on it must fail)."
     severity: error
 
   - id: deploy-ronin/no-hardcoded-gas
     type: anti-pattern
-    target: "contracts/deploy/**/*.ts"
-    expect: "gasPrice.*21000000000|gas.*21.*gwei|21.*gwei"
-    description: "Deploy scripts must not hardcode gas price — use provider.getFeeData() post-L2"
+    target: "contracts/**/*.ts"
+    expect: "gasPrice: *21_?000_?000_?000|gasPrice: *21000000000"
+    description: "No hardcoded 21 gwei total as a fee field post-EIP-1559: use provider.getFeeData() / publicClient.estimateFeesPerGas() and let the base fee in. Comments that document the 21 gwei coordinator floor are fine; the intentional fixed values live in contracts/hardhat.config.ts (nets.saigon.gasPrice) and contracts/rocketh/tx-fees.ts (RONIN_TX_FEES)."
+    severity: error
+
+  - id: deploy-ronin/no-gasprice-flag
+    type: anti-pattern
+    target: "contracts/package.json"
+    expect: "--gasprice"
+    description: "Hardhat 3 has no --gasprice CLI flag; gas is per-network config in contracts/hardhat.config.ts (gasPrice is a network field, see https://hardhat.org/docs/reference/configuration)."
+    severity: error
+
+  - id: deploy-ronin/eip1559-fees-for-rocketh
+    type: config
+    target: "contracts/rocketh/tx-fees.ts"
+    expect: "maxPriorityFeePerGas|maxFeePerGas"
+    description: "rocketh builds its own viem client and does not inherit hardhat.config gasPrice; without explicit EIP-1559 fees Saigon answers 'transaction underpriced'."
+    severity: error
+
+  - id: deploy-ronin/saigon-vrf-self-operated
+    type: config
+    target: "packages/shared/src/constants/addresses.ts"
+    expect: "vrf: '0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776'"
+    description: "ADR-0034: Saigon uses our own ECVRF coordinator (5 requests / 0 fulfilments in 4.6 days from Ronin's testnet oracle). Mainnet keeps Ronin's official 0x16a62a…b778."
+    severity: error
+
+  - id: deploy-ronin/implementation-ledger-gate
+    type: config
+    target: "contracts/package.json"
+    expect: "ledger:check"
+    description: "contracts/deployments/<net>/implementation-ledger.json is the only truthful record of the live implementation; ledger:check fails when it disagrees with the chain (the record once fell five weeks behind the proxy)."
+    severity: error
+
+  - id: deploy-ronin/deploy-preflight
+    type: pattern
+    target: "contracts/scripts/deploy-preflight.lib.ts"
+    expect: "CONFIRM_MAINNET_DEPLOY|chainId"
+    description: "Deploy preflight must refuse wrong network, missing DEPLOYER_PRIVATE_KEY, mainnet without CONFIRM_MAINNET_DEPLOY=true, and RPC whose chain id does not match (AGENTS.md: irreversible deploy needs explicit human confirmation)."
     severity: error
 
   - id: deploy-ronin/skynet-rpc-deprecated
@@ -133,5 +175,22 @@ rules:
     type: anti-pattern
     target: "contracts/deploy/**/*.ts"
     expect: "--is-fork|--reset.*REJECTED"
-    description: "hardhat-deploy 2.0.26 / rocketh 0.21.0 (project pin) reject --reset in fork runs (ADR 014). Use --is-fork instead of HARDHAT_FORK. Prevents accidental deployment record deletion. Upstream 0.23.0 also rejects non-fork chain ID mismatches (security); 0.23.1 restored anvil --fork-url workflow."
+    description: "hardhat-deploy v2 / rocketh rejects --reset in fork runs (ADR 014). Use --is-fork. contracts/rocketh/deploy-guard.ts additionally refuses fork runs, foreign chain ids, and chain 2020 without CONFIRM_MAINNET_DEPLOY=true."
+    severity: error
+
+  # === Nuevos 2026-11-18 (EIP-1559 + Flashblocks) ===
+
+  - id: deploy-ronin/flashblocks-settlement
+    type: note
+    target: "apps/worker/src/**/*.ts"
+    expect: "'pending'"
+    description: "Flashblocks pre-confirmations (~250 ms, mainnet + Saigon, standard RPC) are provisional: same risk as any pending-state read."
+    note: "NOTE — 'pending' reads are a fast UX signal; fund-moving state settles on a confirmed block receipt. Docs: https://docs.roninchain.com/developers/network/flashblocks"
+    severity: info
+
+  - id: deploy-ronin/vrf-gas-floor
+    type: pattern
+    target: "apps/worker/src/duels/vrf-fee-estimator.ts"
+    expect: "baseFeePerGas"
+    description: "VRF gasPrice = block.baseFeePerGas + vault.vrfGasPriceOffset(), floored at 21 gwei (coordinator minimum). Ronin recommends basefee*2 + 20 gwei. Source: https://docs.roninchain.com/developers/tools/vrf"
     severity: error

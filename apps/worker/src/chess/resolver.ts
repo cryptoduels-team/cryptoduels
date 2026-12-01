@@ -160,6 +160,12 @@ export class ChessResolver {
       return; // No retry — invariant violation.
     }
 
+    // JD-K-001: persist the replay hash in the SAME record the settlement
+    // controller's getPendingDrawSeed fallback reads, so an agreed report-less
+    // consensus settles with the server hash instead of dropping on
+    // missing_replay_hash. (The draw path persists it via requestDrawSeed.)
+    await this.duelState.setPendingDrawSeed(duelIdStr, replayHash);
+
     const maxRetries = 3;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {

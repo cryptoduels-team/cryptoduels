@@ -4,12 +4,18 @@
 #
 # Metadatos de la skill (antes en un fichero que se llamaba rules.yaml sin serlo):
 #   versions.latest: 4.23.0 | versions.skill_current: 4.23.0 | versions.react_latest: 0.3.1
-#   versions.verified: 2026-11-10
+#   versions.cn: 0.5.2 | versions.tw_animate_css_project: 1.2.0 (latest 1.4.0)
+#   versions.tailwind_project: 4.2.4 | versions.tailwind_latest: 4.3.5
+#   versions.verified: 2026-11-16
 #   sources.releases: https://github.com/shadcn/ui/releases
 #   sources.source: https://github.com/shadcn/ui
 #   sources.docs: https://ui.shadcn.com
-#   base: radix | custom_theme: true | never_default: true
+#   sources.schema: https://ui.shadcn.com/schema.json
+#   sources.cli: https://ui.shadcn.com/docs/cli
+#   base: radix — anclada por style:"new-york" en apps/web/components.json (no existe clave `base`)
+#   custom_theme: true | never_default: true
 #   toast: no-sonner — se usa Sileo
+#   not_applicable: typeset (sin markdown en apps/web), AI Elements / Trace / Code Block (sin UI agéntica)
 
 rules:
   - id: shadcn-ui/icon-library
@@ -25,3 +31,17 @@ rules:
     expect: "from [\"']sonner[\"']"
     description: "Prohibido sonner: las notificaciones toast usan Sileo (sileo-toast-notifications)"
     severity: error
+
+  - id: shadcn-ui/radix-unified-package
+    type: pattern
+    target: "apps/web/src/shared/ui/*.tsx"
+    expect: "from 'radix-ui'"
+    description: "Los primitivos Radix se importan del paquete unificado `radix-ui`, nunca de paquetes `@radix-ui/react-*` (estilo new-york, desde 2026-02)"
+    severity: warn
+
+  - id: shadcn-ui/cn-source
+    type: pattern
+    target: "apps/web/src/shared/ui/*.tsx"
+    expect: "from '@/shared/lib/cn'"
+    description: "`cn` se importa desde `@/shared/lib/cn` (helper propio con clsx + tailwind-merge). Si se ejecuta `migrate cn`, actualizar esta regla junto al codigo"
+    severity: warn

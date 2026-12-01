@@ -39,20 +39,28 @@ FEE_OPS_ADDRESS=0x...
 # ============================================================
 SAIGON_RPC_URL=https://saigon-testnet.roninchain.com/rpc
 SAIGON_USDC=0x067FBFf8990c58Ab90BaE3c97241C5d736053F77
-SAIGON_VRF=0xa60c1e07fa030e4b49eb54950adb298ab94dd312
+# Coordinador propio (ADR-0034). El oficial de Ronin 0xa60c1e07… no cumple en Saigon.
+SAIGON_VRF=0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776
 
 # ============================================================
 # RONIN MAINNET (Chain ID: 2020)
 # ============================================================
 # Public RPC — OK for deploy, but rate-limited (100 req/s, 140k/day)
-# For production operations: use dedicated provider
-RONIN_RPC_URL=https://api.roninchain.com/rpc
+# For production operations: use dedicated provider (Conduit, Alchemy, Chainstack, dRPC…)
+# NOTE: contracts/ reads MAINNET_RPC_URL (hardhat.config.ts + preflight-deploy.ts).
+# RONIN_RPC_URL is the worker/web name — using it here silently falls back to the
+# public default and rate-limits your deploy.
+MAINNET_RPC_URL=https://api.roninchain.com/rpc
+# RONIN_RPC_URL=https://api.roninchain.com/rpc   # solo scripts sueltos que la leen explícitamente
 RONIN_USDC=0x0b7007c13325c48911f73a2dad5fa5dcbf808adc
 RONIN_VRF=0x16a62a921e7fec5bf867ff5c805b662db757b778
 
 # ============================================================
-# OPTIONAL — Post-deploy
+# OPTIONAL — Overrides de deploy
 # ============================================================
+# USDC_ADDRESS / VRF_ADDRESS pisan el canonical por chainId en deploy/002_deploy_vault.ts
+# ALLOW_IN_PLACE_UPGRADE=true solo si el layout está probado compatible
+# SOURCIFY_SERVER_URL=https://sourcify.roninchain.com/server   (sin trailing slash)
 # Gnosis Safe multisig for ownership transfer (mainnet only)
 MULTISIG_ADDRESS=0x...
 ```

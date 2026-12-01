@@ -18,68 +18,78 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Actualizado 2026-11-10: shadcn CLI **4.23.0** (2026-10-27) [verified] https://github.com/shadcn-ui/ui/releases. 4.22.0 migro `shadcn/schema` y `@shadcn/registry/schema` a Zod 4: usar los tipos exportados (`RegistryItem`, `RegistryItemFile`, `Config`) en vez de `z.infer` sobre los schemas [verified] PR #12298. 4.21.4 elimino `ts-morph` de `@shadcn/registry` (todos los transformers reescritos) [verified] mismo enlace. 4.23.0 migro el MCP server a MCP TypeScript SDK v2: `shadcn/mcp` exporta `McpServer` y se usa `server.registerTool(...)` [verified] PR #12296. 4.22.1: `shadcn add --all` y el picker filtran bloques por estilo del proyecto [verified] PR #12360.
+> Actualizado 2026-11-16: shadcn CLI **4.23.0** (2026-10-27) [verified] https://github.com/shadcn-ui/ui/releases. 4.22.0 migro `shadcn/schema` y `@shadcn/registry/schema` a Zod 4: usar los tipos exportados (`RegistryItem`, `RegistryItemFile`, `Config`) en vez de `z.infer` sobre los schemas [verified] PR #12298. 4.21.4 elimino `ts-morph` de `@shadcn/registry` (todos los transformers reescritos) [verified] mismo enlace. 4.23.0 migro el MCP server a MCP TypeScript SDK v2: `shadcn/mcp` exporta `McpServer` y se usa `server.registerTool(...)` [verified] PR #12296. 4.22.1: `shadcn add --all` y el picker filtran bloques por estilo del proyecto [verified] PR #12360.
 
-> Verificado: 2026-11-10 (ventana 2026-09-07 → 2026-10-20).
-> CLI: **shadcn@4.22.1** (4.22.0: Zod 4 breaking; 4.21.x: see below; 4.21.0: `cn` package consolidation).
+> Verificado: 2026-11-16 (ventana 2026-10-01 → 2026-11-16).
+> CLI: **shadcn@4.23.0** — `dist-tags.latest` de npm, publicado 2026-10-27 [verified] https://registry.npmjs.org/shadcn.
+> **Estilos y bases (2026, desde 4.23.0):** los estilos están namespaced `<base>-<estilo>` (`radix-*`, `base-*`, `aria-*`) sobre ocho estilos (`vega`, `nova`, `maia`, `lyra`, `mira`, `luma`, `sera`, `rhea`). `new-york` es el estilo legacy = Radix. Ya **no existe la clave `base`** en `components.json` [verified] https://ui.shadcn.com/schema.json + https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default.
+> **Catálogo 2026-10:** `Trace` y `Code Block` (para base, radix y aria, en los ocho estilos) y **AI Elements** — 21 patrones de interfaz agéntica, sin paquete que instalar [verified] https://ui.shadcn.com/docs/changelog.
+> `tw-animate-css`: **1.4.0** es la última en npm (verificado esta ejecución) [verified] https://registry.npmjs.org/tw-animate-css. CryptoDuels instala `^1.2.0`.
 > React: **@shadcn/react@0.3.1** (0.3.0: Questionnaire primitive; 0.3.1: MessageScroller patch).
 > **@shadcn/helpers@0.2.0** — human-in-the-loop mocking para AI SDK.
 > **@shadcn/registry@0.2.1** — paquete independiente (`@shadcn/registry`), actualiza undici a 7.30.1 [verified] https://github.com/shadcn-ui/ui/releases.
 
 ## Component Installation
 
+> **`pnpm dlx`, nunca `npx`** (invariante del repo). Los docs oficiales muestran la pestaña pnpm con la misma forma: `pnpm dlx shadcn@latest <cmd>` [verified] https://ui.shadcn.com/docs/cli.
+
 ```bash
 # Add a single component
-npx shadcn@latest add [component-name]
+pnpm dlx shadcn@latest add [component-name]
 
 # Add multiple components
-npx shadcn@latest add button card dialog
+pnpm dlx shadcn@latest add button card dialog
 
 # Add all components (with overwrite for updates)
-npx shadcn@latest add --all --overwrite
+pnpm dlx shadcn@latest add --all --overwrite
 
 # Inspect before applying (CLI v4)
-npx shadcn@latest add button --dry-run   # list affected files
-npx shadcn@latest add button --diff      # show diffs vs local
-npx shadcn@latest add button --view      # inspect full payload
+pnpm dlx shadcn@latest add button --dry-run   # list affected files
+pnpm dlx shadcn@latest add button --diff      # show diffs vs local
+pnpm dlx shadcn@latest add button --view      # inspect full payload
 
 # Check for component updates
-npx shadcn@latest diff
+pnpm dlx shadcn@latest diff
 
 # Aplicar preset a proyecto existente
-npx shadcn@latest apply --preset <preset-string> [--only theme|font|theme,font]
+pnpm dlx shadcn@latest apply --preset <preset-string> [--only theme|font]
 ```
 
 **CLI v4 commands:**
-- `npx shadcn info` — framework, version, CSS vars, installed components
-- `npx shadcn docs <component>` — docs, code, examples from CLI
-- `npx shadcn add --dry-run|--diff <component>` — preview before writing
-- `npx shadcn eject` — inline `shadcn/tailwind.css` into global CSS (irreversible)
-- `npx shadcn search <registries...> [query]` — fuzzy search across registries
-- `npx shadcn list @namespace` — list items in a namespace
-- `npx shadcn view <component>` — inspect component metadata as JSON
+- `pnpm dlx shadcn@latest info [--json]` — framework, version, CSS vars, installed components
+- `pnpm dlx shadcn@latest docs <component>` — docs, code, examples from CLI
+- `pnpm dlx shadcn@latest add --dry-run|--diff [path]|--view [path]` — preview before writing
+- `pnpm dlx shadcn@latest eject` — inline `shadcn/tailwind.css` into global CSS (irreversible)
+- `pnpm dlx shadcn@latest search <registries...> -q <query>` — fuzzy search across registries (`list` es alias)
+- `pnpm dlx shadcn@latest view <items...>` — inspect component metadata as JSON
+- `pnpm dlx shadcn@latest build [registry]` — genera el JSON del registry en `public/r`
 
 **Preset commands:**
-- `npx shadcn preset decode <code>` — decode preset parameters
-- `npx shadcn preset resolve` — resolve preset matching current config
-- `npx shadcn preset url <code>` — shareable create URL
-- `npx shadcn preset open <code>` — open preset on shadcn/create
+- `pnpm dlx shadcn@latest preset decode <code>` — decode preset parameters
+- `pnpm dlx shadcn@latest preset resolve` — resolve preset matching current config
+- `pnpm dlx shadcn@latest preset url <code>` — shareable create URL
+- `pnpm dlx shadcn@latest preset open <code>` — open preset on shadcn/create
+
+> `init` añade `@import "shadcn/tailwind.css"` al CSS global: ahí viven las utilidades compartidas de Tailwind v4 (variantes `data-open:`, `data-closed:`, animaciones de accordion). `eject` lo inlinea y elimina la dependencia `shadcn` [verified] https://ui.shadcn.com/docs/cli#eject. CryptoDuels **no** importa `shadcn/tailwind.css` (`app/globals.css` importa `tw-animate-css`): los componentes instalados no dependen de esas utilidades.
 
 ## Project Setup
 
 ```bash
-npx shadcn@latest init
-npx shadcn@latest init --preset <preset-string>
-# create deprecated in CLI v4 — use init
+pnpm dlx shadcn@latest init
+pnpm dlx shadcn@latest init --preset <preset-string> -b radix
+# create es alias de init
 ```
 
 This creates `components.json`:
-- **style**: `new-york` (default), **Rhea** (compact, denser), **Luma** (macOS), **Sera** (typography-first)
-- **base**: `radix`, `base-ui`, or `aria` — **4.13.0 BREAKING: base-ui was default**; **4.13.1: React Aria as third primitive**
+- **style**: desde 4.23.0 el estilo codifica la base como prefijo — `<base>-<estilo>` con `base ∈ {radix, base, aria}` y `estilo ∈ {vega, nova, maia, lyra, mira, luma, sera, rhea}` (ocho estilos). Valores legacy: `default` y `new-york` (= Radix). **No existe una clave `base` separada**: `-b/--base <base>` solo se pasa a `init` [verified] https://ui.shadcn.com/schema.json · https://ui.shadcn.com/docs/cli#init
+  - **Default en proyectos nuevos: Base UI** (2026-07-02, CLI 4.13.0). Radix no está deprecado: `pnpm dlx shadcn@latest init -b radix` lo deja como default [verified] https://ui.shadcn.com/docs/changelog/2026-07-base-ui-default
 - **baseColor**: slate, gray, zinc, neutral, stone, mauve, olive, mist, taupe
 - **cssVariables**: true/false
 - **aliases**: import path shortcuts
 - **rsc**: yes/no
+- **iconLibrary**: `lucide`, `tabler`, `hugeicons`, `phosphor`, `remixicon`, `radix` (lo escribe `migrate icons`)
+
+> **`apps/web/components.json` real (CryptoDuels):** `style: "new-york"` (legacy → Radix + `radix-ui`), `baseColor: "zinc"`, `cssVariables: true`, `rsc: true`, `tailwind.css: "app/globals.css"`, y **aliases no-default**: `ui`/`components` → `@/shared/ui`, `utils`/`lib` → `@/shared/lib`, `hooks` → `@/shared/hooks`. Al añadir un componente, el CLI escribe en `apps/web/src/shared/ui/`; `cn` se importa desde `@/shared/lib/cn` (el helper real es `cn.ts`, no `lib/utils.ts`). Sin `iconLibrary` declarado: los iconos se sustituyen a mano por `@phosphor-icons/react`.
 
 > **Tailwind v4 config:** `components.json` omits `tailwind.config` path. CLI auto-detects Tailwind version and generates components with `@theme inline` + `oklch` colors.
 
@@ -87,12 +97,13 @@ This creates `components.json`:
 
 - **React** (19+)
 - **Tailwind CSS** (4.x — CSS-first via `@theme inline`)
-- **Primitives**: Radix UI, Base UI, or React Aria (three options since 4.13.1, chosen during `init`)
+- **Primitives**: Radix UI, Base UI, or React Aria (three options since 4.13.1, chosen during `init` con `-b`)
+  - **Radix = paquete unificado `radix-ui`** desde 2026-02-02: el estilo `new-york` importa `import { Dialog as DialogPrimitive } from "radix-ui"`, no `@radix-ui/react-*`. Migración: `pnpm dlx shadcn@latest migrate radix` [verified] https://ui.shadcn.com/docs/changelog/2026-02-radix-ui
 - **class-variance-authority** (cva)
 - **clsx** + **tailwind-merge**
 - **`tw-animate-css`** (replaces deprecated `tailwindcss-animate`)
-  - **1.4.0**: prefix via export separado (`tw-animate-css/prefix`). Ver `npx shadcn info` para verificar versión instalada.
-- **`react-aria-components`** — necesario solo si se elige `--base aria`
+  - **1.4.0**: prefix via export separado (`tw-animate-css/prefix`). Ver `pnpm dlx shadcn@latest info` para verificar versión instalada.
+- **`react-aria-components`** — necesario solo si se elige `-b aria`
 
 ## Component Architecture
 
@@ -116,19 +127,21 @@ export function cn(...inputs: ClassValue[]) {
 ```
 
 > **shadcn@4.21.0 BREAKING — cn package consolidation:**
-> Desde 4.21.0, `npx shadcn init` instala el paquete `cn` y genera `export { cn } from "cn"` en `lib/utils` en vez de definir `cn` inline. Registry components ahora importan `cn` desde el paquete `cn` en vez de `@/lib/utils`.
+> Desde 4.21.0, `pnpm dlx shadcn@latest init` instala el paquete `cn` y genera `export { cn } from "cn"` en `lib/utils` en vez de definir `cn` inline. Registry components ahora importan `cn` desde el paquete `cn` en vez de `@/lib/utils`. Fuente primaria: https://ui.shadcn.com/docs/changelog#september-2026---cn
 >
-> **Decisión pendiente en CryptoDuels:** El `lib/utils.ts` existente (con `cn()` definido inline usando `clsx` + `tailwind-merge`) **sigue funcionando** — no hay deprecation. La canonical path ahora es el paquete `cn`, pero el patrón inline es válido. Migrar es opcional:
-> - **Migrar:** `npx shadcn migrate cn --dry-run` → verificar impacto → `npx shadcn migrate cn`. Elimina dependencias `clsx` y `tailwind-merge` directas, las consolidando en el paquete `cn`. Verificar con `npx shadcn diff` después.
-> - **No migrar:** Mantener `lib/utils.ts` con `cn()` inline. Funciona, sin warnings. Las nuevas components instaladas con `npx shadcn add` seguirán importando desde `@/lib/utils`.
-> - **Zonas afectadas si se migra:** `apps/web/src/lib/utils.ts`, cualquier archivo que importe `cn` desde `@/lib/utils` (componentes UI shadcn). Impacto bajo — es un refactor de import path, no de lógica.
-> - **Recomendación:** Postergar hasta el próximo ciclo de mantenimiento de dependencias. No es urgente.
+> **Decisión pendiente en CryptoDuels:** `apps/web/src/shared/lib/cn.ts` define `cn()` inline con `clsx` + `tailwind-merge` (46 archivos importan `@/shared/lib/cn`). **Sigue funcionando** — `cn` es drop-in de `twMerge(clsx(...))`, misma API, así que nada cambia en el call site. Migrar es opcional:
+> - **Migrar:** `pnpm dlx shadcn@latest migrate cn` (desde `apps/web`). Reescribe imports, sustituye composiciones `twMerge(clsx(...))` y **elimina `clsx`/`tailwind-merge` cuando ya nadie los referencia**. Acepta path o glob para migrar por partes: `pnpm dlx shadcn@latest migrate cn "src/**/*.{ts,tsx}"` — en modo scoped instala `cn` pero conserva las deps viejas. **No existe `--dry-run`** en `migrate` (flags reales: `-c`, `-l`, `-y`, `-f`, `-t`): verificar con `git diff` o en una rama [verified] https://ui.shadcn.com/docs/cli#migrate-cn
+> - **No migrar:** mantener `cn.ts` inline. Sin warnings, sin deprecation.
+> - **Zonas afectadas si se migra:** `apps/web/src/shared/lib/cn.ts` + los 46 imports. Impacto bajo — refactor de import path, no de lógica.
+> - **Recomendación:** postergar al próximo ciclo de mantenimiento de dependencias. `cn` en npm está en 0.5.2 [verified] https://registry.npmjs.org/cn.
 >
 > Fuente: [#11758](https://github.com/shadcn-ui/ui/pull/11758), [release 4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)
 
 ## Customization
 
 ### Theme — Tailwind v4 `@theme inline`
+
+> **Dónde vive en CryptoDuels:** los tokens no están en `globals.css` sino en `apps/web/app/tokens/base.css` (`:root`, valores hex fuente-de-verdad) y `apps/web/app/tokens/theme.css` (`@theme inline` → `--color-*`). `app/globals.css` los importa **después** de `tailwindcss` y `tw-animate-css`. Los componentes solo consumen tokens (`bg-accent`, `text-text-muted`): cero hex literals en `.tsx`. Si un componente shadcn trae colores hardcodeados, se traducen a token antes de commitear.
 
 ```css
 @import "tailwindcss";
@@ -188,9 +201,9 @@ const buttonVariants = cva(
 - `checked` estricto + nuevo `indeterminate` param
 - Base UI usa `@floating-ui/react` para popovers
 
-**Veredicto CryptoDuels:** seguir con Radix UI (`--base radix` en `init` o `components.json`). Ya integrado. Base UI solo si se necesita multi-select/autocomplete que Radix no ofrece.
+**Veredicto CryptoDuels:** seguir con Radix UI. Ya integrado y **anclado por el estilo legacy**: `apps/web/components.json` tiene `"style": "new-york"`, que el CLI resuelve como Radix + paquete unificado `radix-ui` (`^1.8.1` en `apps/web/package.json`; los componentes hacen `import { Dialog as DialogPrimitive } from 'radix-ui'`). Base UI solo si se necesita multi-select/autocomplete que Radix no ofrece.
 
-> **Nota breaking:** Si se crea un proyecto nuevo con `npx shadcn@latest init` sin `--base radix`, se generará con base-ui. Siempre especificar `--base radix` explícitamente.
+> **Nota breaking:** Si se crea un proyecto nuevo con `pnpm dlx shadcn@latest init` sin `-b radix`, se generará con Base UI (`style: base-nova`). Siempre `-b radix` explícito en proyectos nuevos.
 
 ## React Aria (third primitive, 4.13.1)
 
@@ -212,9 +225,9 @@ shadcn@4.13.1 añadía **React Aria** como tercera opcion de primitivas, además
 - `cn()` no necesario en componentes Aria — usa `className` nativo
 - `react-aria-components` exporta componentes listos para usar con styling por defecto
 
-**Uso en CryptoDuels:** Radix UI como default (`--base radix`). React Aria util para formularios complejos con validacion i18n (NumberField, ComboBox, Date Picker). No reemplaza Radix en componentes que ya existen.
+**Uso en CryptoDuels:** Radix UI como default. React Aria util para formularios complejos con validacion i18n (NumberField, ComboBox, Date Picker). No reemplaza Radix en componentes que ya existen.
 
-> **Nota:** Init con Aria: `npx shadcn@latest init --base aria`.
+> **Nota:** Init con Aria: `pnpm dlx shadcn@latest init -b aria` (genera `style: aria-nova`).
 
 ## Accessibility
 
@@ -241,7 +254,7 @@ Todos los primitivos shadcn/ui (CLI v4+) emiten `data-slot="<nombre>"`:
 
 ## Deprecaciones
 
-- **`toast` → `sonner`**: `npx shadcn add toast` imprime advertencia. **CryptoDuels usa Sileo** — NO instalar `sonner`.
+- **`toast` → `sonner`**: `pnpm dlx shadcn@latest add toast` imprime advertencia. **CryptoDuels usa Sileo** — NO instalar `sonner`.
 - **`default` style deprecado**: nuevos proyectos usan `new-york`.
 - **`forwardRef` removidos** en componentes Tailwind v4.
 - **`node-fetch` reemplazado** por `fetch` nativo (CLI 4.11.1).
@@ -254,7 +267,9 @@ shadcn@4.13.1 (2026-07-17) incluye tres patches de seguridad en el CLI registry:
 - **#11191**: Validate file paths for registry items without explicit target — previene path traversal (CVE-style). Impacto: registry malicioso que devuelve `../../../etc/passwd` como ruta de archivo NO puede escribir fuera del directorio del project.
 - **#11195**: Prevent flag injection from registry-supplied dependency strings — previene inyeccion de flags npm/yarn al instalar dependencias. Impacto: registry malicioso que devuelve `"--follow-link"` o `"--install-strategy=shallow"` como dependency version NO se ejecutara como flag del package manager.
 
-**Recomendacion CryptoDuels:** mantener CLI actualizado a 4.13.1+. Verificar `npx shadcn info` antes de instalar cualquier componente de registries personalizados.
+**Recomendacion CryptoDuels:** mantener CLI actualizado a 4.13.1+. Verificar `pnpm dlx shadcn@latest info` antes de instalar cualquier componente de registries personalizados.
+
+**Registries privados de GitHub (2026-08):** el CLI intenta acceso anónimo primero y solo usa credenciales si el repo no es público; los archivos privados se leen via GitHub Contents API fijados al commit SHA resuelto, y el token de `GH_TOKEN` solo se envía a `api.github.com` (las credenciales de `gh` las lee `gh`, nunca el proceso de shadcn). Para CI, PAT fine-grained con scope al repo y permiso `Contents: Read-only` — nunca un token con scope de organización [verified] https://ui.shadcn.com/docs/changelog#august-2026---private-github-registries.
 
 ## Anti-patrones CryptoDuels
 
@@ -324,7 +339,7 @@ Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404
 
 ### shadcn@4.14.0 (2026-07-22) — Minor
 
-- **#11241**: Icon migration support — migracion automatica de iconos entre librerias (Lucide → Phosphor, etc.) via `npx shadcn icons ...`.
+- **#11241**: Icon migration support — migracion automatica de iconos entre librerias (Lucide → Phosphor, etc.) via `pnpm dlx shadcn@latest migrate icons`. Comando real y flags: `--from <lib> --to <lib> --yes`; librerias soportadas `lucide`, `tabler`, `hugeicons`, `phosphor`, `remixicon`, `radix` [verified] https://ui.shadcn.com/docs/cli#migrate-icons
 
 Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.14.0)
 
@@ -368,7 +383,7 @@ Breaking change migration — move registries from `components.json` to `package
 }
 ```
 
-> **CryptoDuels nota:** Si CryptoDuels usa registries personalizados (ej. `@cryptoduels/ui`), migrar la seccion `registries` de `components.json` a `package.json` al hacer upgrade a 4.18.0+. Si NO usa registries custom, no hay impacto. Verificar con `npx shadcn info`.
+> **CryptoDuels nota:** Si CryptoDuels usa registries personalizados (ej. `@cryptoduels/ui`), migrar la seccion `registries` de `components.json` a `package.json` al hacer upgrade a 4.18.0+. Si NO usa registries custom, no hay impacto. Verificar con `pnpm dlx shadcn@latest info`.
 
 Fuentes: [🔗4.18.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.18.0), [🔗PR #11502](https://github.com/shadcn-ui/ui/pull/11502), [🔗PR #11501](https://github.com/shadcn-ui/ui/pull/11501), [🔗PR #11500](https://github.com/shadcn-ui/ui/pull/11500), [🔗PR #11504](https://github.com/shadcn-ui/ui/pull/11504), [🔗#9248](https://github.com/shadcn-ui/ui/issues/9248)
 
@@ -385,8 +400,8 @@ Fuente: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn
   - El CLI detecta automaticamente si un registry necesita auth y lo maneja.
   - **CryptoDuels nota:** si en el futuro se crea un registry privado de componentes internos (ej. componentes de compliance/legal que no sean publicos), este feature lo hara posible sin workarounds. Por ahora, los registries de CryptoDuels son publicos → sin impacto inmediato.
 
-- **`npx shadcn migrate base-color`** — migracion automatica de base color en `components.json` + `@theme inline` vars. Transforma todas las referencias de colores del esquema anterior al nuevo (slate → zinc, neutral → stone, etc.) de forma coherente en CSS vars, `components.json`, y todos los componentes instalados.
-  - Safe: hace dry-run por defecto con `--dry-run`.
+- **`pnpm dlx shadcn@latest migrate base-color`** — migracion automatica de base color en `components.json` + `@theme inline` vars. Transforma todas las referencias de colores del esquema anterior al nuevo (slate → zinc, neutral → stone, etc.) de forma coherente en CSS vars, `components.json`, y todos los componentes instalados.
+  - Flags reales: `--from <color>`, `--to <color>`, `--yes` — **no `--dry-run`** [verified] https://ui.shadcn.com/docs/cli#migrate-base-color
   - **CryptoDuels nota:** NO aplicar de momento. El tema actual de CryptoDuels esta customizado y una migracion automatica de base color podria romper las paletas personalizadas. Solo considerar si se decide cambiar completamente el base color del project (ej. de zinc → stone) de forma manual planificada.
 
 Fuentes: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.19.0)
@@ -402,21 +417,29 @@ Fuentes: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadc
 
 Fuente: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/%40shadcn%2Fhelpers%400.2.0)
 
-## typeset — Systematic Typography (Jul 2026)
+## Migraciones (`migrate`) — el comando que reemplaza a los scripts ad-hoc
 
-- **typeset** es un sistema de tipografia sistematica para Tailwind v4 usando CSS variables. Introducido ~Jul 2026.
-- Define escalas tipograficas (font sizes, line heights, letter spacing) como tokens reutilizables via `@theme`.
-- Mapea semanticamente: display → heading → body → caption a escalas predefinidas.
-- Integra con shadcn/ui para que los componentes hereden tipografia coherente automaticamente.
-- Uso: `import "tailwindcss/typeset"` o config explicita en `@theme inline` con `--font-*` variables escaladas.
-- **CryptoDuels nota:** CryptoDuels usa Tailwind v4 con `@theme inline` para CSS variables. typeset podria estandarizar las escalas tipograficas actuales (h1-h6 → text-xl, text-lg, etc.). Valor: mejor consistencia tipografica entre componentes shadcn y UI custom. NO urgente — mejorar de forma incremental en la proxima vez que se trabajen tipografias.
+| Migración | Qué hace | CryptoDuels |
+|---|---|---|
+| `cn` | `clsx` + `tailwind-merge` + `cnfast` → paquete `cn`; acepta path/glob | OPCIONAL — ver §`cn()` Utility |
+| `icons` | Cambia de librería de iconos (`lucide`, `tabler`, `hugeicons`, `phosphor`, `remixicon`, `radix`) y actualiza `iconLibrary` | N/A — ya usa `@phosphor-icons/react` |
+| `radix` | `@radix-ui/react-*` → paquete unificado `radix-ui` | HECHO — `radix-ui@^1.8.1` |
+| `base-color` | Cambia `baseColor` + tokens del tema | NO — el tema está customizado (tokens `@theme` propios) |
+| `rtl` | Propiedades físicas → lógicas (`ml-4` → `ms-4`) | N/A — solo `es-ES`/`en` |
 
-Fuente: [🔗typeset en Tailwind CSS docs](https://tailwindcss.com/docs/typography), [🔗shadcn typography integration](https://github.com/shadcn-ui/ui)
+Todos: `pnpm dlx shadcn@latest migrate <nombre> [path|glob]`, flags `-y`, `-f/--from`, `-t/--to`, `-l/--list`. Ninguno tiene `--dry-run` [verified] https://ui.shadcn.com/docs/cli#migrate.
 
-### shadcn@4.20.0 (2026-09-03) — Minor
+## typeset — estilos para HTML/markdown renderizado (Jul 2026)
 
-- **`npx shadcn migrate cn`** ([#11728](https://github.com/shadcn-ui/ui/pull/11728)): herramienta de migración automática que reemplaza `clsx`, `tailwind-merge`, y `cnfast` en proyectos Tailwind v4 por el paquete `cn`. Safe: `--dry-run` por defecto.
-  - **CryptoDuels nota:** Solo aplica si se decide migrar. No es automático. Usar `--dry-run` primero. Verificar que `lib/utils.ts` y todos los imports de `cn` se actualizan correctamente.
+- **`shadcn/typeset` es un fichero CSS que tú posees**, no un paquete instalable ni una escala de tokens `@theme`. Estiliza todo lo que hay dentro de un contenedor `typeset` (headings, párrafos, listas, tablas) [verified] https://ui.shadcn.com/docs/typeset.
+- **Tres controles** por preset: `--typeset-size`, `--typeset-leading`, `--typeset-flow`. Tamaños de heading, indentación de listas y márgenes derivan de esos tres ("rhythm").
+- Se usa copiando `typeset.css` junto al CSS principal e importándolo **después** de Tailwind: `@import "tailwindcss"; @import "./typeset.css";`, y envolviendo el contenido en `<div className="typeset typeset-docs">`. Los colores, fuentes y radius salen de los tokens del tema; funciona con streaming.
+- **CryptoDuels nota:** NO aplicable hoy — `apps/web` no renderiza markdown (sin `react-markdown`/MDX en `src/` ni `app/`). Relevante solo si aparecen páginas legales/blog renderizadas desde markdown con tipografía propia; en ese caso `typeset.css` sustituye a mano una escala `@theme` inventada.
+
+### shadcn@4.20.0 (2026-09-02) — Minor
+
+- **`pnpm dlx shadcn@latest migrate cn`** ([#11728](https://github.com/shadcn-ui/ui/pull/11728)): herramienta de migración automática que reemplaza `clsx`, `tailwind-merge`, y `cnfast` en proyectos Tailwind v4 por el paquete `cn`. **Sin `--dry-run`**: los flags son `-c`, `-l`, `-y`, `-f`, `-t` [verified] https://ui.shadcn.com/docs/cli#migrate-cn.
+  - **CryptoDuels nota:** Solo aplica si se decide migrar. No es automático. Acepta path/glob para migrar por partes. Verificar que `cn.ts` y los imports de `cn` se actualizan correctamente.
 
 Fuente: [release 4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [#11728](https://github.com/shadcn-ui/ui/pull/11728)
 
@@ -426,26 +449,26 @@ Fuente: [release 4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404
 
 Fuente: [release 4.20.1](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.1)
 
-### shadcn@4.21.0 (2026-09-07) — Minor + Breaking
+### shadcn@4.21.0 (2026-09-04) — Minor + Breaking
 
-- **cn package consolidation** ([#11758](https://github.com/shadcn-ui/ui/pull/11758)): `npx shadcn init` ahora instala paquete `cn` y genera `export { cn } from "cn"` en `lib/utils`. Registry components importan `cn` desde el paquete `cn` en vez de `@/lib/utils`. `twMerge` se usa internamente desde `cn` en vez de `tailwind-merge` directamente.
+- **cn package consolidation** ([#11758](https://github.com/shadcn-ui/ui/pull/11758)): `pnpm dlx shadcn@latest init` ahora instala paquete `cn` y genera `export { cn } from "cn"` en `lib/utils`. Registry components importan `cn` desde el paquete `cn` en vez de `@/lib/utils`. `twMerge` se usa internamente desde `cn` en vez de `tailwind-merge` directamente.
   - **CryptoDuels:** Ver "Decisión pendiente en CryptoDuels" arriba en la sección `cn()` Utility.
 
 Fuente: [release 4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0), [#11758](https://github.com/shadcn-ui/ui/pull/11758)
 
-### shadcn@4.21.5 (2026-09-??) — Patch
+### shadcn@4.21.5 (2026-10-14) — Patch
 
 - **#12189**: `ts-morph` eliminado completamente del CLI. Se removía como dependencia ya no necesaria. Menor bundle size, menos dependencias transitivas.
 
 Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.5), [#12189](https://github.com/shadcn-ui/ui/pull/12189)
 
-### shadcn@4.21.4 (2026-09-??) — Patch
+### shadcn@4.21.4 (2026-10-07) — Patch
 
 - **#12142**: `cosmiconfig` reemplazado por alternativa más ligera para configuración del CLI. Mejora de dependencias.
 
 Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.4), [#12142](https://github.com/shadcn-ui/ui/pull/12142)
 
-### shadcn@4.21.3 (2026-09-??) — Patch
+### shadcn@4.21.3 (2026-10-06) — Patch
 
 - **#12148**: Fix Windows `ERR_REQUIRE_CYCLE_MODULE`. Previene crash en Windows cuando el CLI detecta módulos circulares.
 
@@ -458,7 +481,7 @@ Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404
 
 Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.1), [#12141](https://github.com/shadcn-ui/ui/pull/12141)
 
-### shadcn@4.22.0 (2026-10-??) — BREAKING (Zod 4)
+### shadcn@4.22.0 (2026-10-16) — BREAKING (Zod 4)
 
 - **shadcn/schema** y **@shadcn/registry/schema** ahora exportan **Zod 4** schemas. Breaking: Zod 3 → Zod 4 API changes (`z.string().uuid()` → `z.uuid()`, `z.string().email()` → `z.email()`, etc.).
 - **Impacto CryptoDuels:** Bajo. No se importa `shadcn/schema` ni `@shadcn/registry` directamente en el proyecto.
@@ -466,11 +489,19 @@ Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404
 
 Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.22.0)
 
-### shadcn@4.22.1 (2026-10-??) — Patch
+### shadcn@4.22.1 (2026-10-18) — Patch
 
 - Post-4.22.0 patch. Upgrade seguro desde 4.22.0+.
 
 Fuente: [npm registry](https://registry.npmjs.org/shadcn)
+
+## Catálogo 2026-10 — Trace, Code Block y AI Elements
+
+- **`Trace`** — lista de líneas (icono + título + descripción/status opcional) para los pasos de un agente: reasoning, tool calls, sources, planes, subagentes. Estados `running`/`error`/`pending` con shimmer, líneas anidables y expandibles. `pnpm dlx shadcn@latest add trace`.
+- **`Code Block`** — código, salida de terminal, logs y diffs con header, números de línea, wrap, y tamaño compacto para dentro de un `Trace`. `pnpm dlx shadcn@latest add code-block`.
+- Ambos salen **para las tres bases (base, radix, aria) en los ocho estilos**, así que no rompen la elección Radix de CryptoDuels [verified] https://ui.shadcn.com/docs/changelog#october-2026---trace-code-block-and-ai-elements.
+- **AI Elements** — 21 patrones de interfaz agéntica (Chat, Prompt Input, Reasoning, Tool, Plan, Subagent…) compuestos a partir de estos primitivos. **No hay paquete que instalar**: cada patrón se copia y el código es tuyo; reemplaza a AI SDK Elements. Cada página existe también en Markdown (`.md`) para apuntar al agente a ella.
+- **CryptoDuels nota:** NO aplicable — `apps/web` no tiene superficie agéntica/chat; el único uso de IA en el repo no es una interfaz de chat. Relevante solo si aparece un asistente in-app (p.ej. explicar una derrota del duelo). No instalar `trace`/`code-block` "por si acaso": son componentes copiados que hay que mantener.
 
 ## Novedades 2026
 

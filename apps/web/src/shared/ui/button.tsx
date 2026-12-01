@@ -15,7 +15,10 @@ const buttonVariants = cva(
         outline:
           'border border-input bg-background shadow-xs hover:bg-accent hover:text-accent-foreground',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-accent/50 hover:text-accent-foreground',
+        // ghost hover uses the solid accent, not /50: ink-on-accent-50
+        // composite is ~2:1 (sub-AA) after the S1 ink swap; solid accent holds
+        // 6.02:1.
+        ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

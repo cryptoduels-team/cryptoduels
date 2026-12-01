@@ -28,7 +28,7 @@ rules:
     type: config
     target: ".pi/skills/bountyforge/references/cvss-guide.md"
     expect: "CVSS|cvss"
-    description: "cvss-guide.md must exist and cover CVSS 3.1 scoring methodology"
+    description: "cvss-guide.md must exist and cover CVSS 4.0 scoring methodology"
     severity: warn
 
   - id: bountyforge/llm-ai-security-asi-table

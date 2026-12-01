@@ -1,31 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { InboundMessageSchema } from './ws-messages.js';
+import { AuthMessageSchema } from './ws-messages.js';
+
+// The dead `InboundMessageSchema` (ODD audit-prevention-gates S4) no longer
+// exists; compile-fidelity is pinned on the file's surviving union instead.
 
 const validMessage = {
-  type: 'queue:join',
-  correlationId: '019abcdef0123456789abcdef0',
-  payload: { tier: 1 },
+  type: 'auth:siwe',
+  payload: { message: 'siwe message', signature: '0xabc' },
 };
 const invalidMessage = {
-  type: 'queue:join',
-  correlationId: '019abcdef0123456789abcdef0',
-  payload: {},
+  type: 'auth:siwe',
+  payload: { message: 'siwe message' },
 };
 
-describe('z.compile(InboundMessageSchema)', () => {
-  it('compiled safeParse produces identical data for a valid queue:join message', () => {
-    const original = InboundMessageSchema.safeParse(validMessage);
-    const compiled = z.compile(InboundMessageSchema).safeParse(validMessage);
+describe('z.compile(AuthMessageSchema)', () => {
+  it('compiled safeParse produces identical data for a valid auth:siwe message', () => {
+    const original = AuthMessageSchema.safeParse(validMessage);
+    const compiled = z.compile(AuthMessageSchema).safeParse(validMessage);
     if (!original.success || !compiled.success) {
       throw new Error('valid fixture must parse successfully on both parsers');
     }
     expect(compiled.data).toEqual(original.data);
   });
 
-  it('compiled safeParse produces identical issues for a message with a missing payload field', () => {
-    const original = InboundMessageSchema.safeParse(invalidMessage);
-    const compiled = z.compile(InboundMessageSchema).safeParse(invalidMessage);
+  it('compiled safeParse produces identical issues for a message with a missing signature', () => {
+    const original = AuthMessageSchema.safeParse(invalidMessage);
+    const compiled = z.compile(AuthMessageSchema).safeParse(invalidMessage);
     if (original.success || compiled.success) {
       throw new Error('invalid fixture must fail on both parsers');
     }
@@ -33,7 +34,7 @@ describe('z.compile(InboundMessageSchema)', () => {
   });
 
   it('z.validate returns true for a valid message and false for an invalid one', () => {
-    expect(z.validate(InboundMessageSchema, validMessage)).toBe(true);
-    expect(z.validate(InboundMessageSchema, invalidMessage)).toBe(false);
+    expect(z.validate(AuthMessageSchema, validMessage)).toBe(true);
+    expect(z.validate(AuthMessageSchema, invalidMessage)).toBe(false);
   });
 });

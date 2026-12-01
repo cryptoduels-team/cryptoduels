@@ -29,7 +29,7 @@ metadata:
   priority: 50
 ---
 
-> Verificado: 2026-11-10. Adaptado de BountyForge v3.0.0 (Gabson0x/bountyforge) para OpenCode. Actualizado con OWASP ACS (2026-09-01), OWASP GenAI Exploit Round-up Q1 2026, OWASP GenAI Memory Attack Surface, OWASP SCTop10 2026, audit toolchain 2026-11.
+> Verificado: 2026-11-17. Adaptado de BountyForge v3.0.0 (Gabson0x/bountyforge) para OpenCode. Actualizado con OWASP ACS (2026-09-01), OWASP GenAI Exploit Round-up Q1 2026, OWASP GenAI Memory Attack Surface, OWASP SCTop10 2026, audit toolchain 2026-11. CVSS 4.0 migrado como scoring default (FIRST v1.2: https://www.first.org/cvss/v4.0/specification-document).
 
 # BountyForge — Bug Bounty Hunter
 
@@ -122,7 +122,8 @@ python3 tools/threat_intel.py --program TARGET --limit 10
 1. Collect all findings → structured list
 2. Deduplicate by (Target | location | bug-class)
 3. Run 4-gate evaluation: Refutation → Reachability → Trigger → Impact
-4. CVSS scoring (3.1 by default; v4.0 if the program requires it — see references/cvss-guide.md)
+4. CVSS scoring (4.0 by default; 3.1 legacy if the program requires it — see references/cvss-guide.md)
+   > **Threat en bounty**: el grupo Threat de CVSS 4.0 diferencia "explotable hoy contra el despliegue real" (MA:H, MAC:H) de "teóricamente explotable" (MA:L, MAC:L). Esa distinción es la que el triager usa para decidir la recompensa, no el score base solo.
 5. Run kill chain builder: `python3 tools/kill_chain.py --target T`
 
 ### Phase 5 — Report
@@ -170,15 +171,21 @@ See `references/report-formatting.md` for full template, platform adaptations, a
 
 ## CryptoDuels Scope
 
-BountyForge audita este monorepo. Contexto de hallazgos:
+BountyForge audita este monorepo. Cada hallazgo se enlaza a una superficie real:
 
-- **contracts/**: UUPS en Ronin (OP Stack L2). Invariantes obligatorios:
-  accounting balance, `inDuel` consistency, fee exactness, VRF idempotency.
+| Superficie | Activo | Clase de impacto | SI | SC/SA |
+|-----------|--------|-----------------|-----|-------|
+| **contracts/Vault** | USDC custody, UUPS on Ronin | Fund drain, accounting break | H | H |
+| **contracts/GameResolver** | VRF resolution, game logic | Mismatched payout, griefing | M | H |
+| **apps/worker/Operator** | Hot wallet, nonce queue, RPC | TX front-run, nonce desync | H | H |
+| **apps/web** | SIWE session, wallet UI | ATO, PII leak | M | H |
+
+- **Invariantes obligatorios** (contracts): accounting balance, `inDuel` consistency, fee exactness, VRF idempotency.
   TransparentProxy + OZ v5 está **roto** en Ronin — solo UUPS válido.
   USDC 6 decimales, `approve` exacta (nunca `MaxUint256`).
-- **apps/worker**: Node 24, ws 8, Redis. WS auth con SIWE, idempotencia,
+- **Worker**: Node 24, ws 8, Redis. WS auth con SIWE, idempotencia,
   matchmaking race conditions, `inDuel` on-chain lock.
-- **apps/web**: Next.js 16 App Router, React Compiler activo (no useMemo/useCallback),
+- **Web**: Next.js 16 App Router, React Compiler activo (no useMemo/useCallback),
   Tailwind v4 `@theme` tokens, cero hex literals.
 - **Reglas GGA**: `rules/security-*.md` son BLOCKER. Seguridad sustractiva,
   fail-closed. OWASP Top 10:2025 + OWASP Smart Contract Top 10:2026
@@ -288,7 +295,7 @@ Below 60 → LEAD only.
 |------|---------|
 | `references/judging.md` | 4-gate evaluation rules |
 | `references/report-formatting.md` | Platform report templates |
-| `references/cvss-guide.md` | CVSS 3.1 scoring |
+| `references/cvss-guide.md` | CVSS 4.0 scoring (3.1 legacy) |
 | `references/supervisor.md` | Triage pipeline |
 | `references/h100-chains.md` | 12 proven H100 + AI/Agent chains |
 | `references/vuln-checklists.md` | IDOR, SSRF, XSS, SQLi checklists |

@@ -127,7 +127,7 @@ describe('WalletOverview', () => {
     expect(screen.getByText(/≈ \$0\.00 USD/)).toBeInTheDocument();
   }, 20_000);
 
-  it('WO.4 — renders the EyebrowBadge "Tu billetera" label', async () => {
+  it('WO.4 — no kicker above the Balance h1 (eyebrow ban: heading speaks)', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
       await importWithMockMode<WalletOverviewInnerModule>(
         '@/wallet/balance/WalletOverviewInner',
@@ -138,7 +138,7 @@ describe('WalletOverview', () => {
       isConnected: true,
     });
     render(<WalletOverviewInnerMock />, { wrapper: walletWrapper });
-    expect(screen.getByText('Tu billetera')).toBeInTheDocument();
+    expect(screen.queryByText('Tu billetera')).not.toBeInTheDocument();
   }, 20_000);
 
   it('WO.5 — renders Balance heading h1', async () => {

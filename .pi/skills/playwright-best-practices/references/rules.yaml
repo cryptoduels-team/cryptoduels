@@ -1,15 +1,32 @@
 # Reglas verificables — Skill: playwright-best-practices
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Skill version: 2.10 — verified 2026-11-24 (Playwright 1.65.1 latest, repo pin 1.65.0; axe-core 4.14.1; agent-browser 0.44.0 latest / repo 0.43.0)
 
 rules:
   - id: playwright-best-practices/version
     type: version
     target: "apps/web/package.json"
-    expect: "@playwright/test@^1.65.0"
-    description: "CryptoDuels pin Playwright >= 1.65.0 (verificar compatibilidad con version de Node). NO pin con ^."
-    note: "1.65.0 introduce 7 breaking changes: inert blocks clicks, non-rendered text excluded from aria, useDefineForClassFields. Ver SKILL.md breaking changes section."
+    expect: "@playwright/test@1.65.0"
+    description: "El repo pinea 1.65.0 EXACTO (sin caret). Ultima estable upstream: 1.65.1 (2026-11-13, 2 bugfixes)."
+    note: "1.65.0 introduce 10 notable changes: inert blocks clicks, non-rendered text excluded from aria, useDefineForClassFields, cookie RFC 6265, proxy credentials, params append, CSS/SCSS imports como modulos vacios, sharded 'No tests found', blob reporter borra output, CJS test locations. Ver SKILL.md 'Breaking changes 1.65'."
     severity: error
+
+  - id: playwright-best-practices/version/node
+    type: version
+    target: "apps/web/package.json"
+    expect: "engines.node: 22.x|24.x|26.x"
+    description: "Playwright 1.65 deja de testear Node 20; soporta 22, 24 y 26. Repo declara 24.x."
+    note: "Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0 (Announcements). Docker images oficiales ya en Node 26."
+    severity: error
+
+  - id: playwright-best-practices/version/axe-core-playwright
+    type: version
+    target: "apps/web/package.json"
+    expect: "@axe-core/playwright@^4.14.0"
+    description: "Axe integrado con Playwright >= 4.14.0 (4.14.1 latest: fixes de color-contrast/target-size con absolute/fixed)."
+    note: "4.14.0 activa label-content-name-mismatch por defecto y añade tags EN 301 549 v4 a target-size — el conteo de violaciones sube sin tocar la UI."
+    severity: warn
 
   - id: playwright-best-practices/anti-pattern/wait-for-timeout
     type: anti-pattern
@@ -29,22 +46,32 @@ rules:
     type: config
     target: "**/playwright.config.*"
     expect: "failOnFlakyTests"
-    description: "failOnFlakyTests activado en CI — bloquea merges de tests flaky."
-    severity: warn
+    description: "failOnFlakyTests obligatorio en CI: es lo que permite tener retries sin esconder defectos."
+    note: "Repo: failOnFlakyTests: !!process.env.CI + retries: CI ? 2 : 0. Retries SIN esta guarda estan prohibidos."
+    severity: error
 
   - id: playwright-best-practices/config/trace-viewer
     type: config
     target: "**/playwright.config.*"
-    expect: "trace: process.env.CI ? 'on-first-retry'"
-    description: "Trace viewer obligatorio en CI con on-first-retry."
-    note: "DECISION — repo uses trace: retain-on-failure in apps/web/playwright.config.ts (documented) — do not require on-first-retry"
-    severity: info
+    expect: "trace: process.env.CI ? 'retain-on-failure'"
+    description: "Trace del primer fallo, no solo del retry: se pierde el artefacto del fallo original con 'on-first-retry'."
+    note: "Repo: trace: CI ? 'retain-on-failure' : 'off'. 'on-first-retry' aceptable solo si el coste de tracing importa, nunca en money paths."
+    severity: warn
+
+  - id: playwright-best-practices/config/ci-workers-bounded
+    type: config
+    target: "**/playwright.config.*"
+    expect: "workers: process.env.CI ?"
+    description: "workers acotado en CI: 2 vCPU comparten browsers, server Next y build; contencion se corrige bajando paralelismo, nunca subiendo retries."
+    note: "Repo: workers: CI ? 1 : 2. Medido 2026-09-15: 2 de 126 fallaban con un par distinto cada noche."
+    severity: warn
 
   - id: playwright-best-practices/pattern/web3-fixture
     type: pattern
     target: "**/fixtures/web3.ts"
     expect: "addInitScript"
     description: "Wallet mocking via page.addInitScript inyecta window.ethereum ANTES de navegar."
+    note: "Realm: apps/web/e2e/fixtures/web3.ts exporta funciones sueltas; el test extendido vive en fixtures.extend.spec.ts (parser estatico de Playwright)."
     severity: warn
 
   - id: playwright-best-practices/config/auth-directory-gitignore
@@ -53,6 +80,21 @@ rules:
     expect: ".auth/"
     description: "auth directory must be gitignored — NUNCA commitear estado de auth."
     note: "auth dir is runtime-generated; gitignore rule in apps/web/.gitignore prevents commits"
+    severity: warn
+
+  - id: playwright-best-practices/pattern/a11y-reduced-motion
+    type: pattern
+    target: "**/a11y*.spec.ts"
+    expect: "emulateMedia.*reducedMotion"
+    description: "Todo scan axe-core congela animación antes de escanear (GSAP/Framer): reduceMotion 'reduce'."
+    note: "Un scan sobre elemento animado mide contraste/opacidad intermedios y produce violaciones fantasma."
+    severity: error
+
+  - id: playwright-best-practices/pattern/a11y-severity-floor
+    type: pattern
+    target: "**/a11y*.spec.ts"
+    expect: "impact === 'critical' || v.impact === 'serious'"
+    description: "Floor de severidad (critical+serious), no zero-violations: moderate de decorative icons no bloquea el gate."
     severity: warn
 
   - id: playwright-best-practices/anti-pattern/barrel-import-fixtures
@@ -66,15 +108,8 @@ rules:
     type: convention
     target: "**/SKILL.md"
     expect: "agent-browser.*DEFAULT|DEFAULT.*agent-browser"
-    description: "agent-browser es DEFAULT para QA visual; Playwright SOLO para tests CI reproducibles."
+    description: "agent-browser es DEFAULT para QA visual; Playwright SOLO para tests CI reproducibles (repo corre 0.43.0; 0.44.0 latest 2026-11-23 añade hardening de seguridad: allowlist vacía fail-closed, session locks owner-only, Origin==Host en WS)."
     severity: info
-
-  - id: playwright-best-practices/version/node-18
-    type: version
-    target: package.json
-    expect: "node@>=20"
-    description: "Playwright requiere Node 20+ (cryptoDuels usa Node 24). Verificar version en engines o .nvmrc."
-    severity: warn
 
   - id: playwright-best-practices/deprecation/font-size
     type: anti-pattern

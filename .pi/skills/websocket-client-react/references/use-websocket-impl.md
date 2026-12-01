@@ -1,6 +1,8 @@
 # useWebSocket — full implementation
 
-> Loaded from `websocket-client-react`. This file holds the complete `useWebSocket` hook implementation. SKILL.md describes the API surface, the rationale, and the surrounding patterns; this file is what you read when you are about to write or modify the hook itself.
+> Loaded from `websocket-client-react`. This file holds a **reference implementation / teaching sketch** of the `useWebSocket` hook. SKILL.md describes the API surface, the rationale, and the surrounding patterns; this file is what you read when you are about to write or modify the hook itself.
+>
+> ⚠️ **La fuente de verdad es el código real: `apps/web/src/ws/hooks/useWebSocket.ts` (400 líneas).** Este sketch no está sincronizado con él: usa `useState` + `useCallback`, mientras el hook real consume `useSyncExternalStore` (`connection-store.ts`) y no memoiza handlers (React Compiler activo — `useCallback`/`useMemo` están prohibidos por `AGENTS.md`). Copiar este sketch tal cual viola React Compiler y `rules.yaml:no-memo-callback-ws`. Úsalo para entender la forma, no para pegar.
 
 ```typescript
 // apps/web/src/ws/hooks/useWebSocket.ts

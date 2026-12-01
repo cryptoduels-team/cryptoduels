@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
-> Verificado: 2026-09-22. Hardhat 3.13.0 `--tolerance` para snapshot-check, hardhat-deploy ^2.0.23 (rocketh peer-only), rocketh-export `NoDeploymentsError`/`NoOutputPathError` → exit 1, Sourcify 4.0.0 (API v1 eliminada), rocketh `--reset` rechazado en fork, Vercel Elastic Build Machines (Sep 3), Railway sealed variables (May 2026). Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
+> Verificado: 2026-11-24. Nov 2026: **Railway incident Oct 2026** (commits empujados durante la pausa de builds NO se desplegaron → re-deploy + rotar credenciales CLI/CI); **Railway Config as Code deprecado** (IaC `.railway/railway.ts`, cutoff hard 2026-12-01); **Vercel** deployment check de feature flags (23-nov) y request bodies de Functions a 20 MiB (20-nov, Public Beta); **OZ contracts-upgradeable v5.7.0** (29-jul-2026) es el ultimo stable y coincide con el pin del proyecto; v5.6 exige `initialize()` en construccion de proxies. Anterior: 2026-09-22. Hardhat 3.13.0 `--tolerance` para snapshot-check, hardhat-deploy ^2.0.23 (rocketh peer-only), rocketh-export `NoDeploymentsError`/`NoOutputPathError` → exit 1, Sourcify 4.0.0 (API v1 eliminada), rocketh `--reset` rechazado en fork, Vercel Elastic Build Machines (Sep 3), Railway sealed variables (May 2026). Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
 > Sep 2026: **Railway Feature Flags** — flags nativos en Railway (Jul 2026) como complemento ligero a blue-green manual para toggles del worker (matchmaking, operator wallet, anti-cheat). [fuente: https://railway.com/changelog/2026-07-10-feature-flags]
 > Sep 2026: **Vercel Elastic Build Machines** — mÃ¡quinas de build elÃ¡sticas optimizadas para monorepos, con caching distribuido y build paralelo por workspace. Recomendado para CryptoDuels Turborepo monorepo. [fuente: https://vercel.com/changelog/elastic-build-machines-2026-09-03]
 > Sep 2026: **Sourcify 4.0.0** — API v1 eliminada, migrar a v2. Afecta verificación on-chain de contratos en Ronin post-deploy. [fuente: https://github.com/argotorg/sourcify/pull/2877]
@@ -179,6 +179,11 @@ La retention policy de Vercel (numero de deployments retenidos) limita el max ag
 
 ---
 
+#### Vercel Nov 2026 — changelog relevante para deploy
+
+- **Deployment check de feature flags** (23-nov-2026): Vercel valida flags como parte del deploy check. Si CryptoDuels usa `@vercel/flags`, los flag references rotos bloquean el deploy — verificar flags en CI antes de promover a produccion. [fuente: https://vercel.com/changelog]
+- **Functions: request bodies hasta 20 MiB** (20-nov-2026, Public Beta): relevante solo si se anade un route handler con payload grande; no afecta al flow principal (WS + Server Actions ligeros). [fuente: https://vercel.com/changelog]
+
 #### Instant Rollback (Vercel)
 
 Vercel Instant Rollback permite revertir a cualquier deployment previo en segundos, sin CLI. Disponible en Pro y Enterprise (rollback a cualquier deployment aliased a prod). Hobby: rollback al deploy inmediatamente previo. [fuente: https://vercel.com/docs/instant-rollback]
@@ -276,6 +281,22 @@ Si el nuevo worker falla, el flip es simplemente actualizar `WORKER_URL` de vuel
 
 **NEVER-PAUSE check pre-flip:** antes de redirigir trafico, verificar que el standby responde a `/health` Y que `/withdraw` endpoint es alcanzable (smoke test).
 
+#### Railway Incident Oct 2026 — re-deploy y rotacion de credenciales
+
+Incidente de seguridad 21-oct-2026: builds pausados desde 20-oct-17:03 UTC hasta 22-oct-22:49 UTC. **Los commits empujados durante la pausa NO se desplegaron.** Consecuencias operativas para rollback/redespliegue del worker:
+
+1. **Verificar estado de deploy antes de rollback:** un `git push` a main durante la pausa no garantiza un deploy activo; confirmar en el dashboard que el service corre la revision esperada antes de tratar de revertir a ella.
+2. **Re-deploy explicito:** los commits perdidos requieren un nuevo push / `railway up` post-incidente; no se recuperan solos.
+3. **Rotar credenciales:** reconstruir tokens CLI y secrets de CI que pudieran haber estado expuestos durante la ventana del incidente.
+
+> [fuentes: https://blog.railway.com/p/incident-report-october-security-incident, https://blog.railway.com/p/security-disclosure-recommendation-recover-failing-deploys]
+
+#### Railway Config as Code — deprecado, IaC obligatoria (cutoff 2026-12-01)
+
+El formato Config as Code (`railway.json`) esta deprecado; la via recomendada es el IaC en `.railway/railway.ts`, con **cutoff hard 2026-12-01**. `drainingSeconds` y demas config del worker deben vivir en el IaC, no en `railway.json`.
+
+> [fuente: https://docs.railway.com/config-as-code]
+
 #### Railway Feature Flags (Jul 2026, nativo)
 
 Railway ofrece feature flags nativos desde julio 2026 — una alternativa ligera a blue-green manual para toggles de comportamiento del worker sin necesidad de redeploy. [fuente: https://railway.com/changelog/2026-07-10-feature-flags]
@@ -335,6 +356,14 @@ Ring 2: GA
 | **Storage corruption** | Reordenar variables de estado → corrupcion silenciosa | Append-only: nunca reordenar, solo anadir al final; usar `__gap` |
 | **Initializer sin deshabilitar** | Llamar `initialize()` dos veces | `_disableInitializers()` en constructor de la impl |
 | **Admin key unico** | Un privkey controla `upgradeTo` | Multi-sig obligatorio en mainnet (cross-ref: gnosis-safe-multisig) |
+
+**Versiones OpenZeppelin (pin del proyecto: v5.7.0):**
+
+- OZ contracts-upgradeable **v5.7.0** (29-jul-2026) es el ultimo stable y coincide con el pin del proyecto. El breaking 6.0 solo existe como tracking issue, sin release. [fuente: https://github.com/OpenZeppelin/openzeppelin-contracts-upgradeable/releases, https://github.com/OpenZeppelin/openzeppelin-contracts/issues/5498]
+- **OZ v5.6.0:** `ERC1967Proxy` / `TransparentUpgradeableProxy` exigen `initialize()` en construccion (si no, `ERC1967ProxyUninitialized`). Al desplegar una nueva proxy en Ring 0, el init call es obligatorio.
+- **OZ v5.5.0:** `Initializable` / `UUPSUpgradeable` ya no se transpilan en `contracts-upgradeable`; importar de `@openzeppelin/contracts`. Relevante si el upgrade cambia imports.
+
+> [fuente: https://github.com/OpenZeppelin/openzeppelin-contracts-upgradeable/releases]
 
 **Nunca** hacer upgrade en mainnet sin haber ejecutado el flujo completo en Saigon primero.
 

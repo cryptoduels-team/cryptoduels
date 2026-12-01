@@ -30,6 +30,15 @@ export type ClientMessage =
       readonly payload: { readonly tier: number; readonly gameType?: GameType };
     }
   | { readonly type: 'queue:leave' }
+  | {
+      /**
+       * Constitution #8 (consentimiento del bot): the client ACCEPTS a bot
+       * offer previously sent as `queue:bot_offered`. Exactly once per offer
+       * (the worker consumes it — a second accept is a no-op error). Without
+       * a live offer the worker answers `ws:error` BOT_NO_PENDING_OFFER.
+       */
+      readonly type: 'queue:bot_accepted';
+    }
   // @security RATE LIMIT: Server MUST rate-limit duel:choose to 1 per duelId per player.
   // Reject duplicates with CHOICE_INVALID error. See blockchain-game-security skill §6f.
   | {
@@ -89,6 +98,28 @@ export type ClientMessage =
   | {
       readonly type: 'reveal:submit';
       readonly payload: { readonly duelId: string; readonly txHash: string };
+    }
+  | {
+      /**
+       * Result report for the settlement consensus (permissionless skill-duel
+       * settlement, T2). `outcome` is RELATIVE to the reporting player — the
+       * worker resolves the winner slot server-side from the authenticated
+       * session. `dispute` is a void request (full refund, no fee). The
+       * worker gate is `SettleReportSchema` (apps/worker/src/ws/schemas.ts).
+       */
+      readonly type: 'settle:report';
+      readonly payload: {
+        /** Decimal string representation of the uint256 duelId. */
+        readonly duelId: string;
+        readonly outcome: 'won' | 'lost' | 'dispute';
+        /** Optional 32-byte replay hash (the on-chain settlement requires a non-zero one). */
+        readonly replayHash?: string;
+      };
+    }
+  | {
+      /** EWIO consensus reset — either player clears a stale proposal. */
+      readonly type: 'settle:reset';
+      readonly payload: { readonly duelId: string };
     }
   | { readonly type: 'ack'; readonly correlationId: string }
   | { readonly type: 'ping' };

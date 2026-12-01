@@ -6,8 +6,8 @@ rules:
   - id: gsap-plugins/version-gsap
     type: version
     target: "apps/web/package.json"
-    expect: "gsap@^3.15.0"
-    description: "GSAP 3.15.0 — todos los plugins free desde v3.12 (Webflow acquisition 2024)"
+    expect: "gsap@^3.15.1"
+    description: "gsap 3.15.1 (latest stable, registry 2026-11-16). Todos los plugins free desde 3.12 (Webflow, 2024-10-15). NO migrar a 4.0.0-beta.4 (dist-tag beta, sin guia de migracion)."
     severity: error
 
   - id: gsap-plugins/version-splittext
@@ -60,7 +60,7 @@ rules:
     severity: error
 
   - id: gsap-plugins/pattern-scramble-text-web3
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "scrambleText"
     description: "ScrambleText para wallet addresses con chars: '0123456789abcdef'"
@@ -102,7 +102,7 @@ rules:
     severity: info
 
   - id: gsap-plugins/pattern-er-15-replaces-yoyoease
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "easeReverse"
     description: "easeReverse (v3.15+) reemplaza yoyoEase deprecated para easing direccional"
@@ -114,3 +114,17 @@ rules:
     expect: "ScrollTrigger.observe"
     description: "ScrollTrigger.observe() (3.14+) para tracking scroll/pointer ligero sin ScrollTrigger completo"
     severity: info
+
+  - id: gsap-plugins/anti-pattern-uiplugin-does-not-exist
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "gsap/UIPlugin"
+    description: "gsap/UIPlugin no existe en el paquete publicado (404 en 3.15.1). El plugin de scrollTo es gsap/ScrollToPlugin"
+    severity: error
+
+  - id: gsap-plugins/anti-pattern-customease-barrel
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: 'CustomWiggle, CustomBounce } from "gsap/CustomEase"'
+    description: "CustomWiggle y CustomBounce son modulos propios: gsap/CustomWiggle y gsap/CustomBounce, no reexports de gsap/CustomEase"
+    severity: error

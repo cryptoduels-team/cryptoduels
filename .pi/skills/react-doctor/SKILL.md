@@ -1,14 +1,15 @@
 ---
 name: react-doctor
 description: Use when finishing a feature, fixing a bug, or before committing React code in apps/web. Scans for correctness, performance, accessibility, bundle size, and architecture issues. Outputs a 0–100 health score and per-rule diagnostics. Complementary to vercel-react-best-practices (which has detailed rule explanations). Triggers on .tsx/.ts edits under apps/web/.
-version: "1.0.0-cryptoduels.16"
-upstream: millionco/react-doctor@0.9.22
+version: "1.2.0-cryptoduels.17"
+upstream: millionco/react-doctor@0.9.23
+verified: 2026-11-18
 scope: frontend
 auto_invoke:
   - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
 ---
 
-> Actualizado 2026-11-10: upstream `react-doctor` **0.9.22** es el latest; el fork CD de CryptoDuels (`1.0.0-cryptoduels.16`) actualizado. 0.9.22: skip de `.open-next/` en security scan y pin de `eslint-plugin-react-hooks` 7.1.1 [verified] https://github.com/millionco/react-doctor/releases. TanStack Query 5.107.1 es la última estable (skill dice 5.103.1); 5.105.x corrige static query orphaning y 5.107.0 fija timestamps de select para evitar infinite loops [verified] https://github.com/TanStack/query/releases/tag/release-2026-11-06-2304 y https://github.com/TanStack/query/pull/12540.
+> Actualizado 2026-11-18: upstream `react-doctor` **0.9.23** (13 nov 2026) es el latest [verified] https://registry.npmjs.org/react-doctor · https://github.com/millionco/react-doctor/releases. El skill de upstream que viaja dentro del paquete ya va por `version: 1.2.0`, así que la base local sube a `1.2.0-cryptoduels.17`. 0.9.23 aporta duplicate-JSX acotado a 500k nodos (#2439), security-scan rules opt-in respetando severidad (#2437), suppressions de oxlint que ya no tiran findings de react-doctor (#2438), aviso de rule IDs desconocidos en `rules.*` (#2438) y el fix de TanStack Table v9 + React Compiler (#2436) — los relevantes para el repo [verified] https://github.com/millionco/react-doctor/releases. `oxlint-plugin-react-doctor@0.9.23` añade el check `effect-needs-cleanup` para timers creados tras un `await` en async useEffect y deja de inferir `transition: all` desde utilidades custom de Tailwind con duration [verified] misma release. TanStack Query estable pasa a **5.108.0** y 5.107.2 deja de usar star exports [verified] https://github.com/TanStack/query/releases. **Corrección de comandos verificada contra el tarball 0.9.23**: `--offline` y `--include-test-stories` ya no existen, `--fail-on` es alias deprecado de `--blocking`, y el flag real de auditoría es `--no-respect-inline-disables`.
 
 # React Doctor (CryptoDuels)
 
@@ -32,6 +33,15 @@ Diagnoses React codebases for security, performance, correctness, accessibility,
 
 **v0.9.17 (Oct 5 2026)** — false new findings fix in `--baseline` and `--scope changed`:
 - **Baseline / scope changed fix** (#1890): fixes false new findings in `--baseline` and `--scope changed` modes after code formatting or non-significant edits. Compares finding counts per file+rule using fingerprints, messages, and Git line shifts; skips location matching when counts don't increase; applies config filters portably to baseline findings; rejects reports with source-dependent filter settings that are incompatible (regenerate base reports with current version/settings). **Directly relevant to CryptoDuels**: prevents spurious score drops on pre-commit CI when formatting changes cause line-shift-only diffs. Also: oxlint-plugin-react-doctor@0.9.17. ([#1890](https://github.com/millionco/react-doctor/pull/1890))
+
+**v0.9.23 (Nov 13 2026)** — duplicate-JSX budget, opt-in security rules, oxlint suppression isolation, TanStack Table v9 + React Compiler:
+- **Bounded duplicate-JSX analysis** (#2439): la detección de JSX duplicado se corta con un presupuesto global de 500 000 nodos por defecto, y al agotarse emite una sola razón global en vez de errores repetidos por archivo siguiendo a parsear. Relevante en el monorepo: el scan de `apps/web` arrastra muchos archivos y antes podía quedarse sin completar ese análisis. ([#2439](https://github.com/millionco/react-doctor/pull/2439))
+- **Opt-in security rules honoured in every inspect scan** (#2437): las reglas de security scan configuradas explícitamente se ejecutan y respetan su severidad en los modos synchronous, cooperative y normal. Si hay reglas de seguridad opt-in activadas, ahora cuentan de verdad para el score; si no las hay, nada cambia. ([#2437](https://github.com/millionco/react-doctor/pull/2437))
+- **oxlint bulk suppressions no longer swallow react-doctor findings** (#2438): las suppressions masivas del proyecto dejan de tirar findings de react-doctor y de romper el lint pass, preservando la selección de archivos e ignore patterns del proyecto. ([#2438](https://github.com/millionco/react-doctor/pull/2438))
+- **Unknown bundled rule IDs warn** (#2438): un `rules.<id>` del config que no corresponda a ninguna regla empaquetada ahora avisa en stderr (`config field "rules.<id>" is not a known bundled rule`). Solo aplica a `rules.*`: un `ignore.rules` con IDs muertos sigue en silencio. ([#2438](https://github.com/millionco/react-doctor/pull/2438))
+- **TanStack Table v9 respects React Compiler memoization** (#2436): `tanstack-table-no-unstable-data-or-columns` deja de reportar `data`/`columns` reconstruidos cuando la llamada es `useTable` (v9), el proyecto tiene capacidad `react-compiler` y no hay `use no memo`. El blanket exemption se descartó a propósito para no silenciar `useReactTable` (v8), que sigue reportándose. Verificado también en el artefacto publicado: el guard vive en `oxlint-plugin-react-doctor@0.9.23`. ([#2436](https://github.com/millionco/react-doctor/pull/2436))
+- **effect-needs-cleanup en funciones async nombradas** (`oxlint-plugin-react-doctor@0.9.23`): reporta un timer creado **después de un `await`** dentro de una función async lanzada por `useEffect` cuando no hay guard de lifecycle local (`const load = async () => { await fetch(u); timer = setTimeout(...) }; void load()`). El cleanup puede correr antes de que el timer exista, así que limpiar el handle almacenado no lo libera. Un timer creado antes del primer `await`, o detrás de un guard que el cleanup invalida, sigue aceptado. ([release](https://github.com/millionco/react-doctor/releases))
+- **Tailwind custom transitions** (`oxlint-plugin-react-doctor@0.9.23`): deja de inferir `transition: all` desde utilidades custom de transición de Tailwind sin resolver acompañadas de un duration — menos falsos positivos con tokens `@theme` de Tailwind v4, que es como los escribe CryptoDuels. También acepta variantes ASCII de mayúsculas en el `type` de `<button>` y evita el FP de `effect-needs-cleanup` con `useNavigation()` renombrado (React Navigation, N/A aquí). ([release](https://github.com/millionco/react-doctor/releases))
 
 **v0.9.22 (Nov 2026)** — security scan cleanup and ESLint plugin pin:
 - **Skip `.open-next/` in security scan**: ignores `.open-next/` directory in security scans (irrelevant for CryptoDuels — Vercel-specific build output). ([release notes](https://github.com/millionco/react-doctor/releases))
@@ -97,7 +107,7 @@ Diagnoses React codebases for security, performance, correctness, accessibility,
 **v0.8.1 (Jul 20 2026)** — test/story route preservation: routes named "test" or "tests" are now preserved in production path detection instead of being excluded. Bug fix in 0.8.0 where they were incorrectly filtered.
 
 **v0.8.0 (Jul 18 2026)** — test/story file separation, transform evidence, untracked TS emit exclusion:
-- **Test/story file exclusion from production-health**: diagnostics on test files (`*.test.*`, `*.spec.*`) and story files (`*.stories.*`) are now excluded from the production-health score by default. These files previously contributed false positives to the overall score. To include them, pass `--include-test-stories`.
+- **Test/story file exclusion from production-health**: diagnostics on test files (`*.test.*`, `*.spec.*`) and story files (`*.stories.*`) are now excluded from the production-health score by default. 0.8.0 documentaba `--include-test-stories` para volver a incluirlos, pero **ese flag ya no existe** en 0.9.22/0.9.23 (no aparece en el tarball publicado ni en el flag table del skill que embarca el paquete): no lo invoques, fallaría como opción desconocida.
 - **Transform evidence requirement**: react-doctor now requires evidence of React Compiler transformation before enabling compiler-only diagnostics. This prevents spurious reports on codebases where the compiler is configured but not actually transforming files.
 - **Untracked TS emit exclusion**: `.js`, `.js.map`, `.d.ts`, `.d.ts.map` files that are exact duplicates of TypeScript sources are now ignored in untracked scans, reducing noise in TS projects.
 - **Score floor note**: if your project has many test/story files, the production-health score may increase after upgrading to 0.8.x since those files no longer drag down the score. Adjust the floor accordingly if the score jumps.
@@ -140,10 +150,12 @@ Base: [millionco/react-doctor](https://github.com/millionco/react-doctor) (MIT, 
 
 | Field | Current | What it tracks |
 |-------|---------|----------------|
-| `upstream: millionco/react-doctor@0.9.22` | **0.9.22** (latest) | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). 0.9.x adds: Ink TUI (`react-doctor experimental-tui`), React Native diagnostics (not applicable), Three.js/WebGL diagnostics via R3F (not applicable), 38 React Router diagnostics (not applicable), 100+ design-quality lint rules all made opt-in in general scans (v0.9.1), `react-doctor design` focused UI audit command, Tailwind v4 capability gating (CryptoDuels uses Tailwind 4.2.4 — rules active; see 4.3 deprecation note below), TanStack Start detection, GLSL shader diagnostics, HTML script block scanning, and `require.resolve` React Compiler detection. 0.9.4 adds: interactive TUI report as default, performance overhaul for large workspaces, new effect diagnostics (stale async responses, local state chains, stale-request guards, focus movement), effect cleanup scaling (linear across files with many timers/listeners), Accessibility: symbol-only controls, Image layout detection, CI/CD workflow integration (`react-doctor.config.*` format), new `react-doctor rules list/explain/disable/set/category` CLI commands, Three.js/R3F instanced mesh rules (not applicable), React Bench FP fixes. 0.9.5 adds: Bun/pnpm crash fix, Ink bundled React runtime, legacy renderer removed, Zustand FP fix. 0.9.7 adds: React Bench FP fixes (async cancellation, fetch status, lifecycle, timer/ownership, History mutations, prop callbacks in state updaters). 0.9.8 adds: scan orchestration hardening, Effect runtime modernization, shared suppression analysis, React Bench multi-area FP fixes. 0.9.9 adds: one-shot effect timer FP fix. 0.9.10 adds: telemetry switch Sentry → Axiom, `REACT_DOCTOR_NO_TELEMETRY` honored by CLI. 0.9.11 adds: cleanup ownership recognition, invalidation guards, retained callback lifecycles. 0.9.12 adds: framework detection expansion (plain Three.js, React-backed frameworks without direct React declarations), no-multi-comp fidelity fix (faithfully enforces Oxlint one-component-per-file), dependency reduction (local code-frame/terminal-symbol helpers), Oxc upgrade, Astro crash fix, staged scan config fix, fix prompt restore. 0.9.13 adds: **shadcn/Radix/Base UI/React Aria/TanStack capability rules** (CryptoDuels uses shadcn - these rules are active), **React cleanup diagnostics** (complex functions, repeated JSX composition), interactive URL scan + /performance skill, workspace project discovery expansion, agent hooks consolidation, source file paths as CLI args, derived-state detection through TS wrappers, bippy runtime dependency, lint config preservation. 0.9.14 adds: **oxlint 1.81 / oxc-parser 0.148 upgrade** (#1783), **Vite React compiler detection** (not applicable), **monorepo nested workspace exclusion fix** (relevant for CryptoDuels), **2.4–5.5x faster large-repo performance** (#1781), **local `.use()` method FP fix** (#1801 — directly relevant to Playwright `use` FP), **33 low-value rules retired + 26 opt-in** (#1802 — expected score improvement), **non-JSX TS file skip** (#1776). 0.9.17 adds: **baseline / scope changed fix** (#1890 — prevents false new findings from formatting/line-shift diffs, relevant for pre-commit CI). 0.9.22 adds: **skip `.open-next/` in security scan** (irrelevant for CryptoDuels but keeps scan clean), **pin eslint-plugin-react-hooks 7.1.1** for stable `react-hooks-js/*` diagnostics. Design rules moved from general to opt-in (v0.9.1) may increase production-health score. Interactive TUI as default in supported terminals. |
-| `version: "1.0.0-cryptoduels.16"` | **1.0.0-cryptoduels.16** | Skill format contract version. The frontmatter shape (`name`, `description`, `version`, `upstream`) is stable at upstream `1.0.0`; we suffix `-cryptoduels.N` to mark local adaptation iterations. |
+| `upstream: millionco/react-doctor@0.9.23` | **0.9.23** (latest) | npm package version (the binary `pnpm dlx react-doctor@latest` downloads). 0.9.x adds: Ink TUI (`react-doctor experimental-tui`), React Native diagnostics (not applicable), Three.js/WebGL diagnostics via R3F (not applicable), 38 React Router diagnostics (not applicable), 100+ design-quality lint rules all made opt-in in general scans (v0.9.1), `react-doctor design` focused UI audit command, Tailwind v4 capability gating (CryptoDuels uses Tailwind 4.2.4 — rules active; see 4.3 deprecation note below), TanStack Start detection, GLSL shader diagnostics, HTML script block scanning, and `require.resolve` React Compiler detection. 0.9.4 adds: interactive TUI report as default, performance overhaul for large workspaces, new effect diagnostics (stale async responses, local state chains, stale-request guards, focus movement), effect cleanup scaling (linear across files with many timers/listeners), Accessibility: symbol-only controls, Image layout detection, CI/CD workflow integration (`react-doctor.config.*` format), new `react-doctor rules list/explain/disable/set/category` CLI commands, Three.js/R3F instanced mesh rules (not applicable), React Bench FP fixes. 0.9.5 adds: Bun/pnpm crash fix, Ink bundled React runtime, legacy renderer removed, Zustand FP fix. 0.9.7 adds: React Bench FP fixes (async cancellation, fetch status, lifecycle, timer/ownership, History mutations, prop callbacks in state updaters). 0.9.8 adds: scan orchestration hardening, Effect runtime modernization, shared suppression analysis, React Bench multi-area FP fixes. 0.9.9 adds: one-shot effect timer FP fix. 0.9.10 adds: telemetry switch Sentry → Axiom, `REACT_DOCTOR_NO_TELEMETRY` honored by CLI. 0.9.11 adds: cleanup ownership recognition, invalidation guards, retained callback lifecycles. 0.9.12 adds: framework detection expansion (plain Three.js, React-backed frameworks without direct React declarations), no-multi-comp fidelity fix (faithfully enforces Oxlint one-component-per-file), dependency reduction (local code-frame/terminal-symbol helpers), Oxc upgrade, Astro crash fix, staged scan config fix, fix prompt restore. 0.9.13 adds: **shadcn/Radix/Base UI/React Aria/TanStack capability rules** (CryptoDuels uses shadcn - these rules are active), **React cleanup diagnostics** (complex functions, repeated JSX composition), interactive URL scan + /performance skill, workspace project discovery expansion, agent hooks consolidation, source file paths as CLI args, derived-state detection through TS wrappers, bippy runtime dependency, lint config preservation. 0.9.14 adds: **oxlint 1.81 / oxc-parser 0.148 upgrade** (#1783), **Vite React compiler detection** (not applicable), **monorepo nested workspace exclusion fix** (relevant for CryptoDuels), **2.4–5.5x faster large-repo performance** (#1781), **local `.use()` method FP fix** (#1801 — directly relevant to Playwright `use` FP), **33 low-value rules retired + 26 opt-in** (#1802 — expected score improvement), **non-JSX TS file skip** (#1776). 0.9.17 adds: **baseline / scope changed fix** (#1890 — prevents false new findings from formatting/line-shift diffs, relevant for pre-commit CI). 0.9.22 adds: **skip `.open-next/` in security scan** (irrelevant for CryptoDuels but keeps scan clean), **pin eslint-plugin-react-hooks 7.1.1** for stable `react-hooks-js/*` diagnostics. 0.9.23 adds: **duplicate-JSX acotado a 500k nodos** (#2439), **security-scan rules opt-in respetadas** (#2437), **oxlint bulk suppressions aisladas** (#2438), **aviso de rule IDs desconocidos en `rules.*`** (#2438), **TanStack Table v9 + React Compiler** (#2436), y en el plugin: `effect-needs-cleanup` para timers post-`await` + no inferir `transition: all` de utilidades Tailwind custom. Design rules moved from general to opt-in (v0.9.1) may increase production-health score. Interactive TUI as default in supported terminals. |
+| `version: "1.2.0-cryptoduels.17"` | **1.2.0-cryptoduels.17** | Skill format contract version. La base upstream es el `version:` del SKILL.md que embarca el paquete: 0.9.23 trae `1.2.0` (el nuestro decía `1.0.0`, que era el de una release anterior). El sufijo `-cryptoduels.N` marca iteraciones de adaptación local; N sube en cada edición de este archivo. |
 
-The CLI binary can keep iterating (0.1.x → 0.2.x → 1.x) without bumping the skill format version, because the SKILL.md contract (32 lines, 4 fields) hasn't changed. **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
+**No existe un fork publicado de react-doctor para CryptoDuels.** `1.x-cryptoduels.N` es el contador de este SKILL.md, no un paquete npm (no hay `@cryptoduels/react-doctor` ni `cryptoduels-react-doctor` en el registry) y `react-doctor` no figura en ningún `package.json` ni en `pnpm-lock.yaml` del repo. Lo que corre es **siempre la última release de upstream via `pnpm dlx`**, así que no hay delta fork↔upstream que documentar: el riesgo es que cada `dlx` baja la versión que exista ese día. Si algún día se quiere un pin reproducible, la vía es `--blocking` + `--baseline` o añadir `react-doctor` como devDependency del root con versión exacta, no un fork.
+
+The CLI binary can keep iterating without bumping the skill format version; lo que sí mueve esa base es el `version:` del SKILL.md que embarca el paquete (0.9.23 trae `1.2.0`, con frontmatter `name`/`description`/`version` y ~77 líneas). **When the binary breaks something we care about**, that's an `upstream:` bump. **When we change the local SKILL.md content**, that's a `-cryptoduels.N` bump.
 
 ### Adaptations vs upstream
 
@@ -162,17 +174,21 @@ If upstream releases v0.9.x or v1.x of the **CLI binary**, run `pnpm dlx react-d
 
 **Post-0.9.17 migration**: baseline / scope changed fix (#1890) prevents false new findings from formatting/line-shift diffs — may improve scores on pre-commit CI scans after code formatting. **Behavior change**: location-matching now uses count-based comparison (fingerprints + messages + Git line shifts) instead of exact positions. If CI baseline reports look different, regenerate base reports with the current version (`react-doctor rules set` or `react-doctor rules disable`). Run `pnpm dlx react-doctor@latest apps/web --verbose --score` to verify.
 
-**Post-0.9.22 migration**: 0.9.22 skips `.open-next/` in security scan and pins `eslint-plugin-react-hooks` 7.1.1. No operational impact for CryptoDuels (no `.open-next/` directory; no ESLint config yet). Run `pnpm dlx react-doctor@latest apps/web --verbose --score` after upgrade to confirm no changes.
+**Post-0.9.22 migration**: 0.9.22 skips `.open-next/` in security scan and pins `eslint-plugin-react-hooks` 7.1.1. Impacto real en CryptoDuels: no hay `.open-next/`; y **sí hay ESLint config** (`apps/web/eslint.config.mjs`, `eslint-config-next/core-web-vitals`), así que el pin sí fija la versión del plugin que se co-diagnostica. Run `pnpm dlx react-doctor@latest apps/web --verbose --score` after upgrade to confirm no changes.
+
+**Post-0.9.23 migration**: tres cosas pueden mover el score o el ruido, ninguna rompe el config actual (`react-doctor.config.json` se sigue leyendo como alias deprecado, ya documentado en el loader 0.9.23). (1) Si hay reglas de security opt-in activadas, #2437 hace que por fin cuenten — revisa el score antes de achacarlo al código. (2) #2439 evita que el análisis de JSX duplicado quede incompleto en `apps/web`, así que puede aparecer algún finding que antes no se llegaba a emitir. (3) **Higiene de config**: `apps/web/react-doctor.config.json` ignora dos IDs que no existen en el bundle 0.9.22/0.9.23 — `react-hooks-js/todo` y `react-doctor/react-compiler-destructure-method` (verificado sobre los tarballs publicados; el set de rule IDs es idéntico entre 0.9.22 y 0.9.23, así que son muertos preexistentes). Son supresiones no-op: no rompen nada, pero tampoco suprimen nada. Confírmalo con `pnpm dlx react-doctor@latest rules list | grep -E 'react-compiler-destructure|hooks-js/todo'` y bórralas si no salen. El aviso nuevo de #2438 **no** las señala: solo mira `rules.*`, no `ignore.rules`. Run `pnpm dlx react-doctor@latest apps/web --verbose --score` after upgrade to confirm the new baseline.
 
 ## When to run
 
 | Trigger | Command |
 |---------|---------|
-| **After edits to `apps/web/**/*.{ts,tsx}`** (default) | `pnpm dlx react-doctor@latest apps/web --verbose --diff` |
-| **Full audit** (cleanup pass, baseline reset) | `pnpm dlx react-doctor@latest apps/web --verbose` |
-| **Pre-commit hook / CI gate** (changed files only) | `pnpm dlx react-doctor@latest apps/web --staged --fail-on error --offline` |
+| **After edits to `apps/web/**/*.{ts,tsx}`** (default) | `pnpm dlx react-doctor@latest apps/web --verbose --scope changed` |
+| **Full audit** (cleanup pass, baseline reset) | `pnpm dlx react-doctor@latest apps/web --verbose` (default `--scope full`) |
+| **Pre-commit hook / CI gate** (changed files only) | `pnpm dlx react-doctor@latest apps/web --staged --blocking error --no-telemetry` |
 | **Score-only check** (cheap signal) | `pnpm dlx react-doctor@latest apps/web --score` |
 | **Score with untracked files** (draft PRs, WIP branches) | `pnpm dlx react-doctor@latest apps/web --staged --include-untracked --score` |
+| **Edits dentro de una función/hook** (exhaustive-deps en arrays sin tocar) | `pnpm dlx react-doctor@latest apps/web --verbose --scope contextual --base origin/main` |
+| **Sólo líneas cambiadas** (ruido mínimo en PRs) | `pnpm dlx react-doctor@latest apps/web --verbose --scope lines` |
 | **Diagnose specific finding** | `pnpm dlx react-doctor@latest apps/web --explain <file:line>` |
 | **Rule management CLI** | `pnpm dlx react-doctor@latest rules list`, `rules explain <rule>`, `rules disable <rule>`, `rules set <rule> <severity>`, `rules category <name> <severity>`, `rules ignore-tag <tag>`, `rules why <file:line>` |
 | **CI/CD setup** (GitHub Actions) | `pnpm dlx react-doctor@latest ci install` — writes `.github/workflows/react-doctor.yml` with `millionco/react-doctor@v2` action |
@@ -265,6 +281,14 @@ React Compiler 1.0 (stable since Oct 2025) is **active** in CryptoDuels. This ch
 ```
 Use sparingly: when wrapping mutable third-party libs, or when compiled output introduces bugs you cannot diagnose.
 
+**Invariante del repo (ahora alineado con 0.9.23)**: `apps/web/src/shared/ui/react-table-compiler-optout.test.ts` prohíbe `'use no memo'` en cualquier `.tsx` de producción que importe `@tanstack/react-table`. Eso es exactamente lo que necesita el fix #2436 de 0.9.23 para callar `tanstack-table-no-unstable-data-or-columns`: con `useTable` (v9), capacidad `react-compiler` y sin `use no memo`, el finding no se emite. Si algún día alguien añade el directive a `DataTable.tsx`, fallan **las dos cosas** a la vez (test y finding) — no lo arregles con `ignore.rules`.
+
+Cuando el finding sí aparezca (p. ej. `useReactTable` v8 o un array pasado desde props), la recomendación del rule (“usa `useMemo` o `useState`”) choca con el resto del repo: aquí se resuelve **hoisteando a module scope, con `useState` inicial, o memoizando en el componente padre con el compiler**, nunca con `useMemo` manual (ver `vercel-react-best-practices` / `vercel-composition-patterns`).
+
+### Config muerta conocida (`apps/web/react-doctor.config.json`)
+
+Dos IDs ignorados no existen en el bundle 0.9.22/0.9.23 — set de rule IDs idéntico entre ambas releases, comprobado sobre los tarballs publicados ([0.9.23](https://registry.npmjs.org/react-doctor/-/react-doctor-0.9.23.tgz), [0.9.22](https://registry.npmjs.org/react-doctor/-/react-doctor-0.9.22.tgz)): `react-hooks-js/todo` y `react-doctor/react-compiler-destructure-method`. Son supresiones no-op — no fallan, no suprimen. El aviso de rule IDs desconocidos de 0.9.23 ([#2438](https://github.com/millionco/react-doctor/pull/2438)) **no** las delata porque solo mira `rules.*`, no `ignore.rules`. Verifica con `pnpm dlx react-doctor@latest rules list` antes de borrarlas: si el ID aparece, sácale el FP con override de archivos en lugar de dejarlo muerto.
+
 ### Debugging compiler issues
 1. Add `"use no memo"` to isolate compiler vs correctness bug
 2. Remove all manual memoization from the component
@@ -277,17 +301,20 @@ Check compliance with `eslint-plugin-react-compiler` in development.
 
 ## React 19 hooks — CryptoDuels patterns
 
-### TanStack Query 5.105.x → 5.107.x (relevant for CryptoDuels)
+### TanStack Query 5.105.x → 5.108.x (relevant for CryptoDuels)
+
+- **5.108.0** es la última estable (17 nov 2026); el repo pide `^5.107.1`, así que entra en el próximo `pnpm install` sin cambios de código. ([release](https://github.com/TanStack/query/releases))
+- **5.107.2**: los paquetes dejan de usar star exports y pasan a exports explícitos conservando la API pública — sin cambio de imports en `apps/web`. ([release](https://github.com/TanStack/query/releases))
 
 - **5.105.0–5.105.3**: static queries without `data` no longer orphan after `invalidate`/`reset` — critical for config queries with `staleTime: 0`. ([#12497](https://github.com/TanStack/query/pull/12497))
 - **5.105.2**: `isMutating`/`useIsMutating` count only `status: 'pending'` (ignores `error`/`success`); `shallowEqualObjects` compares only own keys. ([#12480](https://github.com/TanStack/query/pull/12480), [#10777](https://github.com/TanStack/query/pull/10777))
 - **5.107.0**: stable timestamp on `select` errors prevents infinite render loops. ([#12540](https://github.com/TanStack/query/pull/12540))
-- **5.107.1** is latest stable. (`@tanstack/solid-query@6.0.0-rc.1` is Solid-only and not applicable.) ([release](https://github.com/TanStack/query/releases/tag/release-2026-11-06-2304))
+- **5.107.1** es la última estable de la línea 5.107. (`@tanstack/solid-query@6.0.0-rc.x` es Solid-only y no aplica.) ([release](https://github.com/TanStack/query/releases/tag/release-2026-11-06-2304))
 - **5.102.0**: `prefetchQuery`/`fetchQuery`/`prefetchInfiniteQuery`/`fetchInfiniteQuery` deprecated in favor of `queryClient.query()`/`infiniteQuery()`. Also removed `promise` property and experimental `beforeQuery`/`afterQuery` hooks. ([#10658](https://github.com/TanStack/query/pull/10658))
 
 ### Tailwind 4.3 deprecation (v4.3)
 
-Tailwind 4.3 deprecates `start-*`/`end-*` in favor of `inset-s-*`/`inset-e-*` ([blog](https://tailwindcss.com/blog/tailwindcss-v4-3)). CryptoDuels pins **Tailwind 4.2.4** — update to 4.3.x when convenient, then migrate. Not urgent: both variants coexist during the deprecation period.
+Tailwind 4.3 deprecates `start-*`/`end-*` in favor of `inset-s-*`/`inset-e-*` ([blog](https://tailwindcss.com/blog/tailwindcss-v4-3)). CryptoDuels pinnea **Tailwind 4.2.4** en `apps/web` (mientras `@tailwindcss/postcss` ya va en `^4.3.5`, y **4.3.5** es la última publicada) — no es urgente: ambas variantes conviven durante la deprecación. ([npm](https://www.npmjs.com/package/tailwindcss))
 
 ### `use()` hook (replaces `useContext`)
 - Can be called **conditionally** and **in loops** (unlike other hooks)
@@ -402,7 +429,7 @@ Since v0.7.7, co-diagnosis with React Compiler means overlapping findings at the
 
 Since v0.1.0, react-doctor exposes its rules as a native ESLint plugin (`react-doctor/eslint-plugin`). For inline IDE feedback (red squiggles in VS Code/Cursor) without `dlx` overhead per run.
 
-**Tradeoff vs CLI**: gains DX, loses scoring + dead-code (knip). CryptoDuels currently has no ESLint config — adoption is a separate architectural decision. Detail: [`references/known-issues.md`](references/known-issues.md).
+**Tradeoff vs CLI**: gains DX, loses scoring + dead-code (knip). CryptoDuels **ya tiene ESLint** (`apps/web/eslint.config.mjs`, flat config con `eslint-config-next/core-web-vitals`, y `pnpm lint` corriendo `eslint .`), así que añadir el plugin es un cambio de config, no una adopción desde cero — pero el score sigue viviendo en el CLI. Detail: [`references/known-issues.md`](references/known-issues.md).
 
 ### eslint-plugin-react-hooks 7.x
 
@@ -413,26 +440,33 @@ Upstream `eslint-plugin-react-hooks` upgraded from 6.x → 7.1.1:
 | **7.1.0** | ESLint v10 support, `Skip compilation for non-React files` (performance), improved `set-state-in-effect` detection, improved ref validation, compiler reports all errors (not just first). |
 | **7.1.1** | Backwards compatibility fix: re-added `component-hook-factories` rule accidentally removed in 7.1.0. |
 
-CryptoDuels currently has no ESLint config, so this upgrade is tracked for awareness but has no operational impact until ESLint adoption.
+CryptoDuels tiene ESLint config propio (`apps/web/eslint.config.mjs` + `eslint .` como `pnpm --filter web lint`), así que el pin 7.1.1 sí aplica: es la versión con la que se co-diagnostica `react-hooks-js/*`. react-doctor preserva la config adoptada (lint config preservation, #1695) y, desde 0.9.23, las bulk suppressions de oxlint del proyecto ya no tiran sus findings ni rompen el lint pass (#2438).
 
 ## Flag reference (essentials)
 
-Full table including `--full`, `--why`, `--no-lint`, `--respect-inline-disables`, etc.: [`references/config-schema.md`](references/config-schema.md). Quick subset:
+Full table including `--full`, `--why`, `--no-lint`, `--no-respect-inline-disables`, etc.: [`references/config-schema.md`](references/config-schema.md). Quick subset:
 
 | Flag | Purpose |
 |------|---------|
 | `apps/web` | Scan target (monorepo subpath) |
 | `--verbose` | Show affected files and line numbers per rule |
 | `--diff [base]` | Only scan files changed vs base branch (default: `main`) |
+| `--scope changed` | Forma que documenta upstream para “sólo lo introducido vs la rama base” (`--diff` sigue existiendo) |
+| `--scope contextual` | Findings en funciones/elementos JSX/archivos modificados según cada regla (`exhaustive-deps` puede saltar en un array sin tocar si editas la llamada al hook) |
+| `--scope lines` | Sólo líneas cambiadas |
 | `--staged` | Only scan staged files (pre-commit hooks) |
 | `--include-untracked` | Also scan untracked files (since v0.7.7, requires `--staged` or `--diff`) |
-| `--include-test-stories` | Include test/story files in production-health score (since v0.8.0, default: exclude) |
 | `--score` | Output only the numeric score |
-| `--fail-on <level>` | Exit non-zero on `error` / `warning` / `none` |
+| `--blocking <level>` | `error` (default) / `warning` / `none` — nivel que falla CI. Sustituye a `--fail-on` |
+| `--fail-on <level>` | **Deprecado** (alias oculto de `--blocking`). Sigue funcionando, no lo uses en docs nuevos |
+| `--warning-exit-code <2-255>` | Exit code propio para warnings no bloqueantes (GitLab `allow_failure: { exit_codes: 123 }`) |
 | `--explain <file:line>` | Diagnose why a specific rule fired |
-| `--offline` | Skip telemetry / share URL upload |
+| `--baseline <report.json>` | Comparar contra un scan `--json` guardado y reportar sólo findings nuevos |
+| `--no-telemetry` | Desactiva telemetría y share URL. **Sustituye a `--offline`**, que ya no existe |
+| `--respect-inline-disables` | **No existe como flag positivo**: respecto inline es el default; el flag real es `--no-respect-inline-disables` (audit mode) |
+| `--include-test-stories` | **Eliminado**: no está en 0.9.22/0.9.23. Si aparece en un comando viejo, bórralo |
 | `--json` | Single JSON report (silences stdout chatter) |
-| `--explain` / `--why` | Diagnose specific rule firing at file:line |
+| `--why` | Explain why a rule fired at a location (same family as `--explain`) |
 
 New in 0.9.4 — **Rule management CLI** (replaces manual config edits):
 
@@ -494,6 +528,8 @@ export default defineConfig({
 ```
 
 CryptoDuels still uses `react-doctor.config.json` — it works without changes. Migration to `doctor.config.*` is recommended when doing manual config edits.
+
+Nota de schema: el loader reconoce `react-doctor.config.json` como alias deprecado y también acepta una clave `reactDoctor` en `package.json`; el `$schema` que escribe 0.9.23 es `https://react.doctor/schema/config.json`, mientras el archivo del repo apunta a `https://www.react.doctor/schema.json`. Si tocas el config a mano, usa la ruta canónica para tener autocompletado del formato actual.
 
 ## References
 

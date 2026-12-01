@@ -55,8 +55,8 @@ rules:
   - id: high-end-visual-design/no-h-screen
     type: anti-pattern
     target: "**/*.tsx"
-    expect: "h-screen"
-    description: "Usar min-h-[100dvh] en vez de h-screen"
+    expect: "(?<!min-)h-screen"
+    description: "Usar min-h-[100dvh] en vez de h-screen. AGENTS.md prohíbe h-screen, NO min-h-screen (2026-11-19: el grep plano casaba min-h-screen por substring — apps/web/app/layout.tsx <main>); el lookbehind excluye min-h-screen y min-h-[...], sigue casando h-screen literal"
     severity: error
 
   - id: high-end-visual-design/min-h-dvh
@@ -71,6 +71,13 @@ rules:
     target: "apps/web/package.json"
     expect: "@phosphor-icons/react@^2.1.0"
     description: "Phosphor resuelve a 2.1.10 (>=2.1.8): exports sin sufijo Icon estan deprecados; codigo nuevo usa *Icon (https://github.com/phosphor-icons/react/releases/tag/v2.1.8)"
+    severity: warn
+
+  - id: high-end-visual-design/motion-version-line
+    type: version
+    target: "apps/web/package.json"
+    expect: "motion@^14"
+    description: "El repo esta en la linea 14 (npm latest 14.14.0, 2026-11-13). Cualquier 'proyecto en ^13.1.0' es drift (https://github.com/motiondivision/motion/blob/main/CHANGELOG.md)"
     severity: warn
 
   - id: high-end-visual-design/no-motion-plus-imports

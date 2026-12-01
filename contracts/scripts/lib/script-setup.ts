@@ -16,6 +16,10 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { ronin } from './ronin.js';
+import { saigon } from './saigon.js';
+
+/** Saigon testnet chainId — scripts override the mainnet default via EXPECTED_CHAIN_ID. */
+export const SAIGON_CHAIN_ID = 202601;
 
 export const RONIN_MAINNET_CHAIN_ID = 2020;
 
@@ -55,8 +59,12 @@ export async function connectOperatorClients(
   expectedChainId: number = RONIN_MAINNET_CHAIN_ID,
 ): Promise<OperatorClients> {
   const account = privateKeyToAccount(privateKey);
-  const publicClient = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
-  const walletClient = createWalletClient({ account, chain: ronin, transport: http(rpcUrl) });
+  // The chain object must match the network the RPC actually serves: viem signs
+  // with chain.id (EIP-155) and resolves multicall3 from it, so a mainnet chain
+  // object against a Saigon RPC produces wrongly-signed txs and failed batches.
+  const chain = expectedChainId === SAIGON_CHAIN_ID ? saigon : ronin;
+  const publicClient = createPublicClient({ chain, transport: http(rpcUrl) });
+  const walletClient = createWalletClient({ account, chain, transport: http(rpcUrl) });
 
   const cid = await publicClient.getChainId();
   if (cid !== expectedChainId) {
@@ -88,7 +96,12 @@ export async function connectOperatorFromEnv(): Promise<OperatorClients> {
     process.exit(1);
   }
   try {
-    return await connectOperatorClients(parseScriptPrivateKey(rawKey), rpcUrl);
+    // Testnet scripts (Saigon, 202601) override the mainnet default via env;
+    // every mainnet script keeps the 2020 default untouched.
+    const expectedChainId = process.env.EXPECTED_CHAIN_ID
+      ? Number.parseInt(process.env.EXPECTED_CHAIN_ID, 10)
+      : RONIN_MAINNET_CHAIN_ID;
+    return await connectOperatorClients(parseScriptPrivateKey(rawKey), rpcUrl, expectedChainId);
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);

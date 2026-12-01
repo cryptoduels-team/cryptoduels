@@ -3,7 +3,8 @@
 > **Motion v12 (2026)**: todos los imports de animación usan `"motion/react"`, no `"framer-motion"`. Actualizar en toda la codebase. `$MotionConfig$` `reducedMotion="user"` en el root del app para política site-wide.
 > **Phosphor (v2.1.8+)**: los exports sin sufijo están deprecados — importar siempre `TrophyIcon`, `MinusIcon`, etc. desde `@phosphor-icons/react` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). El lockfile actual resuelve 2.1.10, así que la regla ya aplica.
 > **Rutas (Next 16.2+)**: transiciones de página con `<Link transitionTypes={[...]}>` nativo ([docs](https://nextjs.org/docs/app/api-reference/components/link)), no con JS de animación en el bundle.
-> **WWDC 2026**: macOS 26 "Tahoe" renombrado a macOS 27 "Golden Gate". iOS 26 → iOS 27. Liquid Glass refinements con transparencia ajustable.
+> **WWDC 2026** (session 102): refinamientos de Liquid Glass en las releases 27 — el material difunde mejor contenido complejo, gana borde oscurecido + specular más brillante, y la transparencia es personalizable en Settings con un slider de ultra clear a fully tinted. Para web no cambia el CSS: sí refuerza la regla de HIG de no usar glass en el content layer ([HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)).
+> **Motion 14.x**: el repo resuelve 14.14.0 (pin `^14.8.0`); features nuevas, breaking y aplicacion a pantallas de duelo en SKILL.md §1.18.
 > **Motion v12 features**: `visualDuration` para tuning de springs, `restDelta`/`restSpeed` para control de fin de animación, `skipInitialAnimation` para scroll/drag values.
 
 Applying Apple design philosophy to a dark-mode P2P gaming platform with USDC.

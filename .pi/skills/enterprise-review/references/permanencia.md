@@ -47,3 +47,18 @@ lint»). Un gate que nunca se ha visto fallar es un gate no verificado.
 **Si el rediseño es caro, se dice el precio y se decide.** Un rediseño que cuesta una semana
 para un defecto de una vez al año no es la respuesta: se elige la salida de abajo y se anota el
 porqué en el ADR. Lo que no vale es elegir la prosa por comodidad y llamarlo decisión.
+
+## R4-K.1 — el ledger
+
+En R4-K, cada finding confirmado y corregido cierra con una fila:
+
+```
+| # | Error (qué fallaba) | Severidad | Fix aplicado (ronda) | Salida permanente | Dónde queda | Verificado |
+```
+
+- Una fila sin gate visto fallar queda `no verificado` y el finding no se cierra.
+- Caso puntual: `Salida permanente: N/A — error puntual, sin patrón reproducible`.
+- El ledger completo se guarda en Engram `review/{branch}/{sha7}/R4-K/ledger`.
+
+Las 5 salidas y su orden no se repiten aquí: viven arriba, con su significado en este repo
+en `SKILL.md` §R4.1.

@@ -2,6 +2,7 @@
 
 > **Estado**: Preview (junio 2026). NO usar en producción.
 > **CryptoDuels**: NO upgradear a 16.3 canary/preview. Esperar stable.
+> **Recordatorio (verificado 2026-11-17)**: `apps/web/next.config.mjs` **no** declara `cacheComponents` ni `partialPrefetching`, y no hay `'use cache'`/`cacheLife`/`cacheTag` en `apps/web`. Los snippets de config de este archivo son de la release, no estado del repo.
 > **Última verificación**: 2026-07-20. Última release canary: **v16.3.0-canary.90** (2026-07-20).
 
 ## Instant Navigations (blog: next-16-3-instant-navigations)

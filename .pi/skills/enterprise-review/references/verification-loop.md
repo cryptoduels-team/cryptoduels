@@ -1,6 +1,6 @@
 # Verification loop — evidencia, refutación, re-enfoque y números
 
-Detalle de los pasos 0.0, 1.3b, R4 y F.0 de `../SKILL.md`. El bucle tiene dos mitades:
+Detalle de los pasos 0.0, 1.3b, Rx y F.0 de `../SKILL.md`. El bucle tiene dos mitades:
 `enforce-skills` paso 5 fija **cómo se prueba** el cambio; este documento fija **quién
 lo exige y qué pasa cuando la prueba falta o el hallazgo no se sostiene**.
 
@@ -50,16 +50,17 @@ peor, un fix sobre código sano. Por eso, antes de clasificar y antes de tocar n
 Coste: un subagente read-only por finding HIGH+, en paralelo. Más barato que una ronda de
 fixes sobre un falso positivo.
 
-## 3. Re-enfoque obligatorio (R4)
+## 3. Re-enfoque obligatorio (Rx)
 
-El tope de 5 rondas frena, pero no corrige: seguir arreglando hallazgos en la ronda 4 es
-cómo se llega a 50 rondas. Si `exit_condition` no se cumple al terminar R3:
+El tope de 5 rondas frena, pero no corrige: seguir arreglando hallazgos en una cuarta
+ronda de re-enfoque es cómo se llega a 50 rondas. Si `exit_condition` no se cumple al
+terminar R3:
 
-1. R4 **no empieza con fixes**. Empieza con una nota de re-enfoque de 10 líneas como
+1. Rx **no empieza con fixes**. Empieza con una nota de re-enfoque de 10 líneas como
    máximo: qué patrón comparten los hallazgos que siguen saliendo, dónde nace (diseño,
    contrato de tipos, test que falta, requisito mal entendido) y qué cambia de estrategia
    (revertir el enfoque y rehacer, partir el PR, o parar).
-2. La nota va al dashboard (`R4 | re-enfoque`) y a Engram `review/{branch}/{sha7}/R4/reapproach`.
+2. La nota va al dashboard (`Rx | re-enfoque`) y a Engram `review/{branch}/{sha7}/R{ordinal}/reapproach` (el ordinal real de la ronda: `R4/reapproach`, `R5/reapproach`).
 3. Solo después se ejecuta la ronda con la estrategia nueva.
 
 Si el patrón es «requisito mal entendido» o «el PR es demasiado grande», la salida correcta

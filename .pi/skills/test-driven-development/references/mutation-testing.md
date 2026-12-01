@@ -1,7 +1,7 @@
 # Mutation Testing con Stryker
 
-> Verificado: 2026-10-21 (Stryker 10.0.0 stable — 2026-08-13, latest stable; fast-check 4.10.2 latest; Biome 2.5.15 latest; Vitest 5.0.5 latest)
-> Stack CryptoDuels: Vitest 5.0.1+ (resuelto en pnpm-lock.yaml; última estable npm 5.0.5) (worker + frontend), Hardhat 3 + node:test (contratos)
+> Verificado: 2026-11-17 (Stryker 10.1.1 — 2026-10-23, repo `^10.1.1`; fast-check 4.10.2; Biome 2.6.8 última / repo 2.6.6; Vitest 5.1.0)
+> Stack CryptoDuels: Vitest 5.1.0 (worker + frontend), Hardhat 3 + mocha y Foundry (contratos)
 
 ## Overview
 
@@ -13,14 +13,20 @@
 
 **Critical:** 100% line coverage NO garantiza que los tests atrapen bugs. Stryker prueba si los tests realmente discriminan.
 
-## Versiones (2026-09)
+## Versiones (2026-11)
 
 | Pkg | Versión | Notas |
 |---|---|---|
-| `@stryker-mutator/core` | **10.0.0** (2026-08-14) | Node 22+ requerido (BREAKING) |
-| `@stryker-mutator/vitest-runner` | 10.0.0 matching | Para CryptoDuels (worker + frontend) |
-| `@stryker-mutator/jest-runner` | matching | Si usas Jest (NO en CryptoDuels) |
-| `fast-check` | **4.10.2** (resuelto; última estable npm 4.10.2) | Property-based testing complementario |
+| `@stryker-mutator/core` | **10.1.1** (2026-10-23) | 10.1.1 = bump de versión; el contenido está en 10.1.0 |
+| `@stryker-mutator/vitest-runner` | 10.1.x matching | Vitest v5 soportado desde 10.1.0 ([#6214](https://github.com/stryker-mutator/stryker-js/pull/6214)) |
+| `fast-check` | **4.10.2** (2026-09-19) | Property-based testing complementario; 4.10.0 deprecó `timeout`, `reporter`/`asyncReporter` |
+
+### Stryker 10.1.0 — para el runner de este repo
+
+- **Vitest v5 soportado** [#6214](https://github.com/stryker-mutator/stryker-js/pull/6214)
+- **`duration` por mutante** en el report [#6252](https://github.com/stryker-mutator/stryker-js/pull/6252) + timing por fase opt-in con sidecar reporter [#5866](https://github.com/stryker-mutator/stryker-js/pull/5866)
+- **Vitest pool options** [#6268](https://github.com/stryker-mutator/stryker-js/pull/6268), test locations [#6188](https://github.com/stryker-mutator/stryker-js/pull/6188)
+- Un fallo de recolección ya no se reporta como mutante superviviente [#6269](https://github.com/stryker-mutator/stryker-js/pull/6269) — sin este fix el score mentía al alza
 
 ### Stryker 10.0.0 — Breaking y cambios clave
 
@@ -85,7 +91,7 @@ Run: `pnpm exec stryker run`
 | `packages/shared/money.ts` | Off-by-one en decimals = pérdida de precisión USDC |
 | `contracts/CryptoDuelsVault.sol` | Fee arithmetic, `inDuel` guards (ver Gambit, abajo) |
 
-**Target**: 80%+ mutation score en estos paths críticos. 70%+ overall.
+**Target GGA**: **≥75%** en estos paths críticos (`rules/testing.md`, REQUIRE). No hay gate de 80% ni de 70% overall en este repo; lo que no esté en la lista no tiene umbral.
 
 ## Workflow
 

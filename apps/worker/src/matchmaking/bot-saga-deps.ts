@@ -1,68 +1,74 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import { logger } from '../logger.js';
+import { vaultAbi } from '../operator/abi.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
-import { buildOnReceiptSuccess } from '../ws/saga/materialize-duel-from-receipt.js';
 import type { BotMatchDeps } from './bot-queue-handler.js';
-import { queueKey } from './queue-keys.js';
+import { makeMaxWaitCallback } from './max-wait-callback.js';
+import { restartQueueTimeout } from './queue-timeout.js';
 
 /**
  * Build the SagaDeps shared by both bot matchmaking paths (fresh match and
- * already-in-queue recovery). Single owner of the receipt-check trust-chain
- * rule (Decision #3): never resolve on unknown on-chain state.
+ * already-in-queue recovery).
+ *
+ * After ADR-0036: no duelCreator, no receipt-check, no fencing token.
+ * The worker only notifies both players to commit the duel themselves.
+ *
+ * H1 (bot-consent-settlement-fix): onRequeuedTimeout re-arms the liveness
+ * timer for players the compensation re-queues — without it a re-queued
+ * player waited with NO timer, NO re-offer, and only the (H2) silent sweep
+ * as an exit. The timer mirrors the join path (join-queue.ts): fire the
+ * max-wait handler, notify queue:timeout + the bot offer.
  */
 export function buildBotSagaDeps(
   botDeps: BotMatchDeps,
-  retryCounters: Map<string, number>,
   scheduleBotMatch: (tierId: number, gameType: GameType | undefined, deps: BotMatchDeps) => void,
 ): SagaDeps {
-  const onReceiptSuccess = buildOnReceiptSuccess({
-    ...botDeps,
-    fulfillPendingVrf:
-      botDeps.config.testnetVrfAddress && botDeps.config.vrfAutoFulfillQa
-        ? (txHash: string) => botDeps.duelCreator.fulfillPendingVrf(txHash as `0x${string}`)
-        : undefined,
-  });
-
   return {
-    duelCreator: botDeps.duelCreator,
     matchmaking: botDeps.matchmaking,
     sessions: botDeps.sessions,
     bus: botDeps.bus,
-    config: botDeps.config,
-    // Receipt-check guard: verify the on-chain tx before compensating.
-    // If createDuel throws but the tx actually mined (RPC timeout/circuit),
-    // compensating locally would strand player escrow on-chain. Bounded
-    // timeout so the saga can never hang; a thrown error = trust-chain
-    // (the saga skips compensation on unknown on-chain state, Decision #3).
-    receiptCheck: async (txHash: string) => {
-      try {
-        const receipt = await botDeps.publicClient.waitForTransactionReceipt({
-          hash: txHash as `0x${string}`,
-          timeout: 15_000,
+    // S6: the saga's inDuel pre-flight. An injected check (test seam)
+    // wins; production leaves it unset, so the real vault.inDuel read is
+    // what the saga runs — before this wiring it was undefined in
+    // production, and the saga notified match:commit_required to players
+    // already committed in another duel.
+    onChainDuelCheck:
+      botDeps.onChainDuelCheck ??
+      (async (address: `0x${string}`) => {
+        const inDuel = await botDeps.publicClient.readContract({
+          address: botDeps.config.vaultAddress as `0x${string}`,
+          abi: vaultAbi,
+          functionName: 'inDuel',
+          args: [address],
         });
-        return receipt.status === 'success'
-          ? { status: 'success' as const }
-          : { status: 'failure' as const };
-      } catch (err) {
-        // Trust-chain (Decision #3): never resolve on unknown on-chain
-        // state — a null result would be read as "not success" and the
-        // saga would compensate while the duel may be live on-chain.
-        logger.error('saga:receipt_check_rpc_error', {
-          txHash,
-          error: err instanceof Error ? err.message : String(err),
-        });
-        throw err;
-      }
-    },
+        return Boolean(inDuel);
+      }),
     onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
-      const rk = queueKey(tid, gt);
-      retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
+      // S4c: retryCounters deleted — the counter never unlocked (the scheduler
+      // is a no-op), so incrementing it armed the R2-1 livelock. Compensation
+      // re-entry is the next queue:timeout fire; this hook only re-queues the
+      // HUMAN via the saga (the bot is excluded by botAddress, H4).
       scheduleBotMatch(tid, gt, botDeps);
     },
-    // Materialize the duel immediately on receipt success (no EventProcessor
-    // lag) when the bot has the needed state — same fast-path as humans.
-    // Falls back to undefined (EventProcessor catch-up + idempotency) when
-    // duelState isn't available.
-    ...(onReceiptSuccess ? { onReceiptSuccess } : {}),
+    onRequeuedTimeout: async (player) => {
+      // H1: a compensation re-queue must re-arm the liveness timer, or the
+      // player waits forever (no timer, no re-offer, no exit). The callback
+      // is the shared factory (R3 polish): remove → queue:timeout → gated
+      // bot offer (constitution #8), same as the join and accept paths.
+      restartQueueTimeout(
+        player,
+        makeMaxWaitCallback(
+          player,
+          (addr, message) => botDeps.sessions.notifyPlayer(addr as `0x${string}`, message),
+          {
+            getPlayer: (addr) => botDeps.matchmaking.getPlayerQueueInfo(addr as `0x${string}`),
+            removePlayer: (addr) => botDeps.matchmaking.removePlayer(addr as `0x${string}`),
+            config: botDeps.config,
+          },
+        ),
+        botDeps.config.maxQueueWaitMs,
+      );
+    },
+    // H4: compensation must never re-queue the bot (consent bypass).
+    botAddress: botDeps.config.botAddress,
   };
 }

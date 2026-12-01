@@ -54,9 +54,9 @@ rules:
 
   - id: github-actions-templates/config-pnpm-version
     type: config
-    target: ".github/workflows/*.yml"
-    expect: "12.5.1"
-    description: "CI must use pnpm 12.5.1 to match root packageManager field in package.json"
+    target: "package.json|.github/workflows/hooks.yml"
+    expect: "pnpm@12.5.1"
+    description: "CI must use pnpm 12.5.1 — the root packageManager pin (hooks.yml verifies the runner resolves exactly this version via corepack)"
     severity: warn
 
   - id: github-actions-templates/config-pnpm-action
@@ -68,9 +68,16 @@ rules:
 
   - id: github-actions-templates/config-node-version
     type: config
+    target: "package.json|.github/workflows/unit-tests.yml"
+    expect: "node-version-file"
+    description: "CI Node version comes from package.json (engines.node) via node-version-file — single source of truth, consumed by unit-tests/type-check/web-smoke/test-hygiene; the Node-free workflows (policy-guard, performance, secret-scan, workflows-lint) omit setup-node by design. The '22' literal per-workflow pin is retired (PR #1761 review)"
+    severity: error
+
+  - id: github-actions-templates/anti-unsafe-pr-checkout
+    type: anti-pattern
     target: ".github/workflows/*.yml"
-    expect: "'22'"
-    description: "CI must use Node 22 LTS (not 20 EOL)"
+    expect: "allow-unsafe-pr-checkout"
+    description: "NEVER opt out of checkout v7's fork-head blocking (pull_request_target/workflow_run); checkout v7 refuses fork PR code by default since 2026-07-20. Source: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/"
     severity: error
 
   - id: github-actions-templates/anti-selfhosted-query

@@ -12,21 +12,19 @@
  */
 
 import type { Address, Log, PublicClient, WalletClient } from 'viem';
-import { encodeFunctionData, parseGwei } from 'viem';
 import { logger } from '../logger.js';
 import {
   FULFILL_RANDOM_SEED_ABI,
   GET_REQUEST_ABI,
   vrfCoordinatorAbi,
 } from '../operator/abi/vrf-coordinator.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
+import { estimateFulfillSubmitCost } from './oracle-submit.js';
 import { proofToContractArgs } from './proof-args.js';
 import { prove } from './prover.js';
 
 /** SLA target: end-to-end event → confirmation (ms). */
 const E2E_SLA_MS = 60_000;
-
-/** Gas multiplier for fulfillment — estimateGas buffer. */
-const GAS_MULTIPLIER = 1.2;
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -36,6 +34,11 @@ export interface VrfOracleDeps {
   wsPublicClient: PublicClient | null;
   coordinatorAddress: Address;
   oracleKey: `0x${string}`;
+  /**
+   * Operator nonce queue. The keeper shares the operator EOA, so the fulfill
+   * submit must ride the queue like every other operator transaction.
+   */
+  nonceQueue: NonceQueue;
 }
 
 /**
@@ -59,7 +62,7 @@ export async function fulfill(
   reqHash: `0x${string}`,
   eventTimestamp: number,
 ): Promise<void> {
-  // Dedup
+  // Dedup: seen only on terminal outcomes; transient failures stay retryable.
   if (state.seen.has(reqHash)) {
     logger.info('vrf_request_deduped', {
       reqHash,
@@ -67,7 +70,6 @@ export async function fulfill(
     });
     return;
   }
-  state.seen.add(reqHash);
   logger.info('vrf_request_seen', { reqHash, action: 'vrf_request_seen' });
 
   // Re-check on-chain: skip if already fulfilled.
@@ -81,6 +83,8 @@ export async function fulfill(
     // status is a RequestStatus tuple — viem infers named fields from the ABI output.
     const fulfilled = (status as { fulfilled: boolean }).fulfilled;
     if (fulfilled) {
+      // Terminal: chain already answered — mark to stop re-polling and bound `seen`.
+      state.seen.add(reqHash);
       logger.info('vrf_request_already_fulfilled', {
         reqHash,
         action: 'vrf_request_already_fulfilled',
@@ -110,58 +114,14 @@ export async function fulfill(
     return;
   }
 
-  // Estimate gas for fulfillRandomSeed via viem (ABI-encoded).
-  // Estimate gas for fulfillRandomSeed via viem (ABI-encoded).
-  // Fallback when estimateGas fails: forge measured ~2.7M gas for a real
-  // fulfill (ECVRF verification dominates); 500k would revert on-chain.
-  let gasLimit: bigint = 3_500_000n;
-  let encodedData: `0x${string}` | undefined;
-  try {
-    encodedData = encodeFunctionData({
-      abi: [FULFILL_RANDOM_SEED_ABI],
-      functionName: 'fulfillRandomSeed',
-      args: [proofToContractArgs(proof), reqHash],
-    });
-  } catch {
-    // Encoding failed; keep fallback gas limit.
-  }
-
-  if (encodedData) {
-    try {
-      gasLimit = (await state.deps.publicClient.estimateGas({
-        account: state.deps.walletClient.account?.address,
-        to: state.deps.coordinatorAddress,
-        data: encodedData,
-      })) as bigint;
-      gasLimit = (gasLimit * BigInt(Math.ceil(GAS_MULTIPLIER * 1000))) / 1000n;
-    } catch {
-      logger.warn('vrf_estimateGas_failed', {
-        reqHash,
-        error: (err: unknown) => (err instanceof Error ? err.message : String(err)),
-        action: 'vrf_estimateGas_failed',
-        hint: 'Using safe fallback gas limit.',
-      });
-      gasLimit = 3_500_000n;
-    }
-  }
-
-  // Estimate fees from the RPC.
-  let maxFeePerGas: bigint;
-  let maxPriorityFeePerGas: bigint;
-  try {
-    const fees = await state.deps.publicClient.estimateFeesPerGas();
-    maxFeePerGas = fees.maxFeePerGas;
-    maxPriorityFeePerGas = fees.maxPriorityFeePerGas;
-  } catch {
-    logger.warn('vrf_estimateFeesPerGas_failed', {
-      reqHash,
-      error: (err: unknown) => (err instanceof Error ? err.message : String(err)),
-      action: 'vrf_estimateFeesPerGas_failed',
-      hint: 'Using chain default fees.',
-    });
-    maxPriorityFeePerGas = parseGwei('20');
-    maxFeePerGas = maxPriorityFeePerGas;
-  }
+  // Estimate gas and EIP-1559 fees for the submit (fail-soft fallbacks).
+  const { gasLimit, maxFeePerGas, maxPriorityFeePerGas } = await estimateFulfillSubmitCost({
+    publicClient: state.deps.publicClient,
+    accountAddress: state.deps.walletClient.account?.address,
+    coordinatorAddress: state.deps.coordinatorAddress,
+    proof,
+    reqHash,
+  });
 
   // Submit the transaction.
   try {
@@ -171,17 +131,29 @@ export async function fulfill(
       });
       return;
     }
-    const hash = await state.deps.walletClient.writeContract({
+    const writeArgs = {
       account: state.deps.walletClient.account,
       address: state.deps.coordinatorAddress,
       abi: [FULFILL_RANDOM_SEED_ABI],
-      functionName: 'fulfillRandomSeed',
-      args: [proofToContractArgs(proof), reqHash],
+      // `as const`: viem resolves the overload from this literal; extracted
+      // into the const it would widen to string and fail the parameter type.
+      functionName: 'fulfillRandomSeed' as const,
+      // `as const` (both here and on functionName): viem resolves the
+      // overload from the literal tuple; extracted into a plain const the
+      // elements widen to a union array and fail the parameter type.
+      args: [proofToContractArgs(proof), reqHash] as const,
       gas: gasLimit,
       maxFeePerGas,
       maxPriorityFeePerGas,
       chain: null,
-    });
+    };
+    // The keeper shares the operator EOA: the nonce always comes from the
+    // queue instead of viem's nonceManager. The key deliberately does not
+    // start with 'createDuel:', so the hourly volume cap never gates a
+    // fulfill (ADR-0033 settle ladder bounds dropped fulfillments).
+    const hash = await state.deps.nonceQueue.enqueue(`vrfFulfill:${reqHash}`, (nonce: number) =>
+      state.deps.walletClient.writeContract({ ...writeArgs, nonce }),
+    );
     logger.info('vrf_fulfill_submitted', {
       reqHash,
       txHash: hash,
@@ -189,13 +161,15 @@ export async function fulfill(
       action: 'vrf_fulfill_submitted',
     });
 
-    // Wait for confirmation and measure SLA.
     const receipt = await state.deps.publicClient.waitForTransactionReceipt({
       hash,
       timeout: 120_000,
     });
     const elapsed = Date.now() - eventTimestamp;
     if (receipt.status === 'success') {
+      // Only a confirmed submit retires the request; reverts stay retryable
+      // (AlreadyFulfilled makes a retry safe).
+      state.seen.add(reqHash);
       logger.info('vrf_fulfill_confirmed', {
         reqHash,
         txHash: hash,
@@ -234,7 +208,7 @@ export async function fulfill(
  * one line at startup and returns a no-op stop function (same pattern as
  * `vrf-auto-fulfill.ts`).
  *
- * @returns { start: () => Promise<void>; stop: () => void; __testFulfill: (reqHash, ts) => Promise<void> }
+ * @returns start/stop plus a __testFulfill seam for tests.
  */
 export function createVrfOracleService(deps: VrfOracleDeps): {
   start: () => Promise<void>;
@@ -244,7 +218,6 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
 } {
   const state: FulfillState = { seen: new Set(), deps };
 
-  // Inert when oracle key or coordinator address is missing.
   if (
     !deps.oracleKey ||
     deps.oracleKey.length < 2 ||
@@ -266,10 +239,11 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
   let isPolling = false;
   let pollingTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // ── Event handler ──────────────────────────────────────────────────
-
   const onLogs = async (logs: Log[]): Promise<void> => {
     for (const log of logs) {
+      // Declared before the try so the exception log can correlate the failure
+      // to the on-chain request it was handling.
+      let reqHash: `0x${string}` | undefined;
       try {
         const eventData = log as {
           eventName?: string;
@@ -278,7 +252,7 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
         };
         if (eventData.eventName !== 'RandomSeedRequested') continue;
         const args = eventData.args as Record<string, unknown> | undefined;
-        const reqHash = args?.reqHash as `0x${string}` | undefined;
+        reqHash = args?.reqHash as `0x${string}` | undefined;
         if (!reqHash) continue;
 
         const blockTs = (log as { blockTimestamp?: number }).blockTimestamp;
@@ -287,6 +261,7 @@ export function createVrfOracleService(deps: VrfOracleDeps): {
       } catch (err) {
         // Never propagate — a handler exception must not crash the worker.
         logger.error('vrf_handler_exception', {
+          reqHash,
           error: err instanceof Error ? err.message : String(err),
           action: 'vrf_handler_exception',
         });

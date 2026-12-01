@@ -31,6 +31,27 @@ rules:
     description: 'vitest.config.ts SHOULD enable detectAsyncLeaks: true to detect unclosed handles (WS, Redis, intervals)'
     severity: warn
 
+  - id: vitest-worker-testing/clear-mocks-off
+    type: config
+    target: "apps/worker/vitest.config.ts"
+    expect: "clearMocks: false"
+    description: "clearMocks MUST stay false: los guards de production-leak afirman llamadas hechas en module-load y el default true de Vitest 5 las borra (vitest.config.ts:26). Aplica a las cuatro configs del worker"
+    severity: error
+
+  - id: vitest-worker-testing/projects-split
+    type: config
+    target: "apps/worker/vitest.config.ts"
+    expect: "worker-golden"
+    description: "vitest.config.ts MUST declare the two projects (worker + worker-golden); golden replay debe correr con su propio testTimeout, no colgado del proyecto general"
+    severity: error
+
+  - id: vitest-worker-testing/wire-isolate-on
+    type: config
+    target: "apps/worker/vitest.integration.config.ts"
+    expect: "isolate: true"
+    description: "El wire tier MUST keep isolate: true — con isolate: false los archivos de auth filtran env de módulo entre sí y solo fallan en la run combinada (vitest.integration.config.ts:20-24)"
+    severity: error
+
   - id: vitest-worker-testing/fake-timers-cleanup
     type: pattern
     target: "apps/worker/test/setup.ts"
@@ -41,15 +62,15 @@ rules:
   - id: vitest-worker-testing/bigint-assertions
     type: pattern
     target: "apps/worker/**/*.test.ts"
-    expect: "n"
+    expect: "[0-9]n\\b"
     description: BigInt assertions MUST use bigint literals (50_000_000n) — NOT Number (50000000)
     severity: error
 
   - id: vitest-worker-testing/viem-mock-factory
     type: pattern
     target: "apps/worker/**/*.test.ts"
-    expect: "createMock|importOriginal"
-    description: viem clients MUST be mocked via factory functions returning vi.fn(), OR a partial vi.mock('viem', importOriginal) that preserves the real module — never a bare vi.mock('viem') stub
+    expect: "createMock|test-support"
+    description: viem clients MUST be replaced by an injected transport double (factory or test-support/ helper). A partial vi.mock('viem', importOriginal) is still a module mock and T1 forbids it
     severity: error
 
   - id: vitest-worker-testing/ws-real-server
@@ -80,12 +101,19 @@ rules:
     description: All opened resources (WS server, Redis client, intervals) MUST be cleaned in afterAll — never fire-and-forget
     severity: error
 
-  - id: vitest-worker-testing/viem-import-original
-    type: pattern
+  - id: vitest-worker-testing/no-viem-module-mock
+    type: anti-pattern
     target: "apps/worker/**/*.test.ts"
-    expect: "importOriginal"
-    description: When using vi.mock('viem'), MUST spread ...await importOriginal() — Vitest 4 throws on unlisted exports
-    severity: error
+    expect: "vi\\.mock\\(['\"]viem['\"]"
+    description: "Ningún test nuevo debe mockear el módulo viem (T1, docs/testing/TESTING-GUIDELINES.md §3). Violaciones heredadas: siwe.test.ts:38, siwe.property.test.ts:33, bot-recovery-unit.test.ts:25, bot-recovery-shared.test.ts:34 — el gate pnpm test:hygiene las cuenta contra scripts/test-hygiene-baseline.json y solo puede bajar"
+    severity: warn
+
+  - id: vitest-worker-testing/no-ioredis-module-mock
+    type: anti-pattern
+    target: "apps/worker/**/*.test.ts"
+    expect: "vi\\.mock\\(['\"]ioredis['\"]"
+    description: "Ningún test nuevo debe mockear el módulo ioredis: Redis real en *.wire.test.ts, dobles inyectados en unit. Heredadas: redis.test.ts:38, redis-blocking-timeout.test.ts:36"
+    severity: warn
 
   - id: vitest-worker-testing/describe-concurrent-restriction
     type: anti-pattern
@@ -97,15 +125,36 @@ rules:
   - id: vitest-worker-testing/vitest-dep-version
     type: version
     target: "apps/worker/package.json"
-    expect: "vitest@^5.0.1"
-    description: "Vitest dependency MUST be ^5.0.1 (latest stable is 5.1.0, 2026-11-02, available features: --last-failed, --since-last-run, testCase.attempts(), vi.waitFor message, node:timers fake timers). Pin 5.0.1 gives pool:forks, detectAsyncLeaks, async assertion await, vi.when(), clearMocks default, --changed, --repeats status isolation, --cache-deps, fsModuleCache default, UI trace, automock prototype fix, and 5.0.2+ fixes: detect-async-leaks ignores process.stdio (#11333), spy stack overflow (#11299), process bind (#11343), hanging-process ESM (#11316), result.status isolated between repeats (#11218), no retry on test.fails (#11219); 5.0.5: skip builtin loading in leak detector, hook cleanup guarantee, mock release, cancel abort"
+    expect: "vitest@^5.1.0"
+    description: "Vitest dependency MUST be ^5.1.0 — pin declarado del worker; lockfile resuelve 5.1.0 y npm latest es 5.1.1 (2026-11-17, no existe 5.2 ni 6.0). Activa: --last-failed, --since-last-run, attempts() por retry/repeat, message en vi.waitFor/waitUntil, fake timers para node:timers y node:timers/promise, trace view solo en fallos. Incluye todo 5.0.x (clearMocks default, --changed, fsModuleCache por defecto desde 5.0.4, leak detector ignorando process.stdio). GHSA-82fw-gwwq-j7x9 (CVE-2026-84373) fix en 5.0.0-rc.2: repo fuera de rango afectado"
+    severity: warn
+
+  - id: vitest-worker-testing/stryker-break-threshold
+    type: config
+    target: "apps/worker/stryker.config.json"
+    expect: '"break": 100'
+    description: "Stryker thresholds.break MUST stay at 100 on the worker mutate set: cualquier mutante nuevo no justificado rompe el gate. El suelo GGA de 75% (rules/testing.md:16) es el mínimo de la regla, no el gate del worker"
+    severity: error
+
+  - id: vitest-worker-testing/stryker-per-test
+    type: config
+    target: "apps/worker/stryker.config.json"
+    expect: '"coverageAnalysis": "perTest"'
+    description: "coverageAnalysis MUST be perTest — el vitest-runner siempre corre perTest e ignora el valor; 'off' no es una opción realista (re-ejecuta la suite por mutante)"
+    severity: warn
+
+  - id: vitest-worker-testing/stryker-vitest-runner-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "@stryker-mutator/vitest-runner@^10.1.1"
+    description: "vitest-runner MUST be ^10.1.1: 10.1.0/10.1.1 son las releases que soportan Vitest v5 (#6214), tipan vitest.pool (#6268), reportan test locations (#6188), reportan fallos de recolección como tales (#6269) y agregan duration por mutante (#6252)"
     severity: warn
 
   - id: vitest-worker-testing/biome-dep-version
     type: version
     target: "package.json"
-    expect: "@biomejs/biome@^2.5"
-    description: "Biome MUST be ^2.5.7 (monorepo root devDependency) for noTailwindArbitraryValue nursery rule and latest bugfixes"
+    expect: "@biomejs/biome@2.6.6"
+    description: "Biome MUST be 2.6.6 (monorepo root devDependency, exact pin, verificado 2026-11-17; último stable 2.6.8 = patch). Las reglas nuevas de 2.6.x son nursery y no están activas por defecto"
     severity: warn
 
   - id: vitest-worker-testing/no-console-test
@@ -127,7 +176,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "fast-check@^4.10.2"
-    description: "fast-check MUST be ^4.10.2 (4.10.2 patch: fake-timer compatibility fix for timeout/interrupt plugins — relevant for worker heartbeat/reconnect tests with fc.assert + fc.asyncProperty)"
+    description: "fast-check MUST be ^4.10.2 (pin declarado; lockfile 4.10.2). Último stable: 4.11.0 (2026-11-21) — añade noDefaultPlugins en assert, noGlobalPlugins, post-instalación de plugins globales y predicado sync en asyncProperty, marcado para aliviar la migración a v5. 4.10.1 trae el fix de fake-timer compatibility (timer globals en timeout #7292 e interruptAfterTimeLimit #7293); 4.10.2 arregla el plugin interruptAfterTimeLimit que lanzaba (#7333). 4.10.0 introduce la Plugin API y depreca reporter/asyncReporter, timeout, onFinished/beforeRun, onPropertyFailure/afterFailure y pathBuilder"
     severity: warn
 
   - id: vitest-worker-testing/biome-no-forgo
@@ -141,5 +190,5 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "@stryker-mutator/core@^10.1.1"
-    description: "Stryker MUST be ^10.1.1 (10.0.0+ requires Node >=22, supports Babel 8, mutant filtering, TS 7 experimental; 10.1.1 adds: test locations in reports, mutant collection failures reporting, vitest poolOptions nativo, no prefix-match filter, race condition fix, mutant duration)"
+    description: "Stryker core MUST be ^10.1.1 (repo pin = último stable). 10.0.0 trajo empty-expression-mutator, mutant filtering, guardado del reporte incremental parcial, Node 22+ y Babel 8; 10.1.0/10.1.1 agregan soporte Vitest v5, mutant duration y fix de caches compartidos. Nota: vitest.poolOptions NO existe en el schema del runner (additionalProperties: false: configFile, dir, related, pool)"
     severity: warn

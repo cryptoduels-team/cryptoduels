@@ -51,6 +51,11 @@ Refactors, bug fixes, and obvious choices: no ADR — the commit message is enou
    - Decision: "We will ..." — where it applies and where it does not.
    - Consequences: Positive / Negative / Trade-off, all three present.
    - Alternatives Considered: each with a one-line rejection reason.
+   - **PER — Path Erasure Rate**: the four bullets (routes erased, routes
+     restricted, residual monitored, invariants intact) — no bullet left empty.
+     The gate `scripts/check-adr-per.mjs` verifies this section for every ADR
+     new or modified in the branch range (existing ADRs are grandfathered); it
+     runs in the pre-commit hook and in `pnpm ci:local` (stage `adr-per`).
 4. **Language:** the document is technical artifact — English.
 5. **Link, don't copy.** Reference other ADRs as `ADR-NNNN`; reference code by
    repo-relative path.
@@ -74,6 +79,7 @@ file: `> Superseded by ADR-NNNN.` That is the only permitted edit.
 ## Quality gate (self-check before commit)
 
 - [ ] Filename matches `NNNN-slug.md` and the number is next in sequence.
-- [ ] All five template sections present and filled (no `<placeholders>` left).
+- [ ] All six template sections present and filled (no `<placeholders>` left).
+- [ ] The PER section survives `node scripts/check-adr-per.mjs` on this branch.
 - [ ] Consequences include a negative — a decision with no cost isn't one.
 - [ ] Alternatives section rejects at least two options with reasons.

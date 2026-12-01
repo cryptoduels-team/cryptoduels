@@ -1,6 +1,7 @@
 # REST Principles
 
 > Resource-based API design - nouns not verbs.
+> Status codes per [RFC 9110 §15](https://www.rfc-editor.org/rfc/rfc9110#name-status-codes) (obsoletes RFC 7231).
 
 ## Resource Naming Rules
 
@@ -37,4 +38,7 @@ Principles:
 | Conflict | 409 | State conflict (duplicate) |
 | Validation error | 422 | Valid syntax, invalid data |
 | Rate limited | 429 | Too many requests |
+| Gone | 410 | Resource existed, no longer available — also used for an expired pagination cursor |
+| Precondition failed | 412 | Missing/stale `If-Match` (optimistic concurrency) |
+| Server error | 503 | Dependency down (RPC, Redis) — report it as unavailable, not 500 |
 | Server error | 500 | Our fault |

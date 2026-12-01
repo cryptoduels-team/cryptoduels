@@ -1,15 +1,14 @@
 # CryptoDuels — Visión y alcance
 
-> **Status: normative** · **Clase N** · Versión **2.0** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · **Clase N** · Versión **3.0** · Aprobado 2026-11-18 · Owner: director de producto
 >
 > Este documento responde **qué es el producto y qué no es**. No describe arquitectura ni
 > implementación. Si algo de aquí choca con otro documento, este gana y el otro se corrige.
 >
 > Cambiar este documento exige un ADR nuevo y un bump de versión. No se edita el pasado.
 >
-> **v2.0** sustituye la v1.0, que describía el producto desde el argumento técnico
-> ("confianza verificable on-chain"). Esta versión lo describe desde el producto: simplicidad,
-> y separar el juego del dinero. Las cuatro decisiones que la originan están en §11.
+> **v3.0** revalida la v2.0 con el director tras un mes de operación real en Saigon y
+> añade la autonomía como principio de visión. El historial completo vive en §12.
 
 ---
 
@@ -80,18 +79,30 @@ interfaz y en la documentación. Ver §8.
 
 ## 5. Audiencia
 
-**Primaria — cualquiera que quiera jugar una partida corta por dinero.** No se asume que el jugador
-sepa qué es web3. Los juegos son conocidos por todo el mundo, y el dinero es una moneda estable
-conocida (USDC). La puerta de entrada debe poder cruzarla alguien que nunca usó una wallet.
+**Hoy — el jugador cripto con mínima autonomía.** Quien ya juega en Ronin o se mueve con
+solvencia mínima en cripto: tiene una wallet de Ronin, sabe conseguir USDC y algo de RON para el
+gas. No hace falta ser experto: el producto se resume en conectar la wallet, depositar, elegir
+juego y tier, entrar en la cola y jugar. La barrera de entrada es **operativa** (conseguir el USDC
+y el RON), no de complejidad: jugar, ganar, perder y retirar es simple.
 
-**Secundaria — el jugador de habilidad.** Le interesan Pong y Ajedrez; quiere que la partida se
-decida por lo que hace, no por un dado, y que quede registrada.
+**Potencial — cualquiera.** La simplicidad del producto le da potencial para llegar a gente de
+cualquier sector y cualquier ámbito, porque la idea es simple y no exige conocimientos de web3
+para entender lo que pasa una vez dentro. Esa puerta más ancha no es una promesa con fecha:
+mientras el acceso sea solo con wallet, el público real es el cripto-autónomo.
+
+**Sin jugador secundario.** No hay una audiencia de primera y otra de segunda: los juegos de
+azar y los de habilidad van **en el mismo paquete, igual de importantes y desde el principio**.
+Cada jugador elige por preferencia: quien siente que puede ganar más duelos por lo que hace va
+a Ajedrez y Pong; quien prefiere el azar directo va a los juegos deterministas. La plataforma no
+jerarquiza los tipos de juego.
 
 **No es audiencia:** quien busca casino (ruleta, slots, blackjack, crash). Ver §6.
 
-**Consecuencia honesta:** la audiencia primaria incluye a quien no tiene wallet, pero el MVP solo
-acepta wallets de firma propia (ADR-0027). Es decir, **la visión es más amplia que el MVP**. La
-distancia entre ambas es trabajo de producto pendiente, y se declara aquí en vez de disimularse.
+**Acceso (decisión vigente).** Solo wallet de Ronin de firma propia, normalmente la extensión
+de navegador: es lo más directo y lo más sencillo para empezar en el MVP (ADR-0027). Sin wallet
+social ni registro con plataformas tipo Google o GitHub: el sistema funciona enteramente sobre
+Web3 y **no mantiene base de datos de usuarios**. Ampliar esa puerta no es deuda pendiente:
+solo se reabre con una razón estructural nueva, no por un sprint suelto.
 
 ## 6. No-objetivos
 
@@ -110,6 +121,7 @@ documento, no una tarea en el backlog.
 | Token propio | Sin utilidad definida; se decide en otro documento si alguna vez existe |
 | Apuestas de terceros / espectadores | Multiplica la superficie regulatoria |
 | KYC y custodia fiat | Fuera de alcance mientras no haya obligación legal aplicable |
+| Cuentas de usuario propias de la plataforma | El sistema funciona enteramente sobre Web3, sin base de datos de usuarios (§5); una capa de cuentas la reintroduciría junto a su carga de custodia y regulación |
 
 ## 7. Principios de producto
 
@@ -117,8 +129,11 @@ Invariantes de experiencia. Si una feature los rompe, la feature está mal.
 
 1. **Simple por fuera.** La partida se entiende sin explicación: juegos conocidos, reglas conocidas,
    una pantalla, un resultado. La complejidad vive en la ingeniería, nunca en la cara del jugador.
-2. **Partidas cortas.** Toda partida dura **60–90 segundos** como máximo, en todos los juegos,
-   incluidos Pong y Ajedrez. Es una regla de producto, no una sugerencia de diseño.
+2. **Partidas cortas.** Una partida dura del orden de **60–90 segundos**. Es una horquilla, no un
+   cronómetro: los duelos deterministas suelen resolver en menos (entrar, esperar al VRF, ver el
+   resultado), y un enfrentamiento igualado puede extenderse un poco (muerte súbita en Pong).
+   Lo que no existe por diseño es la partida larga: todos los juegos, incluidos Pong y Ajedrez,
+   se juegan con reloj corto.
 3. **El dinero se prueba, no se afirma.** Todo estado financiero enlaza a su transacción on-chain.
 4. **El resultado no se anuncia antes de estar confirmado.** La notificación por WebSocket es una
    optimización de latencia, nunca la fuente de verdad.
@@ -131,17 +146,27 @@ Invariantes de experiencia. Si una feature los rompe, la feature está mal.
 9. **Ningún flujo depende de que la plataforma aporte cripto** (ADR-0022).
 10. **Los juegos de azar se resuelven on-chain; los de habilidad, con registro auditable.** Mover
     al backend un cálculo que puede ser on-chain es un anti-patrón prohibido.
+11. **CryptoDuels trabaja para nosotros, no nosotros para CryptoDuels.** La plataforma funciona
+    24/7 de forma autónoma: la plataforma solo pone la mesa — la infraestructura — y mientras esa
+    infraestructura viva, jugar debe ser posible entre jugadores sin intervención de nadie. Cada
+    modo de fallo conocible tiene un mecanismo de recuperación que se ejecuta solo: un duelo
+    atascado expira a los 15 minutos y remite los fondos, y el jugador solo asume unos céntimos
+    de comisión y VRF — nunca el dinero atrapado. La acción manual (un botón de recuperación) es
+    el último recurso, nunca el mecanismo. Lo único que puede impedir jugar queda fuera del
+    alcance de la plataforma: la capacidad de la infraestructura y ataques como un DoS.
 
 ## 8. Métricas de éxito
 
 Definiciones normativas. Las metas numéricas se fijan en cada fase y **no** se inventan aquí.
+Una excepción: la fila de duelos expirados, cuya meta se fija aquí mismo porque no mide el
+rendimiento de una fase sino la promesa de autonomía (§7.11).
 
 | Métrica | Definición | Meta |
 |---|---|---|
 | Duelos completados | Duelos que llegan a `RESOLVED` sobre duelos creados | `[PENDIENTE]` |
-| Duración de partida (p95) | Desde el inicio de la partida hasta su resolución, por juego | `[PENDIENTE]` — el techo es 90 s (§7.2) |
+| Duración de partida (p95) | Desde el inicio de la partida hasta su resolución, por juego | `[PENDIENTE]` — la horquilla es 60–90 s (§7.2) |
 | Tiempo de emparejamiento (p95) | Desde `joinQueue` hasta `match:found`, por tier | `[PENDIENTE]` |
-| Duelos expirados | Duelos que llegan a `EXPIRED` sobre creados | `[PENDIENTE]` — es la métrica de salud del oráculo |
+| Duelos expirados | Duelos que llegan a `EXPIRED` sobre creados | **< 1 %** — es la métrica de salud del oráculo y de la promesa de autonomía: cada duelo expirado es un jugador que vio fallar la promesa (§7.11) |
 | Retiro exitoso | `withdraw` confirmado on-chain / solicitado | `[PENDIENTE]` |
 | Retención D7 | Jugadores que vuelven a jugar dentro de 7 días | `[PENDIENTE]` |
 | Coste por duelo | Gas + VRF por duelo completado, medido en RON y en USD | `[PENDIENTE]` — **condición de viabilidad**, ver abajo |
@@ -170,6 +195,10 @@ Todo lo anterior, más:
 - Owner en multisig, no en EOA.
 - Términos, privacidad y jurisdicción publicados.
 - Los ítems marcados como blocker en `PRE-MAINNET-CHECKLIST.md` cerrados.
+- **Operación probada en el tiempo, no solo en el día bueno**: al menos 30 días consecutivos de
+  operación en Saigon con jugadores reales, cero incidentes de fondos, y la métrica de duelos
+  expirados < 1 % sostenida. Un lanzamiento demostrado solo por un día de pruebas exitosas
+  demuestra que funciona cuando todo va bien, no que funciona.
 - **Despliegue del MVP**: una instancia de worker, con límites medidos y publicados. El diseño de
   escalado horizontal existe y está documentado; no se despliega hasta que la carga lo exija.
 
@@ -178,23 +207,25 @@ Todo lo anterior, más:
 Requisito de **diseño**, no de despliegue inicial:
 
 - El sistema debe estar **diseñado** para decenas de miles de jugadores activos diarios y miles de
-  concurrentes en pico.
+  concurrentes en pico. Es primordial, y va de la mano con la infraestructura: el código escalable
+  sin servidores no crece, y los servidores sin código escalable colapsan por mucho balanceador
+  y caché que haya delante. Las dos cosas se trabajan en simultáneo.
+- **Lo que es responsabilidad del código**: idempotencia, atomicidad, estado compartible (colas en
+  Redis, no en la memoria del proceso), y las prácticas que hacen posible añadir capacidad sin
+  rehacer el núcleo. Un proyecto sin ellas es imposible de escalar por mucha infraestructura que
+  se pague.
+- **Lo que es responsabilidad de la infraestructura**: capacidad de servidores, workers, CDN,
+  balanceo — Cloudflare, Railway, Vercel, lo que proceda. Es una compra, no un refactor: cuando
+  la carga lo exija, se paga. No depende del código y no se resuelve con código.
 - El **MVP se despliega en una sola instancia** de worker, con límites medidos (conexiones,
   partidas concurrentes, colas) y un plan escrito de escalado horizontal.
 - Toda decisión que haga imposible ese escalado sin reescribir el núcleo es un defecto de diseño,
   no una optimización futura.
 - Los límites reales de hoy y lo que impide escalar viven en [`CODE-STATE.md`](CODE-STATE.md) §7-8.
   Lo que el sistema **debe** cumplir para crecer está en [`CAPACITY.md`](CAPACITY.md).
-
-**La distancia que hay que salvar, dicha sin adornos.** Hoy el estado de una partida de Pong vive
-en la memoria del proceso que la simula. Eso significa dos cosas: que hay un techo por instancia, y
-que al añadir otra instancia **no se reparte el trabajo**. Pasar de ahí a miles de concurrentes no
-es un ajuste de configuración: exige repartir las partidas entre procesos. Es la pregunta técnica
-más importante del proyecto y está registrada como tal, no como una nota al pie.
-
-Lo que **sí** está listo para crecer es el emparejamiento: sus colas ya viven en Redis, así que
-añadir instancias multiplica. Es la prueba de que el diseño sabe escalar cuando el estado no está
-pegado al proceso.
+- **El anti-patrón aquí es la sobreingeniería**: diseñar para la escala no es construir la escala
+  antes de tiempo. Lo que se exige hoy es que el diseño no cierre puertas; lo que se despliega hoy
+  es lo mínimo que la carga justifica.
 
 ## 11. Qué NO decide este documento
 
@@ -211,6 +242,7 @@ pegado al proceso.
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa. Describía el producto desde el argumento técnico de confianza verificable. |
 | 2.0 | 2026-10-25 | Reescrita desde la visión del director: simplicidad, y separar el juego del dinero. Añade la idea central (§3), precisa qué significa "no interfiere" (§4.1), fija la duración máxima de partida en 60–90 s para todos los juegos (§7.2), amplía la audiencia a quien no tiene wallet (§5) y convierte el coste por duelo en condición de viabilidad (§8). |
+| 3.0 | 2026-11-18 | Entrevista de revalidación con el director. §1 confirmada viva. §5 reescrita: audiencia real de hoy es el jugador cripto con mínima autonomía (barrera operativa, no de complejidad); sin jugador secundario (azar y habilidad en el mismo paquete); sin wallet social ni registro — el sistema no mantiene base de datos, y ampliar la puerta no es deuda pendiente. §6: nuevo no-objetivo de cuentas de usuario propias. §7.2: 60–90 s es horquilla, no cronómetro. §7.11 (nuevo): CryptoDuels trabaja para nosotros, no nosotros para CryptoDuels — autonomía 24/7 como principio de visión. §8: meta cero-excusas fijada — duelos expirados < 1 %. §9: nuevo criterio de operación probada en el tiempo (30 días consecutivos en Saigon con jugadores reales). §10: escala reescrita — responsabilidad del código (idempotencia, atomicidad, estado compartible) vs responsabilidad de la infraestructura (capacidad se compra, no se programa), y el anti-patrón de sobreingeniería. |
 
 ### Las cuatro decisiones que originan la v2
 

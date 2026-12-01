@@ -8,14 +8,14 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "wagmi@^2"
-    description: "wagmi debe ser ^2 — tanto-widget requiere v2. Latest v2: 2.19.5 (peer viem 2.x). wagmi v3 latest: 3.7.7 — NO migrar hasta que tanto-widget soporte v3"
+    description: "wagmi debe ser ^2 — tanto-widget requiere v2. Latest v2: 2.19.5 (peer viem 2.x). wagmi latest: 3.7.11 (2026-11-17, https://registry.npmjs.org/-/package/wagmi/dist-tags) — NO migrar a v3 hasta que tanto-widget soporte v3"
     severity: error
 
   - id: usdc-erc20-approval-flows/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.56.7"
-    description: "viem debe ser ^2.56.7 — parseEventLogs requiere v2.55+. Latest: 2.57.17 (2026-11-10, https://registry.npmjs.org/viem). ^2.56.7 := >=2.56.7 <3.0.0 incluye 2.57.x; el proyecto resuelve 2.56.7 solo por pnpm-lock.yaml + --frozen-lockfile. Breaking changes de 2.57.x (logIndex→number, entrypoints eliminados) ya están cubiertos por el codebase: imports desde 'viem' (no viem/contract), logIndex ya typed como number en worker fixtures (§1.5.2 evidence). viem 2.57.6–2.57.17: sin breaking changes adicionales (parseEventLogs filter fix, cacheTime, replacement detection). Bump a ^2.57.0 segun §1.5.5 veredicto — seguro para CryptoDuels. ^2.57.0 protege contra v3 igual que ^2.56.7 hoy."
+    expect: "viem@2.57.16"
+    description: "viem va PIN EXACTO (sin caret) en apps/web, apps/worker, contracts, packages/shared y specs; pnpm-lock.yaml resuelve 2.57.16. Latest: 2.58.4 (2026-11-21, https://github.com/wevm/viem/releases); next: 3.0.0-next.15. Sin caret no hay auto-pull de minors: el bump es manual. Breaking de 2.57.0 (entrypoints, logIndex->number) ya aplicados; 2.57.6-2.58.4 sin breaking (signal en waitForTransactionReceipt 2.57.18, limite de decode 2.57.18, checksum cache 2.57.20, caches acotadas 2.58.0). Bump recomendado 2.57.16 -> 2.58.4 (§1.5.6 de SKILL.md)"
     severity: error
 
   # --- Anti-patterns ---
@@ -30,7 +30,7 @@ rules:
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "permit\\(|Permit2|EIP-3009|EIP-2612"
-    description: "Ronin USDC CCIP Bridged no soporta permit/Permit2/EIP-3009 — classic approve solo"
+    description: "Ronin USDC CCIP Bridged no soporta permit/Permit2/EIP-3009 — classic approve exacto. EIP-2612 y EIP-3009 siguen sin estado Final (https://eips.ethereum.org/all), asi que no hay via estandar mas barata hoy"
     severity: error
 
   - id: usdc-erc20-approval-flows/no-float-usdc
@@ -84,7 +84,7 @@ rules:
     severity: error
 
   - id: usdc-erc20-approval-flows/simulate-before-write
-    type: pattern
+    type: llm-eval
     target: "apps/web/**/*.{ts,tsx}"
     expect: "useSimulateContract"
     description: "Simular contract write antes de enviar — detecta reverts antes del modal de wallet"

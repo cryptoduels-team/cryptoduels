@@ -2,13 +2,13 @@
 name: on-chain-event-listener
 description: >-
   On-chain event subscription for CryptoDuels backend worker on Ronin.
-  viem watchContractEvent via WebSocket, HTTP polling fallback with getLogs,
-  reconnection with missed-block replay, event deduplication (txHash+logIndex),
-  startup state recovery, checkpoint persistence in Redis, and Ronin WS
-  rate limits (10 req/s, 100 subs/day).
-  Triggers on event, listener, watchContractEvent, getLogs, subscribe,
-  DuelCreated, DuelResolved, Deposited, Withdrawn, VRF callback,
-  on-chain, block, logs, WebSocket RPC.
+  viem watchContractEvent via WebSocket, HTTP getContractEvents fallback,
+  reconnection with bounded missed-block replay, dedup by txHash+logIndex+removed,
+  receipt-status gate, checkpoint in Redis, reorg handler, and Ronin limits
+  measured against our endpoints (200 blocks inclusive per getLogs request).
+  Triggers on event, listener, watchContractEvent, getContractEvents, getLogs,
+  subscribe, sweepBlocks, DuelCreated, DuelResolved, Deposited, Withdrawn,
+  DuelSeedStored, VRF seed, on-chain, block, logs, WebSocket RPC.
 trigger: "cuando se implementa escucha de eventos on-chain en el worker"
 scope: backend
 auto_invoke:
@@ -28,464 +28,315 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/reconnect-strategy.md` — load only when implementing or debugging WebSocket reconnection with missed-block replay
-> - `references/getlogs-polling.md` — load only when implementing the HTTP getLogs polling fallback
-> - `references/ronin-rate-limits.md` — load only when hitting or designing around Ronin WS/RPC rate limits
-> - `references/custom-ws-transport.md` — load only when setting up a custom WebSocket transport for viem
-> - `references/post-l2-hardfork.md` — load when implementing L1↔L2 boundary handling, retuning chunking/polling for OP Stack block times, or planning the 12-mayo-2026 mainnet hardfork cutover
-> - `references/fallback-strategy.md` — load when implementing the WS↔HTTP↔degraded mode lifecycle (replay function, circuit breaker, alerting metrics)
+> - `references/getlogs-polling.md` — polling loop + chunked backfill (`sweepBlocks`) internals
+> - `references/reconnect-strategy.md` — WS reconnect + watchdog, `resilientResubscribe` details
+> - `references/fallback-strategy.md` — WS↔HTTP↔degraded lifecycle, circuit breaker, replay on recovery
+> - `references/post-l2-hardfork.md` — L1↔L2 boundary handling and finality tags
+> - `references/ronin-rate-limits.md` — dimensionar polling contra el endpoint que uses (sin cifras inventadas)
+> - `references/custom-ws-transport.md` — transport custom solo si tu proveedor exige header en el handshake
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Refresh 2026-11-10 (incremental)** — viem latest es **2.57.17**; el repo resuelve `2.56.7`. Las correcciones ya documentadas de `2.57.13` (cuelgue del fallback HTTP), `2.57.12` (strict: true), `2.57.11` (watchers concurrentes) y `2.57.10` (RBF) se mantienen. Tres releases adicionales son **críticas para este listener**: `2.57.17` introduce `getLogs`/`parseEventLogs` filters con JS `number` que ahora casan correctamente con args decodificados como `bigint` (#5428: https://github.com/wevm/viem/pull/5428) — previene mismatch de tipos al procesar logs; el transport `http` respeta `fetchOptions.headers` como `Headers` o arrays de tuplas (#5404: https://github.com/wevm/viem/pull/5404) — la API key en headers se respeta ahora; batch HTTP no hereda auth de otro transport (#5389: https://github.com/wevm/viem/pull/5389) — aisla credenciales en modo fallback. `2.57.15`: `watchBlocks`/`watchBlockNumber` ya no saltan bloques sobre HTTP en cadenas rápidas — catch-up limitado a 100 bloques perdidos (#5380: https://github.com/wevm/viem/pull/5380, #5381: https://github.com/wevm/viem/pull/5381) — relevante para Ronin 250ms/bloque con fallback HTTP. `2.57.12` (`parseEventLogs`): ya no descarta logs por case hex en string/bytes args (#5280: https://github.com/wevm/viem/pull/5280) — previene pérdida de logs en dedup Ronin. `2.57.9`: `fallback` transport ya no descarta `signal` — abortos con `Effect.timeout` no cuelgan (#5258: https://github.com/wevm/viem/pull/5258) — el AbortSignal bridge del worker funciona correctamente. Tambien `2.57.15`: `getAbiItem` lanza `AbiItemAmbiguityError` en overloads indistinguibles (#5339: https://github.com/wevm/viem/pull/5339); `decodeEventLog`/`parseEventLogs` decodifican eventos anónimos declarados en ABI (#5375: https://github.com/wevm/viem/pull/5375) — mejoras defensivas. ws 8.22.2: 2 bug fixes internos (userinfo percent-decode, no mutar url.URL) — sin impacto. Sin breaking changes 2.56.7→2.57.17. **Acción**: mantener piso `>=2.57.13`; con `2.56.7` el listener conserva los riesgos de cuelgue del fallback y los filtros de tipo/headers.
+> **Refresh 2026-11-24 (incremental)** — viem latest estable pasa de 2.58.0 a **2.58.4** (2026-11-21; 2.58.1–2.58.4 patch-only, sin breaking; https://github.com/wevm/viem/releases). Documentadas las fixes de transporte de 2.58.1 relevantes para este listener (unsubscribe hang, socket al descartar cliente, lotes http por id, body vacío → `HttpRequestError`, ranking `fallback()`; https://github.com/wevm/viem/releases/tag/viem%402.58.1), la opción `poll` de `watchContractEvent` (https://viem.sh/docs/contract/watchContractEvent), `signal` en `waitForTransactionReceipt` (2.57.18, #5443) y tres typosquats maliciosos del namespace viem (GHSA-88qj-pvmg-2jvm, GHSA-rhm2-cc4p-vfxq, GHSA-pm4g-83cj-7858). El pin del repo (2.57.16) no cambia.
 >
-> Verificado: 2026-11-10. viem 2.56.9 is the last of the 2.56.x line (2026-09-24); npm dist-tag latest is 2.57.17 (2026-11-10, fuente: https://registry.npmjs.org/viem/latest); this repo resolves 2.56.7 via pnpm-lock.yaml. 2.57.2 (2026-10-01): chain additions (CRYMAD chains), token additions (Open USD `popular`, Tempo `token.burn` `from`) — NULO para CryptoDuels. 2.57.3 (2026-10-04): fix `sendCalls` con `experimental_fallback` para Base RPC; fix `getContractError` cuando error `cause` no es objeto — mejora defensiva para robustez al decode de errores en tx/event del worker; update relay fee-token selection — NULO para CryptoDuels. 2.57.4 (2026-10-08): `ox` 0.14.54 (Tempo key-authorization limits distinction — NULO), ZoneInbox ABI addition (NULO) — NULO para CryptoDuels. 2.57.5 (2026-10-12): QMS Testnet, Arc Testnet RPC update, `waitForCallsStatus` concurrent wait fix, `http` transport timeout fix, `normalizeSignature` space-after-paren fix, `waitForTransactionReceipt` case-sensitivity fix, Tempo key-authorization plugin — NULO para CryptoDuels **excepto `#5200`**: `http` transport timeout fix — timeout no se aplicaba mientras se leía el response body o con abortSignal (§5: AbortSignal bridge con Effect.timeout). Tambien relevante: `#5192` (waitForTransactionReceipt RBF/coin-case, NULO para listener puro), `#5201` (normalizeSignature space-after-paren, menor). Sin breaking changes en 2.57.x. Fuentes: viem@2.57.4 https://github.com/wevm/viem/releases/tag/viem%402.57.4 · viem@2.57.5 https://github.com/wevm/viem/releases/tag/viem%402.57.5 2.57.9 (2026-11-05): fallback transport signal preservation (#5258: https://github.com/wevm/viem/pull/5258) — el AbortSignal bridge del worker funciona ahora. 2.57.12 (2026-11-03): `parseEventLogs` no descarta logs por case hex en string/bytes args (#5280: https://github.com/wevm/viem/pull/5280) — critico para dedup. 2.57.13 (2026-11-03): `getLogs` fallback hang fix (#5279: https://github.com/wevm/viem/pull/5279) — critical. 2.57.15 (2026-11-10): HTTP catch-up no-skip (#5380, #5381), ambiguous overload error (#5339: https://github.com/wevm/viem/pull/5339), anonymous event decode (#5375: https://github.com/wevm/viem/pull/5375) — critical listener fixes. 2.57.16 (2026-11-03): chain/token additions, ox 0.14.78 — NULO para CryptoDuels. 2.57.17 (2026-11-10): filter/bigint match (#5428: https://github.com/wevm/viem/pull/5428), http headers (#5404: https://github.com/wevm/viem/pull/5404), batch auth isolation (#5389: https://github.com/wevm/viem/pull/5389) — critical listener fixes. 2.56.0: SOLO breaking Tempo (Zone/Earn) — CryptoDuels NO usa Tempo → impacto NULO (§13c). 2.56.2: fixes defensivos `hexToBigInt`/`hexToNumber` con hex firmado de longitud impar ahora convierte correctamente en vez de producir valores erróneos silenciosos (PR #4913: https://github.com/wevm/viem/pull/4913); `isHash` false positive con hex de 63 chars (PR #5042: https://github.com/wevm/viem/pull/5042). Aplica como mejora defensiva al decode de logs en replay/dedup (§13d). Sin deprecaciones en 2.56.x para watchContractEvent, getLogs ni APIs de suscripción. Patch-only, SIN breaking changes (Morph Tachyon chains, multisig implementation update, YNX Testnet — todos nulo para Ronin/CryptoDuels). 2.56.4-2.56.8: patch releases — chain additions (E Canna, Arc, HyveChain), linea estimateGas stateOverride fix, Tempo declaration inference fix — NULO para CryptoDuels (§13c). 2.56.9: `getStorageValues` action — batch retrieval de contract storage slots; `maxUsedGas` opcional en simulateBlocks results — NULO para CryptoDuels (no storage reads ni simulateBlocks en event listeners). 2.55.0: OP Stack receipts incluyen `depositNonce` y `depositReceiptVersion` — para dedupe/replay de eventos post-restart en Ronin (OP Stack L2). 2.55.1: `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` agregaron `blockHash` + `requireCanonical` -- signature pinning onchain via EIP-1898, relevante para auth WS firmadas Y replay determinístico de events (pinning on-chain verifica que el block referenced existe y no cambió). 2.55.4: `getRawTransaction` action — util para auditoría on-chain de eventos procesados (verificar log data contra transaction raw). 2.55.7: hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.11: `withRetry` fix CRITICAL (#4949: https://github.com/wevm/viem/pull/4949) — no hanging cuando shouldRetry o retry delay callback throw. 2.55.13: expiring nonces ya no consumen slots sequenciales (#4967: https://github.com/wevm/viem/pull/4967) — relevante para operator wallet manager en event listeners (nonce recovery en startup). 2.55.15: `#5002` — encrypted Zone deposits limitados al parent-chain portal caller. CryptoDuels no usa Tempo Zone → impacto NULO (§13c). 2.55.16: `#4990` — **BREAKING**: SIWE (`verifySiweMessage`) ahora exige RFC 3339 date-time strings (`time` field) y rechaza invalidos. Impacto en WS auth: si el cliente envia timestamp SIWE sin formato RFC 3339, la autenticacion del worker falla silenciosamente con viem 2.55.16+ (§13b). 2.55.17: `#4290` — Operator Fee estimation cambia a usar `getOperatorFee()` del Gas Price Oracle (post-Isthmus upgrade). Impacto indirecto: cualquier gas estimation manual en event handlers (e.g. calcular fees de operator tx on-event) usa formula antigua incorrecta (#4290: https://github.com/wevm/viem/pull/4290). 2.55.18: `#5016` — Tempo Earn `recoveryRecipient` renameado a `tempoRefundRecipient` — CryptoDuels no usa Tempo → impacto NULO (§13c). 2.55: `fromBlock` ya disponible en `watchContractEvent`, `poll`/`pollingInterval` opções nativas. `onError` callback sigue siendo unico hook de reconnect. 2.54.0 breaking: tempo tokens return Amount objects (no bigint), ERC-20 resolve from `Client.tokens[]`, `.call` take client before action args. 2.54.3: TIP-1061 multisig gas estimation. **Ronin OP Stack L2 hardfork: Saigon 2026-02-05 (2021 to 202601), mainnet 2026-05-12 (boundary 55.577.490). Block times 3s to ~250ms (12x mas rapido). `eth_getLogs` NO cruza L1<>L2 -- split obligatorio.** Skynet sunset -- migrar a Chainstack/Alchemy/Dwellir/QuickNode/dRPC L2 day-1. Aug 2026: withRetry fix, expiring nonces, Zone deposit bounds (#5002, no-impact), SIWE RFC 3339 (#4990), Operator Fee (#4290), Tempo rename (#5016, no-impact) (§13).`
+> **Refresh 2026-11-17 (incremental)** — Corregido drift de método contra el código real: (1) chunk de `getLogs` es **200 bloques inclusive** en ambas épocas (`CHUNK_SIZE = RONIN_MAX_BLOCK_RANGE ?? '200'`, `packages/shared/src/lib/rpc-log-range.ts` `MAX_BLOCKS_INCLUSIVE = 200n`, medido 2026-10-25 contra los dos endpoints Saigon del proyecto: 200 inclusive aceptado, 201 rechazado con `-32602`); el símbolo `GETLOGS_BATCH_SIZE` y los 2000n/10k **no existen** en el repo y desaparecen de esta skill. (2) Block time Ronin es **~2 s** (mainnet y Saigon, `https://docs.roninchain.com/developers/network/`), no 250 ms: `RON_SECONDS_PER_BLOCK = 2` en `apps/worker/src/events/listener-recovery-strategy.ts` coincide con la doc; el comentario "100-200ms" de `operator/clients.ts` es el residuo viejo. (3) El worker **no se suscribe al VRF Coordinator**: `RandomnessFulfilled` no se escucha; el resultado VRF llega como `DuelSeedStored` desde el Vault. (4) Checkpoint real = Redis `worker:lastProcessedBlock` con Lua SET-if-greater (`RedisCheckpointStore`), no fichero JSON. (5) Dedup real = `ProcessedEvents` con clave `txHash:logIndex:(a|r)` y ventana acotada de 10 000. (6) viem latest estable **2.58.0** (2026-11-17, https://github.com/wevm/viem/releases/tag/viem%402.58.0); el repo pinnea **2.57.16** en los cuatro paquetes. Sin breaking changes 2.57.16 → 2.58.0.
+>
+> Verificado: 2026-11-24 (versiones y fixes de viem) y 2026-11-17 (comportamiento del listener). `safe` en Ronin OP Stack va 5-6 min por detrás de head (no ~12 s), por eso `getBlockNumberSafe()` barre `latest - 2` y solo lee `safe` para loggear el lag. `finalized` ≈ 12 min (doc de red). Cifras de rate limit por proveedor: no verificables como dato duro → ver `references/ronin-rate-limits.md`.
 
 # EVM Event Listener — viem on Ronin (Node.js Worker)
 
 ## Contexto del Proyecto (CryptoDuels)
 
-El worker en `apps/worker/` necesita escuchar 4 eventos del Vault contract + callbacks VRF:
-- `DuelCreated(bytes32 duelId, address player1, address player2, uint256 amount)`
-- `DuelResolved(bytes32 duelId, address winner, uint256 prize)`
-- `Deposited(address player, uint256 amount)`
-- `Withdrawn(address player, uint256 amount)`
-- VRF callback: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` (emitido por el VRF Coordinator — `TestnetVRFCoordinator.sol:57`)
+El worker en `apps/worker/` escucha **un solo contrato**: el Vault (`cfg.vaultAddress`, ABI `vaultAbi` en `apps/worker/src/operator/abi.ts`). No hay segunda suscripción.
 
-Stack: viem (ya incluido via Wagmi/tanto-widget en frontend; instalar en worker), Ronin RPC con `X-API-Key`, Redis para checkpoint de bloque.
+Eventos que `EventProcessor.processLogs` enruta (`apps/worker/src/events/processor.ts`):
 
-## Conceptos Clave
+| Grupo | Eventos |
+|-------|---------|
+| Duelo | `DuelCreated`, `DuelResolved`, `DuelResolvedByFallback`, `DuelCancelled`, `DuelExpired` |
+| Fondos | `Deposited`, `Withdrawn` |
+| Skill games | `SkillDuelResolved`, `SkillDuelDrawDecided` |
+| VRF / seed | `DuelSeedStored` (aquí llega el resultado del VRF; **no** se escucha el Coordinator) |
+| Intents | `DuelIntentCreated`, `DuelIntentConsumed`, `DuelIntentCancelled`, `DuelIntentExpired` |
 
-### Dos modos en viem
+Un evento del ABI que el `switch` no enruta cae en `default` → `logger.warn('events:unhandled_event')`, sin throw (un upgrade que añade eventos no debe tumbar el listener; un warn sostenido sí significa handler ausente).
 
-| Modo | Transport | Mecanismo | Cuándo usar |
-|------|-----------|-----------|-------------|
-| WebSocket subscription | `webSocket()` | `eth_subscribe` → push | Default en producción |
-| HTTP polling | `http()` | `eth_getLogs` cada N ms | Fallback o sin WS |
+Stack: viem 2.57.16 (pin en `apps/worker`, `apps/web`, `packages/shared`, `contracts`), effect 4.1.2, ioredis ^6.0.0, zod ^4.6.7.
 
-`watchContractEvent` elige automáticamente según el transport. Con WS usa `eth_subscribe`; con HTTP usa polling con `eth_newFilter` (o `getLogs` si `eth_newFilter` no está soportado).
+## Dos modos, un cliente cada uno
 
-**Gotcha crítico**: viem ha mejorado WS/IPC reconnect (PR #2073), pero sigue siendo insuficiente para produccion — implementar reconnect propio con replay desde ultimo bloque procesado. La mejora oficial es para reconexiones simples, no para replay de eventos perdidos.
+| Modo | Transport | Mecanismo | Cuándo |
+|------|-----------|-----------|--------|
+| WS | `webSocket(wsUrl)` | `eth_subscribe` → push | Primario en producción (solo si `RONIN_WS_URL` empieza por `wss://`) |
+| HTTP | `http(url, { timeout: 10_000 })` + `fallback()` si hay `RONIN_RPC_FALLBACK_URLS` | `getContractEvents` por chunk | Backfill, replay y fallback cuando WS cae |
 
-**Gotcha getLogs inclusividad**: `fromBlock`/`toBlock` son ambos inclusive (como `BETWEEN` en SQL).
+`watchContractEvent` elige el mecanismo según el transport. Con `fallback()` el tipo de transport no es `webSocket` → **polling forzado, sin subscriptions**: usa clientes separados (`clients.publicClient` y `clients.wsPublicClient`), que es lo que hace `createClients()`.
 
-## Ronin OP Stack L2 Hardfork (12-mayo-2026)
+**Gotcha inclusividad**: `fromBlock`/`toBlock` son ambos inclusive, en `getLogs` y en `getContractEvents`. Un rango "200" que se pasa como `cursor + 200n` son 201 bloques y el RPC lo rechaza con `-32602`.
 
-Ronin migra de sidechain independiente a Ethereum L2 sobre OP Stack. Cambios que **rompen** suposiciones del listener actual:
+## Ronin post-L2 (OP Stack desde 2026-05-12)
 
-| Métrica | Pre-L2 (sidechain) | Post-L2 (OP Stack) | Acción worker |
-|---------|-------------------|---------------------|----------------|
-| Block time | ~3 s | ~250 ms (12× más rápido) | `POLL_INTERVAL_MS` 4000 → 1000, `WATCHDOG_INTERVAL_MS` 60000 → 10000 |
-| `getLogs` chunk | 200n (Ronin sidechain timeout limit) | hasta 2000n con paid RPC | `GETLOGS_BATCH_SIZE` 200 → 2000 (mismo throughput temporal, 1/10 las requests) |
-| `eth_getLogs` cross-boundary | N/A | **NO PUEDE** cruzar L1↔L2 | Split obligatorio en backfill (ver `references/post-l2-hardfork.md`) |
-| Chain ID Mainnet | 2020 | 2020 (sin cambio) | OK |
-| Chain ID Saigon | 2021 | **202601** | Actualizar `defineChain()` para testnet |
-| RPC stack self-hosted | `ronin-geth` | `reth + op-node` | Migrar (o usar provider gestionado) |
-| Finalidad | Asumida en `latest` | `latest` (~250ms reorg risk), `safe` (~12s), `finalized` (~12 min) | Para handlers críticos: aplicar optimista en `latest`, confirmar en `safe` |
+| Métrica | Valor | Fuente / símbolo en el repo |
+|---|---|---|
+| Block time | **~2 s** (mainnet y Saigon) | https://docs.roninchain.com/developers/network/ · `RON_SECONDS_PER_BLOCK = 2` |
+| Finality L1 | ~12 min | misma página |
+| `safe` vs head | 5-6 min de lag | `getBlockNumberSafe()` (lee `safe` solo para el log de lag) |
+| Barrido real | `latest - DEFAULT_CONFIRMATION_MARGIN` (`= 2`) | `listener-recovery-strategy.ts` |
+| Chunk `getContractEvents` | **200 bloques inclusive**, ambas épocas | `events/constants.ts`, `rpc-log-range.ts` |
+| Boundaries | mainnet `55_577_490n`, Saigon `45_528_550n` | `constants.ts` → `resolveHardforkBlock()` (según `CHAIN_ID`: 2020 mainnet, resto Saigon) |
+| Chain IDs | 2020 mainnet (sin cambio), **202601** Saigon | `operator/clients.ts` `selectChain()` (lanza en chainId desconocido) |
 
-**Bloque boundary mainnet**: 55.577.490 (12-may-2026 ~8am-6pm PT, ~10h downtime). Saigon ya migró 2026-02-05 en bloque 45.528.550.
+`eth_getLogs`/`getContractEvents` **no cruzan** el boundary L1↔L2 en una llamada: `sweepBlocks` corta explícitamente en `hf - 1n`. El Vault de CryptoDuels es post-hardfork, pero cualquier lectura sobre un contrato pre-L2 (USDC proxy) sí puede cruzar. Detalle: `references/post-l2-hardfork.md`.
 
-**Acción inmediata**: hard-codear `RONIN_MAINNET_L2_BOUNDARY = 55_577_490n` en config y rutar backfill por `backfillSafeAcrossHardfork()` (ver reference). Aunque CryptoDuels desplegará Vault post-hardfork (todos los eventos del Vault son L2-only), USDC existe pre-hardfork y cualquier `getLogs` sobre USDC desde su deploy block cruzaría boundary.
+Por qué no 2000: el límite no es "cuánto aguanta un RPC paid", es lo que **nuestros** endpoints aceptan (`-32602` pasado 200 inclusive, medido 2026-10-25). Un chunk mayor no acelera el replay en producción, lo rompe; con 200 y 2 s/bloque un hueco de 30 min son 900 bloques ≈ 5 requests.
 
-Detalles completos (chunking re-tuning, finalidad, checklist pre/post): `references/post-l2-hardfork.md`.
-
-## Setup de Clientes
-
-### Cliente WebSocket (primario)
+## Setup de clientes (código real)
 
 ```ts
-import { createPublicClient, webSocket, http, fallback } from 'viem'
-import { defineChain } from 'viem'
+// apps/worker/src/operator/clients.ts
+const transport = rpcUrls.length > 1
+  ? fallback(rpcUrls.map((url) => http(url, { timeout: 10_000 })))
+  : http(cfg.roninRpcUrl, { timeout: 10_000 });
 
-const ronin = defineChain({
-  id: 2020,
-  name: 'Ronin',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: {
-    default: { http: [process.env.RONIN_RPC_URL!], webSocket: [process.env.RONIN_WS_URL!] }
-  }
-})
+const publicClient = wrapWithResilience(
+  createPublicClient({ chain, transport, pollingInterval: resolvePollingIntervalMs(cfg) }),
+);
 
-// SKYNET RPC SUNSET (confirmado Ronin Homecoming announcement).
-// Post-L2 (12-may-2026): usar proveedor con soporte Ronin L2 day-1.
-// Recomendados: Chainstack (1 RU/call, free tier 3M req), Alchemy (Smart WebSockets),
-// dRPC ($6/1M flat, ~2s eth_subscribe latency — usar como fallback HTTP, no WS primario),
-// Dwellir (1 crédito/respuesta independiente del método), QuickNode.
-// Detalles y endpoints actualizados: references/ronin-rate-limits.md.
-export const wsClient = createPublicClient({
-  chain: ronin,
-  transport: webSocket(process.env.RONIN_WS_URL!, {
-    keepAlive: { interval: 20_000 },   // ping cada 20s para detectar conexiones muertas
-    reconnect: { attempts: 5, delay: 1_000 },  // fallback nativo (limitado, ver sección Reconnect)
-    retryCount: 3,
-    timeout: 30_000,
-  }),
-})
-
-// Cliente HTTP para getLogs (backfill y fallback)
-export const httpClient = createPublicClient({
-  chain: ronin,
-  transport: http(process.env.RONIN_RPC_URL!, {
-    fetchOptions: { headers: { 'x-api-key': process.env.RONIN_API_KEY! } },
-    retryCount: 3,
-    retryDelay: 500,
-  }),
-})
-```
-
-**Nota sobre X-API-Key en WS**: viem's `webSocket()` no expone headers directamente (a diferencia de HTTP). La solución es embeber la API key en la URL si el proveedor lo soporta, o usar un proveedor alternativo (Chainstack, dRPC) que autentique via URL. Alternativa: implementar transport custom — ver `references/custom-ws-transport.md`.
-
-Ver límites de rate: `references/ronin-rate-limits.md`.
-
-## watchContractEvent — Suscripción WS
-
-```ts
-import { parseAbiItem } from 'viem'
-import { VAULT_ABI } from '@cryptoduels/shared'
-
-// Returns unwatch function
-export function subscribeVaultEvents(
-  client: PublicClient,
-  address: Address,
-  handlers: EventHandlers,
-): () => void {
-  return client.watchContractEvent({
-    address,
-    abi: VAULT_ABI,
-    // Sin eventName → escucha TODOS los eventos del contrato
-    onLogs: async (logs) => {
-      for (const log of logs) {
-        await processLog(log, handlers)
-      }
-    },
-    onError: (err) => {
-      logger.error({ err }, 'watchContractEvent error')
-      // Triggear reconnect — ver sección Reconnect
-    },
-  })
-}
-
-// Para eventos de VRF (contrato diferente — VRF Coordinator, no el Vault)
-// Evento real: RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)
-// Fuente: TestnetVRFCoordinator.sol:57 / Ronin VRF Coordinator mainnet
-export function subscribeVrfEvents(client, vrfAddress, handler) {
-  return client.watchContractEvent({
-    address: vrfAddress,
-    abi: VRF_ABI,
-    eventName: 'RandomnessFulfilled',
-    onLogs: async (logs) => { /* ... */ },
-    onError: (err) => { /* reconnect */ },
-  })
+// WS: solo con URL wss://; la API key viaja como query param (viem no acepta headers)
+if (cfg.roninWsUrl?.startsWith('wss://')) {
+  const wsUrl = buildWsUrl(cfg.roninWsUrl, cfg.roninWsApiKey ?? ''); // `?apiKey=...` o `&apiKey=...`
+  wsPublicClient = createPublicClient({ chain, transport: webSocket(wsUrl) }) as PublicClient;
 }
 ```
 
-**poll: true (viem 2.55+)**: Forzar polling via `eth_getLogs` incluso cuando el transport es WebSocket. Útil cuando `eth_subscribe` falla o cuando se quiere un cliente que no dependa de la suscripción WebSocket (ej. un proceso separado que solo poll). Si `poll: true` se pasa junto con un transport WebSocket, viem ignora `eth_subscribe` y usa polling con `eth_getLogs` como si fuera HTTP. (Fuente: https://viem.sh/docs/contract/watchContractEvent)
-### fromBlock — Especificar bloque inicio (viem 2.55+)
+- **Auth WS**: query param (`RONIN_WS_API_KEY`), no header — viem `webSocket()` no expone headers. Si tu proveedor exige header en el handshake: `references/custom-ws-transport.md`.
+- **Auth HTTP**: header o URL según proveedor; el transport `http` respeta `fetchOptions.headers` desde 2.57.17 (https://github.com/wevm/viem/pull/5404).
+- **No** se configuran `keepAlive`/`reconnect` explícitos: el transport usa defaults de viem y el replay lo pone el listener, no el transport.
 
-viem `watchContractEvent` acepta `fromBlock: bigint` para especificar desde qué bloque comenzar a escuchar. Esto es útil cuando se quiere suscribirse a eventos nuevos empezando desde un bloque específico sin necesidad de backfill manual:
-
-```ts
-export function subscribeVaultEvents(
-  client: PublicClient,
-  address: Address,
-  handlers: EventHandlers,
-  fromBlock: bigint,
-): () => void {
-  return client.watchContractEvent({
-    address,
-    abi: VAULT_ABI,
-    fromBlock, // comienza a escuchar desde este bloque
-    onLogs: async (logs) => {
-      for (const log of logs) {
-        await processLog(log, handlers)
-      }
-    },
-    onError: (err) => {
-      logger.error({ err }, 'watchContractEvent error')
-    },
-  })
-}
-```
-
-Uso en startup: `fromBlock = lastCheckpoint + 1n` para que la subscrición WS continúe exactamente donde quedó el backfill HTTP. Sin esta opción, `watchContractEvent` empieza desde `latest` y los eventos entre checkpoint y latest se pierden si no se hace backfill separadamente.
-
-**Nota**: `fromBlock` en `watchContractEvent` se comporta como `toBlock` inclusive en `getLogs`. Si se backfilló hasta `lastBlock`, usar `fromBlock: lastBlock + 1n`.
-
-## getLogs — Polling HTTP / Backfill
-
-Ver `references/getlogs-polling.md` para implementación completa del polling loop y backfill de inicio.
-
-Patrón esencial:
+## watchContractEvent — suscripción WS
 
 ```ts
-export async function backfillLogs(
-  client: PublicClient,
-  address: Address,
-  abi: Abi,
-  fromBlock: bigint,
-  toBlock: bigint,
-  batchSize = 200n,
-): Promise<void> {
-  let cursor = fromBlock
-  while (cursor <= toBlock) {
-    const end = cursor + batchSize - 1n < toBlock ? cursor + batchSize - 1n : toBlock
-    const logs = await client.getLogs({
-      address,
-      abi,        // viem decodifica automáticamente si se pasa abi
-      fromBlock: cursor,
-      toBlock: end,
-    })
-    for (const log of logs) {
-      await processLog(log)
-    }
-    cursor = end + 1n
-  }
-}
-```
-
-**Por qué batchSize=200**: Ronin HTTP limita 100 req/s, 140k/día. Bloques grandes pueden timeout. 200 bloques por request es seguro. **Nota post-L2**: con paid RPC (Chainstack/Alchemy), Ronin OP Stack soporta hasta 10k bloques por getLogs; el worker usa 2000n en modo post-L2 (ver WS→HTTP Fallback Strategy).
-**getLogs strict mode (viem 2.55+)**: Para eventos críticos de fondos (DuelResolved, Withdrawn), pasar `strict: true` filtra logs no-conformes al ABI y garantiza que `args` siempre estén definidos. Esto previene corrupción silenciosa si el ABI no coincide con el evento on-chain. Es una mejora de seguridad, no breaking change. (Fuente: https://viem.sh/docs/actions/public/getLogs#strict-mode)
-
-
-## Reconnect Strategy
-
-La estrategia robusta combina: watchdog heartbeat + exponential backoff + backfill al reconectar.
-
-> **withRetry fix (viem 2.55.11, #4949)**: `withRetry` podía colgarse indefinidamente cuando `shouldRetry` o el delay callback lanzaban. Antes de 2.55.11, un error en estas callbacks hacía que el retry loop se quedara pending para siempre — impacta directamente la reconnect logic del worker. Actualizar a 2.55.11+ es crítico para la robustez de reconexión.
-
-> **http transport timeout fix (viem 2.57.5, #5200)**: el `timeout` del transport http no se aplicaba mientras se leía el response body o con `AbortSignal`. Para el worker de CryptoDuels — que usa `Effect.timeout` con `AbortSignal` para limitar llamadas RPC durante backfill de reconexión — este fix asegura que el timeout sea efectivo en todas las fases de la request. Antes de 2.57.5, un timeout configurado podía ignorarse en transport http, causando hangs potenciales en la lógica de reconexión. **Actualizar a viem 2.57.5+ recomendado** para robustez del worker. La práctica de cleanup manual de suscripciones en `onError` sigue siendo razonable como defensa contra drops de suscripción WS (100 subs/día de Ronin), pero no se atribuye a un fix CVE inexistente.
-
-Ver `references/reconnect-strategy.md` para implementación completa.
-
-Esquema del flujo:
-
-```
-WS conectado → watchContractEvent activo
-       ↓ onError / watchdog detecta silencio
-Guardar lastBlock en checkpoint
-Esperar backoff (1s → 2s → 4s … max 30s)
-Reconectar WS client
-Backfill getLogs(lastBlock, currentHead)
-Reactivar watchContractEvent
-Reset contador backoff
-```
-
-## WS→HTTP Polling Fallback Strategy
-
-The worker operates in three modes with automatic switching. WS is primary for real-time push; HTTP polling is the fallback when WS is unavailable; degraded mode activates when both fail.
-
-### Mode Lifecycle
-
-```
-STARTUP → loadCheckpoint → backfill(HTTP) → try WS subscribe
-  WS OK  → WS MODE (primary) ──[trigger]──→ HTTP POLL (fallback)
-  WS FAIL → HTTP POLL (fallback) ──[WS recovered]──→ replay getLogs → WS MODE
-  HTTP POLL ──[3× fail]──→ DEGRADED (alert + exponential retry both)
-```
-
-### Fallback Triggers (WS→HTTP)
-
-Switch from WS to HTTP polling when ANY of these occur:
-
-| Trigger | Detection | Action |
-|---------|-----------|--------|
-| WS disconnect | `onError` / `onclose` event | Save checkpoint, start HTTP poll |
-| 100 sub/day limit hit | Error code or 429 from WS RPC | Log warning, start HTTP poll, skip WS retry until next UTC day |
-| 3 consecutive reconnect failures | Counter in `EventListenerState` | Abandon WS, start HTTP poll, schedule WS retry in 5 min |
-| Watchdog silence | No blocks in 30s (Ronin ~3s/block) | Force reconnect; if that fails → HTTP poll |
-
-### HTTP Polling Configuration
-
-```ts
-// Ronin-specific: max 200 blocks per getLogs call (larger ranges may timeout or error)
-const GETLOGS_BATCH_SIZE = 200n
-
-// Polling interval: respect 100 req/s HTTP limit, leave room for operator txs
-const POLL_INTERVAL_MS = 4_000   // ~0.25 req/s for polling alone
-
-// Each poll cycle = 1 getBlockNumber + N getLogs requests (N = ceil(newBlocks / 200))
-// At 3s/block and 4s interval → ~1-2 new blocks per cycle → 1 getLogs call
-```
-
-**Ronin-specific getLogs limit**: Ronin HTTP RPC nodes may timeout or return errors for ranges larger than ~200 blocks. Always chunk with `batchSize = 200n` (pre-L2) or `2000n` (post-L2 with paid RPC) — not the 500 used in older generic examples. This applies to both backfill and steady-state polling.
-
-### Replay, Dedup, Circuit Breaker, Metrics
-
-Detalles de implementación (replay function, circuit breaker state, métricas alerting, batchSize por época) en `references/fallback-strategy.md`. Resumen:
-
-- **Replay on WS recovery**: stop HTTP poll → `loadCheckpoint` → backfill gap con `GETLOGS_BATCH_SIZE` correcto por época → re-subscribe
-- **Dedup cross-mode**: `txHash:logIndex` ya cubre overlap WS↔HTTP — no logic extra
-- **Circuit breaker**: 3 HTTP fails consecutivos → degraded mode (exp backoff 30→60→120s, cap 5min) + WS retry cada 5 min + alert ops
-- **Métricas clave**: `blockLag`, `modeSwitchCount`, `wsDisconnects`, `degradedTotalMs`. Alert thresholds: pre-L2 `blockLag > 50`, post-L2 `blockLag > 600` (~2.5 min en ambos casos)
-- **batchSize por época**: 200n pre-L2, 2000n post-L2 (paid RPC con OP Stack soporta 10k)
-
-## Last Processed Block — Checkpoint
-
-```ts
-// Usar archivo JSON para simplicidad (sin Redis en MVP)
-import { readFile, writeFile } from 'fs/promises'
-
-const CHECKPOINT_FILE = './data/last-block.json'
-
-export async function loadCheckpoint(): Promise<bigint> {
+// apps/worker/src/events/ws-manager.ts
+export function startWsSubscription(wsClient, vaultAddress, onLogs, onSubscribeFailed) {
   try {
-    const data = JSON.parse(await readFile(CHECKPOINT_FILE, 'utf8'))
-    return BigInt(data.lastBlock)
-  } catch {
-    // Primera vez: usar bloque de deploy del contrato
-    return BigInt(process.env.VAULT_DEPLOY_BLOCK ?? '0')
+    const unwatch = wsClient.watchContractEvent({
+      address: vaultAddress,
+      abi: vaultAbi,                       // sin eventName → todos los eventos del Vault
+      onLogs: (logs) => void onLogs(logs as unknown as Log[]),
+      onError: (error: Error) => {
+        logger.error('events:ws_error', { error: error.message });
+        onSubscribeFailed(error.message);  // → switchToPolling()
+      },
+    });
+    logger.info('events:ws_subscribed', { address: vaultAddress });
+    return unwatch;
+  } catch (err) {
+    logger.error('events:ws_subscribe_failed', { ... });
+    return null;                           // → startPolling()
   }
 }
-
-export async function saveCheckpoint(blockNumber: bigint): Promise<void> {
-  await writeFile(CHECKPOINT_FILE, JSON.stringify({ lastBlock: blockNumber.toString() }))
-}
-
-// Con Redis (producción):
-// await redis.set('cryptoduels:last-block', blockNumber.toString())
-// const saved = await redis.get('cryptoduels:last-block')
 ```
 
-Guardar el checkpoint después de CADA batch procesado exitosamente, no solo al cerrar.
+Notas que importan:
 
-## Event Deduplication
+- **No se pasa `fromBlock`** en el repo. La suscripción empieza en `latest`; el hueco del reinicio lo cubre el replay HTTP previo (`EventListener.start()` → `replayMissedEvents`). `fromBlock` existe en la API (https://viem.sh/docs/contract/watchContractEvent) pero aquí sería redundante con el checkpoint.
+- **`poll`** (opción documentada en https://viem.sh/docs/contract/watchContractEvent): `boolean`, default `false` en clientes WebSocket y `true` en el resto; fuerza el mecanismo por polling (getLogs con rangos progresivamente menores si el RPC rechaza el rango) en vez de subscription. En el repo no se pasa: cada cliente usa su default (WS → subscription, HTTP → polling), que es exactamente el comportamiento deseado. No la uses para "forzar WS" en un cliente HTTP: con HTTP solo cambia el tamaño del rango de getLogs.
+- **`Removed` no llega por WS en un reorg**: viem no reemite el log con `removed: true` en subscription; el `removed` real se ve en las respuestas de `getContractEvents` durante el barrido. Por eso el camino de reorg vive en `processLogs`, no en el callback WS.
+- **VRF**: el seed llega en `DuelSeedStored` desde el Vault. Suscribirse al `RandomnessFulfilled` del Coordinator añadiría un segundo contrato y una segunda fuente de verdad para el mismo hecho; no lo hagas sin un ADR.
 
-La clave de idempotencia es `(transactionHash, logIndex)` — único en toda la chain.
+## getContractEvents por chunks — `sweepBlocks`
 
 ```ts
-// Set en memoria para la sesión actual (complementar con DB para crash recovery)
-const processedEvents = new Set<string>()
-
-function dedupeKey(log: Log): string {
-  return `${log.transactionHash}:${log.logIndex}`
-}
-
-async function processLog(log: Log, handlers: EventHandlers): Promise<void> {
-  const key = dedupeKey(log)
-  if (processedEvents.has(key)) return   // Duplicado en memoria
-
-  // Para dedup cross-restart: check en DB antes de procesar
-  // const exists = await db.processedEvents.findUnique({ where: { key } })
-  // if (exists) return
-
-  processedEvents.add(key)
-
-  // Persistir en DB para crash recovery
-  // await db.processedEvents.upsert({ where: { key }, create: { key }, update: {} })
-
-  // Dispatch por eventName
-  switch (log.eventName) {
-    case 'DuelCreated':   await handlers.onDuelCreated(log.args)  ; break
-    case 'DuelResolved':  await handlers.onDuelResolved(log.args) ; break
-    case 'Deposited':     await handlers.onDeposited(log.args)    ; break
-    case 'Withdrawn':     await handlers.onWithdrawn(log.args)    ; break
+// apps/worker/src/events/block-sweeper.ts
+export async function sweepBlocks(fromBlock, toBlock, cb) {
+  let current = fromBlock;
+  while (current <= toBlock) {
+    const chunkSize = getChunkSize(current);            // CHUNK_PRE_L2 / CHUNK_POST_L2 (200 por defecto)
+    let end = current + BigInt(chunkSize) - 1n;
+    if (end > toBlock) end = toBlock;
+    const hf = resolveHardforkBlock();
+    if (current < hf && end >= hf) end = hf - 1n;        // corta en el boundary
+    await cb(current, end);
+    current = end + 1n;
   }
-
-  // Actualizar checkpoint si este log es más reciente
-  if (log.blockNumber) await saveCheckpoint(log.blockNumber)
 }
 ```
 
-**Nota**: `log.removed === true` indica un reorg — deshacer el efecto del evento.
-
-### OP Stack L2: depositNonce Deduplication
-
-viem 2.55.0+ retorna `depositNonce` y `depositReceiptVersion` en `getTransactionReceipt()` para OP Stack receipts (Ronin es OP Stack L2). Estos campos permiten deduplication mas robusta para L1↔L2 deposit events:
+El callback real (`EventListener.fetchAndProcess`) hace **una** llamada por chunk:
 
 ```ts
-import type { TransactionReceipt } from 'viem'
-
-function dedupeKeyWithNonce(log: Log, receipt?: TransactionReceipt): string {
-  // depositNonce es único por L1 deposit en OP Stack — mejor que txHash solo
-  if (receipt?.depositNonce !== undefined) {
-    return `deposit:${receipt.depositNonce}:${log.logIndex}`
-  }
-  return `${log.transactionHash}:${log.logIndex}`
-}
+const logs = await this.httpClient.getContractEvents({
+  address: this.cfg.vaultAddress,
+  abi: vaultAbi,
+  fromBlock,
+  toBlock,
+  strict: true,       // filtra logs no conformes al ABI → args siempre definidos
+});
+sortLogs(logs);       // viem NO garantiza orden; checkpointing lo exige
 ```
 
-Uso: tras backfill, verificar receipt de cada txHash para capturar `depositNonce`. En restarts, el nonce sobrevive a reorgs mejor que txHash (el L1 deposit no cambia). Ideal para reconstrucción post-crash de estado de deposits.
+`strict: true` está en producción y es una defensa real: sin él un ABI desincronizado produce `args` parciales en un handler de fondos (https://viem.sh/docs/actions/public/getLogs#strict-mode).
 
-## Startup State Recovery
+Para rangos largos fuera del listener (frontend, reconciliación, scripts) existe el helper compartido `fetchContractEventsChunks()` en `packages/shared/src/lib/rpc-log-range.ts`: pagina en ventanas de ≤200 inclusive, `toBlock: 'latest'` se resuelve a número antes de pedir, y **fail-closed** (un error de chunk propaga; nunca se confunde "RPC inalcanzable" con "el evento no ocurrió"). Úsalo en vez de reimplementar el chunking.
+
+## Gate de receipt — antes de cualquier handler
+
+`EventProcessor.processLogs` llama primero a `verifyReceiptBatch(logs, publicClient, onFail)` (`events/receipt-verifier.ts`): una lectura de receipt por `txHash` único (no por log), y un log cuyo receipt diga `status !== 'success'` se descarta (`events:skipping_reverted_tx`). Si la comprobación **falla**, el `txHash` queda ausente del mapa y el evento se procesa (fail-open deliberado: los handlers son idempotentes por `duelId`).
+
+Un evento de una tx revertida moviendo escrow o pagando un premio es el peor fallo posible de este módulo; el gate es la razón por la que el replay puede ser agresivo sin ser peligroso.
+
+## Dedup — dos capas con propósitos distintos
+
+1. **Listener** (`listener.ts` → `deduplicateEvent(this.seenEvents, eventKey(log))`): `eventKey = txHash:logIndex`, `Ref<ReadonlySet>` en memoria. Evita reenviar el mismo log cuando backfill y WS se solapan.
+2. **Processor** (`events/processed-events.ts`, la que manda): clave `` `${txHash}:${logIndex}:${removed ? 'r' : 'a'}` ``. El sufijo `a`/`r` existe porque tras un reorg llega **el mismo** `txHash:logIndex` con `removed: true` y su trabajo es deshacer lo anterior; una clave sin el flag descartaba la retirada como duplicado y los handlers nunca corrían al revés.
 
 ```ts
-export async function startWorker(): Promise<void> {
-  const lastBlock = await loadCheckpoint()
-  const currentHead = await httpClient.getBlockNumber()
-
-  logger.info({ lastBlock, currentHead }, 'Starting worker')
-
-  // 1. Backfill eventos perdidos desde último checkpoint
-  if (lastBlock < currentHead) {
-    await backfillLogs(httpClient, VAULT_ADDRESS, VAULT_ABI, lastBlock + 1n, currentHead)
-    await backfillLogs(httpClient, VRF_ADDRESS, VRF_ABI, lastBlock + 1n, currentHead)
-    // Opcionalmente: reconciliar estado on-chain (balances, duelos activos)
-    // via readContract para verificar invariante sum(balances) == USDC.balanceOf(vault)
-  }
-
-  // 2. Suscribirse a eventos nuevos
-  const unwatchVault = subscribeVaultEvents(wsClient, VAULT_ADDRESS, handlers)
-  const unwatchVrf = subscribeVrfEvents(wsClient, VRF_ADDRESS, handlers)
-
-  // 3. Graceful shutdown
-  process.on('SIGTERM', async () => {
-    unwatchVault()
-    unwatchVrf()
-    await saveCheckpoint(await httpClient.getBlockNumber())
-    process.exit(0)
-  })
-}
+// ProcessedEvents — ventana acotada, no un ledger
+MAX_PROCESSED_EVENTS = 10_000;      // al pasar el cap se tira la mitad más vieja (barato)
+claim(txHash, logIndex, removed): boolean   // false = ya visto, skipear
+release(txHash, logIndex, removed): void    // el handler lanzó → devolver para que el reintento corra
+has(txHash, logIndex, removed): boolean
 ```
 
-### Deterministic Block Pinning (viem 2.55.1+)
+`release()` es la pieza que hace el reintento posible: si `handleDuelCreated` lanza (p. ej. `gameType` desconocido), la clave se libera y el evento vuelve en el siguiente barrido. Sin ella, un fallo transitorio de RPC pierde el evento para siempre.
 
-viem 2.55.1+ permite pinning de block via `blockHash` + `requireCanonical` en funciones de verificación. Para event replay determinístico post-restart, verificar que el checkpoint block referenced no cambió:
+Límite conocido: la ventana es de proceso, no persistida. Un evento perdido hace mucho tiempo es un problema de replay (el checkpoint lo cubre) y la chain es la autoridad.
+
+## Reorg
+
+`processLogs` separa `removed` de live:
+
+- Removed → `handleReorg(log, lastProcessedBlock, httpClient, cfg, onLogs)` (`events/reorg-handler.ts`): regresa el checkpoint al bloque padre (`blockNumber - 1`), loguea `events:log_removed` con `action`/`txHash`/`logIndex`, y reconcilia desde el padre.
+- Live → dedup, `onLogs(unique)`, `advanceCheckpointAtomic(ref, maxBlock)` (solo avanza, nunca retrocede), persistencia a Redis en fire-and-forget con `events:checkpoint_persist_failed` si falla.
+
+Riesgo a vigilar: `reconcileFromReorg` hace **una** llamada `getContractEvents(parentBlock, latest)` sin chunking. Si el reorg es más profundo que 200 bloques, esa llamada se come el `-32602`. Un reorg Ronin real es de 1-2 bloques, así que hoy está acotado, pero si tocas esta ruta, pagina con `fetchContractEventsChunks`.
+
+## Reporte de checkpoint
 
 ```ts
-import { createPublicClient, http } from 'viem'
+// apps/worker/src/infra/checkpoint-store.ts
+const CHECKPOINT_KEY = 'worker:lastProcessedBlock';
 
-async function verifyCheckpointBlock(client: ReturnType<typeof createPublicClient>, blockNumber: bigint): Promise<boolean> {
-  // requireCanonical: solo blocks en canonical chain
-  // blockHash: pinning al hash específico — si el block fue reorged, falla
-  const block = await client.getBlock({ blockNumber, requireCanonical: true })
-  return block !== null
-}
+// setLastProcessedBlock → Lua atómico: solo escribe si el nuevo bloque es mayor
+local current = redis.call('GET', KEYS[1])
+if current == false or tonumber(ARGV[1]) > tonumber(current) then
+  redis.call('SET', KEYS[1], ARGV[1]) return 1
+end
+return 0
 ```
 
-Uso en startup: antes de backfill, verificar que `lastBlock` del checkpoint sigue siendo canonical. Si falla (reorg que incluyó el block del checkpoint), backfill desde `lastBlock - 1n` para re-processar el evento en la nueva chain.
+- **Solo avanza** (SET-if-greater): una escritura fuera de orden no puede corromper el checkpoint hacia atrás. El retroceso por reorg se aplica en memoria y la siguiente escritura vuelve a subir.
+- Se persiste tras **cada** batch procesado (no solo en shutdown), así un crash cuesta como máximo un chunk.
+- No existe fichero `last-block.json`: el checkpoint vive en Redis y sobrevive al reinicio del worker (Railway reinicia en cada deploy).
 
-## Árbol de Decisión
+## Arranque y replay acotado
 
-```
-Tiempo real → WS watchContractEvent (wsClient)
-  WS no disponible → HTTP getLogs polling (httpClient, 4s pre-L2 / 1s post-L2)
-  Ambos fallan → Degraded mode (ver WS→HTTP Fallback Strategy)
-Backfill/histórica → getLogs httpClient
-  Pre-L2 (sidechain) → batchSize 200n
-  Post-L2 (OP Stack) → batchSize 2000n
-  Cruza boundary 12-may-2026 → split obligatorio (ver post-l2-hardfork.md)
-Duplicado → (txHash, logIndex) Set/DB → skip
-Startup → loadCheckpoint → backfillSafeAcrossHardfork → subscribe → watchdog
-Fondos críticos (Withdrawn, DuelResolved payout) → confirmar en `safe` block tag (~12s post-L2)
+```ts
+// bootstrap.ts
+const eventListener = new EventListener(clients.publicClient, clients.wsPublicClient, config,
+  (logs) => eventProcessor.processLogs(logs), checkpointStore);
+await eventListener.start();          // checkpoint → replay → suscripción
 ```
 
-## Anti-Patrones
+Secuencia real de `EventListener.start()`:
+
+1. `checkpointStore.getLastProcessedBlock()` (o `fromBlock` explícito) → `lastProcessedBlock`.
+2. Sin checkpoint: `VAULT_DEPLOY_BLOCK` (default `0`). Si es `0`, se toma el head actual y **no** se barre desde génesis (`events:first_run`) — replay completo de 55M bloques es inviable.
+3. `replayMissedEvents(inner, RECOVERY_TIMEOUT_MS = 120_000)`: barrido `checkpoint+1 .. head` por `sweepBlocks`, un `getContractEvents` por chunk. Timeout o error → `events:replay_failed_continue_polling` y se sigue: mejor escuchar tarde que no arrancar.
+4. `chooseRecoveryStrategy(checkpoint, head)` → `'incremental'` (`< 1800 s` de hueco, es decir `< 900` bloques a 2 s) o `'full'`. Hoy el valor **solo se loguea** (`events:replaying`); ambos caminos barren desde el checkpoint, acotado por el timeout y el chunk de 200. No es un replay desde deploy.
+5. Suscripción WS (o polling si no hay WS / `startWsSubscription` devolvió `null`).
+
+Reinicio en cada deploy ⇒ el hueco típico son decenas de bloques (1 chunk o 2). Un hueco de horas sigue siendo incremental y barato: 900 bloques/min de reloj ≈ 30 chunks/min, muy por debajo de `RECOVERY_TIMEOUT_MS`.
+
+## Reconexión
+
+```
+WS activo → onError / suscripción nula
+        ↓
+switchToPolling() → startPolling()   (barre desde lastProcessedBlock+1)
+        ↓ cada tick
+tryReconnectWs() → resilientResubscribe()   (si devuelve handle, deja de pollar)
+```
+
+- `resilientResubscribe` (`events/effect-listener-resilience.ts`): `Effect.retry` con `Schedule.recurs(5)` + delay exponencial con jitter (`1 s → 30 s`), error → `events:ws_resubscribe_attempt_failed`, agotado → `null` → `events:ws_reconnect_failed_keep_polling`. **No hay recursión infinita** ni backoff sin techo.
+- Circuit breaker: `failureThreshold 3`, `resetTimeoutMs 30 s`, `halfOpenMax 1` (estados `CLOSED/OPEN/HALF_OPEN` en `infra/cb-state-machine.ts`). Con el CB abierto el tick de polling se salta entero (`checkListenerCB`).
+- **viem 2.58.0 (#5543)**: los clientes WS/IPC siguen reintentando tras un intento fallido y descartan el cliente cuyas tentativas se agotan — pero el reconnect nativo **no hace replay** de lo perdido. Por eso el watchdog/replay propio sigue siendo obligatorio (https://github.com/wevm/viem/releases/tag/viem%402.58.0). El repo está en 2.57.16, así que este comportamiento aún no está aplicado.
+- `SWEEP_TIMEOUT_MS = 30_000` acota cada barrido del tick; un RPC colgado no congela el loop.
+
+## Fallback WS → HTTP → degradado
+
+| Disparador | Detección | Acción |
+|---|---|---|
+| WS cae | `onError` de `watchContractEvent` | `unwatch()`, `startPolling()` |
+| Suscripción nula | `startWsSubscription` devuelve `null` | `startPolling()` directo |
+| 5 intentos de resubscribe agotados | `resilientResubscribe` → `null` | seguir pollando, reintentar en el siguiente tick |
+| 3 fallos de polling | spots breaker `OPEN` | tick saltado; al expirar `resetTimeoutMs` pasa a `HALF_OPEN` |
+
+Intervalo real de polling: `EVENTS_POLL_INTERVAL_MS`, **default 2000 ms** (`apps/worker/src/config/env-schema.ts`), sobre un `setTimeout` encadenado (no `setInterval`, no se solapan ticks). A 2 s/bloque eso es ~1 bloque nuevo por tick: 1 `getBlockNumber`+`getBlock` (`getBlockNumberSafe`) y 0-1 `getContractEvents`.
+
+Por qué 2000 ms y no menos: cada tick cuesta 2 requests y un barrido de chunks extra durante catch-up; por encima del block time no se gana latencia de consulta, solo se quema budget del proveedor. Miles de concurrentes no cambian esto: el listener es **uno** por worker, no uno por jugador.
+
+## Decisiones / árbol rápido
+
+```
+Tiempo real        → WS watchContractEvent (wsPublicClient)
+WS no disponible   → HTTP getContractEvents polling (EVENTS_POLL_INTERVAL_MS, default 2000)
+Backfill/replay    → sweepBlocks → 1 getContractEvents por chunk de 200
+Cruza boundary     → sweepBlocks corta en hf-1 automáticamente
+Duplicado          → ProcessedEvents.claim (txHash:logIndex:a|r) → skip
+Reorg              → handleReorg → checkpoint al padre → reconcile
+Fondos críticos    → receipt gate (verifyReceiptBatch) + handlers idempotentes por duelId
+Arranque           → checkpoint Redis → replay acotado → subscribe
+```
+
+## Anti-patrones
 
 | Anti-patrón | Consecuencia | Solución |
-|-------------|-------------|----------|
-| Confiar en auto-reconnect nativo de viem WS | Eventos perdidos silenciosamente | Implementar reconnect propio con watchdog |
-| `fromBlock: 'latest'` en startup | Pierdes eventos durante downtime | Usar checkpoint persistido |
-| No deduplicar por `(txHash, logIndex)` | Procesar duplicados en backfill+subscribe overlap | Set o unique key en DB |
-| `batchSize` > 200 (pre-L2) / > 2000n (post-L2) en getLogs | Timeout o 429 (140k req/día) | 200n pre-L2; 2000n post-L2 con paid RPC |
-| Guardar checkpoint solo al cerrar | Gap de eventos en crash | Guardar tras cada batch exitoso |
-| Usar `watchContractEvent` con `fallback()` transport | El transport type es "fallback", no "webSocket" → polling forzado, no subscriptions | Clientes separados: wsClient + httpClient |
-| Ignorar `log.removed === true` | Estado corrupto en reorgs | Deshacer o reprocessar el evento |
-| `pollingInterval` < 2000ms con HTTP Ronin pre-L2 | Rate limit (100 req/s, 140k/día) | Mínimo 4000ms pre-L2; 1000ms post-L2 (block 250ms) |
-| `getLogs(fromBlock, toBlock)` cruzando L1↔L2 boundary | Error o resultado parcial silencioso (chain ID 2020 mainnet, 202601 Saigon) | Detectar boundary y splittear en dos llamadas — ver `references/post-l2-hardfork.md` |
-| Pagar `DuelResolved` o `Withdrawn` desde `latest` post-L2 | Reorg de 1-2 bloques puede invalidar el evento → doble pago / pérdida | Esperar `safe` block tag (~12s post-L2) antes de mover fondos críticos |
-| Mantener constantes `BATCH_SIZE=200n` / `POLL=4000ms` post-hardfork | Sub-utilizas RPC paid; lag innecesario post-L2 | Re-tunear a `2000n` / `1000ms` con feature flag tras hardfork verification |
-| SIWE `verifySiweMessage` con tiempo no-RFC-3339 | viem 2.55.16+ lanza error si `time` no es RFC 3339 ISO 8601 — WS auth falla silenciosamente | Asegurar que el SIWE client genera `time` en formato RFC 3339 (ISO 8601 o RFC 2822) |
+|---|---|---|
+| Chunks de 2000/10k en `getContractEvents` | RPC rechaza con `-32602`; el barrido entero falla | 200 inclusive (`CHUNK_SIZE`, `MAX_BLOCKS_INCLUSIVE`) |
+| Asumir bloques de 250 ms | `chooseRecoveryStrategy`, alertas y budget mal calibrados | 2 s (`RON_SECONDS_PER_BLOCK`, doc Ronin) |
+| Esperar `safe` para pagar | `safe` va 5-6 min detrás en OP Stack → la UX de resolución se cae | `latest - 2` + receipt gate + handlers idempotentes |
+| Suscribirse al VRF Coordinator | Segunda fuente de verdad para el mismo hecho | `DuelSeedStored` del Vault |
+| Confiar en el auto-reconnect de viem | Los eventos del hueco se pierden (lo dice su propio release 2.58.0) | Replay desde checkpoint en cada reconexión |
+| Clave de dedup sin el flag `removed` | La retirada por reorg se descarta como duplicado | `txHash:logIndex:a|r` |
+| No liberar la clave cuando el handler lanza | Fallo transitorio = evento perdido | `ProcessedEvents.release()` |
+| Checkpoint en fichero JSON | Se pierde en cada redeploy de Railway | Redis `worker:lastProcessedBlock` (+ SET-if-greater) |
+| Guardar checkpoint solo en shutdown | Gap en crash | Persistir tras cada batch |
+| `fromBlock: 'latest'` en el arranque | Pierdes todo el downtime | Checkpoint (o `VAULT_DEPLOY_BLOCK`) |
+| `getLogs` cruzando el boundary L1↔L2 | Error o resultado parcial silencioso | `sweepBlocks` / `fetchContractEventsChunks` |
+| Un solo `getLogs(parentBlock, latest)` tras reorg | `-32602` si el reorg es hondo | Paginar (ver `reorg-handler.ts`) |
+| `fallback()` en el cliente de suscripción | Transport ≠ `webSocket` → polling, sin subscriptions | `wsPublicClient` aparte |
+| Importar de `viem/public` o `viem/contract` | Entry points deprecated en 2.57.x, desaparecen en v3 | `import { ... } from 'viem'` (el repo usa `viem` y `viem/actions`) |
+| Decodificar logs sin `strict: true` | `args` parciales en handlers de fondos | `strict: true` en `getContractEvents` |
+
+## Versiones
+
+| Pieza | Repo | Latest estable | Notas |
+|---|---|---|---|
+| viem | **2.57.16** | **2.58.4** (2026-11-21) | 2.58.1–2.58.4 son patch-only, sin breaking (https://github.com/wevm/viem/releases). El repo sigue en 2.57.16 |
+| ws | 8.22.2 | 8.23.0 | `maxPendingAutoPongs` corta el DoS por flood de Ping; afecta `>=8.0.0 <8.23.0` (https://github.com/websockets/ws/releases/tag/8.23.0). Servidor WS del worker → `ws-protocol` |
+| ioredis | ^6.0.0 | — | Checkpoint store |
+
+Cambios de viem relevantes para este listener, con fuente primaria:
+
+- **2.57.18** (`blockRange`/`iterateLogs`): `getLogs` acepta `blockRange` y pagina solo, dividiendo las páginas que el RPC rechaza; `iterateLogs` es el iterador async equivalente (https://github.com/wevm/viem/releases/tag/viem%402.57.18). **No está en la doc de getLogs de viem.sh** y **no está adoptado aquí** (el repo pinnea 2.57.16 y usa `sweepBlocks`). Presentarlo como mejora disponible, no como método oficial.
+- **2.57.18** (`decodeAbiParameters`): limita el tamaño de decodificación (32× la entrada) y lanza `AbiDecodingSizeLimitExceededError` — anti-DoS al decodificar logs de origen no confiable (misma release page). Defensa que ganamos al subir; hoy no la tenemos.
+- **2.58.0**: `withCache` y la cache EIP-1559 de `prepareTransactionRequest` quedan acotadas (antes crecían una entrada por client — fuga en procesos de larga vida, y el worker es exactamente eso). Además `waitForTransactionReceipt` ya no empieza a pollear si su timeout disparó en la primera lectura. Ambas cosas apuntan a subir el pin.
+- **2.58.1** (fixes de transporte directamente relevantes para este listener, https://github.com/wevm/viem/releases/tag/viem%402.58.1): el socket se cierra al descartar un cliente que no va a reconectar (#5597); `unsubscribe` de WS/IPC no cuelga ante fallo de socket ni respuesta ausente (#5584); los lotes del transport `http` emparejan respuesta por `id` — antes una respuesta con `id: null` daba resultados cruzados a otras peticiones del batch (#5594); respuesta HTTP con body vacío lanza `HttpRequestError` en vez de resolver `undefined` (#5578); el ranking de `fallback()` ya no ancla un transporte muerto en 0 ms (#5595). Este último importa porque `createClients()` usa `fallback()` cuando hay `RONIN_RPC_FALLBACK_URLS`. Son las mejoras que más justifican el bump de pin.
+- **2.57.18** (`signal` en `waitForTransactionReceipt`): parámetro `signal` que detiene la espera rechazando con la razón del signal (#5443, misma release page). Disponible solo tras subir el pin; hoy no lo usamos.
+- **2.57.17**: filtros de `getLogs`/`parseEventLogs` con `number` casan con args decodificados como `bigint` (https://github.com/wevm/viem/pull/5428), y el transport `http` respeta `fetchOptions.headers` (https://github.com/wevm/viem/pull/5404). El pin actual ya los tiene.
+- Sin security advisories publicados en viem core (https://github.com/wevm/viem/security/advisories). Vigilancia supply-chain del namespace: tres typosquats maliciosos activos en nov 2026 — `viem-multichain` (GHSA-88qj-pvmg-2jvm), `verify-contract-viem` (GHSA-rhm2-cc4p-vfxq), `@wrenfield/viem` (GHSA-pm4g-83cj-7858, https://github.com/advisories). Nunca instalar nada del namespace que no sea `viem` exacto.
+- Deprecaciones: `viem/public` y `viem/contract` (migrar a `viem` antes de v3, https://github.com/wevm/viem/blob/main/CHANGELOG.md). No hay deprecaciones en `watchContractEvent`, `getContractEvents` ni `getLogs`.
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/change-data-capture-cdc-pattern.md`](references/change-data-capture-cdc-pattern.md): Change Data Capture (CDC) Pattern, USDC Proxy Upgrade Monitoring, 13a. Operator Fee Estimation — Post-Isthmus (viem 2.55.17+), 13b. SIWE RFC 3339 Date-Time Required (viem 2.55.16+), 13c. Tempo Zone Deposit Bounds — No-Impact for CryptoDuels (viem 2.55.15+), 13d. hexToBigInt/hexToNumber Odd-Length Fix — Defensive Decode (viem 2.56.2+), Mapa de Contenido.
+| Archivo | Contenido |
+|---|---|
+| `references/getlogs-polling.md` | Polling loop, `sweepBlocks`, backfill chunked, multi-evento |
+| `references/reconnect-strategy.md` | Reconnect + watchdog contra `resilientResubscribe` |
+| `references/fallback-strategy.md` | Ciclo WS↔HTTP↔degradado, CB, métricas |
+| `references/post-l2-hardfork.md` | Boundary L1↔L2, finality tags, checklists |
+| `references/ronin-rate-limits.md` | Proveedores y qué cifras son verificables (y cuáles no) |
+| `references/custom-ws-transport.md` | Transport custom para header en handshake WS |
+| `references/change-data-capture-cdc-pattern.md` | CDC framing, monitor de proxy USDC, histórico 2.55.x/2.56.x |
+| `references/rules.yaml` | Reglas machine-checkable para `verify-skills` |

@@ -49,4 +49,4 @@ export const AmountBigInt = z.coerce.bigint().brand<"AmountBigInt">();
 > Los brands son **type-level only** — no hay runtime overhead. Impiden mezclar `DuelId` con `TxHash` aunque ambos sean `0x + 64 hex chars`. Ver `data-validation-patterns` para el patrón completo de uso en handlers.
 
 ## Keywords
-zod, validation, schema, typescript, forms, parsing, treeifyError, flattenError, stringbool, templateLiteral, xor, branded, toJSONSchema, overwrite, interface, recursive, discriminatedUnion, coerce, bigint, file, mini, boundary, compile, zod/compile, validate, creditCard, deepPartial, exactPartial, cryptoduels
+zod, validation, schema, typescript, forms, parsing, treeifyError, flattenError, stringbool, templateLiteral, xor, branded, toJSONSchema, fromJSONSchema, overwrite, interface, recursive, discriminatedUnion, coerce, bigint, file, mini, @zod/mini, boundary, compile, zod/compile, validate, withParser, iban, currencyCode, properties, creditCard, deepPartial, exactPartial, cryptoduels

@@ -79,7 +79,6 @@ const TIER_CONFIG = TIERS[0]; // Nano: 1 USDC a 500 bps — la tabla canonica
 const TIER = BigInt(TIER_CONFIG.id);
 const AMOUNT = TIER_CONFIG.entryAmount;
 const DEPOSIT = AMOUNT + 1_000_000n;
-const JOIN_VALUE = 1_000_000_000_000_000_000n; // 1 RON — see SAIGON-E2E.md
 const FEES = { maxFeePerGas: 150_000_000_000n, maxPriorityFeePerGas: 40_000_000_000n };
 
 function requireEnv(name: string): string {
@@ -93,8 +92,10 @@ const RPC = process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com
 interface ScriptWallet {
   readonly account: { readonly address: Address };
   sendTransaction(args: {
-    data: Hex;
-    gas: bigint;
+    to?: Address;
+    value?: bigint;
+    data?: Hex;
+    gas?: bigint;
     maxFeePerGas: bigint;
     maxPriorityFeePerGas: bigint;
   }): Promise<Hex>;
@@ -246,21 +247,43 @@ async function main(): Promise<void> {
     ]);
   }
 
+  // The fee a duel creator forwards is a vault setting, not a constant: the
+  // script used to hardcode 1 RON and then failed on a wallet holding less,
+  // after gas had already been spent (the same failure, documented in
+  // duel-saigon.ts). Read it, and top both players up so a rerun on a drained
+  // wallet proves the contract instead of the wallet's balance.
+  const vrfFee = await readBig(vault, VAULT_ART.abi, 'vrfFeeFallback');
+  console.log(`\nvrfFeeFallback on this vault: ${vrfFee} wei`);
+  for (const player of [playerA, playerB]) {
+    const need = vrfFee * 4n;
+    const have = await pub.getBalance({ address: player.account.address });
+    if (have < need) {
+      const hash = await deployer.sendTransaction({
+        to: player.account.address,
+        value: need - have,
+        ...FEES,
+      });
+      await pub.waitForTransactionReceipt({ hash });
+      console.log(`  funded ${player.account.address} with ${need - have} wei (${hash})`);
+    }
+  }
+
   for (const player of [playerA, playerB]) {
     await write(player, usdc, USDC_ABI, 'approve', [vault, DEPOSIT]);
     await write(player, vault, VAULT_ART.abi, 'deposit', [DEPOSIT]);
   }
 
-  const intentReceipt = await write(playerA, vault, VAULT_ART.abi, 'createDuelIntent', [0, TIER]);
-  const intent = findEvent(intentReceipt.logs, VAULT_ART.abi, 'DuelIntentCreated');
-  if (!intent) throw new Error('DuelIntentCreated missing');
+  // ADR-0036: both players enter the queue, then player A builds the duel.
+  for (const player of [playerA, playerB]) {
+    await write(player, vault, VAULT_ART.abi, 'enterQueue', [0, TIER]);
+  }
   const joinReceipt = await write(
-    playerB,
+    playerA,
     vault,
     VAULT_ART.abi,
-    'joinDuel',
-    [intent.intentId],
-    JOIN_VALUE,
+    'createDuelFromQueue',
+    [playerA.account.address, playerB.account.address, 0, TIER],
+    vrfFee,
   );
   const duelCreated = findEvent(joinReceipt.logs, VAULT_ART.abi, 'DuelCreated');
   if (!duelCreated) throw new Error('DuelCreated missing');
@@ -311,6 +334,14 @@ async function main(): Promise<void> {
       fallbackResolveAfterBlocks: 300,
       vaultAddress: vault,
       duelExpirationBlocks: 300,
+    } as never,
+    undefined,
+    // Per-send RPC nonce resolution: reproduces viem's nonceManager for this
+    // standalone e2e (the worker's real NonceQueue is not exported here; the
+    // keeper key is this script's own EOA).
+    {
+      enqueue: async (_key: string, fn: (n: number) => unknown) =>
+        fn(Number(await pub.getTransactionCount({ address: keeper.account.address }))),
     } as never,
   );
 

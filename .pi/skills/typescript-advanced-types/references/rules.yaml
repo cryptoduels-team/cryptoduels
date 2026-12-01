@@ -1,12 +1,13 @@
 # Reglas verificables — Skill: typescript-advanced-types
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido by verify-skills.
+# Revisado: 2026-11-18 (TS 7.0.2 dual-TS: apps/web 6.0.2, resto 7.0.2)
 
 rules:
   - id: typescript-advanced-types/branded-domain-types
     type: pattern
     target: "packages/shared/**/*.ts"
-    expect: "Brand<|\\.brand<\""
+    expect: "Brand<|\\.brand<"
     description: "Domain primitives (DuelId, Address, Amount) must use branded types for nominal typing"
     severity: warn
 
@@ -25,7 +26,7 @@ rules:
     severity: warn
 
   - id: typescript-advanced-types/const-type-params
-    type: pattern
+    type: llm-eval
     target: "**/*.ts"
     expect: "<const T"
     description: "Generic functions preserving literal types should use <const T extends"
@@ -34,9 +35,9 @@ rules:
   - id: typescript-advanced-types/abi-const
     type: pattern
     target: "**/*.ts"
-    expect: "as const.*abi|abi.*as const"
-    description: "ABI must be defined as const for Wagmi/viem type inference"
-    note: "Repo loads ABIs from artifacts JSON + parseAbi() — both patterns acceptable. Rule accepts both abi as const and parseAbi() imports."
+    expect: 'as const.*abi|abi.*as const|parseAbi\('
+    description: "ABI must be typed for Wagmi/viem inference"
+    note: "Dos patrones reales: módulo `as const` compuesto por fragmentos (`apps/web/src/contracts/vault-abi.ts`) y `parseAbi()` en scripts de contracts. Ambos preservan la inferencia; un JSON ABI importado no."
     severity: error
 
   - id: typescript-advanced-types/discriminated-union-ws

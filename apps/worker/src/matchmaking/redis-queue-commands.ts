@@ -44,6 +44,7 @@ export interface RedisWithMatchmakingCommands extends Redis {
     gameType: string,
     address: string,
     ttl: string,
+    rating: string,
   ): Promise<[number, number | string]>;
   atomicPair(
     queueKey: string,
@@ -56,6 +57,10 @@ export interface RedisWithMatchmakingCommands extends Redis {
     pendingTtlMs: string,
     sweepKey: string,
     nowMs: string,
+    widenRate: string,
+    widenCap: string,
+    candidateBatchK: string,
+    timeoutCounterKeyPrefix: string,
   ): Promise<string[]>;
   atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
   atomicRemovePlayer(

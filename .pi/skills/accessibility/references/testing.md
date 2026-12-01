@@ -32,22 +32,40 @@ it('DepositDialog is accessible', async () => {
 })
 ```
 
-**axe-core 4.13.0 (Aug 2026) — version de referencia del repo** (`@axe-core/playwright ^4.13.0` en `apps/web`):
+**axe-core 4.14.1 (2026-11-16) — version de referencia del repo** (`@axe-core/playwright ^4.14.0` en
+`apps/web`, rango `~4.14.0` que resuelve 4.14.1 al reinstalar):
 - Gate actual en CI: `apps/web/e2e/accessibility.spec.ts` — landing + lobby con tags
   `wcag2a/wcag2aa/wcag21a/wcag21aa` y `page.emulateMedia({ reducedMotion: 'reduce' })` (los
   entrance tweens de GSAP/motion se congelarían a mitad de escaneo sin esto). Extender el gate a
   game/duel/wallet flows (requiere auth SIWE en e2e) es el follow-up natural.
+- 4.14.1: solo bug fixes. `meta-viewport-scale` ahora reporta `user-scalable`/`maximum-scale`
+  inválidos; los elementos `position: absolute`/`fixed` se colocan bien al calcular qué tapa qué,
+  así que `color-contrast` y `target-size` pueden moverse **en cualquier dirección**; menos falsos
+  positivos en `empty-table-header`, `link-in-text-block`, `target-size` y `aria-valid-attr-value`
+  (`aria-controls`). Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
+- 4.14.0: mejor manejo de `none`/exponentes en cadenas de color, `label-content-name-mismatch`.
+  Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
 - 4.13.0: **Element Internals** habilitado por defecto, `aria-actions` permitido, roles
   `sectionheader`/`sectionfooter`, 10 falsos positivos cerrados. La release advierte que los
   **números de issue van a cambiar** — no referenciar números de issue de axe en docs propias.
   Source: https://github.com/dequelabs/axe-core/releases/tag/v4.13.0
-- `@axe-core/playwright` 4.13.0 (2026-08-11) ya empaqueta axe-core 4.13.0.
-  Source: https://github.com/dequelabs/axe-core-npm/releases/tag/v4.13.0
 - 4.12.0: regla `landmark-complementary-is-top-level` deprecada + nueva regla `aria-tab-name`;
   4.13.0 deprecia la API interna `fromPrimative`.
   Source: https://github.com/dequelabs/axe-core/releases
 - Desde 4.11.1 el cálculo de contraste cambió (umbral 0.04045 + fix oklch/oklab) — ver gotcha en
   Color contrast. Source: https://github.com/dequelabs/axe-core/releases/tag/v4.11.1
+
+### Playwright 1.65.0 — accessible names y aria snapshots
+
+El texto que el navegador no renderiza (no asignado a un slot, texto directo dentro de un `<details>`
+cerrado) ya no forma parte del accessible name ni de los aria snapshots: cambia
+`getByRole(..., { name })`, `locator.ariaSnapshot()` y `toMatchAriaSnapshot()`.
+Source: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+
+Checklist al migrar un spec a 1.65: (1) acordeones `<details>` — nombrar el `<summary>` con texto
+propio; (2) `webgl`/canvas del game canvas — el fallback text no suma al nombre accesible;
+(3) re-correr `accessibility.spec.ts` completo: los fallos de `getByRole` con `name` son el síntoma,
+no regresiones de a11y del producto.
 
 Para más patrones de Playwright ver `playwright-best-practices` y `qa-visual` skills.
 
@@ -69,7 +87,9 @@ Para más patrones de Playwright ver `playwright-best-practices` y `qa-visual` s
 - [ ] **Color independence**: win/loss distinguibles sin color (icono + texto)
 - [ ] **Combobox ARIA**: trigger tiene `aria-haspopup`, `aria-expanded`, `aria-controls`
 - [ ] **shadcn focus ring**: ring-2 con contraste ≥ 3:1
-- [ ] **Bump de axe-core**: re-ejecutar `accessibility.spec.ts` y revisar diffs de `color-contrast` en tokens oklch
+- [ ] **Bump de axe-core**: re-ejecutar `accessibility.spec.ts` y revisar diffs de `color-contrast`/`target-size`
+  en tokens oklch (4.14.1 reordena stacking de `absolute`/`fixed`)
+- [ ] **Viewport**: sin `maximum-scale` ni `user-scalable=no` (`meta-viewport-scale`, axe 4.14.1)
 - [ ] **Live regions SC 4.1.3**: todo mensaje de estado sin foco tiene `role`/`aria-live` (evitar F103)
 
 ---
@@ -80,7 +100,7 @@ Para más patrones de Playwright ver `playwright-best-practices` y `qa-visual` s
 |----------|-------|-----|
 | Critical | Inputs de depósito/retirada sin label | `<label htmlFor>` + `useId` |
 | Critical | Resultado de duelo no anunciado a AT | `role="status"` + `aria-live="polite"` |
-| Critical | Contraste insuficiente en tema oscuro | Fix token en `globals.css` |
+| Critical | Contraste insuficiente en tema oscuro | Fix token en `apps/web/app/tokens/base.css` |
 | Critical | Focus ring shadcn < 3:1 | Override `:focus-visible` en globals |
 | Critical | Keyboard trap en modal wallet connect | Usar Radix Dialog (auto-managed) |
 | Serious | Sin `lang="es"` en `<html>` | `<html lang="es">` en layout.tsx |
@@ -102,7 +122,7 @@ Para más patrones de Playwright ver `playwright-best-practices` y `qa-visual` s
 - [WCAG 2.2 Quick Reference](https://www.w3.org/WAI/WCAG22/quickref/)
 - [WCAG 2.2 Errata (W3C)](https://www.w3.org/WAI/WCAG22/errata/)
 - [WCAG overview WAI (2.0/2.1/2.2 + WCAG 3)](https://www.w3.org/WAI/standards-guidelines/wcag/)
-- [WCAG 3.0 Working Draft + Explainer marzo 2026](https://www.w3.org/WAI/news/2026-03-03/wcag3/)
+- [WCAG 3.0 drafts + Explainer September 2026 (conformance approach: nivel único + tags, Reporting Tiers 1–6)](https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/)
 - [WCAG 3 intro](https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/)
 - [WAI-ARIA 1.3 Working Draft (4 Jun 2026)](https://www.w3.org/TR/wai-aria-1.3/)
 - [Understanding SC 4.1.3 Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)

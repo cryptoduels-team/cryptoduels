@@ -37,6 +37,10 @@ class Singleflight {
 | BigInt sin replacer | `JSON.stringify` lanza TypeError | Usar `bigIntReplacer` o `.toString()` |
 | Redis errors silenciados | Fallback nunca logeado | Log + fallback to on-chain |
 | `redis.get` sin null check | `null` tratado como "0" | `if (cached !== null)` siempre |
+| `redis.on('cache-change', …)` | ioredis descarta los frames push que no sean pub/sub: el handler nunca corre | Pub/sub propio (`worker:notify:{address}`) |
+| `const n = await redis.increx(…)` y comparar con un número | Devuelve `[value, delta]`; la comparación nunca es true y el TTL nunca se aplica | `const [n] = await redis.increx(key, 'BYINT', 1, 'EX', 60, 'ENX')` |
+| `EXPIRE` en un segundo comando tras `INCR` | Carrera + TTL reseteado en cada request | `INCREX … EX <s> ENX` (atómico, TTL sólo al crear la ventana) |
+| `import Redis from 'ioredis'` | Default import deprecado para el próximo major | `import { Redis } from 'ioredis'` |
 | `redis.del` en loop apretado | N round trips para N addresses | `redis.del(...keys)` o pipeline |
 | Sin singleflight en keys con alto tráfico | Stampede en cache miss bajo carga | Wrap con `singleflight.do()` |
 | staleTime: 0 para RNS en TQ | Refetch en cada mount → 100 req/s Ronin | `staleTime: 24h` para RNS |
@@ -57,3 +61,5 @@ class Singleflight {
 | Operator wallet balance monitoring | `operator-wallet-management` |
 | Observability / SLI-SLO | `observability-sli-slo` |
 | Código completo (ioredis + TQ) | `references/caching-examples.md` |
+| Keyspace normativo (familias, TTL, dueño) | `docs/product/REDIS-KEYSPACE.md` |
+| Contrato medido en boot (versión Redis, AOF) | `apps/worker/src/infra/redis-contract.ts` |

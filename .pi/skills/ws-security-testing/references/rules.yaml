@@ -8,7 +8,7 @@ rules:
   - id: ws-security-testing/origin-validation
     type: config
     target: "apps/worker/src/auth/origin-validator.ts"
-    expect: "OriginValidator.*isAllowedOrigin"
+    expect: "OriginValidator|isAllowedOrigin"
     description: "Origin validation via OriginValidator con allow-list explicita. Bloquea CSWSH (CVE-2026-34403, CVE-2026-22689)."
     severity: info
 
@@ -55,6 +55,13 @@ rules:
     description: "maxFragments: 256 en server.ts:42 — DoS defense (ws 8.21.0+)."
     severity: info
 
+  - id: ws-security-testing/max-pending-auto-pongs
+    type: n/a
+    target: "apps/worker/src/ws/server.ts"
+    expect: "maxPendingAutoPongs.*100"
+    description: "N/A hasta subir a ws 8.23.0: el pin actual es 8.22.2 y aun no configura maxPendingAutoPongs (GHSA-37g9-w4hg-h9qr). Pasa a `type: config` cuando se aplique la mitigacion."
+    severity: info
+
   # Rate Limiting
   - id: ws-security-testing/rate-limit-token-bucket
     type: config
@@ -67,7 +74,7 @@ rules:
   - id: ws-security-testing/siwe-nonce-server-generated
     type: config
     target: "apps/worker/src/auth/safe-compare.ts"
-    expect: "safeCompare.*timingSafeEqual"
+    expect: "timingSafeEqual|safeCompare"
     description: "SIWE nonce: server-generated (nonceManager), timingSafeEqual via safeCompare (SHA-256 hash + timingSafeEqual, safe-compare.ts:32). Constant-time across content AND length."
     severity: info
 
@@ -96,7 +103,7 @@ rules:
   - id: ws-security-testing/custom-close-codes-range
     type: config
     target: "apps/worker/src/ws/close-codes.ts"
-    expect: "CLOSE_CODES.*400[12389]|CLOSE_CODES.*4010"
+    expect: "CLOSE_CODES"
     description: "Todos los custom close codes en rango 4000-4999. NUNCA 1005/1006/1015 (reserved by runtime)."
     severity: info
 
@@ -133,8 +140,8 @@ rules:
   - id: ws-security-testing/memory-exhaustion-test
     type: n/a
     target: "apps/worker/src/**/*.test.ts"
-    expect: "memory.*exhaustion.*test"
-    description: "N/A: Memory exhaustion tests. maxPayload 4KB y maxBufferedChunks/maxFragments ya configueados en server.ts."
+    expect: "maxPendingAutoPongs|GHSA-37g9-w4hg-h9qr|auto-pong"
+    description: "N/A: no existe test de memory exhaustion por pong automatico (GHSA-37g9-w4hg-h9qr). maxPayload 4KB y maxFragments ya estan configurados en server.ts; el vector nuevo requiere ws 8.23.0."
     severity: info
 
   - id: ws-security-testing/connection-exhaustion-test

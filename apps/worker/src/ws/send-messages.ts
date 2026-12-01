@@ -47,6 +47,16 @@ export const ERROR_CODE_MAP: Record<ErrorCode, WsErrorCodeValue> = {
   // accurate wire code — the SIWE message itself is invalid — and it is a code
   // the frontend already handles, so no shared-contract change is needed.
   INVALID_ADDRESS: WsErrorCode.INVALID_MESSAGE,
+  // Settlement consensus (T2) — dedicated wire codes so the web (T4) can render
+  // each rejection distinctly: "you already proposed" vs "already settled" vs
+  // "not a skill duel".
+  SETTLE_PROPOSAL_LOCKED: WsErrorCode.SETTLE_PROPOSAL_LOCKED,
+  SETTLE_CONSENSUS_FINAL: WsErrorCode.SETTLE_CONSENSUS_FINAL,
+  SETTLE_NOT_SKILL_DUEL: WsErrorCode.SETTLE_NOT_SKILL_DUEL,
+  // Generic duel-not-found (settlement guard) — maps to the existing 4040 wire code.
+  DUEL_NOT_FOUND: WsErrorCode.DUEL_NOT_FOUND,
+  // Constitution #8 — single-use bot consent; a replayed accept is an error, never an injection.
+  BOT_NO_PENDING_OFFER: WsErrorCode.BOT_NO_PENDING_OFFER,
 };
 
 /** Send an error message to a WebSocket — maps internal codes to wire-format WsErrorCodeValue. */

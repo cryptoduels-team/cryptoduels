@@ -46,7 +46,7 @@ Espejo puro de las matemáticas de premio de `CryptoDuelsVault.sol`. Firma:
 calculateDuelPrize(entryAmount: bigint, feeBps: bigint): { pot, fee, prize }
 ```
 
-Fórmula (BigInt, multiply-before-divide según AGENTS.md §Security):
+Fórmula (BigInt, multiply-before-divide; convención del proyecto — antes «AGENTS.md §Security»):
 
 ```
 pot   = entryAmount * 2
@@ -116,8 +116,8 @@ Registro de configuración estática que mapea `gameType: number` a:
 - `getGameIcon(gameType): Icon` — icono Phosphor, con fallback por defecto
 
 Ambos objetos backing (`REGISTRY`, `GAME_ICONS`) son `Object.freeze`-d a carga
-de módulo según AGENTS.md §Security ("Los registros de configuración estática DEBEN usar
-`Object.freeze`").
+de módulo (convención del proyecto, GGA `rules/design-quality.md`; antes «AGENTS.md
+§Security»).
 
 INV-12..14 cubren: cumplimiento de freeze, paridad key↔plugin.id, cobertura de iconos.
 
@@ -125,7 +125,8 @@ INV-12..14 cubren: cumplimiento de freeze, paridad key↔plugin.id, cobertura de
 
 ## 6. Preocupaciones cross-cutting
 
-**Matemáticas BigInt** — según AGENTS.md §Security, `Number()`/`parseFloat()`/`parseInt()`
+**Matemáticas BigInt** — convención del proyecto (`docs/product/CONVENTIONS.md`; antes
+«AGENTS.md §Security»), `Number()`/`parseFloat()`/`parseInt()`
 están prohibidos sobre montos USDC. `prize-calculator.ts` es exclusivamente BigInt.
 Las pruebas de propiedad usan `fc.bigInt({ min, max })` acotado a rangos realistas.
 

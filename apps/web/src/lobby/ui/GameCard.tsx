@@ -1,7 +1,6 @@
 'use client';
 
 import type { Icon } from '@phosphor-icons/react';
-import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { m, type Variants } from 'motion/react';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
@@ -84,14 +83,6 @@ export function GameCard({
               {description}
             </span>
             <span className="font-mono text-[11px] font-normal text-text-dimmed">{duration}</span>
-          </div>
-
-          {/* Arrow badge */}
-          <div
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background-elevated"
-            aria-hidden="true"
-          >
-            <ArrowRightIcon size={16} weight="light" className="text-text-secondary" />
           </div>
         </div>
       </div>

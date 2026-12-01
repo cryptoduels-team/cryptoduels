@@ -29,6 +29,18 @@ export const GRACE_KEY = (address: string): string => `${PREFIX}:grace:${address
 export const INDUEL_KEY = `${PREFIX}:induel`;
 
 /**
+ * Bad-behavior counter: queue:timeout hits in the trailing 24 h per player
+ * (lichess-pool-study §5.4 — the only new key in the dynamic-window design).
+ * ≥ 2 hits shrink the player's anchor window to ±150 (WIDEN_CAP_BAD).
+ */
+export const TIMEOUT_COUNTER_KEY_PREFIX = `${PREFIX}:timeout:`;
+export const TIMEOUT_COUNTER_KEY = (address: string): string =>
+  `${TIMEOUT_COUNTER_KEY_PREFIX}${address}`;
+
+/** TTL of the timeout counter window (24 h). */
+export const TIMEOUT_COUNTER_TTL_MS = 86_400_000;
+
+/**
  * Crash-recovery TTL safety net for orphaned mm:player keys.
  *
  * The in-memory queue-timeout setTimeout is the primary cleanup mechanism

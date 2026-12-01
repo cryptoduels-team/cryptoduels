@@ -1,10 +1,10 @@
 # Liquid Glass — Apple's 2025-2026 Design Material
 
-> Verificado: 2026-07-21 (delta v1.3.0 → v1.4.0: WWDC26 refinements — transparency slider, macOS 27 "Golden Gate" rename, sidebar refraction beneath, color icons returned, contrast boost via diffusion, blur 24px→28px on image-heavy backdrops)
+> Verificado: 2026-11-17 (v1.5.0: realineado a HIG Materials — Liquid Glass es capa funcional y nunca content layer; variantes regular/clear; dimming layer 35% bajo clear; slider en Settings de ultra clear a fully tinted según transcripción de WWDC26 session 102. Retirados por no verificables: rename "Golden Gate", blur 24px→28px, "Apple Music web player (April 2026)", slider descrito como continuo, y la fuente Wikipedia.)
 
-The most significant Apple design overhaul since iOS 7. Announced at WWDC 2025 (June 9, 2025), live in production across iOS 26, iPadOS 26, macOS Tahoe 26, watchOS 26, tvOS 26 throughout 2026. **Refined at WWDC 2026 (June 8, 2026)** for iOS 27, iPadOS 27, and macOS 27 "Golden Gate" (note: macOS 26 was "Tahoe" — renamed to "Golden Gate" at WWDC 2026).
+The most significant Apple design overhaul since iOS 7. Announced at WWDC 2025 (June 9, 2025), live in production across iOS 26, iPadOS 26, macOS Tahoe 26, watchOS 26, tvOS 26 throughout 2026. **Refined in the 27 releases** (announced at WWDC26 session 102; la página HIG de Materials no tiene revisión verificable posterior al 2025-09-09, así que no se afirma una revisión HIG de WWDC26).
 
-This file documents Liquid Glass DEEPLY: what it is, what it is NOT, how to translate it to web responsibly, and where it fails (Apple itself walked back transparency levels after beta feedback).
+This file documents Liquid Glass DEEPLY: what it is, what it is NOT, how to translate it to web responsibly, and where it fails.
 
 ---
 
@@ -21,9 +21,16 @@ The brain reads these four together as "this is physical glass, not a CSS layer.
 
 Apple's own framing: "crafted with a new material called Liquid Glass — a translucent material that reflects and refracts its surroundings, while dynamically transforming to help bring greater focus to content."
 
-**The principle that matters**: Liquid Glass is a SUBORDINATE material. It exists to elevate content, not to BE content. Anywhere the glass competes with what's behind it, the glass loses.
+**The principle that matters** (HIG, verbatim): "Liquid Glass forms a distinct functional layer for controls and navigation elements — like tab bars and sidebars — that floats above the content layer" y "**Don't use Liquid Glass in the content layer.**" Para fondo de app, tarjetas o tablas se usan **standard materials** (ultra-thin / thin / regular / thick). 【[HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)】
 
-**WWDC 2026 update**: Apple now diffuses "complex content" behind glass to create more depth and separation. The transparency is user-adjustable via a slider (opaque → clear). For web: this means always testing glass against high-frequency backgrounds and having a frostier fallback.
+**Dos variantes** (misma fuente):
+
+| Variante | Qué hace | Cuándo (HIG) |
+|---|---|---|
+| **regular** | Difumina y ajusta la luminosidad del fondo para mantener legibilidad; los scroll edge effects añaden blur y reducen opacidad | Casi todos los componentes del sistema: alertas, sidebars, popovers, y cualquier caso con texto significativo |
+| **clear** | Muy translúcida, prioriza el contenido de debajo | Componentes que flotan sobre media (fotos/vídeo); exige **dimming layer oscuro al 35%** si el fondo es claro |
+
+**WWDC26 (session 102, transcripción oficial)**: Liquid Glass se afinó para difundir mejor el contenido complejo por detrás, y ganó borde oscurecido + specular highlights más brillantes para dar profundidad. La transparencia es **personalizable en Settings con un slider de ultra clear a fully tinted**, y el material se adapta a reduce-transparency / increase-contrast. Para web: no asumir un único aspecto — testear siempre contra fondos de alta frecuencia y tener fallback más opaco.
 
 ---
 
@@ -31,7 +38,7 @@ Apple's own framing: "crafted with a new material called Liquid Glass — a tran
 
 | Surface | Liquid Glass | Reason |
 |---------|--------------|--------|
-| Tab bars | YES | Floating navigation, content scrolls beneath |
+| Tab bars | YES | Flota sobre el contenido y deja que se vea por debajo (HIG Tab bars) |
 | Toolbars | YES | Persistent controls, content is primary |
 | Navigation bars | YES | Recede when content matters |
 | Modals / sheets | YES | Layered depth above content |
@@ -39,26 +46,21 @@ Apple's own framing: "crafted with a new material called Liquid Glass — a tran
 | Menu bar (macOS) | YES (transparent) | Maximize display area |
 | Sidebars | YES (with refraction) | Preserve content focus — extends to full window edge (WWDC26) |
 | Buttons | YES (small bubbles) | Tactile, lifted feel |
-| App icons (multi-layer) | YES | Depth via stacked glass layers — sharper edges (WWDC26) |
+| App icons (multi-layer) | YES | Depth via stacked glass layers — render más definido en las 27 releases (session 102) |
 | **Body text backgrounds** | NO | Legibility > aesthetic |
 | **Form inputs** | NO | Need crisp boundaries |
 | **Data tables** | NO | Need solid contrast |
 | **Long scrolling lists** | NO | GPU cost, animation distraction |
 
-**Key behavior change in 2026**: Tab bars **shrink when scrolling** to give content focus, then **fluidly expand** when scrolling stops or reverses. This is not just an animation — it is a structural rule. The chrome recedes when the user is consuming, returns when the user is navigating.
+**Key behavior (2026)**: el mismo transcript de session 102 confirma que cuando el contenido scrollea bajo barras flotantes aparece un **toolbar uniforme** arriba para mantener el texto legible y mejorar el contraste; y que las ventanas de macOS adoptan un corner radius más cerrado y consistente. La idea que nos llevamos: **el chrome se retira cuando el usuario consume y vuelve cuando navega**. Nuestra reducción de altura del tab bar al scrollear (sección 4) es una implementación web de esa idea, no una regla de HIG copiada.
 
-**WWDC 2026 sidebar change**: Sidebars now expand to the full window edge, with refraction continuing beneath them rather than cutting off at the boundary. Sidebar icons retain their color.
+**Sidebar change (session 102)**: Sidebars se expanden hasta el borde de la ventana en Mac e iPad, siguiendo la refracción del contenido por debajo, y los iconos recuperan el color de acento de la app.
 
 ---
 
 ## 3. The Web Adaptation — Apple's Own Pattern
 
-Apple Music's web player redesign (April 2026) is the canonical reference for how Apple itself translates Liquid Glass to the browser. The translation is **dramatically more muted than iOS**:
-
-- Native iOS: aggressive translucency, real-time refraction, specular highlights via Metal
-- Web: a **frosted blur** with subtle saturation lift, no refraction, no specular highlights
-
-The reason: web rendering can't match Metal's per-frame light simulation. Faking it with CSS animations on `filter` properties tanks performance and looks cheap. Apple's choice — accept the loss, ship the FROSTED version, never the SPECULAR version.
+Apple's native materials can't be reproduced in a browser: no per-frame light simulation, no real refraction, no specular response to device tilt. Faking specular with animated CSS `filter`s tanks performance and looks cheap. So the web translation is **the frosted version only**: blur + saturation lift + hairline edge. Accept the loss, never ship the fake specular.
 
 ### The web-safe Liquid Glass recipe
 
@@ -129,11 +131,9 @@ Why this works: the user's brain reads "the chrome is getting out of my way" —
 
 ## 5. The Legibility Trap (and What Apple Did About It)
 
-Apple shipped iOS 26 beta 1 with **aggressive transparency**. The community pushed back hard — text on glass over busy wallpapers was unreadable, especially in sunlight. By beta 4, Apple **dialed transparency down ~30%** and added a system slider for users to adjust the Liquid Glass level themselves.
+iOS 26 shipped with aggressive transparency; text on glass over busy wallpapers was unreadable in sunlight. In the 27 releases Apple tuned the material to diffuse complex content behind it, added a darkened edge plus brighter specular highlights, and made the look user-adjustable with a slider from ultra clear to fully tinted. 【[WWDC26 session 102](https://developer.apple.com/videos/play/wwdc2026/102/)】
 
-**WWDC 2026 update**: Apple announced a continuous transparency slider (not just on/off) ranging from fully opaque to completely clear. The system now diffuses "complex content" behind glass for better contrast. Apple also redesigned app icons with sharper edges and layered Liquid Glass directly in the artwork.
-
-The lesson: **transparency is a design choice with an accessibility cost**. The cost compounds when:
+The lesson: **transparency is a design choice with an accessibility cost**. El coste se multiplica cuando:
 - Background image is high-contrast (photos, video)
 - Text is small (<14px)
 - User is in a high-ambient-light environment
@@ -144,7 +144,7 @@ The lesson: **transparency is a design choice with an accessibility cost**. The 
 1. **Never put body text directly on Liquid Glass without a contrast buffer.** Use a solid backdrop OR ensure WCAG AA contrast against the WORST-CASE background (assume the user's wallpaper is white-text-on-photo).
 2. **Always test against a high-frequency busy background** (e.g., a colorful product photo) — not just a plain page.
 3. **Provide a `prefers-reduced-transparency` fallback** — this is the equivalent of `prefers-reduced-motion` for vestibular issues, but for transparency-induced legibility issues.
-4. **WWDC 2026 pattern: graduated fallback** — when reduced-transparency fires, first increase background opacity (85%), then go fully solid only if `prefers-contrast: more` is also set.
+4. **WWDC26 pattern: graduated fallback** — cuando se dispara reduce-transparency, primero sube la opacidad del fondo (85%) y va a sólido solo si además `prefers-contrast: more`. Ojo: la graduación es **decisión nuestra** (web), no una receta de Apple; Apple solo garantiza que el material nativo respeta esos ajustes.
 
 ```css
 /* Graduated fallback — WWDC 2026 pattern */
@@ -259,11 +259,9 @@ Rule of thumb: **glass for chrome, solid for content**. If a user is reading a n
 
 ---
 
-## Sources
+## Sources (primary only)
 
-- Apple Newsroom (June 2025) — Liquid Glass announcement
-- Apple Developer — Liquid Glass Technology Overview
-- Apple Developer Design Gallery v2 (April 2026)
-- WWDC25 session 356 — "Get to know the new design system"
-- Apple Music web player Liquid Glass beta (April 2026) — canonical web reference
-- Wikipedia — Liquid Glass article (community-tracked criticisms and beta history)
+- [Apple HIG — Materials](https://developer.apple.com/design/human-interface-guidelines/materials) — Liquid Glass como capa funcional, variantes regular/clear, dimming layer 35%, adaptación a reduce-transparency/increase-contrast. Revisión más reciente de la tabla: 2025-09-09 "Updated guidance for Liquid Glass".
+- [Apple HIG — Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) — el tab bar flota sobre el contenido con fondo Liquid Glass.
+- [WWDC26 session 102 — Platforms State of the Union](https://developer.apple.com/videos/play/wwdc2026/102/) — difusión de contenido complejo, borde oscurecido + specular, slider ultra clear ↔ fully tinted, sidebars hasta el borde, toolbar uniforme, corner radius, iconos.
+- [WWDC25 session 356 — Get to know the new design system](https://developer.apple.com/videos/play/wwdc2025/356/) — introducción del sistema de diseño de 2025.

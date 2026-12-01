@@ -54,16 +54,24 @@ rules:
 
   - id: money-decimal-handling/usdc-formatter-es-ES
     type: pattern
-    target: "apps/web/src/**/*.ts"
+    target: "packages/shared/src/lib/format.ts"
     expect: "Intl\\.NumberFormat\\('es-ES'"
     description: "USDC display must use Intl.NumberFormat('es-ES') with manual 'USDC' suffix"
     severity: warn
 
-  - id: money-decimal-handling/bigint-replacer
-    type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "bigintReplacer"
-    description: "WS messages with multiple BigInt fields must use centralized bigintReplacer"
+
+  - id: money-decimal-handling/no-number-template-cast
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "\\$\\{number\\}"
+    description: "parseUnits takes a plain string in viem 2.x (2.12.0→2.58.4) — the `${number}` cast is obsolete noise"
+    severity: warn
+
+  - id: money-decimal-handling/bigint-args-filters
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "args:\\s*\\{[^}]*amount:\\s*[0-9]+[^n0-9]"
+    description: "parseEventLogs/getLogs integer args filters must be bigint literals (1000000n) while the repo pins viem 2.57.16 — a JS number never matches a decoded bigint and the filter silently drops every match"
     severity: warn
 
   - id: money-decimal-handling/reconciliation-invariant

@@ -34,15 +34,15 @@ rules:
   - id: data-validation-patterns/brand-types
     type: pattern
     target: "packages/shared/**/*.ts"
-    expect: "\\.brand<\""
+    expect: "\\.brand<"
     description: "Domain primitives (DuelId, TxHash, PlayerAddress) must use branded types"
     severity: warn
 
   - id: data-validation-patterns/env-validation
     type: pattern
-    target: "apps/worker/src/config/env-validator.ts"
-    expect: "z\\.object"
-    description: "Environment variables must be validated at boot with Zod schema — fail-fast"
+    target: "apps/worker/src/config/env-schema.ts"
+    expect: "envSchema = z\\.object"
+    description: "Environment variables must be validated at boot with Zod schema — fail-fast (the schema layer lives in env-schema.ts; env-validator.ts imports and applies it)"
     severity: error
 
   - id: data-validation-patterns/zod-v4-top-level-formats
@@ -60,7 +60,7 @@ rules:
     severity: warn
 
   - id: data-validation-patterns/looseObject-forward-compatible
-    type: pattern
+    type: llm-eval
     target: "packages/shared/**/*.ts"
     expect: "looseObject"
     description: "Schemas that must accept new server fields should use z.looseObject(), not z.object()"
@@ -84,5 +84,19 @@ rules:
     type: config
     target: "**/package.json"
     expect: "zod.*\\^4\\.(3\\.(6|7|8|9)|4\\.[4-9]|4\\.6|[5-9]\\.[0-9])"
-    description: "Zod >=4.3.6 required — prototype pollution fix (CWE-1321). Current: 4.6.7. Never use 4.3.0-4.3.5"
+    description: "Zod >=4.3.6 required — prototype pollution fix (CWE-1321). Latest stable 4.6.7 (2026-10-12). Never use 4.3.0-4.3.5"
     severity: error
+
+  - id: data-validation-patterns/no-zod-compile-under-csp
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "z\\.compile\\("
+    description: "z.compile() uses new Function, blocked by the nonce CSP in apps/web — use z.withParser() or plain safeParse (https://github.com/colinhacks/zod/pull/6575)"
+    severity: warn
+
+  - id: data-validation-patterns/no-validate-at-ws-boundary
+    type: anti-pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "\\.validate\\("
+    description: ".validate() returns boolean only — no ZodError for the WS error reply. Use safeParse at the socket boundary; .validate() only as a pre-guard (https://github.com/colinhacks/zod/pull/6547)"
+    severity: warn

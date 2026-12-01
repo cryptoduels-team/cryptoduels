@@ -75,7 +75,7 @@ describe('assertDeployableBytecode', () => {
     );
   });
 
-  it('allows real vault-sized bytecode (21,739 bytes) with room to spare', () => {
+  it('allows a mid-range vault-sized artifact (21,739 bytes) with room to spare', () => {
     assert.doesNotThrow(() => assertDeployableBytecode(ofSize(21_739), 'CryptoDuelsVault'));
   });
 

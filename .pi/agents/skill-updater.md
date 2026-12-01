@@ -1,11 +1,14 @@
 ---
 name: skill-updater
 description: Bounded writer for CryptoDuels skill documents during update-skills refresh runs. Updates one skill under .pi/skills/<name>/ from a verified research delta. Never touches code, tests, docs, or git.
+model: qdivzero/unlimited:qwen/qwen-3.8-27b
+thinking: high
 tools:
   - "*": false
   - read
   - grep
   - find
+  - find_files
   - edit
   - write
   - bash

@@ -22,6 +22,7 @@ import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
 import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
+import { WithdrawFeeTable } from './WithdrawFeeTable';
 
 export function WithdrawPage() {
   const errorId = useId();
@@ -74,10 +75,15 @@ export function WithdrawPage() {
   // Amount validated by isPositiveUSDC and compared against on-chain vault balance.
   // Excess-balance check prevents submitting invalid withdrawal amounts.
   async function handleWithdraw() {
-    if (step === 'done' || step === 'error') {
+    if (step === 'done') {
       reset();
       return;
     }
+    // step === 'error' → fall through: "Reintentar" re-triggers the same
+    // mutation with the same amount (cashier C3). The machine's WITHDRAW event
+    // clears the stale error, and no tx left the wallet in the error state
+    // (a receipt-wait timeout stays in 'confirming' — verifiable on-chain, no
+    // retry), so retrying cannot double-pay.
     // Defense-in-depth against double-submit: the CTA is also disabled when
     // isBusy, but a future refactor (or a stray pointer event during the
     // transition window) could still fire onClick. Block at the handler level
@@ -168,7 +174,7 @@ export function WithdrawPage() {
             {/* Available row */}
             <div className="flex items-end justify-between">
               <div className="flex flex-col gap-0.5">
-                <span className="font-body text-[10px] font-semibold uppercase tracking-[0.1em] text-text-dimmed">
+                <span className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-dimmed">
                   Disponible para retirar
                 </span>
                 <div className="flex items-baseline gap-2">
@@ -210,6 +216,8 @@ export function WithdrawPage() {
               selected={amount}
               onSelect={setAmount}
             />
+
+            <WithdrawFeeTable />
 
             {/* Destination */}
             <div
@@ -258,7 +266,8 @@ export function WithdrawPage() {
                 address && hasAmount && !exceedsBalance && !isBusy && !balanceLoading
                   ? 'bg-accent hover:bg-accent-hover'
                   : 'cursor-not-allowed bg-accent/40',
-                step === 'done' && 'bg-accent-dark hover:bg-accent',
+                // done keeps bg-accent: ink-on-accent-dark is sub-AA (see DepositPageInner).
+                step === 'done' && 'bg-accent hover:bg-accent',
               )}
               aria-busy={isBusy}
               aria-disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}

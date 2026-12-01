@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Bash
 ---
 
-> Verificado: 2026-10-27 (tgrep v1.2.5 instalado y medido en este repo)
+> Verificado: 2026-11-18 (tgrep v1.2.5 instalado y medido en este repo; ruta fijada por ADR-0010 y enforced por el hook search-guard, ver docs/HOOKS-INVENTORY.md)
 
 # tgrep Exploration
 

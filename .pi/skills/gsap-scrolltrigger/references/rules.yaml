@@ -1,130 +1,147 @@
 # Reglas verificables — Skill: gsap-scrolltrigger
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Reescrito 2026-11-16: los `expect` que afirmaban "ScrollTrigger"/"scrollTrigger" a secas
+# marcaban VIOLATION cualquier uso correcto (todo trigger del landing). Ahora apuntan a
+# patrones concretos, y los juicios no deterministas pasan a llm-eval.
 
 rules:
   - id: gsap-scrolltrigger/version-gsap
     type: version
     target: "apps/web/package.json"
-    expect: "gsap@^3.15.0"
-    description: "GSAP 3.15.0 con ScrollTrigger incluido"
+    expect: "gsap@^3.15.1"
+    description: "GSAP 3.15.1 stable current con ScrollTrigger incluido (4.0.0-beta.4 existe y NO se adopta)"
     severity: error
 
   - id: gsap-scrolltrigger/version-gsap-react
     type: version
     target: "apps/web/package.json"
     expect: "@gsap/react@^2.1.2"
-    description: "@gsap/react 2.1.2 — require useGSAP para ScrollTrigger en React"
+    description: "@gsap/react 2.1.2 — peerDep react >=17; useGSAP obligatorio para ScrollTrigger en React"
     severity: error
 
   - id: gsap-scrolltrigger/anti-pattern-scrolltrigger-outside-usegsap
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "ScrollTrigger"
-    description: "NO crear ScrollTrigger fuera de useGSAP o gsap.context() — leak on unmount"
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
+    expect: "ScrollTrigger[.]create"
+    description: "NO crear ScrollTrigger fuera de useGSAP/gsap.context() — leak al unmount. El repo no usa ScrollTrigger.create: todo va como tween config dentro de useGSAP"
     severity: error
 
   - id: gsap-scrolltrigger/anti-pattern-server-component
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/app/**/*.tsx"
     expect: "ScrollTrigger"
-    description: "ScrollTrigger NO en Server Components — requiere DOM (useGSAP con 'use client')"
+    description: "ScrollTrigger NO en Server Components (app/): requiere DOM. GSAP vive solo en apps/web/src/landing/ con 'use client'"
     severity: error
 
   - id: gsap-scrolltrigger/anti-pattern-game-scrolltrigger
     type: anti-pattern
-    target: "apps/web/src/games/**/*.tsx|apps/web/src/duels/**/*.tsx"
+    target: "apps/web/src/{games,duels,lobby,practice}/**/*.tsx"
     expect: "ScrollTrigger"
-    description: "ScrollTrigger NO en in-game/lobby animations — usar Framer Motion"
+    description: "ScrollTrigger NO en in-game/lobby animations — usar Motion (motion/react)"
     severity: error
 
   - id: gsap-scrolltrigger/anti-pattern-matchmedia-deprecated
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "ScrollTrigger.matchMedia"
-    description: "ScrollTrigger.matchMedia deprecated desde 3.11 — usar gsap.matchMedia() solo"
+    expect: "ScrollTrigger[.]matchMedia"
+    description: "ScrollTrigger.matchMedia deprecated desde 3.11 — prohibido en todo el repo"
     severity: error
 
-  - id: gsap-scrolltrigger/anti-pattern-pinned-element
+  - id: gsap-scrolltrigger/anti-pattern-gsap-matchmedia-landing
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "scrollTrigger"
-    description: "NO animar el elemento pinned mismo — animar hijos del wrapper"
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
+    expect: "gsap[.]matchMedia"
+    description: "NO envolver animaciones de la landing en gsap.matchMedia(): el callback no disparaba en prod con Turbopack/React 19 (regresion 2026). Guarda directa con window.matchMedia"
     severity: error
 
-  - id: gsap-scrolltrigger/anti-pattern-hardcode-pixels
-    type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "scrollTrigger"
-    description: "NO hardcodear offsets sin invalidateOnRefresh — se rompe en resize"
-    severity: warn
+  - id: gsap-scrolltrigger/pattern-reduced-motion-landing
+    type: pattern
+    target: "apps/web/src/landing/**/*.tsx"
+    expect: "window[.]matchMedia\\('(?:\\(prefers-reduced-motion: reduce\\))'\\)"
+    description: "Respetar prefers-reduced-motion con guarda directa window.matchMedia DENTRO del callback useGSAP: duracion 0, nunca saltar el render"
+    severity: error
 
   - id: gsap-scrolltrigger/config-usegsap-recommended
     type: config
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/landing/**/*.tsx"
     expect: "useGSAP"
-    description: "useGSAP envuelve gsap.context() — ScrollTriggers se revierten automaticamente al unmount"
+    description: "useGSAP envuelve gsap.context() — los ScrollTriggers se revierten automaticamente al unmount"
     severity: error
 
-  - id: gsap-scrolltrigger/pattern-refresh-after-dynamic
-    type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "refresh"
-    description: "Llamar ScrollTrigger.refresh() despues de cambios de DOM — debounce en resize"
+  - id: gsap-scrolltrigger/config-revert-on-update
+    type: config
+    target: "apps/web/src/landing/**/*.tsx"
+    expect: "revertOnUpdate: true"
+    description: "revertOnUpdate por defecto es false: con dependencies no vacias hay que pasarlo a true o el contexto anterior queda vivo"
     severity: warn
 
-  - id: gsap-scrolltrigger/pattern-once-entrance
+  - id: gsap-scrolltrigger/pattern-refresh-fonts-ready
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "once"
-    description: "Use once: true en entrance animations — no replay en scroll-back"
+    target: "apps/web/src/landing/gsap-config.ts"
+    expect: "document[.]fonts"
+    description: "El refresh inicial de ScrollTrigger se ancla a document.fonts.ready (race de webfonts en F5, 2026-10-03), nunca a un timer"
+    severity: error
+
+  - id: gsap-scrolltrigger/pattern-invalidate-on-refresh
+    type: pattern
+    target: "apps/web/src/landing/ScrollReveal.tsx|apps/web/src/landing/StatsCounter.tsx"
+    expect: "invalidateOnRefresh"
+    description: "Todo trigger de la landing lleva invalidateOnRefresh: true — sin el, refresh() reposiciona el trigger pero no relee layout"
     severity: warn
 
   - id: gsap-scrolltrigger/pattern-scrolltrigger-on-timeline
-    type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "scrollTimeline"
-    description: "Colocar scrollTrigger en el timeline, NO en child tweens"
+    type: llm-eval
+    target: "apps/web/src/landing/"
+    expect: "scrollTrigger se coloca en el timeline, nunca en los child tweens de ese timeline"
+    description: "Un ScrollTrigger por timeline (solo en el padre)"
     severity: warn
 
-  - id: gsap-scrolltrigger/pattern-matchmedia-reduced
-    type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "matchMedia"
-    description: "Respetar prefers-reduced-motion con gsap.matchMedia() para ScrollTrigger"
-    severity: warn
-
-  - id: gsap-scrolltrigger/pattern-scrub-value
-    type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "scrub"
-    description: "Preferir scrub: 0.3 sobre scrub: 0.1 — mismo efecto visual con menos CPU"
-    severity: info
+  - id: gsap-scrolltrigger/anti-pattern-pinned-element
+    type: llm-eval
+    target: "apps/web/src/landing/"
+    expect: "Ninguna tween anima el elemento que lleva pin: true — solo se animan hijos dentro del wrapper pineado"
+    description: "Animar el elemento pineado rompe el pin"
+    severity: error
 
   - id: gsap-scrolltrigger/anti-pattern-scrub-toggle
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "toggleActions"
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
+    expect: "scrub[^}]*toggleActions|toggleActions[^}]*scrub"
     description: "NO combinar scrub + toggleActions — scrub gana, toggleActions se ignora"
     severity: warn
 
   - id: gsap-scrolltrigger/anti-pattern-all-get-kill
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "getAll"
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
+    expect: "ScrollTrigger[.]getAll"
     description: "NO usar getAll().forEach(t => t.kill()) — mata triggers no relacionados. Usar scope"
     severity: error
 
   - id: gsap-scrolltrigger/anti-pattern-pin-reparent
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
     expect: "pinReparent"
-    description: "NO usar pinReparent: true a menos que sea inevitable — costoso"
+    description: "NO usar pinReparent: true a menos que sea inevitable — costoso y rompe selectores anidados"
     severity: warn
 
+  - id: gsap-scrolltrigger/anti-pattern-once-unjustified
+    type: llm-eval
+    target: "apps/web/src/landing/"
+    expect: "once: true solo donde el replay del reveal se ve roto; ScrollReveal.tsx deja el replay intencionadamente"
+    description: "once: true por defecto rompe el reveal al volver a subir"
+    severity: info
+
+  - id: gsap-scrolltrigger/pattern-scrub-value
+    type: llm-eval
+    target: "apps/web/src/landing/"
+    expect: "Si se usa scrub, preferir scrub: 0.3 sobre 0.1 — mismo efecto visual con menos CPU; la landing actual no usa scrub"
+    description: "Valor de scrub conservador"
+    severity: info
+
   - id: gsap-scrolltrigger/config-markers-dev
-    type: config
-    target: "apps/web/src/**/*.{ts,tsx}"
+    type: anti-pattern
+    target: "apps/web/src/landing/**/*.{ts,tsx}"
     expect: "markers"
-    description: "markers: true SOLO para debug dev — remover antes de produccion"
+    description: "markers: true es debug dev y NO se commitea — la ausencia de 'markers' en la landing es el estado deseado (ScrollTrigger.create({ markers: !import.meta.env.PROD }) nunca entra en el arbol rastreado)"
     severity: warn

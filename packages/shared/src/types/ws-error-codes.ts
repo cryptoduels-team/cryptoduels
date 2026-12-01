@@ -55,6 +55,14 @@ export const WsErrorCode = {
   CHOICE_INVALID: 4041,
   /** 4042 — Choice timeout */
   CHOICE_TIMEOUT: 4042,
+  /** 4045 — Settlement consensus: a second report from the proposing player is rejected (first-tap-locks) */
+  SETTLE_PROPOSAL_LOCKED: 4045,
+  /** 4046 — Settlement consensus already terminal (agreed or voided) — further reports/resets are ignored */
+  SETTLE_CONSENSUS_FINAL: 4046,
+  /** 4047 — settle:report on a non-skill duel (VRF instant games are auto-settled on-chain) */
+  SETTLE_NOT_SKILL_DUEL: 4047,
+  /** 4048 — queue:bot_accepted without a live offer (constitution #8: single-use consent) */
+  BOT_NO_PENDING_OFFER: 4048,
   /** 4500 — Internal server error (unexpected failure) */
   INTERNAL_ERROR: 4500,
 } as const;
@@ -82,6 +90,10 @@ export const WsErrorName: Record<WsErrorCodeValue, string> = {
   [WsErrorCode.DUEL_NOT_FOUND]: 'DUEL_NOT_FOUND',
   [WsErrorCode.CHESS_GAME_NOT_FOUND]: 'CHESS_GAME_NOT_FOUND',
   [WsErrorCode.PONG_GAME_NOT_FOUND]: 'PONG_GAME_NOT_FOUND',
+  [WsErrorCode.SETTLE_PROPOSAL_LOCKED]: 'SETTLE_PROPOSAL_LOCKED',
+  [WsErrorCode.SETTLE_CONSENSUS_FINAL]: 'SETTLE_CONSENSUS_FINAL',
+  [WsErrorCode.SETTLE_NOT_SKILL_DUEL]: 'SETTLE_NOT_SKILL_DUEL',
+  [WsErrorCode.BOT_NO_PENDING_OFFER]: 'BOT_NO_PENDING_OFFER',
   [WsErrorCode.CHOICE_INVALID]: 'CHOICE_INVALID',
   [WsErrorCode.CHOICE_TIMEOUT]: 'CHOICE_TIMEOUT',
   [WsErrorCode.INTERNAL_ERROR]: 'INTERNAL_ERROR',

@@ -8,9 +8,10 @@
  * the cell renderers are not exported standalone.
  */
 
+import { coreRowModelsFeature, stockFeatures } from '@tanstack/react-table';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { TransactionList } from '@/wallet/balance/TransactionList';
+import { TransactionList, transactionListFeatures } from '@/wallet/balance/TransactionList';
 import type { Transaction } from '@/wallet/data/transaction-types';
 
 const VALID_TX_HASH = '0xabc123def456abc123def456abc123def456abc123def456abc123def456abc1' as const;
@@ -45,10 +46,10 @@ describe('TransactionList — empty state', () => {
     expect(screen.queryByRole('link', { name: /Ver todo el historial/ })).not.toBeInTheDocument();
   });
 
-  it('TL.3 — empty transactions still renders the "Transacciones" h2 heading', () => {
+  it('TL.3 — empty transactions still renders the "Transacciones" h2 heading, no kicker', () => {
     render(<TransactionList chainId={202601} transactions={[]} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Transacciones' })).toBeInTheDocument();
-    expect(screen.getByText('Actividad reciente')).toBeInTheDocument();
+    expect(screen.queryByText('Actividad reciente')).not.toBeInTheDocument();
   });
 });
 
@@ -188,6 +189,20 @@ describe('transaction-columns — cell renderers (tested via real TransactionLis
     );
     expect(screen.getByText('Victoria: Cara o cruz')).toBeInTheDocument();
     expect(screen.getByText('Hace 3 horas')).toBeInTheDocument();
+  });
+});
+
+describe('TransactionList — tanstack v9 feature composition', () => {
+  it('TL.9 — table features merge stockFeatures with coreRowModelsFeature (same composition as shared/ui/DataTable)', () => {
+    // The repo's table pattern (DataTable.tsx DATASET_FEATURES) composes
+    // stockFeatures + coreRowModelsFeature so getRowModel() carries its
+    // explicit capability. TransactionList must follow the same composition
+    // instead of passing bare stockFeatures.
+    expect(transactionListFeatures).toMatchObject({ ...stockFeatures, ...coreRowModelsFeature });
+  });
+
+  it('TL.10 — merged features keep the full stock feature set', () => {
+    expect(transactionListFeatures).toMatchObject(stockFeatures);
   });
 });
 

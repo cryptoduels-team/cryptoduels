@@ -1,7 +1,7 @@
-# Vitest V5 Config Reference (pin: `vitest@^5.0.1` → resuelto 5.0.1 en lockfile)
+# Vitest V5 Config Reference (pin: `vitest@^5.1.0` → resuelto 5.1.0 en lockfile)
 
 > Detalle completo: skill `vitest`. Aqui solo lo que afecta a la configuracion del runner para los patrones descritos en `SKILL.md`.
-> Versión instalada: **5.0.1** (`^5.0.1` en package.json, resuelto a 5.0.1 en pnpm-lock.yaml). Última estable upstream: **5.0.5** (2026-10-15, [releases](https://github.com/vitest-dev/vitest/releases)) — los patches 5.0.2–5.0.5 NO están activos en este repo hasta bump del pin.
+> Versión instalada: **5.1.0** (`^5.1.0` en `apps/web/package.json` y `apps/worker/package.json`, resuelto a 5.1.0 en pnpm-lock.yaml). Upstream latest: **5.1.1** (2026-11-17, [npm](https://registry.npmjs.org/vitest/latest)) — patch sin breaking; el rango `^5.1.0` del repo lo cubre y los patches 5.0.2–5.0.5 y las features de 5.1.0 **están incluidos** en la versión que corre CI.
 
 ## V5 Breaking Changes (stable)
 
@@ -80,14 +80,28 @@ export default defineWorkspace([
 | `@vitest/runner` inlined | Runner integrado — menos deps, mejor performance |
 | Benchmark rewrite | `bench()` API completamente reescrita — compatible con v5, no v4 |
 
-### Patches upstream 5.0.2–5.0.4 — NO activos en este repo
+### 14b. Features de 5.1.0 — activas en el repo
 
-> El lockfile resuelve `vitest@5.0.1`: estos fixes NO están activos en CryptoDuels hoy.
-> Se listan porque aplican en cuanto se haga bump del pin a `^5.0.2`/`^5.0.3`/`^5.0.4`/`^5.0.5`.
+`^5.1.0` resuelto a 5.1.0: corren en CI hoy. Fuente: [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0).
+
+| Feature | Uso en CryptoDuels |
+|---|---|
+| `--last-failed` | Reejecutar solo lo que falló en el run anterior: debug barato de flaky en `apps/worker` |
+| `--since-last-run` | Solo tests afectados desde el último run: loop corto local |
+| Fake timers para `node:timers` y `node:timers/promise` | Heartbeat del WS y timeouts de VRF (timers nativos de Node) ya son mockeables |
+| Resultado por intento de retry/repeat | Inspeccionar qué intento falló con `--repeats` |
+| `vi.setSystemTime()` con `Temporal.Instant`/`Temporal.ZonedDateTime` | Fechas de dominio sin reinstanciar relojes |
+| Revisión interactiva de snapshots fallidos | DX local de snapshots |
+| `fsModuleCache` para coverage providers | Menos I/O en suites largas |
+
+### Patches upstream 5.0.2–5.0.5 — ya incluidos
+
+> El lockfile resuelve `vitest@5.1.0`, que incluye estos fixes: no hacen falta para explicar el comportamiento
+> actual, se listan como historial de regresiones que ya no pueden reaparecer en este repo.
 > Fuentes: [v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2) · [v5.0.3](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3) · [v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4)
 > Los fixes y sus issues están verificados en los enlaces de cada fila; la columna de relevancia para CryptoDuels es análisis propio de esta skill (inferencia del contexto del repo), no una afirmación de las fuentes.
 
-| Patch | Fix (upstream) | Issue | Relevancia para CryptoDuels al hacer bump |
+| Patch | Fix (upstream) | Issue | Por qué importa en este repo |
 |-------|----------------|-------|--------------------------------------------|
 | 5.0.2 | `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Worker tests con pool:forks usan stdio — elimina falsos positivos de async leaks |
 | 5.0.2 | `expect.toMatchObject` con asymmetric matchers | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | `expect.any()` / `expect.objectContaining()` anidados dejan de romperse |
@@ -110,9 +124,9 @@ export default defineWorkspace([
 
 Ya listados arriba. Resaltados específicos:
 
-- **5.0.2** — `detect-async-leaks` ignora `process.stdio` (#11333): crítico para `apps/worker` que usa `pool: forks` y puede producir falsos positivos.
-- **5.0.3** — `result.status` aislado entre `--repeats` (#11218): útil para debug de flaky tests con el CLI `--repeats`.
-- **5.0.4** — `fsModuleCache` default-on: mejora performance general sin breaking; posible efecto colateral si tests leen archivos concurrentemente (poco probable en CryptoDuels).
+- **5.0.2** — `detect-async-leaks` ignora `process.stdio` (#11333): importa en `apps/worker`, que usa `pool: forks`.
+- **5.0.3** — `result.status` aislado entre `--repeats` (#11218): debug de flaky con `--repeats`.
+- **5.0.4** — `fsModuleCache` default-on: performance sin breaking para este repo.
 
 ## Multi-Project Setup
 

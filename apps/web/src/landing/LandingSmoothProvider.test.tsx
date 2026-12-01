@@ -14,9 +14,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Each test gets a fresh spy. vi.hoisted ensures the module-scoped variable
 // survives hoisting and is shared across all tests in this file.
-const mockScrollSmootherModule = vi.hoisted(() => ({
-  create: vi.fn().mockReturnValue({ scrollTo: vi.fn(), position: vi.fn() }),
-}));
+const mockScrollSmootherModule = vi.hoisted(() => {
+  const revert = vi.fn();
+  return {
+    create: vi.fn().mockImplementation(() => ({
+      scrollTo: vi.fn(),
+      position: vi.fn(),
+      revert,
+    })),
+    // Exposed so beforeEach can clear the shared instance spy.
+    revert,
+  };
+});
 
 // Overridable per-test: null simulates the dynamic chunk not having resolved
 // yet when useGSAP runs (first visit, cold cache) — the production crash.
@@ -82,6 +91,7 @@ import { LandingSmoothProvider } from '@/landing/LandingSmoothProvider';
 describe('LandingSmoothProvider', () => {
   beforeEach(() => {
     mockScrollSmootherModule.create.mockClear();
+    mockScrollSmootherModule.revert.mockClear();
     mockInitGsap.mockClear();
     mockInitGsap.mockImplementation(() => Promise.resolve());
     rafMock.mockClear();
@@ -212,5 +222,47 @@ describe('LandingSmoothProvider', () => {
       timeout: 3000,
     });
     expect(mockInitGsap.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('LS.7 — reverts the smoother on unmount (no leak of its rAF loop/transform)', () => {
+    // The cleanup contract the header promises: on unmount the smoother is
+    // reverted, so its internal rAF loop and the content transform do not
+    // outlive the landing (R1 C1 — the previous cleanup only cancelled the
+    // rAF frames and left the instance alive).
+    const { unmount } = render(
+      <LandingSmoothProvider>
+        <p>child</p>
+      </LandingSmoothProvider>,
+    );
+    expect(mockScrollSmootherModule.create).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(mockScrollSmootherModule.revert).toHaveBeenCalledTimes(1);
+  });
+
+  it('LS.8 — a fast unmount before paint never creates the smoother (no orphan rAF)', () => {
+    // Two rAFs defer creation; if the component unmounts in between, the
+    // pending frames must be cancelled — create() must never fire (the
+    // pre-fix code only cancelled raf1, so the inner rAF could still run
+    // create() after unmount).
+    const pending: Array<{ id: number; cb: () => void }> = [];
+    let nextId = 1;
+    const deferredRaf = vi.fn((cb: () => void) => {
+      pending.push({ id: nextId, cb });
+      return nextId++;
+    });
+    vi.stubGlobal('requestAnimationFrame', deferredRaf);
+    try {
+      const { unmount } = render(
+        <LandingSmoothProvider>
+          <p>child</p>
+        </LandingSmoothProvider>,
+      );
+      unmount();
+      // Fire whatever frames escaped cancellation: none may reach create().
+      for (const p of [...pending]) p.cb();
+      expect(mockScrollSmootherModule.create).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal('requestAnimationFrame', rafMock);
+    }
   });
 });

@@ -2,9 +2,10 @@
 name: gsap-utils
 description: >-
   GSAP utility functions — clamp, mapRange, normalize, interpolate, random, snap, distribute,
-  shuffle, wrap, wrapYoyo, pipe, toArray, selector. Standalone helpers from gsap/helpers.
+  shuffle, wrap, wrapYoyo, pipe, toArray, selector. 17 métodos oficiales de gsap.utils; los
+  helper functions extra son snippets copiables (gsap/helpers NO existe).
   Mathematical helpers for animation values.
-  CryptoDuels: mapRange for VRF seed → rotation/position, snap for tier amounts, distribute for stagger.
+  CryptoDuels: GSAP solo en apps/web/src/landing/; mapRange/snap/distribute son patrones previstos, no implementados.
   Triggers: gsap.utils, clamp, mapRange, random, snap, distribute, toArray, wrap, pipe, easeToLinear.
 trigger: "cuando uses utilidades matemáticas de GSAP para calcular valores de animación"
 scope: frontend
@@ -17,7 +18,8 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.1"
-  last_updated: "2026-10-05"
+  verified: "2026-11-17"
+  last_updated: "2026-11-17"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -28,13 +30,19 @@ metadata:
   priority: 55
 ---
 
-> Actualizado 2026-11-05: gsap **3.15.1** latest estable [verified] https://registry.npmjs.org/gsap; sin cambios en `gsap/utils` entre 3.15.0 y 3.15.1 [verified] https://github.com/greensock/GSAP/tags. Nota: `easeToLinear()` no aparece en la documentacion ni en el changelog consultados — tratar como no verificado.
+> Actualizado 2026-11-17: gsap **3.15.1** sigue siendo `latest` (publicado 2026-11-04) https://registry.npmjs.org/gsap. `4.0.0-beta.4` es pre-release en el tag `beta` — **no migrar** (mismo registry). `@gsap/react` **2.1.2**, peerDep `react >=17` https://registry.npmjs.org/@gsap/react. Cero advisories https://github.com/greensock/GSAP/security/advisories.
+>
+> **Corrección 2026-11-17 (breaking, afecta a runtime):** la versión anterior de esta skill afirmaba `import { ... } from "gsap/helpers"`. Ese entry point **no existe**: el tarball de gsap 3.15.1 tiene 179 archivos y ninguno es `helpers.js` / `helpers/index.js` (listado completo https://data.jsdelivr.com/v1/packages/npm/gsap@3.15.1). Los helpers son **snippets copiables** de https://gsap.com/docs/v3/HelperFunctions/ — el propio código fuente del helper se muestra en su página, p. ej. https://gsap.com/docs/v3/HelperFunctions/helpers/callAfterResize. Un `import` de `gsap/helpers` lanza module-not-found.
+>
+> Corrección también de: `easeToLinear()` **sí** está documentado (https://gsap.com/docs/v3/HelperFunctions/helpers/easeToLinear); la nota anterior de "no verificado" era errónea. Y `easeBy()` **no existe** (404 en la ruta de helpers): no añadirlo.
 
 # gsap.utils
 
 ## Overview
 
-**gsap.utils** provides pure helpers; no need to register. All are on **gsap.utils** (e.g. `gsap.utils.clamp()`). Tested against **GSAP 3.15.0**.
+**gsap.utils** provides pure helpers; no need to register. All are on **gsap.utils** (e.g. `gsap.utils.clamp()`). Tested against **GSAP 3.15.1**.
+
+The official list is 17 methods — `checkPrefix, clamp, distribute, getUnit, interpolate, mapRange, normalize, pipe, random, selector, shuffle, snap, splitColor, toArray, unitize, wrap, wrapYoyo` — and all 17 are documented below. Source: https://gsap.com/docs/v3/GSAP/UtilityMethods/
 
 **Function form:** Many utils accept the value as the **last** argument. Omit it to get a reusable function: `clamp(min, max)(value)` or `mapRange(...)(value)`. **Exception: random()** — pass **true** as the last arg to get a function.
 
@@ -289,6 +297,10 @@ gsap.utils.wrapYoyo(states, 4); // array cycling with yoyo direction
 
 ## CryptoDuels Patterns
 
+**Dónde vive GSAP en este repo:** solo en `apps/web/src/landing/` (scrolltelling de la landing). La UI in-game usa `motion/react`. Con React Compiler activo no hay `useMemo`/`useCallback` envolviendo valores de utilidades: se calculan inline o en el módulo.
+
+**Estado real de uso (2026-11-17):** hoy el único util en código es `toArray` (`StatsCounter.tsx:30`, `ScrollReveal.tsx:38`, ambos con scope). Los ejemplos siguientes son patrones **previstos, aún no implementados** — no los cites como comportamiento existente.
+
 ### VRF seed → coin rotation
 
 ```javascript
@@ -335,100 +347,25 @@ SplitText v3.13 breaking changes (affects if using gsap.utils with SplitText ele
 ## Do Not
 
 - ❌ Assume **mapRange** / **normalize** handle units — they work on numbers only
+- ❌ `import { x } from "gsap/helpers"` ni `@gsap/utils` — no existen; el import rompe el bundle en runtime (ver sección de helpers)
+- ❌ Confundir `gsap.quickTo()` con un util: **no** está en `gsap.utils`. En este repo se consume por el wrapper `quickTo()` de `apps/web/src/landing/gsap-config.ts` (skip de no-ops + prop canónica `rotationY`), doc https://gsap.com/docs/v3/GSAP/gsap.quickTo()
 - ❌ Override or rely on undocumented behavior
 
-## Helper Functions Standalone (v3.15+)
+## Helper Functions Standalone (copy-paste, NO import)
 
-GSAP 3.15 añadió standalone helpers que se importan con `import { name } from "gsap/helpers"` o desde CDN.
+Los helpers extra de GSAP **no forman parte del paquete**: son funciones sueltas cuyo código se copia desde su página de docs. No existe `gsap/helpers`, ni `@gsap/utils`, ni un export equivalente — confirmado contra el listado del tarball 3.15.1 (https://data.jsdelivr.com/v1/packages/npm/gsap@3.15.1) y contra la ausencia de esa mención en la página índice (https://gsap.com/docs/v3/HelperFunctions/).
 
-| Helper | Docs | Uso en CryptoDuels |
-|--------|------|-------------------|
-| `easeToLinear` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/easeToLinear) | Estima el progress lineal donde una ease alcanza un valor — timing preciso de reveals |
-| `FLIP` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/FLIP) | FLIP animations para reordenar DOM sin layout thrashing — lobby grid reorden |
-| `getScrollPosition` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getScrollPosition) | Scroll a posición exacta de un ScrollTrigger — nav a sección desde CTA |
-| `seamlessLoop` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/seamlessLoop) | Infinite scrolling banners sin costura — partner logos en landing |
-| `stopOverscroll` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/stopOverscroll) | Previene bounce de scroll en iOS Safari — landing mobile |
-| `LottieScrollTrigger` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/LottieScrollTrigger) | Anima Lottie atado a scroll — landing page (si se integra Lottie) |
-| `trackDirection` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/trackDirection) | Detecta dirección del playhead sin `onReverse` — replay de animaciones |
-| `getScrollLookup` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getScrollLookup) | Mapea elementos → posición scroll (ScrollTrigger-aware) — responsive |
-| `callAfterResize` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/callAfterResize) | Handler resize debounce — calcular layout responsivo de animaciones |
-| `progressiveBuild` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/progressiveBuild) | Timeline builder paso a paso — revelar secciones de landing progresivamente |
-| `imageSequenceScrub` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/imageSequenceScrub) | Canvas image sequence scrub al scroll — frame-by-frame animation |
-| `formatNumber` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/formatNumber) | Números con comas/decimales — counters de stats (total duels, prize pool) |
-| `killChildTweensOf` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/killChildTweensOf) | Mata tweens de descendientes — cleanup de componentes React al desmontar |
-| `pluckRandomFrom` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/pluckRandomFrom) | Pluck aleatorios sin repetición — secuenciar elementos únicos |
-| `weightedRandom` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/weightedRandom) | Select con pesaje via ease curve |
-| `getDirectionalSnapFunc` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getDirectionalSnapFunc) | Snap con eje definido — animaciones con sentido |
-| `getNestedLabelTime` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getNestedLabelTime) | Tiempo de label anidado en timeline — nesting de animaciones complejas |
-| `bgSize` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/bgSize) | Cambia background-size animado — hero section transitions |
-| `smoothOriginChange` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/smoothOriginChange) | Cambia transformOrigin sin salto — scale animations en elementos |
-| `compensatedSkew` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/compensatedSkew) | Skew sin desplazamiento — efectos de parallax |
-| `addWeightedEases` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/addWeightedEases) | Combina multiple eases con pesos — easing curves custom compuestas |
-| `blendEases` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/blendEases) | Mezcla dos eases en progress — transiciones entre eases |
-| `anchorsToProgress` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/anchorsToProgress) | Mapea anchor elements a progress values — scroll-linked custom |
-| `alignOrigins` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/alignOrigins) | Alinea transform-origins entre elementos — grid animations |
-| `nestedLinesSplit` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/nestedLinesSplit) | SplitText lines en elementos anidados — text reveals en cards |
-| `splitTextAnimator` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/splitTextAnimator) | Crea SplitText con animaciones anidadas — text reveals con timeline |
-| `splitArabicText` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/splitArabicText) | SplitText respetando forma de letras árabes — i18n futuro |
-| `tickGSAPWhileHidden` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/tickGSAPWhileHidden) | Forz update GSAP en tab oculta — tab switch recovery |
+Procedimiento: abrir la página del helper, copiar el snippet a un módulo del landing (p. ej. `apps/web/src/landing/gsap-helpers.ts`, a crear cuando se necesite el primero) y tiparlo ahí. Cada archivo ≤400 líneas.
 
-```javascript
-// Import desde gsap/helpers (3.15+)
-import {
-  easeToLinear, FLIP, getScrollPosition, seamlessLoop,
-  stopOverscroll, trackDirection, getScrollLookup,
-  callAfterResize, progressiveBuild, formatNumber,
-  killChildTweensOf, pluckRandomFrom, weightedRandom,
-  getDirectionalSnapFunc
-} from "gsap/helpers";
+> Los 27 helpers del catálogo resuelven (no hay 404). Sus URLs son la fuente primaria de cada snippet. `import` de `gsap/helpers` lanza module-not-found: copiar, nunca importar.
 
-// FLIP: reordenar lobby grid sin layout thrashing
-FLIP(".player-card", {
-  onComplete: () => {
-    // animation completes, card is in new position
-  }
-});
-
-// stat counter con formato (1,000 vs 1000)
-gsap.to({ val: 0 }, {
-  val: 15240,
-  duration: 2,
-  onUpdate: function() {
-    this.targets()[0].textContent = formatNumber(Math.round(this.targets()[0].val).toString());
-  }
-});
-
-// cleanup al desmontar componente React (React 19)
-return () => { killChildTweensOf(containerRef.current); };
-
-// infinite scroll banner (landing page)
-seamlessLoop(".banner-item", { amount: "auto", x: "100%" }, (items) => {
-  gsap.to(items, { x: "-50%", duration: 10, ease: "none", repeat: -1 });
-});
-
-// iOS scroll bounce (landing mobile)
-stopOverscroll();
-
-// track playhead direction para replay de animaciones
-gsap.ticker.add(() => {
-  if (myAnimation && trackDirection(myAnimation) !== "forward") {
-    // playhead reversed — handle accordingly
-  }
-});
-
-// progressiveBuild: revelar secciones de landing paso a paso
-progressiveBuild([
-  () => gsap.from(".hero", { opacity: 0, y: 30 }),
-  () => gsap.from(".features", { opacity: 0, stagger: 0.1 }),
-  () => gsap.from(".cta", { opacity: 0, scale: 0.9 })
-]);
-```
-
-Referencia completa de helpers: https://gsap.com/docs/v3/HelperFunctions/
+Detalle: references/helpers-catalog.md (tabla de los 27 helpers + ejemplos de uso).
 
 ## See Also
 
 - Utility Methods (gsap.utils): https://gsap.com/docs/v3/GSAP/UtilityMethods/
+- Helper functions (snippets copiables): https://gsap.com/docs/v3/HelperFunctions/
+- gsap.quickTo(): https://gsap.com/docs/v3/GSAP/gsap.quickTo()
 - GSAP & React: https://gsap.com/resources/React
 - Cheatsheet: https://gsap.com/cheatsheet
 - AI Skills: https://github.com/greensock/gsap-skills

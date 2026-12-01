@@ -1,4 +1,4 @@
-import { ArrowsClockwiseIcon, InfoIcon } from '@phosphor-icons/react/dist/ssr';
+import { InfoIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import type { DuelCancelReason } from '@/duels/types';
 
@@ -19,6 +19,7 @@ interface CancelledStateProps {
 const REASON_LABEL: Record<DuelCancelReason, string> = {
   emergency: 'Cancelado por seguridad',
   expired: 'Duelo expirado',
+  dispute: 'Anulado por disputa',
 };
 
 /**
@@ -49,6 +50,14 @@ function reasonExplanation(reason: DuelCancelReason, refundedAmount?: string) {
           El duelo superó su plazo de expiración on-chain y el reembolso
           {amount ? <> de {amount}</> : null} ya está en tu saldo de CryptoDuels. Es un importe
           parcial: se descuentan la comisión de entrada y el coste del reembolso.
+        </>
+      );
+    case 'dispute':
+      return (
+        <>
+          Al no haber acuerdo entre los jugadores, el duelo se ha anulado: el importe
+          {amount ? <> de {amount}</> : null} se devuelve en su totalidad y sin comisión. El
+          reembolso se procesa en cadena.
         </>
       );
   }
@@ -97,7 +106,6 @@ export function CancelledState({
           whileTap={{ scale: 0.98 }}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-display text-[15px] font-semibold text-accent-foreground transition-colors duration-[var(--motion-interaction)] hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
-          <ArrowsClockwiseIcon size={18} weight="light" aria-hidden="true" />
           Jugar de nuevo
         </m.button>
         <m.button

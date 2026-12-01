@@ -5,19 +5,9 @@ import { GameType } from '../types/duel.js';
 import {
   AuthMessageSchema,
   BigIntDecimal,
-  CommitRevealRevealSchema,
-  CommitRevealSubmitSchema,
   CorrelationId,
-  DuelCommittedSchema,
-  DuelRevealedSchema,
-  InboundMessageSchema,
-  OpponentCommittedSchema,
-  OutboundMessageSchema,
-  parseInboundMessage,
   QueueJoinSchema,
   SKILL_GAME_TYPE,
-  TimeoutClaimedSchema,
-  WsEnvelopeSchema,
 } from './ws-messages.js';
 
 describe('BigIntDecimal', () => {
@@ -84,22 +74,6 @@ describe('CorrelationId', () => {
 
   it('rejects a junk string', () => {
     expect(CorrelationId.safeParse('no-soy-un-id!!').success).toBe(false);
-  });
-});
-
-describe('WsEnvelopeSchema', () => {
-  it('validates minimal envelope with type', () => {
-    const result = WsEnvelopeSchema.safeParse({ type: 'auth:siwe' });
-    expect(result.success).toBe(true);
-  });
-
-  it('strips unknown keys', () => {
-    const result = WsEnvelopeSchema.parse({ type: 'test', extra: 'ignored' });
-    expect(result).not.toHaveProperty('extra');
-  });
-
-  it('rejects missing type', () => {
-    expect(WsEnvelopeSchema.safeParse({}).success).toBe(false);
   });
 });
 
@@ -181,204 +155,10 @@ describe('QueueJoinSchema', () => {
   });
 });
 
-describe('InboundMessageSchema', () => {
-  it('discriminates auth:siwe', () => {
-    const result = InboundMessageSchema.safeParse({
-      type: 'auth:siwe',
-      payload: { message: 'test', signature: '0xabc' },
-    });
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.type).toBe('auth:siwe');
-  });
-
-  it('discriminates auth:resume', () => {
-    const result = InboundMessageSchema.safeParse({
-      type: 'auth:resume',
-      payload: { token: 'c'.repeat(64) },
-    });
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.type).toBe('auth:resume');
-  });
-
-  it('discriminates queue:join', () => {
-    const result = InboundMessageSchema.safeParse({
-      type: 'queue:join',
-      correlationId: '019abcdef0123456789abcdef0', // ULID
-      payload: { tier: 1 },
-    });
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.type).toBe('queue:join');
-  });
-
-  it('rejects unknown type', () => {
-    expect(InboundMessageSchema.safeParse({ type: 'unknown:type' }).success).toBe(false);
-  });
-});
-
-describe('parseInboundMessage', () => {
-  it('returns success result for valid message', () => {
-    const result = parseInboundMessage({
-      type: 'queue:join',
-      correlationId: '019abcdef0123456789abcdef0', // ULID
-      payload: { tier: 1 },
-    });
-    expect(result.ok).toBe(true);
-  });
-
-  it('returns error result for invalid message', () => {
-    const result = parseInboundMessage({ type: 'invalid' });
-    expect(result.ok).toBe(false);
-  });
-});
-
-// ─── Commit-Reveal Inbound Schemas ──────────────────────────────────
-
-describe('CommitRevealSubmitSchema', () => {
-  it('validates a commit:submit message', () => {
-    const result = CommitRevealSubmitSchema.safeParse({
-      type: 'commit:submit',
-      payload: {
-        duelId: '1',
-        txHash: `0x${'ab'.repeat(32)}`,
-      },
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects invalid txHash (too short)', () => {
-    const result = CommitRevealSubmitSchema.safeParse({
-      type: 'commit:submit',
-      payload: { duelId: '1', txHash: '0xabc' },
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects missing payload', () => {
-    expect(CommitRevealSubmitSchema.safeParse({ type: 'commit:submit' }).success).toBe(false);
-  });
-});
-
-describe('CommitRevealRevealSchema', () => {
-  it('validates a reveal:submit message', () => {
-    const result = CommitRevealRevealSchema.safeParse({
-      type: 'reveal:submit',
-      payload: {
-        duelId: '42',
-        txHash: `0x${'cd'.repeat(32)}`,
-      },
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects invalid txHash', () => {
-    const result = CommitRevealRevealSchema.safeParse({
-      type: 'reveal:submit',
-      payload: { duelId: '42', txHash: 'invalid' },
-    });
-    expect(result.success).toBe(false);
-  });
-});
-
-describe('InboundMessageSchema discriminated union', () => {
-  it('accepts commit:submit', () => {
-    const result = InboundMessageSchema.safeParse({
-      type: 'commit:submit',
-      payload: { duelId: '1', txHash: `0x${'ff'.repeat(32)}` },
-    });
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.type).toBe('commit:submit');
-  });
-
-  it('accepts reveal:submit', () => {
-    const result = InboundMessageSchema.safeParse({
-      type: 'reveal:submit',
-      payload: { duelId: '2', txHash: `0x${'ee'.repeat(32)}` },
-    });
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.type).toBe('reveal:submit');
-  });
-});
-
-// ─── Commit-Reveal Outbound Schemas ─────────────────────────────────
-
-describe('DuelCommittedSchema', () => {
-  it('validates a duel:committed notification', () => {
-    const result = DuelCommittedSchema.safeParse({
-      type: 'duel:committed',
-      payload: { duelId: '1', player: `0x${'aa'.repeat(20)}` },
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects invalid player address', () => {
-    const result = DuelCommittedSchema.safeParse({
-      type: 'duel:committed',
-      payload: { duelId: '1', player: 'not-an-address' },
-    });
-    expect(result.success).toBe(false);
-  });
-});
-
-describe('OpponentCommittedSchema', () => {
-  it('validates opponent:committed', () => {
-    const result = OpponentCommittedSchema.safeParse({
-      type: 'opponent:committed',
-      payload: { duelId: '3', revealDeadlineBlock: 2000 },
-    });
-    expect(result.success).toBe(true);
-  });
-});
-
-describe('DuelRevealedSchema', () => {
-  it('validates duel:revealed', () => {
-    const result = DuelRevealedSchema.safeParse({
-      type: 'duel:revealed',
-      payload: { duelId: '4', player: `0x${'bb'.repeat(20)}` },
-    });
-    expect(result.success).toBe(true);
-  });
-});
-
-describe('TimeoutClaimedSchema', () => {
-  it('validates timeout:claimed', () => {
-    const result = TimeoutClaimedSchema.safeParse({
-      type: 'timeout:claimed',
-      payload: { duelId: '5', winner: `0x${'cc'.repeat(20)}` },
-    });
-    expect(result.success).toBe(true);
-  });
-});
-
-describe('OutboundMessageSchema discriminated union', () => {
-  it('accepts duel:committed', () => {
-    const result = OutboundMessageSchema.safeParse({
-      type: 'duel:committed',
-      payload: { duelId: '1', player: `0x${'dd'.repeat(20)}` },
-    });
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.type).toBe('duel:committed');
-  });
-
-  it('accepts timeout:claimed', () => {
-    const result = OutboundMessageSchema.safeParse({
-      type: 'timeout:claimed',
-      payload: { duelId: '2', winner: `0x${'ee'.repeat(20)}` },
-    });
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.type).toBe('timeout:claimed');
-  });
-
-  it('rejects unknown outbound type', () => {
-    expect(OutboundMessageSchema.safeParse({ type: 'unknown:type' }).success).toBe(false);
-  });
-});
-
 // ─── SKILL_GAME_TYPE — literal narrowing (compile-time guard) ─────────
 
 describe('SKILL_GAME_TYPE — literal narrowing', () => {
   // Type-level guard: the schema admits only the declared skill games.
-  // If the literal narrowing is ever lost (e.g. by reintroducing a cast),
-  // the @ts-expect-error below becomes unused and `tsc` fails.
   type SkillGameTypeValue = z.infer<typeof SKILL_GAME_TYPE>;
   // @ts-expect-error an instant game must not be assignable to skill preselection
   const _acceptsChessOnly: SkillGameTypeValue = 0;

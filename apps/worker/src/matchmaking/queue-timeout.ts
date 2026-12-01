@@ -13,7 +13,12 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
-import { PLAYER_KEY, QUEUE_KEY } from './redis-queue-keys.js';
+import {
+  PLAYER_KEY,
+  QUEUE_KEY,
+  TIMEOUT_COUNTER_KEY,
+  TIMEOUT_COUNTER_TTL_MS,
+} from './redis-queue-keys.js';
 
 // ── Timer Map ──────────────────────────────────────────────────────────
 
@@ -191,6 +196,12 @@ export async function expireStaleQueueEntries(
   for (const addr of stale) {
     pipeline.zrem(queueKey, addr);
     pipeline.del(PLAYER_KEY(addr));
+    // Bad-behavior counter (lichess-pool-study §5.4): a player with ≥ 2
+    // timeouts in 24 h gets a narrower rating window (±150) on re-join.
+    // INCR + PEXPIRE ride the same pipeline — the counter is a heuristic,
+    // so per-key atomicity (no Lua) is not required here.
+    pipeline.incr(TIMEOUT_COUNTER_KEY(addr));
+    pipeline.pexpire(TIMEOUT_COUNTER_KEY(addr), TIMEOUT_COUNTER_TTL_MS);
   }
   await pipeline.exec();
 

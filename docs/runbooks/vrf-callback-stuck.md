@@ -29,6 +29,26 @@ Audiencia: guardia. Las vías de cancelación son seguras por diseño: los callb
 tardíos tras una cancelación son no-ops silenciosos (`INV-VRFIdempotency`,
 `docs/product/SECURITY.md`).
 
+## La ventana de reembolso: por qué son 30 minutos y no 15
+
+El contrato abre el reembolso a los **900 bloques** (`duelExpirationBlocks`), y Saigon produce
+**exactamente 2,000 s por bloque** (medido 2026-11-16 sobre 1000 bloques): 900 × 2 s = **30 minutos**.
+No son 15, y no se pueden bajar a 15 sin romper la escalera.
+
+La aritmética, que `contracts/scripts/set-duel-expiration.ts` imprime y hace cumplir:
+
+
+
+Por debajo de **550 bloques (18,3 min)** el fallback se anuncia pero su ventana de reveal se
+solapa con el reembolso: el duelo reembolsaría en vez de resolverse, cobrando la comisión a los dos
+jugadores por un duelo que nunca se jugó. Eso es exactamente el defecto que ADR-0033 corrigió
+(el duelo 10 de Saigon expiró con cero `FallbackAnnounced`). El script se niega a escribir 450 sin
+`--force` y su mensaje dice por qué.
+
+**Margen actual**: la escalera resuelve a los 300 bloques (10 min) y el reembolso abre a los 900
+(30 min): 20 minutos de margen para que la resolución llegue antes que la devolución. Si se quiere
+reducir a 18,3 min se gana 11,7 min de margen y se mantiene la garantía; por debajo de eso, no.
+
 ## Síntoma
 
 Un duelo activo solicitó una semilla aleatoria pero no hubo evento `DuelResolved`
@@ -44,7 +64,7 @@ dentro de ~5-10 min. Los bloques de Ronin L2 son de ~2s, por lo que el
 2. Spike de gas RPC: el modelo de precio de cumplimiento es
    `gasPriceToFulfill = block.basefee + vault.vrfGasPriceOffset()`
    (offset por defecto de 30 gwei — `duels/vrf-fee-estimator.ts`,
-   `AGENTS.md` invariantes de gas en Ronin). Un salto de basefee por encima
+   `docs/constitutions/INFRA-CONSTITUTION.md` invariantes de gas en Ronin). Un salto de basefee por encima
    del precio de gas financiado estanca el cumplimiento.
 3. Logs del worker: `vrf_request` sin `vrf_fulfill` coincidente tras el retraso.
    Historial (Axiom, 30 días):

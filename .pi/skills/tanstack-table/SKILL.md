@@ -1,9 +1,9 @@
 ---
 name: tanstack-table
-description: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination, tree-shaking (9.2.8+). Triggers on useTable, createColumnHelper, columnDef, DataTable, manualPagination, manualSorting, tableFeatures, useVirtualizer, tanstack table, data table, column definitions, row model, header groups, DuelTable, TransactionTable, LeaderboardTable, LobbyPlayerList, table sorting, table filtering, table pagination, table virtualization.
+description: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination, tree-shaking (9.2.8+), React Compiler + nested-component Subscribe/useSelector, ESM-only builds. Triggers on useTable, createColumnHelper, columnDef, DataTable, manualPagination, manualSorting, tableFeatures, stockFeatures, coreRowModelsFeature, autoResetPageIndex, Subscribe, useSelector, useVirtualizer, tanstack table, data table, column definitions, row model, header groups, DuelTable, TransactionTable, LeaderboardTable, LobbyPlayerList, table sorting, table filtering, table pagination, table virtualization.
 scope: frontend
 auto_invoke:
-  - "Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination, tree-shaking (9.2.8+)"
+  - "Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination, tree-shaking (9.2.8+), React Compiler + nested-component Subscribe/useSelector, ESM-only builds"
 ---
 
 # TanStack Table v9 — CryptoDuels Integration
@@ -12,192 +12,101 @@ auto_invoke:
 
 ```bash
 pnpm add @tanstack/react-table
-npx shadcn@latest add table  # HTML shell only — no logic
+pnpm dlx shadcn@latest add table  # HTML shell only — no logic
 ```
 
-v9.3.1 stable. `useReactTable` (v8) is gone — `useTable` is the v9 API.
+v9.3.1 es el `latest` publicado (2026-10-12) y coincide con el pin del proyecto, `@tanstack/react-table@^9.3.1` en `apps/web/package.json`. **No existe 9.3.2.** `useReactTable` (v8) ya no existe — `useTable` es la API v9.
 
-> **TanStack Intent (v9+):** `npx @tanstack/intent@latest install` — provee skills versionadas para AI coding agents (Claude Code, Cursor, Copilot). Misma versión que `@tanstack/react-table` instalado.
+**ESM-only.** V9 eliminó UMD y CJS y publica ES2022 sin `src` ni source maps. Correcto para `apps/web` (Next.js App Router) y para Vitest/Node 24 por ESM; un `require('@tanstack/react-table')` en cualquier sitio es un break inmediato. ([migrating guide §7](https://tanstack.com/table/latest/docs/framework/react/guide/migrating))
 
-> **Verificado 2026-10-20:** @tanstack/react-table 9.3.1 (latest stable). Pin en `apps/web/package.json`: `^9.0.0`. Upgrade 9.2.4→9.3.1 patch-safe — solo entradas *Patch* entre ambas versiones (tree-shaking improvements + .d.ts fix); toda la guía de API v9 de esta skill sigue vigente. Fuentes: [table-core CHANGELOG](https://raw.githubusercontent.com/TanStack/table/main/packages/table-core/CHANGELOG.md).
+> **TanStack Intent (v9+):** `pnpm dlx @tanstack/intent@latest install` añade un bloque `intent-skills` en `AGENTS.md` para que el agente cargue el `SKILL.md` que la propia librería publica dentro del paquete, en `node_modules/@tanstack/<paquete>/skills/<skill>/SKILL.md`. Carga manual: `pnpm dlx @tanstack/intent@latest load @tanstack/table-core#table-features`. Los skills suben de versión con el paquete — no hay que re-ejecutar el CLI tras un `pnpm update`. ([Agent Skills guide](https://tanstack.com/table/latest/docs/agent-skills))
 
 ## Features Pattern (BREAKING — v9 core)
 
 Every table must declare its features via `tableFeatures()`. Only registered features are bundled.
 
 ```tsx
-import { tableFeatures, rowSortingFeature, rowPaginationFeature, createSortedRowModel, createPaginatedRowModel, sortFns } from '@tanstack/react-table'
-
 const features = tableFeatures({
   rowSortingFeature,
   rowPaginationFeature,
   sortedRowModel: createSortedRowModel(),
   paginatedRowModel: createPaginatedRowModel(),
-  sortFns,
+  sortFns: { alphanumeric: sortFn_alphanumeric }, // register only what columns reference
 })
 ```
 
-**Shortcut:** `stockFeatures` bundles all features (v8-like behavior, larger bundle).
+Register individual `*Fn_*` functions, not the wholesale registries (deprecated in v9).
 
-| Feature | Import Name |
-|---------|-------------|
-| Column Faceting | `columnFacetingFeature` |
-| Column Filtering | `columnFilteringFeature` |
-| Column Grouping | `columnGroupingFeature` |
-| Column Ordering | `columnOrderingFeature` |
-| Column Pinning | `columnPinningFeature` |
-| Column Resizing | `columnResizingFeature` |
-| Column Sizing | `columnSizingFeature` |
-| Column Visibility | `columnVisibilityFeature` |
-| Global Filtering | `globalFilteringFeature` |
-| Row Aggregation | `rowAggregationFeature` |
-| Row Expanding | `rowExpandingFeature` |
-| Row Pagination | `rowPaginationFeature` |
-| Row Pinning | `rowPinningFeature` |
-| Row Selection | `rowSelectionFeature` |
-| Row Sorting | `rowSortingFeature` |
+**Shortcut:** `stockFeatures` bundles all features (v8-like behavior, larger bundle). It does **not** include the core row model — see [CryptoDuels Tables](#cryptoduels-tables).
 
-### v8 → v9 Row Model Mapping
-
-| v8 Option | v9 `tableFeatures` Slot | v9 Factory |
-|-----------|------------------------|------------|
-| `getCoreRowModel()` | automatic | not needed |
-| `getFilteredRowModel()` | `filteredRowModel` | `createFilteredRowModel()` |
-| `getSortedRowModel()` | `sortedRowModel` | `createSortedRowModel()` |
-| `getPaginationRowModel()` | `paginatedRowModel` | `createPaginatedRowModel()` |
-| `getExpandedRowModel()` | `expandedRowModel` | `createExpandedRowModel()` |
-| `getGroupedRowModel()` | `groupedRowModel` | `createGroupedRowModel()` |
-| `getFacetedRowModel()` | `facetedRowModel` | `createFacetedRowModel()` |
-
-### Row Model Behavioral Notes (9.2.x)
-
-- **9.2.3:** hierarchical filtered `flatRows` are now parent-first in both filtering modes; grouped and downstream worker `flatRows` emit parent-first preorder; filter metadata is preserved on cloned rows; nested data round-trips correctly through worker-backed row models ([#6568](https://github.com/TanStack/table/pull/6568), [#6576](https://github.com/TanStack/table/pull/6576)). Relevant when rendering tree/grouped tables from `getFlatRowModel()` order.
-- **9.2.4:** stale worker results can no longer crash the table — missing core rows are skipped when rebuilding a worker row-model payload ([#6561](https://github.com/TanStack/table/pull/6561)). Only matters if CryptoDuels adopts worker-backed row models; current server-side `manual*` tables are unaffected.
-
-### Tree-Shaking Improvements (9.2.8 + 9.3.1)
-
-- **9.2.8** ([#6623](https://github.com/TanStack/table/pull/6623)): importing one built-in `filterFn_*`, `sortFn_*`, or `aggregationFn_*` now bundles only that function instead of its whole module. Core row model, header building, and filtered/sorted/grouped row models no longer import code from features a table doesn't register — minimal table is ~0.6 kB (brotli) smaller. Added `table.autoResetSorting()`. Devtools Features panel now shows measured minified+brotli sizes.
-- **9.3.1** ([#6626](https://github.com/TanStack/table/pull/6626)): core no longer bundles column ordering, column pinning, or row expanding code used for leaf/header/display order — minimal table ~0.27 kB (brotli) smaller. Features no longer bundle code from other features a table doesn't register (column sizing/ordering/cell selection without pinning/visibility, pinning without visibility, row pinning without expanding, paginated model without expanding, faceted unique/min/max without global filtering). Memoized row/column/header/cell APIs allocate less (no unnecessary `onAfterUpdate` wrapper). Devtools sizes regenerated.
-- **9.2.6** ([#6611](https://github.com/TanStack/table/pull/6611)): Intent skills refactored into smaller entry points. If using `npx @tanstack/intent@latest install`, replace retired feature/composition IDs with their owning entry points.
+Detalle: references/features-catalog.md — tabla de las 15 features, mapeo v8 → v9 de row models, deprecaciones y declaración completa.
 
 ## Column Definitions
 
-Use `createColumnHelper<typeof features, TData>()` for type-safe columns.
-
-```tsx
-const col = createColumnHelper<typeof features, DuelRecord>()
-
-export const duelColumns = col.columns([
-  col.accessor('game', { header: 'Juego', cell: (info) => <GameIcon game={info.getValue()} /> }),
-  col.accessor('entryAmount', { header: 'Entrada', cell: (info) => <UsdcAmount value={info.getValue()} />, sortFn: 'alphanumeric' }),
-  col.accessor('result', { header: 'Resultado', cell: (info) => <ResultBadge result={info.getValue()} />, filterFn: 'equals' }),
-  col.display({ id: 'tx', header: 'TX', cell: (info) => <TxLink txHash={info.row.original.txHash} /> }),
-])
-```
+Use `createColumnHelper<typeof features, TData>()` for type-safe columns, wrapped in `col.columns([...])` for better inference — never export a raw array.
 
 Key v9 changes from v8:
 - `sortingFn` → `sortFn` in column defs
-- `filterFn: 'equals'` uses built-in `filterFn_equals`
-- `col.columns([...])` still works — preserves variadic tuple types for per-column TValue
+- `filterFn: 'equals'` uses built-in `filterFn_equals` (register it: `filterFns: { equals: filterFn_equals }`)
+- `ColumnDef` takes the features first: `ColumnDef<typeof features, TData, any>`. The third `any` is required for heterogeneous column arrays — see [CryptoDuels Tables](#cryptoduels-tables).
 
-Wrap in `col.columns([...])` for better inference — never export a raw array.
+Detalle: references/component-examples.md — column defs de `DuelTable` y shell completo del componente.
 
 ## Basic Table Component
 
-shadcn `<Table>` renders HTML. TanStack `useTable` owns all state logic.
+shadcn `<Table>` renders HTML. TanStack `useTable` owns all state logic. Render cells with `<table.FlexRender cell={cell} />` (v9 component) or `flexRender(cell.column.columnDef.cell, cell.getContext())` (backward compatible).
+
+Detalle: references/component-examples.md
+
+## React Compiler Compatibility (v9 — first compiler-compatible version)
+
+V9 is built on TanStack Store, so no `'use no memo'` is needed. v8's `useReactTable` was interior-mutable: the compiler could cache a method call against an unchanged table reference and render stale. `apps/web` compiles with React Compiler active, and `apps/web/src/shared/ui/react-table-compiler-optout.test.ts` fails if a production component re-adds the directive. Source: [React Compiler guide](https://tanstack.com/table/latest/docs/framework/react/guide/react-compiler).
+
+**`useMemo`/`useCallback` are not required for `columns` or `data`** — build them inline, the compiler stabilizes the references. They are still *identities* the table compares to decide when to rebuild columns and row models: if the compiler skips the component, a fresh array every render costs recalculation or triggers automatic state resets. Never delete existing memoization without knowing why it is there.
+
+### The trap: nested components that only receive Table objects
+
+`table`, `row`, `cell`, `column` and `header` keep the same reference across state changes, so a compiled child whose only prop is one of them can be skipped — `row.getIsSelected()`, `column.getIsSorted()`, `column.getIsPinned()`, `cell.getValue()`, `header.column.getCanSort()` go stale. The fix is a subscription **inside** the child, on the narrowest slice it reads:
 
 ```tsx
-export function DataTable<TData>({
-  columns, data, rowCount,
-  sorting, onSortingChange, columnFilters, onColumnFiltersChange,
-  pagination, onPaginationChange,
-}: DataTableProps<TData>) {
-  const table = useTable({
-    features,
-    data, columns, rowCount,
-    state: { sorting, columnFilters, pagination },
-    onSortingChange, onColumnFiltersChange, onPaginationChange,
-  })
+import { Subscribe } from '@tanstack/react-table'
 
+function ResultCell({ row }: { row: Row<typeof features, DuelRecord> }) {
   return (
-    <div className="rounded-border border border-border-subtle">
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((hg) => (
-            <TableRow key={hg.id}>
-              {hg.headers.map((h) => (
-                <TableHead key={h.id} onClick={h.column.getToggleSortingHandler()}
-                  className={h.column.getCanSort() ? 'cursor-pointer select-none' : ''}>
-                  {!h.isPlaceholder && <table.FlexRender header={h} />}
-                  {h.column.getIsSorted() === 'asc' && ' ↑'}
-                  {h.column.getIsSorted() === 'desc' && ' ↓'}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.length ? table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id}>
-              {row.getAllCells().map((cell) => (
-                <TableCell key={cell.id}><table.FlexRender cell={cell} /></TableCell>
-              ))}
-            </TableRow>
-          )) : (
-            <TableRow><TableCell colSpan={columns.length} className="h-24 text-center text-foreground-muted">Sin resultados</TableCell></TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </div>
+    <Subscribe
+      source={row.table.atoms.rowSelection}
+      selector={(selection) => selection[row.id]}
+    >
+      {(selected) => <Checkbox checked={!!selected} onChange={row.getToggleSelectedHandler()} />}
+    </Subscribe>
   )
 }
 ```
 
-Two rendering options available:
-- `<table.FlexRender header={h} />` or `<table.FlexRender cell={cell} />` — component-based (v9)
-- `flexRender(cell.column.columnDef.cell, cell.getContext())` — function-based (backward compatible)
+Wrapping `<ResultCell row={row} />` in a `Subscribe` at the parent does **not** work — the child still receives the same `row` prop and can still be reused. Either subscribe inside the child, or pass the selected value down as a prop and render from that prop. Calling `useSelector` only to force a render is not enough either.
 
-## React Compiler Compatibility (INTEGRATED IN v9)
+Inside a cell/header render context `table` is the **core** table, so `table.Subscribe` does not exist there: import the standalone `Subscribe` and pass `table.store` or a `table.atoms.*` source.
 
-v9 is built on TanStack Store — no `'use no memo'` needed. The table re-renders reactively under the React Compiler by default. For fine-grained optimization use one of:
+### External data changes are invisible to selectors
 
-- **`table.Subscribe`** — selector over multiple state slices:
-  ```tsx
-  <table.Subscribe selector={(state) => ({ sorting: state.sorting, pagination: state.pagination })}>
-    {({ sorting, pagination }) => <div>Page {pagination.pageIndex + 1}</div>}
-  </table.Subscribe>
-  ```
+A `Subscribe` selector cannot see a refetch or a WebSocket push: replacing `data` changes no state slice, so `table.getRowModel()` returns new rows with nothing to trigger the update. That is the normal CryptoDuels path (`useDuelTableQuery` refetch, worker pushing `DuelResolved`). Two safe options: pass `data` (or the rows you render) as a prop alongside the core `table`, or read the table through `<table.AppTable>` + `useTableContext()`, which hands out a new value whenever the owner renders with new options.
 
-- **`table.atoms.<slice>`** — per-slice atom subscription:
-  ```tsx
-  import { useSelector } from '@tanstack/react-store'
-  const pagination = useSelector(table.atoms.pagination)
-  ```
+### Owner-level subscriptions
+
+- **`table.Subscribe`** — selector over several state slices, when `table` is the React-facing value returned by `useTable`: `<table.Subscribe selector={(state) => ({ sorting: state.sorting, pagination: state.pagination })}>{({ pagination }) => …}</table.Subscribe>`
+- **`table.atoms.<slice>`** — per-slice from any component: `useSelector(table.atoms.pagination)` (`@tanstack/react-store`).
+
+Do not add a subscription to every cell by default. Add one where a nested component reads state its props do not carry, or where profiling shows moving the update lower helps.
 
 ## Sorting & Filtering & Pagination
 
-Always `manualSorting: true`, `manualFiltering: true`, `manualPagination: true` for server-side tables.
+Always `manualSorting: true`, `manualFiltering: true`, `manualPagination: true` for server-side tables. Table state lives in the parent page and drives the API params and query keys; reset `pageIndex: 0` on sort/filter change. Pagination via `table.previousPage()` / `table.nextPage()` disabled by `getCanPreviousPage()` / `getCanNextPage()`. Filtering with faceted selects outside the table (not inline inputs).
 
-```tsx
-// State in parent page
-const [sorting, setSorting] = useState<SortingState>([{ id: 'resolvedAt', desc: true }])
-const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
-const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 20 })
-
-// Access via table.state (default selector returns full state)
-const { sorting, pagination } = table.state
-
-// Map to API params
-const sortParam = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : '-resolvedAt'
-```
-
-**Pagination controls:** prev/next buttons with `table.previousPage()` / `table.nextPage()`, disabled via `table.getCanPreviousPage()` / `table.getCanNextPage()`.
-
-**Filtering:** Use faceted selects outside the table (not inline inputs). Reset `pageIndex: 0` when filters change.
+Detalle: references/query-integration.md
 
 ## Virtualization (> 500 rows)
 
-TanStack Table NO includes virtualization. Use `@tanstack/react-virtual` (installed: `^3.14.10`, virtual-core `3.17.8`).
+TanStack Table NO includes virtualization. Use `@tanstack/react-virtual` (project pin: `^3.14.26` → `virtual-core 3.19.11`, el `latest` de hoy).
 
 | Tabla | Virtualizar |
 |------|---|
@@ -205,141 +114,49 @@ TanStack Table NO includes virtualization. Use `@tanstack/react-virtual` (instal
 | `LeaderboardTable` (> 200 rows) | SÍ |
 | `LobbyPlayerList` (> 500) | SÍ |
 
-### Fixed height pattern (recommended)
+**Rules:** `<div>` with flex (not `<table>` — `position: absolute` breaks native `<tr>/<td>` layout). Virtualize over TanStack's already-sorted/filtered `rows`. Scroll container: `contain: 'strict'` + `overflowAnchor: 'none'`. **DO NOT mix virtualization + pagination.** `data-index={vRow.index}` on every row.
 
-```tsx
-const rowVirtualizer = useVirtualizer({
-  count: rows.length,
-  getScrollElement: () => parentRef.current,
-  estimateSize: () => 48,
-  overscan: 10,
-})
-
-return (
-  <div ref={parentRef} className="h-[600px] overflow-auto"
-       style={{ contain: 'strict', overflowAnchor: 'none' }}>
-    <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}>
-      {rowVirtualizer.getVirtualItems().map((vRow) => {
-        const row = rows[vRow.index]
-        return (
-          <div key={row.id} className="absolute top-0 left-0 w-full flex"
-               style={{ transform: `translateY(${vRow.start}px)`, height: 48 }}>
-            {row.getVisibleCells().map((cell) => (
-              <div key={cell.id} className="flex-1 px-3 py-2">
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </div>
-            ))}
-          </div>
-        )
-      })}
-    </div>
-  </div>
-)
-```
-
-**Rules:** `<div>` with flex (not `<table>` — `position: absolute` breaks native `<tr>/<td>` layout). Virtualize over TanStack's already-sorted/filtered `rows`. **DO NOT mix virtualization + pagination.**
-
-> **v3.13.13+ (ahora `3.14.10` / core `3.17.8`):** `getTotalSize()` auto-updates cuando `count` cambia — crítico para reseteos de filtro. [react-virtual@3.14.10 release](https://github.com/TanStack/virtual/releases/tag/%40tanstack%2Freact-virtual%403.14.10)
-> - **v3.14.x** (v-core `3.17.x`): Multi-lane virtualization performance, gap option changes, iOS gesture state reset, `scrollToIndex` with dynamic height fixed.
+Detalle: references/virtualization.md — patrón de altura fija, `measureElement` para altura dinámica en `advanced-patterns.md`, y los fixes de virtual-core 3.19.9–3.19.11 (ResizeObserver loop, viewport hold al encoger, `scrollToIndex` con medidas vivas) que importan cuando filtros y push WS cambian el tamaño de la lista.
 
 ## Advanced Features (v9)
 
-### Column Pinning
+**Column Pinning** — `columnPinningFeature`; `initialState: { columnPinning: { start: ['game'], end: ['tx'] } }`; apply `getCommonPinningStyles(column)` to `<th>` and `<td>`; requires `border-collapse: separate`. v9 renames `left`/`right` → `start`/`end` (logical layout terms) and splits `enablePinning` into `enableColumnPinning` + `enableRowPinning`.
 
-```tsx
-const features = tableFeatures({
-  columnPinningFeature,
-})
+**Column Resizing** — v9 splits sizing and resizing: register `columnSizingFeature` and `columnResizingFeature` (the latter only for interactive drag-to-resize). State `columnResizingInfo` → `columnResizing`; option `onColumnSizingInfoChange` → `onColumnResizingChange`.
 
-const table = useTable({
-  features,
-  initialState: { columnPinning: { start: ['game'], end: ['tx'] } },
-})
-```
+The performant pattern is CSS vars, never `column.getSize()` per cell: build the `--header-{id}-size` / `--col-{id}-size` map **inline** (React Compiler memoizes it, the repo forbids `useMemo`), inject it on the wrapper, cells read `calc(var(--col-{id}-size) * 1px)`, and the body is its own component. Use `columnResizeMode: 'onEnd'` (default); `'onChange'` only with the CSS vars pattern active.
 
-Apply `getCommonPinningStyles(column)` to `<th>` and `<td>`. Requires `border-collapse: separate`.
+> The v8 recipe ended with `React.memo(MemoizedTableBody, prev.data === next.data)`. With the compiler that wrapper is unnecessary — and worse, a body whose only prop is the stable core `table` can be *skipped*, so it will not repaint when sizing changes. Give the body an explicit `Subscribe` over `columnResizing`/`columnSizing` and pass `data` as a prop when the rows come from a refetch or WS push.
 
-> **v9:** `left`/`right` → `start`/`end` (logical layout terms). `enablePinning` → `enableColumnPinning` + `enableRowPinning` (separate).
+**Composable Tables (`createTableHook`)** — when multiple tables share the same features, define `useAppTable`/`createAppColumnHelper` once.
 
-### Column Resizing
-
-v9 splits column sizing and resizing into two features:
-
-```tsx
-import { columnSizingFeature, columnResizingFeature } from '@tanstack/react-table'
-
-const features = tableFeatures({
-  columnSizingFeature,
-  columnResizingFeature, // Only if you need interactive drag-to-resize
-})
-```
-
-State: `columnResizingInfo` (v8) → `columnResizing` (v9). Options: `onColumnSizingInfoChange` → `onColumnResizingChange`.
-
-### Column Resizing — performant pattern
-
-`column.getSize()` in each cell causes lag. Official pattern:
-1. `useMemo` over `columnResizing` → CSS vars `--header-{id}-size` / `--col-{id}-size`
-2. Inject vars in wrapper with `style={{ ...columnSizeVars }}`
-3. Each cell uses `width: calc(var(--col-{id}-size) * 1px)`
-4. `MemoizedTableBody` with `data` reference comparison
-
-Use `columnResizeMode: 'onEnd'` (default); `'onChange'` only with CSS vars pattern active.
-
-### Composable Tables (`createTableHook`)
-
-When multiple tables share the same features, define once:
-
-```tsx
-// hooks/table.ts
-import { createTableHook, tableFeatures, rowSortingFeature, rowPaginationFeature, createSortedRowModel, createPaginatedRowModel, sortFns } from '@tanstack/react-table'
-
-const features = tableFeatures({
-  rowSortingFeature,
-  rowPaginationFeature,
-  sortedRowModel: createSortedRowModel(),
-  paginatedRowModel: createPaginatedRowModel(),
-  sortFns,
-})
-
-export const { useAppTable, createAppColumnHelper } = createTableHook({ features })
-```
-
-Usage:
-```tsx
-const { useAppTable, createAppColumnHelper } = createTableHook({ features })
-const col = createAppColumnHelper<DuelRecord>()
-const table = useAppTable({ columns, data })
-```
+Detalle: references/advanced-patterns.md — implementación sticky completa de pinning, CSS vars de resizing con el body dividido, y custom features tipadas.
 
 ## TanStack Query Integration
 
-Table state drives query keys. When state changes, React Query refetches automatically.
+Table state drives query keys, so a state change refetches automatically. Page component owns all state, resets `pageIndex: 0` on sort/filter changes, calls the query hook, renders `<TableSkeleton>` during `isPending`.
 
-```tsx
-export function useDuelTableQuery(sorting, columnFilters, pagination) {
-  const sortParam = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` : '-resolvedAt'
-  const gameFilter = columnFilters.find((f) => f.id === 'game')?.value as string | undefined
-
-  return useQuery({
-    queryKey: ['duels', 'history', { sort: sortParam, game: gameFilter },
-      { page: pagination.pageIndex, pageSize: pagination.pageSize }],
-    queryFn: () => fetchDuelHistory({ sort: sortParam, game: gameFilter, page: pagination.pageIndex, pageSize: pagination.pageSize }),
-    placeholderData: (prev) => prev,
-    staleTime: 30_000,
-  })
-}
-```
-
-Compose: page component owns all state, resets `pageIndex: 0` on sort/filter changes, calls query hook, renders `<TableSkeleton>` during `isPending`.
+Detalle: references/query-integration.md
 
 ## CryptoDuels Tables
 
+### What the shared `DataTable` already does (`apps/web/src/shared/ui/DataTable.tsx`)
+
+Copy these four decisions instead of rediscovering them:
+
+1. **`stockFeatures` alone is not enough.** It has sorting, filtering, pagination, pinning… but **not** the core row model, so `table.getRowModel()` throws at runtime. Merge: `const DATASET_FEATURES = { ...stockFeatures, ...coreRowModelsFeature } as typeof stockFeatures`.
+2. **`autoResetPageIndex: false`.** With fully controlled pagination the parent passes a freshly sliced array every render; the auto-reset reads that as a data change, re-enters `onPaginationChange` and pins the component in an endless update cycle (observed: pagination frozen while the page still renders).
+3. **`manualSorting` / `manualPagination` / `manualFiltering: true`** — always, from day one.
+4. **Column type is 3-generic:** `ColumnDef<typeof stockFeatures, TData, any>`. The third parameter must be `any` for heterogeneous column arrays (mixed accessor value types) — `apps/web/src/history/ui/duel-columns.tsx` carries the `biome-ignore` for exactly this reason.
+
 ### DuelTable
-`history/ui/duel-table/` — columns: `game` | `opponentAddress` | `entryAmount` | `result` | `resolvedAt` | `tx`. Features: sorting + filtering + pagination (20/page).
+`history/ui/duel-columns.tsx` — columns: `game` | `opponentAddress` | `entryAmount` | `result` | `resolvedAt` | `tx`. Features: sorting + filtering + pagination (20/page). Column defs live in their own file, not next to the component.
 
 ### TransactionTable
-`wallet/balance/` — simpler. Columns: `type` | `description` | `amount` | `timestamp` | `status`. Sorting by date only.
+`wallet/balance/transaction-columns.tsx` — simpler. Columns: `type` | `description` | `amount` | `timestamp` | `status`. Sorting by date only.
+
+### LeaderboardTable / LobbyPlayerList (virtualized)
+Not implemented yet. When they ship: `manual*` only on the paginated path, `useVirtualizer` above ~200 rows, and remember the WS caveat — a leaderboard row pushed over the socket will not repaint a body that only receives the core `table`; pass `data` or subscribe inside.
 
 ## Decision Tree
 
@@ -354,21 +171,25 @@ Compose: page component owns all state, resets `pageIndex: 0` on sort/filter cha
 ## Anti-Patterns
 
 | Anti-pattern | Correcto |
-|--------------|---------|
+|--------------|----------|
 | `manualPagination: false` con datos de API | Siempre `true` |
 | Omitir `rowCount` prop | Requerido para `pageCount` |
-| Resetear pagination en handler de filter | Sí hacerlo — `pageIndex: 0` |
+| Confiar en el auto-reset para volver a la página 1 | `pageIndex: 0` en el handler **y** `autoResetPageIndex: false` |
 | `useReactTable` (v8 hook) | `useTable` (v9) |
 | `features` no definido | `tableFeatures({ ... })` obligatorio |
+| `stockFeatures` solo | Fusionar con `coreRowModelsFeature` o `getRowModel()` falla en runtime |
+| Paginación controlada con `autoResetPageIndex` por defecto | `autoResetPageIndex: false` |
+| `useMemo`/`useCallback` para estabilizar `columns`/`data` | Inline; React Compiler los memoiza |
+| `'use no memo'` en un componente de tabla | Nada — v9 es compatible con el compiler |
+| Hijo compilado que recibe solo `row`/`cell`/`column` y lee estado del objeto | `Subscribe` **dentro** del hijo, sobre la slice mínima |
+| `table.Subscribe` en un cell/header context | Importar `Subscribe` standalone (allí `table` es la core table) |
 | Destructurar `row.getValue` fuera del instance | `row.getValue('id')` siempre |
 | `sortingFn` en columnDef | `sortFn` (v9) |
 | `left`/`right` en pinning | `start`/`end` (v9) |
 | Column defs en mismo archivo del componente | Separar en `columns.tsx` |
 | Hex literals en celdas | Token: `text-foreground-muted` |
-| `column.getSize()` en cada celda | CSS vars + `useMemo` |
+| `column.getSize()` en cada celda | CSS vars sin `useMemo` (el compiler memoiza) |
 | Virtualización sin `contain: 'strict'` | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` |
 | `ref` callback sin `data-index` | Siempre `data-index={vRow.index}` |
 
-> Actualizado 2026-11-05: `@tanstack/react-table` **9.3.1** sigue siendo el latest y coincide con el proyecto (`^9.3.1`) — sin cambios [verified] https://registry.npmjs.org/@tanstack/react-table.
-
-> Verificado 2026-10-20 — @tanstack/react-table 9.3.1 (latest stable; 9.2.4→9.3.1 patch-safe, tree-shaking improvements across 9.2.8 #6623 #6626 + .d.ts TS2883 fix #6620 + Intent skills refactor 9.2.6 #6611; parent-first hierarchical/grouped `flatRows` + filter-metadata preservation + nested-data round-trip in 9.2.3 #6568 #6576, stale worker row-model crash fix in 9.2.4 #6561), @tanstack/react-virtual ^3.14.10 (virtual-core 3.17.8: multi-lane perf, iOS gesture fix), v9 React Compiler compatible natively (built on TanStack Store), useReactTable → useTable (hook rename), features pattern mandatory (tableFeatures), sortingFn → sortFn (column def), left/right → start/end (pinning), columnSizing/columnResizing split, TanStack Intent `npx @tanstack/intent@latest install` for AI coding agents (v9+).
+> Verificado 2026-11-17 — `@tanstack/react-table` **9.3.1** es el `latest` (2026-10-12) y el pin (`^9.3.1`); no hay 9.3.2. `@tanstack/react-virtual` `^3.14.26` → virtual-core 3.19.11. Fuentes primarias y detalle release por release: references/changelog-2026.md.

@@ -1,77 +1,70 @@
 /**
- * Receipt-check trust chain on the LIVE saga deps builder.
+ * Verify buildBotSagaDeps returns a valid SagaDeps under ADR-0036.
  *
- * These three assertions used to live in `materialize-duel-receipt-check.test.ts`
- * as D5.2a/D5.3, but they read `build-saga-deps.ts` — a file nothing imports,
- * left behind by the pre-ADR-0026 join-queue saga path. The invariant they guard
- * (Judgment Day finding A6) is real, so it moved here, to the builder that the
- * bot path actually calls, and became behavioural instead of a text match.
- *
- * The rule: on unknown on-chain state the receipt check must THROW. Resolving
- * `null` would be read as "not success", the saga would compensate, and player
- * escrow would be stranded on-chain while the duel is live.
+ * After ADR-0036 (queue-entry-payments T4), buildBotSagaDeps no longer
+ * provides duelCreator, receiptCheck, onReceiptSuccess, or fencingToken.
+ * The saga is a notification flow: matchmaking + sessions + bus.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { PLAYER_1, VAULT } from '../__tests__/factories/constants.js';
 import type { Config } from '../config.js';
 import type { BotMatchDeps } from './bot-queue-handler.js';
 import { buildBotSagaDeps } from './bot-saga-deps.js';
 
-const TX = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
-
-function makeDeps(overrides: {
-  waitForTransactionReceipt: () => Promise<{ status: string }>;
-}): BotMatchDeps {
+function makeDeps(overrides: Partial<BotMatchDeps> = {}): BotMatchDeps {
   return {
     matchmaking: {} as BotMatchDeps['matchmaking'],
     duelCreator: {} as BotMatchDeps['duelCreator'],
     sessions: {} as BotMatchDeps['sessions'],
-    publicClient: {
-      waitForTransactionReceipt: overrides.waitForTransactionReceipt,
-    } as unknown as BotMatchDeps['publicClient'],
+    publicClient: {} as BotMatchDeps['publicClient'],
     config: {} as Config,
+    ...overrides,
   };
 }
 
 function build(deps: BotMatchDeps) {
-  return buildBotSagaDeps(deps, new Map(), () => {});
+  return buildBotSagaDeps(deps, () => {});
 }
 
-/** The builder must always provide the guard — an absent one silently disables it. */
-function receiptCheckOf(deps: ReturnType<typeof build>) {
-  if (!deps.receiptCheck) throw new Error('buildBotSagaDeps did not provide receiptCheck');
-  return deps.receiptCheck;
-}
+describe('bot-saga-deps — ADR-0036 (notification-only saga)', () => {
+  it('BS.1 — buildBotSagaDeps provides matchmaking, sessions, onCompensationRequeue', () => {
+    const sagaDeps = build(makeDeps());
 
-describe('bot-saga-deps receiptCheck — trust chain (JD A6)', () => {
-  it('BS.1 — an RPC failure REJECTS; it never resolves a value', async () => {
-    const deps = build(
-      makeDeps({
-        waitForTransactionReceipt: () => Promise.reject(new Error('rpc timeout')),
-      }),
-    );
-
-    // A resolve here — null, undefined or anything else — is the A6 bug.
-    await expect(receiptCheckOf(deps)(TX)).rejects.toThrow('rpc timeout');
+    expect(sagaDeps.matchmaking).toBeDefined();
+    expect(sagaDeps.sessions).toBeDefined();
+    expect(sagaDeps.onCompensationRequeue).toBeDefined();
   });
 
-  it('BS.2 — a mined success receipt resolves {status:"success"}', async () => {
-    const deps = build(
-      makeDeps({
-        waitForTransactionReceipt: () => Promise.resolve({ status: 'success' }),
-      }),
-    );
+  it('BS.2 — buildBotSagaDeps does NOT provide removed fields', () => {
+    const sagaDeps = build(makeDeps());
 
-    await expect(receiptCheckOf(deps)(TX)).resolves.toEqual({ status: 'success' });
+    // These fields no longer exist on SagaDeps after ADR-0036
+    expect((sagaDeps as any).duelCreator).toBeUndefined();
+    expect((sagaDeps as any).receiptCheck).toBeUndefined();
+    expect((sagaDeps as any).onReceiptSuccess).toBeUndefined();
+    expect((sagaDeps as any).fencingToken).toBeUndefined();
   });
 
-  it('BS.3 — a mined reverted receipt resolves {status:"failure"}', async () => {
-    const deps = build(
+  it('BS.3 — buildBotSagaDeps wires a real onChainDuelCheck reading vault.inDuel', async () => {
+    const readContract = vi.fn().mockResolvedValue(true);
+    const sagaDeps = build(
       makeDeps({
-        waitForTransactionReceipt: () => Promise.resolve({ status: 'reverted' }),
+        publicClient: { readContract } as unknown as BotMatchDeps['publicClient'],
+        config: { vaultAddress: VAULT } as Config,
       }),
     );
 
-    await expect(receiptCheckOf(deps)(TX)).resolves.toEqual({ status: 'failure' });
+    // S6: production wiring — before the fix this was undefined (cast passthrough)
+    expect(sagaDeps.onChainDuelCheck).toBeTypeOf('function');
+
+    const inDuel = await sagaDeps.onChainDuelCheck!(PLAYER_1);
+    expect(inDuel).toBe(true);
+    expect(readContract).toHaveBeenCalledWith({
+      address: VAULT,
+      abi: expect.anything(),
+      functionName: 'inDuel',
+      args: [PLAYER_1],
+    });
   });
 });

@@ -13,7 +13,7 @@ metadata:
   author: vercel
   customized_by: cryptoduels-team
   argument-hint: <file-or-pattern>
-last_refresh: 2026-11-06
+last_refresh: 2026-11-17
 ---
 
 ## Context Economy
@@ -29,7 +29,7 @@ last_refresh: 2026-11-06
 
 Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 AA + WIG 2026 deltas). Las reglas core estan inlineadas abajo; para el set completo, hacer WebFetch del source URL.
 
-## Estado de los estandares (2026-09)
+## Estado de los estandares (2026-11)
 
 | Estandar | Version vigente | Status | Que aplicar |
 |----------|----------------|--------|-------------|
@@ -37,21 +37,29 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **WCAG 3.0** | Working Draft 2026 (174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **WCAG 2.3** | Working Draft 2026 | Borrador temprano | Monitorear, no migrar |
 | **ARIA 1.3** | Working Draft 2026-06-04 (ultimo WD) | ED — no Recommendation. **NO existe WAI-ARIA 1.4.** (fuente: https://www.w3.org/WAI/ARIA/apg/about/change-history/) | Watch-breaking + new features (nameFrom, ARIANotifyMixin, ver seccion ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/ + https://www.w3.org/standards/history/wai-aria-1.3/) |
-| **Vercel WIG** | Living spec, agent skill (Jan 2026; refresh Accessibility & Media 18-08-2026) | Activo | Aplicar todas las reglas. El refresh anade autoplay/media/gestos y remueve el instalador curl → usar `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines`. (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) |
+| **Vercel WIG** | Living spec, sin numero de version ("living, non-exhaustive list") — https://vercel.com/design/guidelines | Activo | Aplicar todas las reglas. La pagina canonica no versiona: no citar "WIG 2.x", citar la fecha del refresh. El refresh Accessibility & Media 18-08-2026 anade autoplay/media/gestos y remueve el instalador curl → usar `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines`. (fuente: https://vercel.com/design/guidelines + https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
-| **Tailwind CSS** | 4.3.3 (migration planning) | Stable | CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Deprecated: start-/end- → `inset-s-*` / `inset-e-*`. Utilities 4.3+ documentadas para migration planning. (fuente: https://github.com/tailwindlabs/tailwindcss) |
-| **Next.js** | 16.x (App Router, PPR) — proyecto resuelve 16.3.8 (lockfile, spec `^16.3.8`); ultimo estable 16.3.8 (30 Sep 2026; parchea 7 advisories incl. GHSA-cjq9-62q9-8jv4 SSRF image optimizer) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. 16.3.6 (22 Sep): RCE critico en next/og (GHSA-vcvr-r3jv-pc5j) — bump obligatorio. 16.3.7: bugfix turbo-tasks-backend (superseded by 16.3.8). 16.3.4 re-habilita AVIF. (fuente: https://github.com/vercel/next.js/releases) |
-| **shadcn/ui** | v4 — upstream default Base UI; CryptoDuels permanece en Radix (`radix-ui ^1.6.7`) | Stable | Ver seccion "shadcn v4 — upstream default Base UI (CryptoDuels: Radix)" abajo. |
-| **motion (framer-motion)** | proyecto 13.4.x (lockfile 13.4.0) — npm latest 14.4.0 (2026-10-18) | Stable | Ver seccion "framer-motion 14.x — delta" abajo. Major: internal APIs removed (14.0.0), drag gesture JS (14.4), stagger edges/random (14.3). (fuente: https://motion.dev/changelog) |
-| **GSAP** | 3.15.0 (latest) | Stable | `easeReverse` reemplaza `yoyoEase` (deprecated 3.0, eliminado 3.15). Ver seccion "GSAP 3.15.0" abajo. (fuente: https://registry.npmjs.org/gsap/latest) |
+| **Tailwind CSS** | latest 4.3.5; proyecto: devDep `tailwindcss` 4.2.4 exacto + `@tailwindcss/postcss ^4.3.5` → el lockfile resuelve **4.3.5** por la cadena de build | Stable | Sin breaking 4.2→4.3. Las utilities 4.3+ (CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*`) **ya estan en el build** via el plugin de PostCSS: se pueden usar en PRs, no son "migration planning". Deprecated: start-/end- → `inset-s-*` / `inset-e-*`. (fuente: https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5 + https://tailwindcss.com/docs/upgrade-guide; evidencia local: pnpm-lock.yaml `tailwindcss@4.3.5`) |
+| **Next.js** | 16.x (App Router, PPR) — proyecto resuelve **16.4.5** (exacto en apps/web/package.json y lockfile) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. 16.4.5 supera los fixes de la rama 16.3.x (16.3.4 AVIF, 16.3.6 RCE `next/og` GHSA-vcvr-r3jv-pc5j, 16.3.8 advisories image optimizer). Advisories vigentes de la linea 16.4: cross-ref `security-hardening-app`. (fuente: https://github.com/vercel/next.js/releases; evidencia local: pnpm-lock.yaml `next@16.4.5`) |
+| **shadcn/ui** | v4 — upstream default Base UI; CryptoDuels permanece en Radix (`radix-ui ^1.8.1`, lock 1.8.1) | Stable | Ver seccion "shadcn v4 — upstream default Base UI (CryptoDuels: Radix)" abajo. |
+| **motion (framer-motion)** | proyecto `motion ^14.8.0` (lock 14.8.0) — npm latest **14.14.0** | Stable | Ver seccion "framer-motion 14.x — delta" abajo. El proyecto ya esta en 14.x: los breaking de 14.0.0 (internal APIs) le afectan, no es "migracion futura". (fuente: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md; evidencia local: pnpm-lock.yaml `motion@14.8.0`) |
+| **GSAP** | proyecto `^3.15.1` (lock 3.15.1) | Stable | `easeReverse` reemplaza `yoyoEase` (deprecated 3.0, eliminado 3.15). Ver seccion "GSAP 3.15.x" abajo. (fuente: https://registry.npmjs.org/gsap; evidencia local: pnpm-lock.yaml `gsap@3.15.1`) |
 | **@phosphor-icons/react** | 2.1.10 (latest) | Stable | Suffix `Icon` obligatorio desde v2.1.8+. Ver seccion "Phosphor Icons v2.1.8+" abajo. (fuente: https://registry.npmjs.org/@phosphor-icons/react/latest) |
-| **React** | 19.3.0 (latest) | Stable | React 19.3 con Compiler activo. `form` deprecation, RSC perf improvements. (fuente: https://registry.npmjs.org/react/latest) |
+| **React** | proyecto `^19.3.1` (lock 19.3.1) | Stable | React 19.3 con Compiler activo. `form` deprecation, RSC perf improvements. (fuente: https://registry.npmjs.org/react; evidencia local: pnpm-lock.yaml `react@19.3.1`) |
 | **axe-core** | 4.14.0 (latest, 2026-10-05) | Stable | Audit tool para WCAG 2.2 AA en UI review. `label-content-name-mismatch` habilitada por defecto, `target-size` ignora enlaces solapados con mismo destino, color-contrast mejorado. Performance +20-40% vs v4.13. (fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0) |
 
 ## Next.js 16 — cambios relevantes (2026-08/09)
 
 Cambios de breaking que impactan UI review y development workflow.
+
+### Estado del proyecto: `next@16.4.5` (2026-11)
+
+apps/web/package.json fija `next: "16.4.5"` (exacto, sin caret) y el lockfile resuelve la misma version. Las sub-secciones 16.3.x de abajo se conservan como **historial**: sus fixes ya estan incluidos y sus recomendaciones de bump estan cumplidas. Al abrir un PR no pidas bumps a 16.3.x.
+
+- **AVIF**: disponible (llego en 16.3.4; hace falta >= 16.3.4).
+- **RCE `next/og` (GHSA-vcvr-r3jv-pc5j)**: corregido en 16.3.6; 16.4.5 esta por encima.
+- **Advisories de la linea 16.4**: no se listan aqui — son propiedad de `security-hardening-app`. Antes de tocar headers, `proxy.ts` o Image Optimization, consulta esa skill. (fuente: https://github.com/vercel/next.js/releases; evidencia local: pnpm-lock.yaml `next@16.4.5`)
 
 ### `next lint` ELIMINADO
 
@@ -79,9 +87,9 @@ Next.js 16 ya NO override `scroll-behavior: smooth` global durante SPA navigatio
 
 (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#scroll-behavior-override)
 
-### GSAP 3.15.0 — `easeReverse` reemplaza `yoyoEase` (2026-09)
+### GSAP 3.15.x — `easeReverse` reemplaza `yoyoEase` (2026-09)
 
-GSAP 3.15.0 anadió `easeReverse()` como la forma estandarizada de invertir una ease. `yoyoEase` (deprecated desde 3.0, eliminado en 3.15) no debe usarse. Para animaciones que van ida y vuelta, usar `ease: "easeReverse"` en vez de `yoyo: true, yoyoEase: true`.
+GSAP 3.15 anadió `easeReverse()` como la forma estandarizada de invertir una ease. `yoyoEase` (deprecated desde 3.0, eliminado en 3.15) no debe usarse. Para animaciones que van ida y vuelta, usar `ease: "easeReverse"` en vez de `yoyo: true, yoyoEase: true`.
 
 ```tsx
 // ANTES (deprecated — yoyoEase eliminado en 3.15)
@@ -105,11 +113,11 @@ Estas metricas fueron removidas por ser inexactas en SSR con RSC. Para medir ren
 
 ### Next.js 16.3.4 — AVIF re-habilitado (31-08-2026)
 
-v16.3.4 es follow-up de v16.3.3 y **re-habilita AVIF en Image Optimization** (PR #97949), junto con fixes backported (testmode fetch recursion, aliasing `@typescript/typescript6`, crossOrigin en manifests Turbopack). El lockfile del proyecto resuelve **next@16.3.5** (spec `^16.3.5` en apps/web/package.json): a partir de 16.3.4, `next/image` sirve AVIF. **Impacto en UI review**: si un PR invoca AVIF para imagenes de landing/game art, verificar que la version en `pnpm-lock.yaml` sea >= 16.3.4. (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4)
+v16.3.4 es follow-up de v16.3.3 y **re-habilita AVIF en Image Optimization** (PR #97949), junto con fixes backported (testmode fetch recursion, aliasing `@typescript/typescript6`, crossOrigin en manifests Turbopack). El proyecto resolvia `next@16.3.5` en ese momento; hoy resuelve **16.4.5**, asi que `next/image` sirve AVIF. **Impacto en UI review**: si un PR invoca AVIF para imagenes de landing/game art, basta con que `pnpm-lock.yaml` mantenga `next` >= 16.3.4 (hoy: si). (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4)
 
 ### Next.js 16.3.6 — RCE critico (22 Sep 2026) ⚠️
 
-v16.3.6 corrige **GHSA-vcvr-r3jv-pc5j**: RCE (Remote Code Execution) a traves de `next/og` ImageResponse. Un atacante puede inyectar codigo arbitrario al servidor a traves de la API de redaccion/visualizacion de imagen. **Impacto critico**: si la UI usa `next/og` (vercel/og, generacion de metadesc imagen para redes sociales), este fix es obligatorio. El lockfile del proyecto resuelve 16.3.5 — **recomendar el bump a 16.3.6+ inmediatamente**. (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.6)
+v16.3.6 corrige **GHSA-vcvr-r3jv-pc5j**: RCE (Remote Code Execution) a traves de `next/og` ImageResponse. Un atacante puede inyectar codigo arbitrario al servidor a traves de la API de redaccion/visualizacion de imagen. **Impacto critico**: si la UI usa `next/og` (vercel/og, generacion de metadesc imagen para redes sociales), este fix es obligatorio. El proyecto ya resuelve **16.4.5**: fix incluido, no hay bump pendiente. (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.6)
 
 ### Next.js 16.3.7 — bugfix menor (29 Sep 2026)
 
@@ -117,7 +125,9 @@ v16.3.7 es un backport de bugfix para turbo-tasks-backend. No tiene impacto en U
 
 ### framer-motion 14.x — delta (2026-10)
 
-`motion` es el rebrand de `framer-motion` (v13.x+). El proyecto usa `motion/react` via `framer-motion` en dev. Latest npm: **14.4.0** (2026-10-18; el proyecto permanece en la línea 13.4.x). (fuente: https://motion.dev/changelog)
+`motion` es el rebrand de `framer-motion` (v13.x+). El proyecto importa `motion/react` y resuelve **`motion` 14.8.0** (spec `^14.8.0`); `framer-motion@14.8.0` aparece ademas como dependencia transitiva. npm latest: **14.14.0**. (fuente: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md; evidencia local: pnpm-lock.yaml `motion@14.8.0`)
+
+Las entradas de abajo cubren 13.4 -> 14.4. Todo eso **ya esta disponible** en 14.8.0 (no es migracion futura); lo que cambie entre 14.5 y 14.14 no se replica aqui para no inventar: consultar el CHANGELOG enlazado antes de tocar game animations o `AnimatePresence`.
 
 Major changes en 14.x:
 - **14.0.0 breaking**: removed internal APIs for framer-motion 13.0-13.4 compat
@@ -142,7 +152,7 @@ animateLayout(container, { duration: 0.3 });
 | 13.4.2 | 23 Sep 2026 | Nombres de easing no reconocidos ya no lanzan error (silenciados) | Si algun game animation usa un easing custom mal escrito, ahora no alerta — verificar en `gsap-core`/`framer-motion-game-animations` |
 | 13.4.3 | 24 Sep 2026 | `<motion />` replaya animaciones cuando Suspense revela contenido memoizado | Si hay animaciones que no disparan al ser desbloqueadas tras Suspense boundary, este fix aplica. Verificar en game result animations (coin flip/dice/HL) tras Suspense/React Compiler. (fuente: https://motion.dev/changelog) |
 | 13.4.4 | 25 Sep 2026 | **Scroll 44% mas pequeno** (useScroll), callbacks 50% mas rapidos; **eliminado ScrollTimeline support para JS callbacks**; fix AnimatePresence children no se pegan durante reentry | Si landing usa scroll animations con GSAP ScrollTrigger, verificar que no haya interferencia. Fix de reentry en AnimatePresence es relevante para game result transitions. (fuente: https://motion.dev/changelog) |
-| 14.0.0 | 2 Oct 2026 | Breaking: removed internal APIs restored in 13.5.1 for framer-motion compat | Pinning interno no necesario; project 13.4.x ok por ahora |
+| 14.0.0 | 2 Oct 2026 | Breaking: removed internal APIs restored in 13.5.1 for framer-motion compat | Ya aplicado: el proyecto resuelve 14.8.0 |
 | 14.1.0 | 9 Oct 2026 | animateLayout moved to core; Motion+ 4.0.0 Gallery | animateLayout para vanilla JS layout animations; no aplica a CryptoDuels (React-only) |
 | 14.3.0 | 15 Oct 2026 | stagger from:"edges"|"random", scaleZ support | stagger edges para bento-grid reveals en landing; scaleZ para 3D transitions |
 | 14.4.0 | 18 Oct 2026 | drag gesture vanilla JS API | Podria usarse para drag-and-drop en lobby; no aplica a game animations |
@@ -153,20 +163,20 @@ animateLayout(container, { duration: 0.3 });
 
 shadcn/ui v4 cambio el default de Radix UI a Base UI para los componentes primitives **en proyectos nuevos** (dialog, select, dropdown, etc.). Base UI es una alternativa a Radix, con API compatible pero implementation diferente.
 
-**Estado CryptoDuels (evidencia local, apps/web/package.json): `radix-ui ^1.6.7` — el proyecto usa Radix primitives, NO Base UI.** Unificado con `landing-page-patterns` ("shadcn/ui customizado con Radix primitives").
+**Estado CryptoDuels (evidencia local, apps/web/package.json): `radix-ui ^1.8.1` (lock 1.8.1) — el proyecto usa Radix primitives, NO Base UI.** Unificado con `landing-page-patterns` ("shadcn/ui customizado con Radix primitives").
 
 Impacto en UI review:
 - Asumir comportamiento Radix (portal + focus interno) al validar `focus-visible`, focus traps y atributos ARIA en componentes shadcn customizados.
 - Verificar en cada PR que anada componentes UI que el primitive importado siga siendo Radix; traer Base UI requiere decision explicita de arquitectura, no es un bump automatico.
 - Si someday se migra a Base UI, los comportamientos a re-verificar son: focus management (Tabster vs focus ring interno de Radix), backdrop de dialog (CSS vs portal), filtering de select/combobox, y asignacion automatica de role/aria attributes — ejecutar `react-doctor` y `qa-visual` tras la migracion para detectar regressions de focus/ARIA.
 
-(fuente: https://ui.shadcn.com/docs/migration/v4; evidencia local: apps/web/package.json `radix-ui ^1.6.7`)
+(fuente: https://ui.shadcn.com/docs/migration/v4; evidencia local: apps/web/package.json `radix-ui ^1.8.1`)
 
 ### shadcn v4.21.0 — paquete `cn` para Tailwind v4 (2026-09-04)
 
 shadcn/ui v4.21.0 anadio un paquete `cn` oficial para Tailwind v4 que reemplaza la utilidad `cn` custom que muchos proyectos tienen. Este paquete maneja automaticamente la fusion de clases con Tailwind v4.
 
-**Impacto en CryptoDuels**: Si el proyecto tiene una utilidad `cn` custom (probable en `apps/web/src/lib/utils.ts`), considerar migrar al paquete oficial `cn` de shadcn para consistencia. Verificar que la migracion no rompa la customizacion de temas existente.
+**Impacto en CryptoDuels**: el proyecto ya tiene `apps/web/src/shared/lib/cn.ts` con `clsx` + `tailwind-merge`; no hay que migrar al paquete oficial `cn` de shadcn (decision implicita en rules.yaml: `shadcn-cn-package`). Si en algun momento se migra, verificar que no rompa la customizacion de temas existente.
 
 (fuente: https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)
 
@@ -349,7 +359,7 @@ Mas alla de las 10 core, WIG enfatiza:
 - **Explicit `width` + `height`** en `<img>` para prevenir CLS.
 - **Below-fold: `loading="lazy"`**.
 - **Above-fold: `priority` o `fetchpriority="high"`**.
-- **AVIF en `next/image`**: re-habilitado en Next.js 16.3.4 — el proyecto resuelve 16.3.3, AVIF no disponible hasta el bump. (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4)
+- **AVIF en `next/image`**: disponible — re-habilitado en Next.js 16.3.4 y el proyecto resuelve 16.4.5. (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4)
 - **Loops animados como `<video>`, no GIF** — ver seccion "Media, Autoplay y Motion" abajo.
 
 ### Media, Autoplay y Motion (WIG refresh ago 2026)
@@ -501,11 +511,11 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | `data-scroll-behavior` missing | `smooth` scroll global sin `data-scroll-behavior="smooth"` → Next.js 16 ya no override (scroll instant en navigation perdido) | Agregar `data-scroll-behavior="smooth"` al `<html>` si se desea scroll instant SPA. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#scroll-behavior-override) |
 | GIF animado decorativo | `<img src=".../*.gif">` para demos/loops (grande, sin control motion) | `<video autoplay muted loop playsinline>` + still fallback + `prefers-reduced-motion`. (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) |
 | Phosphor sin `Icon` suffix | `import { X } from '@phosphor-icons/react'` (deprecated v2.1.8+) | `import { XIcon } from '@phosphor-icons/react'` | (Phosphor v2.1.8+ barrel deprecation) |
-| GSAP `yoyoEase` | `yoyo: true, yoyoEase: true` (deprecated 3.0, eliminado 3.15) | `ease: "easeReverse"` (3.15+) | (GSAP 3.15.0) |
+| GSAP `yoyoEase` | `yoyo: true, yoyoEase: true` (deprecated 3.0, eliminado 3.15) | `ease: "easeReverse"` (3.15+) | (GSAP 3.15.x) |
 
-## Tailwind 4.3.x — nuevas utilities y behavioral changes (migration planning)
+## Tailwind 4.3.x — nuevas utilities y behavioral changes
 
-Note: El proyecto tiene Tailwind pinned en **4.2.4** (exacto, package.json). Esta seccion documenta utilities de 4.3+ para planning de migration. Verificar en PRs si se actualiza:
+Note: el devDep `tailwindcss` esta pinned en **4.2.4** (exacto, package.json) pero `@tailwindcss/postcss` es `^4.3.5` y arrastra `tailwindcss@4.3.5` en el lockfile: **el build compila con 4.3.5**. Las utilities de abajo son usables hoy, no migration planning. Sin breaking 4.2→4.3. (fuente: https://tailwindcss.com/docs/upgrade-guide)
 
 | Utility | Que hace | Cuando verificar | Source |
 |---------|----------|------------------|--------|
@@ -548,7 +558,7 @@ Tailwind 4.3 anade soporte nativo para CSS nesting sin PostCSS plugin. Esto perm
 | Cambio | Antes (v4.2.4) | Ahora (v4.3.x) | Impacto |
 |--------|----------------|----------------|---------|
 | `m-0`, `p-0`, etc. | `calc(var(--spacing) * 0)` | `0` (optimized) | `calc()` eliminado en spacing de cero. No rompe pero simplifica CSS output. |
-| Achromatic en oklch | Podía producir hue shifts | No-shift in polar color spaces | Colores grises se mantienen neutros. Mejora consistencia visual. | (v4.3.3)
+| Achromatic en oklch | Podía producir hue shifts | No-shift in polar color spaces | Colores grises se mantienen neutros. Mejora consistencia visual. | (v4.3.x)
 
 ### Phosphor Icons v2.1.8+ — deprecations
 

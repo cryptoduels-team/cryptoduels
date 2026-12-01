@@ -1,13 +1,14 @@
 ---
 name: code-reviewer
 description: "Comprehensive PR review — architecture, patterns, code quality, and best practices"
-model: nan/qwen3.6
+model: qdivzero/unlimited:qwen/qwen-3.8-27b
 thinking: high
 tools:
   - "*": false
   - read
   - grep
   - find
+  - find_files
 ---
 
 # Code Reviewer

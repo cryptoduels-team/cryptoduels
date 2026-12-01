@@ -63,9 +63,19 @@ vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
 
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
 import { WsContext } from '@/ws/WebSocketProvider';
+
+// ADR-0036 T5 (S5): LiveMatchmakingInner reads the on-chain queue entry via
+// useQueueEntry — the wagmi harness scripts that eth_call with an ACTIVE
+// entry so the entry-less redirect stays off and the phase assertions below
+// are unchanged.
+const entryHarness = harness({
+  eth_call: () =>
+    queueEntryOfAnswer(1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0),
+});
 
 // The suite mutates mockWs between renders, so the provider re-reads it every
 // render instead of capturing it once.
@@ -80,9 +90,11 @@ function WsWrapper({ children }: { children: ReactNode }) {
 // Pages need both contexts; nesting keeps each provider independent.
 function CombinedWrapper({ children }: { children: ReactNode }) {
   return (
-    <WalletWrapper>
-      <WsWrapper>{children}</WsWrapper>
-    </WalletWrapper>
+    <entryHarness.Wrapper>
+      <WalletWrapper>
+        <WsWrapper>{children}</WsWrapper>
+      </WalletWrapper>
+    </entryHarness.Wrapper>
   );
 }
 
@@ -237,13 +249,19 @@ describe('LiveMatchmaking — pending timeout', () => {
     // Unmount before timeout fires
     unmount();
 
+    // Baseline at unmount: react-query schedules one internal GC timer when a
+    // query observer detaches (wagmi harness) — not a component leak. The
+    // component's own 30s pending timeout must not survive unmount, so the
+    // count is unchanged after advancing past it.
+    const countAfterUnmount = vi.getTimerCount();
+
     // Advance past timeout — should not throw or update state
     act(() => {
       vi.advanceTimersByTime(30_000);
     });
 
     // No error: test passes if no exception is thrown
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(countAfterUnmount);
   });
 });
 

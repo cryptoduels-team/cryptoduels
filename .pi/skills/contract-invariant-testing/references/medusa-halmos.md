@@ -90,7 +90,8 @@
 function optimize_feeAccountingDelta() external view returns (int256) {
     // Returns absolute deviation between actual fees and ghost-tracked expected fees.
     // Medusa will try to find call sequences that maximize this delta.
-    int256 actual   = int256(vault.collectedFees());
+    // collectedFees() no existe: sumar accumulatedFees de RON/Treasury/Ops (deduplicados)
+    int256 actual   = int256(_totalAccumulatedFees(vault));
     int256 expected = int256(ghost_expectedFees);
     int256 delta    = actual - expected;
     return delta < 0 ? -delta : delta;
@@ -124,7 +125,7 @@ jobs:
         with: { name: medusa-corpus, path: contracts/medusa-corpus }
 ```
 
-For CryptoDuels: PR CI runs `forge test --match-path "test/invariant/**"` (fast). Medusa runs nightly on `main` (slow, deeper coverage).
+For CryptoDuels: PR CI runs `forge test --match-path "foundry/invariant/**"` (fast). Medusa runs nightly on `main` (slow, deeper coverage).
 
 ---
 
@@ -270,7 +271,7 @@ Halmos is slow and not suitable for every PR. Recommended cadence:
 
 | Trigger | Tests Run | Why |
 |---------|-----------|-----|
-| Every PR | `forge test --match-path "test/invariant/**"` | Fast feedback |
+| Every PR | `forge test --match-path "foundry/invariant/**"` | Fast feedback |
 | Nightly on `main` | `medusa fuzz --timeout 1800` | Deeper coverage |
 | Pre-deploy / pre-audit | `halmos --contract VaultHalmosTest` | Bug absence proof for fee math |
 
@@ -312,7 +313,7 @@ forge test        # unit + invariant
 
 **Why consider it:** zero-config wiring of all four tools. The Recon VS Code extension also lets you convert Halmos/Medusa counterexamples into Foundry reproducers automatically.
 
-**Why we don't use it for CryptoDuels MVP:** we already have Hardhat + `hardhat-deploy` set up for Saigon deployment, and the chimera scaffold opinionates the layout. We integrate Foundry/Medusa/Halmos manually under `contracts/test/invariant/` while keeping Hardhat as the deploy toolchain (see SKILL.md §9).
+**Why we don't use it for CryptoDuels MVP:** we already have Hardhat + `hardhat-deploy` set up for Saigon deployment, and the chimera scaffold opinionates the layout. We integrate Foundry/Medusa/Halmos manually under `contracts/foundry/invariant/` while keeping Hardhat as the deploy toolchain (see SKILL.md §9).
 
 Reference: <https://github.com/Recon-Fuzz/create-chimera-app>
 

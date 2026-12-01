@@ -55,7 +55,7 @@ Propuestas ECMAScript que impactan error handling. Todas NO USAR en produccion �
 - **`z.merge()` throwing en Zod 4.4.0** — `.merge()` ahora lanza si el receiver tiene `.refine()`. Si dependias de merge con refinements, cambiar a `.extend()` o `.safeExtend()`. (Detectado: Zod v4.4.0 changelog, [#5856](https://github.com/colinhacks/zod/pull/5856))
 - **`catch()` silent en Zod v4.4.0-4.4.2** — `.catch()` y `.prefault()` saltaban validacion cuando keys ausentes. Corregido en v4.4.3 (#5939). Si habias workarounds para este bug, removerlos. (Zod v4.4.3, [#5939](https://github.com/colinhacks/zod/pull/5939))
 
-> Verificado: 2026-09-29 — Zod 4.6.5 latest, viem 2.57.0 latest. viem 2.57.0 sin breaking changes (minor aditivo): parseSiweMessage fix (SIWE), waitForTransactionReceipt timeout isolation (worker). Zod 4.6.5 con lazy error maps ya documentado.
+> Verificado: 2026-11-24 — Zod 4.6.7 latest (https://github.com/colinhacks/zod/releases/tag/v4.6.7), viem 2.58.4 latest (https://github.com/wevm/viem/releases). viem 2.57.0 sin breaking changes (minor aditivo): parseSiweMessage fix (SIWE), waitForTransactionReceipt timeout isolation (worker). Zod con lazy error maps ya documentado; 4.6.6 añade bounds de array/set/map antes de parsear elementos (https://github.com/colinhacks/zod/releases/tag/v4.6.6).
 
 ## CryptoDuels Cross-References
 

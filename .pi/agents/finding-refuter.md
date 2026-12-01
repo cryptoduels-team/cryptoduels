@@ -1,13 +1,14 @@
 ---
 name: finding-refuter
 description: "Tries to disprove one review finding from its cited evidence alone — CONFIRMED, REFUTED or UNKNOWN, default REFUTED"
-model: nan/qwen3.6
+model: qdivzero/unlimited:qwen/qwen-3.8-27b
 thinking: high
 tools:
   - "*": false
   - read
   - grep
   - find
+  - find_files
 ---
 
 # Finding Refuter

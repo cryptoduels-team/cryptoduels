@@ -7,7 +7,8 @@
  *   - clicking back to ES re-selects ES
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { LanguageSwitcher } from '@/shared/ui/LanguageSwitcher';
 
@@ -25,17 +26,17 @@ describe('LanguageSwitcher', () => {
     expect(screen.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('LS.3 — click EN: aria-checked flips to EN, ES becomes unchecked', () => {
+  it('LS.3 — click EN: aria-checked flips to EN, ES becomes unchecked', async () => {
     render(<LanguageSwitcher />);
-    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'English' }));
     expect(screen.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('radio', { name: 'Español' })).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('LS.4 — click EN then ES: returns to ES selected', () => {
+  it('LS.4 — click EN then ES: returns to ES selected', async () => {
     render(<LanguageSwitcher />);
-    fireEvent.click(screen.getByRole('radio', { name: 'English' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Español' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'English' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Español' }));
     expect(screen.getByRole('radio', { name: 'Español' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'false');
   });

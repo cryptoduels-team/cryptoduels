@@ -10,6 +10,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { describe, expect, it, vi } from 'vitest';
+import { GCRA_LUA } from './gcra-lua.js';
 import { gcraDecision, handleRateLimit } from './rate-limit-gateway.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -318,6 +319,20 @@ describe('gcraDecision (pure function)', () => {
     expect(state).not.toBeNull();
     expect(typeof state.t).toBe('number');
     expect(typeof state.c).toBe('number');
+  });
+});
+
+// ── GCRA key TTL (PEXPIRE) ─────────────────────────────────────────────
+
+describe('GCRA key TTL', () => {
+  it('expires the counter key with the GCRA window — PEXPIRE key theta, atomic with the HSET', () => {
+    // REDIS-KEYSPACE.md §3.5: cryptoduels:rl:{sha256} TTL = ventana (window).
+    // The in-memory eval mock cannot observe TTL, so the atomic PEXPIRE is
+    // pinned on the script source, using the script's own window constant
+    // (theta = ARGV[4] = windowMs). After a full idle window the GCRA counter
+    // has decayed to 0, so an expired key behaves exactly like fresh initial
+    // state — no behavior change, only bounded memory.
+    expect(GCRA_LUA).toMatch(/redis\.call\(\s*'PEXPIRE'\s*,\s*key\s*,\s*theta\s*\)/);
   });
 });
 

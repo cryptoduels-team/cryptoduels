@@ -3,17 +3,22 @@ import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import pLimit from 'p-limit';
 import { timeOp } from '../infra/telemetry.js';
 import { logger } from '../logger.js';
+import { proposeCommit } from '../ws/commands/propose-commit.js';
 import { checkCongestion } from './congestion.js';
 import { QUEUE_KEY } from './redis-queue-keys.js';
 
 export interface TickQueue {
+  /** Concrete game type, or NaN for the instant bucket (undefined internally). */
   readonly gameType: number;
   readonly tierUsdc: number;
   readonly maxWaitMs?: number;
   /** Return value is discarded by the tick; `unknown` keeps this port decoupled from MatchResult. */
-  tryMatch(gameType: number, tierUsdc: number): Promise<unknown>;
-  updateStats(gameType: number, tierUsdc: number): Promise<void>;
-}
+  tryMatch(gameType: number | undefined, tierUsdc: number): Promise<unknown>;
+  updateStats(gameType: number | undefined, tierUsdc: number): Promise<void>;
+} /** Stub sentinels live in bootstrap-background (NaN encodes the undefined bucket). */
+
+/** The instant bucket's sentinel gameType in a TickQueue (NaN encodes undefined). */
+export const TICK_INSTANT_SENTINEL = Number.NaN;
 
 export interface TickRedis {
   readonly zcard: (key: string) => Promise<number>;
@@ -74,16 +79,40 @@ export function createMatchmakingTick({
 
             // Expire-then-match order is preserved inside tryMatch (redis-queue.ts
             // calls expireStaleQueueEntries as its first step, swallowing errors).
-            await timeOp(
+            const matched = (await timeOp(
               'matchmaking.try_match',
-              () => queue.tryMatch(queue.gameType, queue.tierUsdc),
+              // The instant bucket's NaN sentinel becomes undefined here; the
+              // queue resolves the concrete game inside tryMatch.
+              () =>
+                queue.tryMatch(
+                  Number.isNaN(queue.gameType) ? undefined : queue.gameType,
+                  queue.tierUsdc,
+                ),
               { tierId: queue.tierUsdc },
-            );
+            )) as Parameters<typeof proposeCommit>[0] | null;
+
+            // E2E-defect fix (2026-11-23, Saigon e2e on #1752): the pairing result
+            // was discarded here — join-time tryMatch only catches pairs whose
+            // window already fits (widen 0); every widen-grown pair matched in the
+            // TICK and was silently dropped: mm:matched logged, no commit_required
+            // sent (ADR-0026 flow), no duel. State flushed on the next sweep — an
+            // invisible pairing. Notify exactly like join-queue does.
+            if (matched && sessions) {
+              proposeCommit(matched, {
+                notifyPlayer: (address, message) => {
+                  sessions.notifyPlayer(address, message);
+                  return true;
+                },
+              });
+            }
 
             await queue.updateStats(queue.gameType, queue.tierUsdc);
 
             // Congestion alert — 80 % SLO breach on the current queue
-            const key = QUEUE_KEY(queue.tierUsdc, queue.gameType as GameType | undefined);
+            const key = QUEUE_KEY(
+              queue.tierUsdc,
+              Number.isNaN(queue.gameType) ? undefined : (queue.gameType as GameType),
+            );
             checkCongestion(key, queue.maxWaitMs ?? 0, queue.tierUsdc);
           } catch (err) {
             logger.error('matchmaking:tick_error', {
@@ -101,7 +130,10 @@ export function createMatchmakingTick({
   const heartbeat = async () => {
     if (!redis || !sessions) return;
     for (const q of queues) {
-      const key = QUEUE_KEY(q.tierUsdc, q.gameType as GameType | undefined);
+      const key = QUEUE_KEY(
+        q.tierUsdc,
+        Number.isNaN(q.gameType) ? undefined : (q.gameType as GameType),
+      );
       const depth = await redis.zcard(key);
       if (depth === 0) continue;
       const players = await redis.zrange(key, 0, -1);

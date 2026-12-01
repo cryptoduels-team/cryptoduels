@@ -3,14 +3,15 @@ name: turborepo-monorepo
 description: >-
   Turborepo monorepo configuration for CryptoDuels. turbo.json pipeline
   setup, workspace dependencies (contracts, apps/web, apps/worker,
-  packages/shared), task caching, --filter for selective builds,
-  --env-mode=loose for Railway env vars, --affected for incremental CI,
-  shared TypeScript types without barrel imports, and split deploy
-  (Vercel for web, Railway for worker).
+  packages/shared, specs, subgraph), task caching, --filter for selective
+  builds, --env-mode=loose when Railway runs the turbo CLI, --affected for
+  incremental CI, shared TypeScript types without barrel imports, and split
+  deploy (Vercel for web, Railway Dockerfile for worker).
   Triggers on turbo.json, Turborepo, monorepo, workspace, --filter,
   --affected, pnpm workspace, shared types, packages/shared.
 trigger: "cuando se configura el monorepo o se trabaja con workspaces"
 scope: root
+verified: 2026-11-24
 auto_invoke:
   - "Setting up or modifying turbo.json"
   - "Configuring workspace dependencies"
@@ -37,11 +38,15 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-10-06. Proyecto en **Turborepo `^2.10.13`** (root `package.json`). Latest stable: **2.11.7** (Oct 2026, via 2.11.x patch series). Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — ya protegido en `^2.10.6`.
+> Verificado: 2026-11-24. Repo pin **`turbo ^2.11.10`** (root `package.json`); latest stable upstream **2.11.13** (2026-11-18; canary 2.11.14). Sin breaking changes entre 2.11.10 y 2.11.13 — solo fixes y features ([releases](https://github.com/vercel/turborepo/releases)); ver §14.12.
+>
+> **Docs canonicas: `turborepo.dev`.** `turbo.build/repo/docs/core-concepts/caching` hoy responde **301** a [`turborepo.dev/docs/crafting-your-repository/caching`](https://turborepo.dev/docs/crafting-your-repository/caching). El schema del repo sigue siendo `https://turbo.build/schema.json` (sirve el JSON, no redirige).
+>
+> Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — ya protegido en `^2.10.6`.
 >
 > **Microsyntax** ya disponible (estables): `$TURBO_ROOT$` en `inputs` (rutas relativas al repo root, ideal para `tsconfig.json` compartido) y `$TURBO_EXTENDS$` en package configs para heredar+append en lugar de reemplazar arrays. **`description` field** en tasks: util para onboarding y AI agents (relevante en proyecto vibe-coded). **`turbo prune` deprecó `--scope`** → usar argumento posicional. **Command Overrides** (2.10.x): nuevo campo `command` en tasks permite override por workspace sin duplicar `dependsOn`. Nueva `pruneIncludesGlobalFiles` future flag copia `globalDependencies` al output pruned.
 >
-> **Schema URL real del repo**: `https://turbo.build/schema.json` (la `.dev` y `.com` redirigen, pero el turbo.json actual usa `.build`).
+> **Schema URL real del repo**: `https://turbo.build/schema.json` (medido 2026-11-18: `turbo.build/schema.json` responde 200 y sirve `turborepo.dev/schema.json`; `turbo.com` ya no pertenece a Vercel y redirige a otra cosa). El `turbo.json` del repo no se cambia: la URL actual funciona.
 >
 > Upgrade: `npx @turbo/codemod migrate`.
 
@@ -51,117 +56,115 @@ metadata:
 
 ```
 cryptoduels/                  # root workspace
-├── turbo.json                # task pipeline
-├── pnpm-workspace.yaml       # workspace package globs
+├── turbo.json                # task pipeline (fuente de verdad; §3)
+├── pnpm-workspace.yaml       # workspace globs + settings pnpm 11+
 ├── package.json              # root scripts + devDependencies
-├── railway.json              # Railway service config (RAILPACK builder) — repo root
+├── .railway/railway.ts       # Railway IaC (DOCKERFILE builder) — §11
 ├── contracts/                # Hardhat/Solidity — compile, test, deploy
 │   ├── hardhat.config.ts
 │   ├── contracts/            # .sol files
 │   ├── deploy/               # hardhat-deploy scripts
 │   └── package.json          # name: "@cryptoduels/contracts"
 ├── apps/
-│   ├── web/                  # Next.js 16.2 App Router — Vercel deploy
+│   ├── web/                  # Next.js 16.4.x App Router — Vercel deploy
 │   │   └── package.json      # name: "web"
-│   └── worker/               # Node.js WS server — Railway deploy
+│   └── worker/               # Node.js WS server — Railway (Dockerfile)
 │       └── package.json      # name: "worker"
-└── packages/
-    └── shared/               # Types, constants, validation only
-        ├── src/
-        └── package.json      # name: "@cryptoduels/shared"
+├── packages/
+│   └── shared/               # Types, constants, schemas only — build `tsc -b` → dist/
+│       ├── src/
+│       └── package.json      # name: "@cryptoduels/shared"
+├── specs/                    # name: "@cryptoduels/specs" — BDD harness + tsconfig propio
+└── subgraph/                 # name: "@cryptoduels/subgraph" — The Graph indexer
 ```
 
 Each package has its own `package.json` with a `name` field — Turborepo uses these names for `--filter` and dependency resolution.
 
 ## 2. pnpm Workspace Setup
 
-**`pnpm-workspace.yaml`** (root):
+**`pnpm-workspace.yaml`** (root) — cinco globs, cada uno un `package.json` real:
 ```yaml
 packages:
-  - "apps/*"
-  - "packages/*"
-  - "contracts"
+  - specs                 # @cryptoduels/specs
+  - "apps/*"              # web, worker
+  - "packages/*"          # shared
+  - contracts             # @cryptoduels/contracts
+  - subgraph              # @cryptoduels/subgraph
 ```
 
-**Root `package.json`** key fields:
+Ese archivo es tambien donde viven **todos** los settings de pnpm 11+ (`nodeLinker: hoisted`, `overrides`, `minimumReleaseAge`, `patchedDependencies`, `audit`). pnpm lee los settings pnpm-especificos solo de aqui: en `.npmrc` se ignoran en silencio. Unico escritor del lockfile: `pnpm install`.
+
+
+**Root `package.json`** — lo que Turborepo consume: `packageManager` (pnpm 12.5.1, de ahi lo resuelve Vercel/Railway), `engines.node` (`24.x`), `devDependencies.turbo` (`^2.11.10`) y los scripts que delegan en turbo:
 ```json
 {
   "name": "cryptoduels",
   "private": true,
   "packageManager": "pnpm@12.5.1",
+  "engines": { "node": "24.x" },
   "scripts": {
-    "build": "turbo run build",
-    "test": "turbo run test",
-    "dev": "turbo run dev --persistent",
-    "lint": "turbo run lint",
-    "compile": "turbo run compile"
+    "build": "turbo build",
+    "dev": "turbo dev",
+    "test": "turbo test",
+    "test:run": "turbo run test:run",
+    "test:coverage": "turbo run test:coverage",
+    "test:e2e": "turbo run test:e2e",
+    "type-check": "turbo run type-check && tsc --noEmit -p specs/tsconfig.json",
+    "deploy": "turbo deploy"
   },
-  "devDependencies": {
-    "turbo": "^2.10.13"
-  }
+  "devDependencies": { "turbo": "^2.11.10" }
 }
 ```
 
-**CRITICAL**: Always commit `pnpm-lock.yaml`. Turborepo uses the lockfile to compute dependency hashes. Missing lockfile = unpredictable cache behavior.
+`lint` **no** pasa por turbo: es `biome check --error-on-warnings .` sobre el repo entero (un solo proceso, sin cache por workspace). `compile` tampoco existe como script raiz: se ejecuta con `pnpm --filter contracts compile`.
+
+**CRITICAL**: Always commit `pnpm-lock.yaml`. Turborepo uses the lockfile to compute dependency hashes. Missing lockfile = unpredictable cache behavior. `hooks-guard` bloquea la edicion manual del lockfile; CI instala con `--frozen-lockfile`.
 
 ## 3. turbo.json Configuration
 
-Full CryptoDuels `turbo.json`:
+Full CryptoDuels `turbo.json` — **abreviado** (el archivo real lista cada `NEXT_PUBLIC_*` por separado y ~30 `globalPassThroughEnv`; `turbo.json` es la fuente de verdad):
 
 ```json
 {
   "$schema": "https://turbo.build/schema.json",
   "globalEnv": ["NODE_ENV", "CI"],
+  "globalPassThroughEnv": [
+    "REDIS_URL", "CHAIN_ID", "RONIN_RPC_URL", "METRICS_TOKEN", "APP_VERSION", "GIT_SHA",
+    "RAILWAY_REGION", "WORKER_LOG_LEVEL", "WORKER_LOG_FILE", "WORKER_INTERNAL_URL",
+    "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "OTEL_EXPORTER_OTLP_LOGS_HEADERS",
+    "RONIN_MAX_BLOCK_RANGE", "DUEL_EXPIRATION_BLOCKS", "ORPHAN_KEEPER_INTERVAL_MS",
+    "PLAYWRIGHT_BASE_URL", "PLAYWRIGHT_PROD", "RUN_LOAD", "..."
+  ],
   "tasks": {
     "compile": {
       "dependsOn": ["^compile"],
-      "outputs": [
-        "artifacts/**",
-        "typechain-types/**",
-        "generated/abis/**",
-        "generated/artifacts/**"
-      ]
+      "outputs": ["artifacts/**", "typechain-types/**", "generated/abis/**", "generated/artifacts/**"]
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [
-        ".next/**",
-        "!.next/cache/**",
-        "dist/**"
-      ],
-      "env": [
-        "NEXT_PUBLIC_WS_URL",
-        "NEXT_PUBLIC_CHAIN_ID",
-        "NEXT_PUBLIC_USDC_ADDRESS",
-        "NEXT_PUBLIC_VAULT_ADDRESS",
-        "RONIN_RPC_URL",
-        "VAULT_ADDRESS"
-      ]
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"],
+      "env": ["NEXT_PUBLIC_WS_URL", "NEXT_PUBLIC_CHAIN_ID", "NEXT_PUBLIC_VAULT_ADDRESS", "...", "WORKER_HTTP_URL"]
     },
-    "test": {
-      "dependsOn": ["^build"],
-      "outputs": []
-    },
-    "test:coverage": {
-      "dependsOn": ["^build"],
-      "outputs": ["coverage/**"]
-    },
+    "dev":     { "cache": false, "persistent": true, "dependsOn": ["^build"], "passThroughEnv": ["OPERATOR_PRIVATE_KEY", "VRF_ORACLE_KEY", "..."] },
+    "test":     { "dependsOn": ["^build"], "env": ["REDIS_URL", "CHAIN_ID", "RONIN_RPC_URL", "RUN_LOAD", "PLAYWRIGHT_PROD"] },
+    "test:run": { "dependsOn": ["^build"], "env": ["..."], "passThroughEnv": ["OPERATOR_PRIVATE_KEY", "VRF_ORACLE_KEY", "..."] },
+    "test:coverage": { "dependsOn": ["^build"], "outputs": ["coverage/**"] },
+    "test:bdd":      { "dependsOn": ["^build"], "cache": true, "env": ["..."] },
+    "test:property": { "dependsOn": ["^build"], "outputs": [] },
+    "test:e2e":      { "dependsOn": ["^build"], "cache": false, "env": ["PLAYWRIGHT_PROD"] },
     "lint": {},
-    "dev": {
-      "cache": false,
-      "persistent": true
-    },
     "type-check": {
       "dependsOn": ["^build"],
-      "outputs": []
+      "inputs": ["**/*.ts", "tsconfig.json", ".tsbuildinfo"],
+      "outputs": [".tsbuildinfo"]
     }
   }
 }
 ```
 
-> **Nota sobre el turbo.json real del repo**: El `turbo.json` en produccion no usa `globalDependencies` (lo gestiona por `inputs` en tasks concretas via `$TURBO_ROOT$`). El schema real es `turbo.build/schema.json`. El `compile` usa `"dependsOn": ["^compile"]` en lugar de `[]` para respetar el orden topologico en los workspaces de contratos.
->
-> **Command Overrides** (2.10.x): cada workspace puede tener su propio `turbo.json` con un campo `command` que override el command del root pipeline sin duplicar `dependsOn` ni `outputs`. Ejemplo: `apps/web/turbo.json` puede definir solo `"build": { "command": "next build" }` y heredar el resto del root. Ver §13.3 para detalles completos.
+> **Notas sobre el turbo.json real**: **no** usa `globalDependencies` (los `inputs` por task son globs planos: `**/*.ts`, `tsconfig.json`, `.tsbuildinfo`); si algun dia una task tiene que trackear un archivo del root, la herramienta es `$TURBO_ROOT$` en `inputs` (§13.2). `compile` usa `"dependsOn": ["^compile"]` para respetar el orden topologico entre workspaces de contratos. `test:e2e` es `cache: false` porque Playwright levanta servidores; `test:bdd` declara `cache: true` explicito porque es determinista. `lint` esta vacio: los scripts `lint` existen en web/worker/shared, pero el gate real es `pnpm lint` en el root (`biome check --error-on-warnings .`), que cubre el arbol entero en un proceso — no hay `turbo run lint` en ningun script ni workflow.
+
+> **Command Overrides** (2.10.x): cada workspace puede tener su propio `turbo.json` con un campo `command` que override el command del root pipeline sin duplicar `dependsOn` ni `outputs`. Hoy **no hay ningun `turbo.json` por workspace en el repo** (`find . -name turbo.json` devuelve solo el raiz). Ver §13.3.
 
 ## 4. Task Dependencies
 
@@ -169,13 +172,14 @@ The `^` prefix means "run this task in all dependencies first" (topological). Wi
 
 | Task | `dependsOn` | Meaning |
 |------|-------------|---------|
-| `compile` | `[]` | No deps — always first |
-| `build` | `["^build"]` | Build shared/contracts before apps |
-| `test` (contracts) | `["compile"]` | Compile Solidity before testing |
-| `test` (web/worker) | `["^build"]` | shared must be built first |
-| `lint` | `[]` | Independent, runs in parallel |
-| `dev` | `[]` | No dependencies, persistent |
-| `type-check` | `["^build"]` | All deps built before checking types |
+| `compile` | `["^compile"]` | Contratos: compila antes de que dependientes compilen |
+| `build` | `["^build"]` | `packages/shared:build` (tsc -b → dist/) antes de web/worker |
+| `test` / `test:run` / `test:coverage` | `["^build"]` | shared debe existir en dist/ antes de importar |
+| `test:bdd` / `test:property` | `["^build"]` | Idem; el harness BDD vive en `specs/` |
+| `test:e2e` | `["^build"]`, `cache: false` | Playwright levanta servidores: nunca cachear |
+| `lint` | `{}` | Sin deps: `turbo run lint` no se usa hoy (root `pnpm lint` = biome) |
+| `dev` | `["^build"]`, `cache: false`, `persistent: true` | shared compilado, luego watchers |
+| `type-check` | `["^build"]` | `inputs` restringidos a `.ts` + tsconfig + `.tsbuildinfo` |
 
 **CryptoDuels task graph (build order):**
 ```
@@ -195,7 +199,11 @@ apps/web:build  apps/worker:build
 - Use `!` to exclude (e.g., `!.next/cache/**` — Next.js cache is large, skip it)
 - Empty `"outputs": []` = cache logs only (lint, type-check)
 
-**`.turbo/` directory**: local cache store. Add to `.gitignore`. Never commit.
+**`.turbo/` directory**: local cache store. Add to `.gitignore` (el repo lo tiene como `.turbo/`). Never commit. `turbo setup` ya no **exige** que este ignorado ([PR #14822](https://github.com/vercel/turborepo/pull/14822)), pero la regla sigue vigente aqui.
+
+**Git Worktree Cache Sharing** (verificado 2026-11-18). Al detectar un linked worktree (`git worktree add`), Turborepo **redirige el cache local al `.turbo/cache` del worktree principal**: trabajo hecho en la rama A produce cache hit en la rama B del mismo repo, sin duplicar entradas en disco. Relevante en CryptoDuels porque el trabajo ocurre en worktrees de Orca (`auto-a-*`), donde `.git` es un *archivo* que apunta al repo principal — caso cubierto desde 2.10.8 (`gitdir` resolution) y 2.10.11 (gitignore sin metadata git). Fuente: [turborepo.dev — Caching § Git Worktree Cache Sharing](https://turborepo.dev/docs/crafting-your-repository/caching#git-worktree-cache-sharing).
+
+**Dependencias del `package.json` raiz en el global hash** (2.11.13, [PR #15053](https://github.com/vercel/turborepo/pull/15053)). El run calcula **dos** global hashes: las tasks **JavaScript, del root o de toolchain desconocido** usan el que incluye las dependencias (internas y externas) del `package.json` raiz; las tasks Rust/Python/Go usan el hash sin ellas. Efecto practico en este repo (100% JS/TS): subir un `devDependency` raiz (`turbo`, `biome`, `knip`, `viem`) **invalida el cache de todas las tasks JS**, y `--affected` selecciona todas — correcto, porque el bump puede cambiar el output de cualquiera. `engines`, `globalDependencies` y `globalEnv` siguen aplicando a todas las tasks.
 
 **Remote caching** — dos opciones:
 
@@ -204,6 +212,8 @@ apps/web:build  apps/worker:build
 | Vercel Remote Cache | **Gratis** para cualquier cuenta Vercel (sin plan de pago requerido) | `turbo login && turbo link` — zero config en Vercel builds |
 | Self-hosted ([ducktors/turborepo-remote-cache](https://github.com/ducktors/turborepo-remote-cache)) | Open source | Requiere infra propia; soporta S3, R2, GCS |
 
+**CVEs 2026 (nov-2026)**: CVE-2026-45772 y CVE-2026-45773, parcheadas en **2.9.14** — NO alcanzan al repo (`^2.11.10`). CVE-2026-46508 afecta solo a la extension LSP de VS Code, no al CLI. Fuente: [NVD](https://nvd.nist.gov/vuln/detail/cve-2026-45772).
+
 En Vercel builds, Remote Cache se activa automáticamente — no hace falta `TURBO_TOKEN` ni config extra. Para CI externo (Railway build sidecar, GitHub Actions con Vercel Remote):
 ```bash
 # Variables de entorno necesarias para CI con Vercel Remote Cache
@@ -211,24 +221,19 @@ TURBO_TOKEN=<token from vercel>
 TURBO_TEAM=<team slug>
 ```
 
+**Firma de artefactos del remote cache (HMAC-SHA256)**: `remoteCache.signature: true` + `TURBO_REMOTE_CACHE_SIGNATURE_KEY` firma cada artefacto para integridad y autenticidad — relevante si el remote cache es escrito por varios actores (Vercel para `apps/web` + CI). Opcional: sin firma, un artefacto corrupto o manipulado en el bucket se restaura tal cual. No activa hoy en CryptoDuels (remote cache solo en Vercel builds); activar si se añade un `TURBO_TOKEN` compartido con CI o un self-hosted. Fuente: [turborepo.dev — Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching).
+
 **Disable cache for dev tasks**:
 ```json
 "dev": { "cache": false, "persistent": true }
 ```
 
-**Cache auto-eviction** (2.10.x): `cacheMaxAge` (days, default 30) y `cacheMaxSize` (MB, default 5000 = 5GB) en `turbo.json` root config gestionan auto-eviccion del cache local/remote. CryptoDuels no necesita config default — los valores por defecto son apropiados. Ver [Turborepo docs: Cache management](https://turbo.build/repo/docs/reference/command-line-reference#--cache-max-age) y [turbo.json config schema](https://turbo.build/docs/reference/turbojson).
-
-**Deferred input hashing** (2.10+, `mode: "jit"`): Turborepo ahora evalua `inputs` con lazy resolution (jit) y `dependencyOutputs`, reduciendo hash churn cuando outputs de tareas cambian frecuentemente (ej. `artifacts/**` en contratos). Configuracion:
-```json
-{
-  "globalInputs": ["environmentVariables"],
-  "experimentalDeferredTaskInputs": { "mode": "jit", "dependencyOutputs": true }
-}
-```
-CryptoDuels se beneficia automaticamente — no requiere config explicita, pero el patron `inputs` de contratos (`.next/**`, `artifacts/**`) se evalua de forma deferred. Ver [PR #13835](https://github.com/vercel/turborepo/pull/13835).
+**Cache auto-eviction** (2.10.x): `cacheMaxAge` (days, default 30) y `cacheMaxSize` (MB, default 5000 = 5GB) en `turbo.json` root config gestionan auto-eviccion del cache local/remote. CryptoDuels no necesita config default — los valores por defecto son apropiados. Desde 2.11.13 tambien aplican al directorio de grafos de `turbo trace`. Docs canonicas: [CLI reference](https://turborepo.dev/docs/reference) y [configuracion](https://turborepo.dev/docs/reference/configuration). *(El antiguo `turbo.build/docs/reference/turbojson` responde 404 hoy.)*
 
 **When caching helps**: build, test, type-check, lint.
 **When to disable**: dev servers, watch modes, anything with side effects.
+
+**Por que esto escala**: el hash de una task es direccionado por contenido (inputs + env declarado + hashes de dependencias), no por tiempo ni por orden de ejecucion. Consecuencia operativa: trabajo en N worktrees/CI runners en paralelo no colisiona ni se invalida entre si, y el coste de un build crece con el **tamano del cambio**, no con el tamano del repo ni con el numero de duels concurrentes — el estado de duelo vive en worker/Redis/on-chain, nunca en el cache de build. Fuente: [turborepo.dev — Caching](https://turborepo.dev/docs/crafting-your-repository/caching).
 
 ## 6. --filter: Selective Execution
 
@@ -264,21 +269,21 @@ turbo run build --filter=[origin/main]
 | `--filter=!docs` | Everything except `docs` |
 
 **Vercel deploy**: uses `--filter=web` automatically when root directory is `apps/web`.
-**Railway deploy**: use `turbo run build --filter=worker --env-mode=loose`.
+**Railway deploy**: `apps/worker/Dockerfile` corre `pnpm turbo build --filter worker` (§11). Ahora `--env-mode=loose` no aplica porque Railway no ejecuta el CLI de turbo.
 
 **--affected + --filter combinables** (2.10.x): `--affected` y `--filter` se pueden combinar en un solo command — el resultado es la **interseccion** de paquetes que cumplen AMBos criterios (cambiados EN git Y coincidentes con el filter). Ej:
 ```bash
 # Solo builds de packages que cambiaron Y son web O worker (excluye contracts)
 turbo run build --affected --filter=web --filter=worker
 ```
-Ver [Turborepo docs: --filter](https://turbo.build/repo/docs/reference/command-line-reference#--filter).
+Ver [Turborepo docs: --filter](https://turborepo.dev/docs/reference).
 
 ## 7. Deprecated flags (2.10.8+) — migrar ANTES de 3.0
 
 | Flag viejo | Reemplazo | CryptoDuels | Fuente |
 |------------|-----------|-------------|--------|
-| `--parallel` | `--persistent` (sin `--parallel` es concurrente por defecto) | `turbo run dev` ya no usa `--parallel` — se reemplaz por `--persistent` | [Docs](https://turbo.build/docs/command-line-reference/turbo-run#--no-parallel) |
-| `--no-cache` | `--cache=false` o `--cache local:,remote:rw` | Verificar si scripts CI usan — actualmente CI desactivado | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
+| `--parallel` | `--persistent` (sin `--parallel` es concurrente por defecto) | Root `dev` es `turbo dev` a secas: sin `--parallel`, sin `--persistent` explicito | [Docs](https://turborepo.dev/docs/reference) |
+| `--no-cache` | `--cache=false` o `--cache local:,remote:rw` | No se usa: CI activa, y ningun workflow pasa `--no-cache` | [Docs](https://turborepo.dev/docs/reference) |
 | `--remote-only` | `--cache local:,remote:rw` | No aplica actualmente | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
 | `--graph .png/.jpg/.pdf/.json` | `.svg`, `.html`, `.mermaid`, `.dot` | No aplica — no se usa `--graph` en CryptoDuels | [PR #13595](https://github.com/vercel/turborepo/pull/13595) |
 
@@ -309,6 +314,18 @@ TURBO_SCM_BASE=main turbo run build --affected
 
 For PRs, `--affected` is simpler. For push to main, use `--filter=[origin/main~1]`.
 
+**Estado en el repo (2026-11-18): `--affected` NO se usa todavia.** Los 23 workflows de `.github/workflows/` seleccionan packages con `--filter` explicito (§12); no hay ningun `--affected` ni `TURBO_SCM_BASE` en CI. Es la via de entrada cuando el coste de CI lo justifique — y exige `fetch-depth: 0` en el checkout.
+
+**Fixes de affected detection 2.11.11→2.11.13** (relevantes al adoptarlo):
+
+| Fix | Efecto en un monorepo como este | Fuente |
+|-----|--------------------------------|--------|
+| `globalDependencies` se evalua **antes** del mapeo package/lockfile | Un cambio global gana al mapeo fino en lugar de perderse | [#15007](https://github.com/vercel/turborepo/pull/15007) |
+| Cambios de lockfile **scoped a nivel de task** | Un cambio de `patchedDependencies` invalida solo las tasks que lo consumen | [#14963](https://github.com/vercel/turborepo/pull/14963), [#14899](https://github.com/vercel/turborepo/pull/14899) |
+| Cambio del `.gitattributes` **raiz** selecciona **todas** las tasks | Correcto y relevante: el `.gitattributes` de este repo fuerza `eol=lf` en `.mjs/.json/.yaml/...`, asi que puede cambiar el contenido hasheado de todo el arbol | [#15010](https://github.com/vercel/turborepo/pull/15010) |
+| Renames staged incluyen **ambos** paths | Un `git mv` de un modulo de `packages/shared` marca origen y destino | [#14855](https://github.com/vercel/turborepo/pull/14855) |
+| `overrides` de pnpm scoped a packages afectados | Bump de un override de CVE (el repo tiene ~40) ya no reconstruye todo | [#14959](https://github.com/vercel/turborepo/pull/14959) |
+
 ## 9. Environment Variables
 
 **How Turborepo handles env vars**:
@@ -317,7 +334,9 @@ For PRs, `--affected` is simpler. For push to main, use `--filter=[origin/main~1
 - `--env-mode=loose`: all env vars pass through (Railway workaround)
 - `--env-mode=strict` (default): only declared vars are available
 
-**Railway problem**: Railway injects many env vars at build time that aren't declared in `turbo.json`. Solution: add `--env-mode=loose` to the Railway build command.
+**Railway problem**: Railway injects many env vars at build time that aren't declared in `turbo.json`. Solution: add `--env-mode=loose` to the Railway build command. **Hoy no aplica** (el build es un Dockerfile y no hay turbo en el buildCommand de Railway): solo si se mueve el build a `turbo run build --filter=worker` ejecutado por Railway.
+
+**Posicion docs (2.11.x)**: Strict es el default y el modo recomendado; `--env-mode=loose` se documenta como paso de migracion TEMPORAL y trae advertencia de **cache-poisoning** (un env no declarado puede cambiar el output sin invalidar el cache). La via preferida es declarar `env`/`globalEnv`/`passThroughEnv` en `turbo.json` — este repo ya lo hace a fondo (§3: `globalEnv`, ~30 `globalPassThroughEnv`, `env` por task), asi que si Railway llega a ejecutar el CLI de turbo, el camino correcto es completar la declaracion, no caer en `loose`. Fuente: [turborepo.dev — Using Environment Variables](https://turborepo.dev/docs/crafting-your-repository/using-environment-variables).
 
 **Env var placement table**:
 
@@ -356,52 +375,53 @@ not the shell value. Verified with a probe task in this repo.
 
 `packages/shared` contains ONLY: TypeScript types, constants, validation schemas. No business logic, no runtime dependencies.
 
-**`packages/shared/package.json`**:
+**Se compila a `dist/` (`tsc -b`), no se exporta TS crudo.** Eso es lo que hace que `build.dependsOn: ["^build"]` sea obligatorio para web/worker y por que el Dockerfile del worker corre `turbo build --filter worker` (§11).
+
+**`packages/shared/package.json`** (real, extracto):
 ```json
 {
   "name": "@cryptoduels/shared",
-  "version": "0.0.0",
   "private": true,
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts"
-  }
+    ".":              { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./constants/*":  { "types": "./dist/constants/*.d.ts", "default": "./dist/constants/*.js" },
+    "./types/*":      { "types": "./dist/types/*.d.ts", "default": "./dist/types/*.js" },
+    "./schemas/*":    { "types": "./dist/schemas/*.d.ts", "default": "./dist/schemas/*.js" },
+    "./validation/*": { "types": "./dist/validation/*.d.ts", "default": "./dist/validation/*.js" },
+    "./testing/*":    { "types": "./dist/testing/*.d.ts", "default": "./dist/testing/*.js" },
+    "./games/*":      { "types": "./dist/games/*.d.ts", "default": "./dist/games/*.js" },
+    "./lib/*":        { "types": "./dist/lib/*.d.ts", "default": "./dist/lib/*.js" },
+    "./env/*":        { "types": "./dist/env/*.d.ts", "default": "./dist/env/*.js" }
+  },
+  "scripts": { "build": "tsc -b", "test": "vitest run", "test:coverage": "vitest run --coverage", "type-check": "tsc --noEmit" }
 }
 ```
 
-Exporting raw `.ts` (not compiled `dist/`) keeps things simple for a private monorepo. Next.js uses `transpilePackages`, worker uses `ts-node` or builds via Turborepo.
-
-**NO barrel imports** — import from source file directly. Ver también regla en `clean-architecture` (Q2 2026) y AGENTS.md §convenciones:
+**NO barrel imports** — importa por subpath del `exports` map. La forma `/src/...` **ya no resuelve** (el map no expone `src`; los comentarios que la mencionan en `src/index.ts` y `src/types/message.ts` son residuo historico):
 ```typescript
-// WRONG — barrel import (fuerza carga de todo el paquete)
+// WRONG — barrel: carga el paquete entero y rompe tree-shaking
 import { DuelStatus } from "@cryptoduels/shared"
+// WRONG — el exports map no expone src/
+import type { Duel } from "@cryptoduels/shared/src/types/duel"
 
-// CORRECT — explicit source import
-import type { DuelStatus } from "@cryptoduels/shared/src/types/duel"
+// CORRECT — subpath del exports map (resuelve a dist/)
+import { TIERS } from "@cryptoduels/shared/constants/tiers"
+import type { GameType } from "@cryptoduels/shared/types/duel"
 ```
 
-**Export types with `type` keyword**:
-```typescript
-// packages/shared/src/types/duel.ts
-export type DuelStatus = "PENDING" | "ACTIVE" | "RESOLVED" | "CANCELLED"
-export type { GameType } from "./game"
-```
+`packages/shared/src/index.ts` es un stub deliberado: `export {};` con un comentario que documenta la regla. Existe solo para la resolucion de `main`, nunca para re-exportar.
 
-**Consuming workspace** (`apps/web/package.json`):
+**Consuming workspace** (`apps/web/package.json`, `apps/worker/package.json`, `specs`, `contracts`):
 ```json
-{
-  "dependencies": {
-    "@cryptoduels/shared": "workspace:*"
-  }
-}
+{ "dependencies": { "@cryptoduels/shared": "workspace:*" } }
 ```
 
-**`apps/web/next.config.ts`** — transpile shared package:
-```typescript
-const nextConfig = {
-  transpilePackages: ["@cryptoduels/shared"],
-}
+**`apps/web/next.config.mjs`** — no hace falta transpilar TS crudo, pero se declara porque Next resuelve el paquete por el exports map:
+```js
+const nextConfig = { transpilePackages: ['@cryptoduels/shared'] }
 ```
 
 ## 11. Split Deploy
@@ -419,39 +439,58 @@ Vercel auto-detects Next.js when root directory is `apps/web`. The `--filter=web
 
 ### Railway (apps/worker)
 
-Service config lives in `railway.json` at the **repo root** (Railway does not read per-package configs here):
-```json
-{
-  "$schema": "https://railway.com/railway.schema.json",
-  "build": {
-    "builder": "RAILPACK",
-    "buildCommand": "pnpm install && pnpm --filter worker build",
-    "watchPatterns": ["apps/worker/**", "packages/shared/**"]
-  },
-  "deploy": {
-    "startCommand": "node apps/worker/dist/index.js",
-    "healthcheckPath": "/healthz",
-    "healthcheckTimeout": 60,
-    "restartPolicyType": "ALWAYS",
-    "restartPolicyMaxRetries": 10,
-    "sleepApplication": false,
-    "drainingSeconds": 30
-  }
-}
+La config **ya no es `railway.json`**: es IaC tipada en **`.railway/railway.ts`** (`defineRailway` del paquete `railway/iac`), diffeada contra el entorno vivo en cada deploy y commiteada en el repo. Forma real (extracto):
+
+```ts
+import { defineRailway, github, preserve, service } from "railway/iac";
+
+export const partial = "worker";
+
+export default defineRailway(() => {
+  const worker = service("worker", {
+    source: github("cryptoduels-team/cryptoduels"),
+    build: {
+      builder: "DOCKERFILE",
+      dockerfilePath: "apps/worker/Dockerfile",
+      watchPatterns: ["apps/worker/**", "packages/shared/**", "scripts/**",
+        "apps/worker/Dockerfile", "package.json", "pnpm-lock.yaml", "turbo.json"],
+    },
+    start: "node --import ./apps/worker/dist/otel-bootstrap.js apps/worker/dist/index.js",
+    healthcheck: "/healthz",
+    healthcheckTimeout: 60,
+    deploy: { drainingSeconds: 30, restartPolicyType: "ALWAYS" },
+  });
+});
 ```
 
-Nixpacks is deprecated; RAILPACK detects pnpm from `pnpm-lock.yaml` and resolves its version from `packageManager` in `package.json` via Mise — never hardcode a pnpm version in Railway settings. The live build command runs the worker's own build script directly, so no `--env-mode` flag is involved; add `--env-mode=loose` only if you route the build through `turbo run build --filter=worker` (Railway injects build-time env vars not declared in `turbo.json`).
+Claves para Turborepo:
+
+- **Builder `DOCKERFILE`, no Railpack.** La imagen necesita el binario Stockfish pinneado y Railpack no tiene paso de build para el; el Dockerfile es multistage (build + runtime glibc, no alpine).
+- **`turbo` dentro del Dockerfile, no en el buildCommand de Railway.** `apps/worker/Dockerfile` hace `pnpm install --frozen-lockfile --ignore-scripts` y luego `pnpm turbo build --filter worker`: `@cryptoduels/shared` exporta `./dist/*`, asi que un `pnpm --filter worker build` pelado dejaba 38 imports sin resolver. Turbo respeta `build.dependsOn: ["^build"]` y compila shared primero. **Esto es la razon por la que `^build` no es decorativo.**
+- **`watchPatterns` incluye `turbo.json`, `pnpm-lock.yaml` y `scripts/**`** porque el Dockerfile hace `COPY . .`: un cambio ahi cambia la imagen aunque no toque `apps/worker`.
+- **`--env-mode=loose` no aplica hoy**: Railway no invoca el CLI de turbo en su build, y dentro del Docker build no hay env vars inyectadas por Railway. Solo si se mueve el build a `turbo run build --filter=worker` ejecutado por Railway habra que añadirlo (Railway inyecta vars no declaradas en `turbo.json` y el modo estricto las eliminaria).
+
+`multiRegionConfig` y `sleepApplication` no existen en la forma `defineRailway()`: son dashboard/CLI-only ([Railway config-as-code reference](https://docs.railway.com/config-as-code/reference)). La guia de plataforma vive en `.pi/skills/railway-general-knowledge`.
 
 ## 12. CI Pipeline
 
-> **CI POSTPONED** — GitHub Actions CI está desactivado indefinidamente en CryptoDuels (free tier limitado, pre-revenue). El workflow `.github/workflows/type-check.yml` está renombrado a `.disabled`. Ver Engram `#792` para contexto completo. Este bloque es **referencia para cuando se active**, no configuracion activa.
+**Estado real (2026-11-18): CI NO esta postpuesto.** Hay **23 workflows** en `.github/workflows/` (no queda ningun `.disabled`). Ninguno usa `--affected`: cada workflow nombra sus packages con `--filter`, que es la seleccion barata y determinista cuando el grafo es de 6 packages.
+
+| Workflow | Invocacion turbo | Por que asi |
+|----------|------------------|-------------|
+| `unit-tests.yml` | `pnpm turbo run test --filter=worker --filter=@cryptoduels/shared` | Sube `.turbo/logs/` como artifact si falla |
+| `type-check.yml` | `pnpm exec turbo run type-check --filter=!./contracts` | `contracts` excluido: su type-check importa `generated/artifacts/**` (gitignored) y vive en contracts-tests tras el compile |
+| `contracts-tests.yml` | `pnpm exec turbo run test --filter=./contracts` y `... type-check --filter=./contracts` | Tras `compile`; turbo respeta `^build` |
+| `e2e.yml` | `pnpm turbo build --filter=web...` | `web...` construye shared primero |
+| `bdd.yml`, `bdd-mutation.yml` | `pnpm turbo build --filter=worker...` | Idem para worker |
+| `web-smoke.yml` | `pnpm turbo build --filter=@cryptoduels/shared` y `--filter=web...` | Un `next build` pelado falla sin shared en `dist/` |
+
+**Regla que se repite**: en CI se usa `--filter=<pkg>...` (con puntos suspensivos) para que `dependsOn: ["^build"]` construya `packages/shared` antes. Un `pnpm --filter web build` directo se salta el grafo y falla.
 
 ```yaml
-# .github/workflows/ci.yml (REFERENCIA — actualmente desactivado)
+# .github/workflows/ci.yml — PLANTILLA, no existe hoy. Solo para cuando se adopte --affected.
 name: CI
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
 
@@ -465,32 +504,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # Required for --affected
+          fetch-depth: 0  # obligatorio para --affected
 
       - uses: pnpm/action-setup@v4
-        # No `version:` input — resolves pnpm from `packageManager` in package.json.
+        # Sin `version:` — se resuelve de `packageManager` en package.json
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: "pnpm"
+          node-version-file: 'package.json'   # 24.x
+          cache: 'pnpm'
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build (affected only)
-        run: pnpm turbo run build --affected
-
-      - name: Test (affected only)
-        run: pnpm turbo run test --affected
-
-      - name: Lint (affected only)
-        run: pnpm turbo run lint --affected
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --affected
+      - run: pnpm turbo run test --affected
 ```
 
-**Why `fetch-depth: 0`**: `--affected` needs full git history to compare branches. Shallow clones break change detection.
+Los workflows reales fijan el pnpm con un step previo que compara `pnpm --version` contra el pin de `packageManager` y aborta si no coincide (nunca confian en el default del runner).
 
-**Cuando se reactive CI**: verificar primero que `.github/workflows/type-check.yml.disabled` existe y renombrarlo, o crear nuevo workflow desde este template.
+**Why `fetch-depth: 0`**: `--affected` needs full git history to compare branches. Shallow clones break change detection.
 
 ## 13. Novedades 2.9 aplicables a CryptoDuels
 
@@ -498,7 +529,20 @@ jobs:
 
 ## 14. Novedades 2.10.x aplicables a CryptoDuels
 
-> Actualizado: 2026-10-06. Turborepo `^2.10.13` recomendado. Latest stable: **2.11.7** (Oct 2026, via 2.11.x patch series).
+> Actualizado: 2026-11-18. Repo pin `^2.11.10`; latest stable upstream **2.11.13**. Sin breaking changes en la serie 2.11.x. Novedades de 2.11.11→2.11.13 en §14.12.
+
+### 14.12 v2.11.11 → v2.11.13 (Nov 2026) — lo que entra con el pin actual
+
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.12.1 | **`turbo trace` experimental** — perfila el task graph; desde 2.11.13 el directorio de grafos respeta `cacheMaxAge`/`cacheMaxSize` | [#14992](https://github.com/vercel/turborepo/pull/14992), [#15051](https://github.com/vercel/turborepo/pull/15051) | Sirve para ver **por que** `--filter=web...` re-ejecuta shared. Experimental: no meterlo en CI ni en scripts del repo |
+| 14.12.2 | Soporte de lockfile **pnpm v13** | [#15042](https://github.com/vercel/turborepo/pull/15042) | Repo en pnpm 12.5.1: solo importa al migrar |
+| 14.12.3 | Root deps JS **acotadas** a tasks JS y del root (dos global hashes) | [#15053](https://github.com/vercel/turborepo/pull/15053) | Ver §5: bump de un devDependency raiz invalida todas las tasks JS y `--affected` las selecciona todas |
+| 14.12.4 | Affected: `globalDependencies` antes del mapeo, lockfile por task, `.gitattributes` raiz = todas las tasks, renames staged | [#15007](https://github.com/vercel/turborepo/pull/15007), [#14963](https://github.com/vercel/turborepo/pull/14963), [#15010](https://github.com/vercel/turborepo/pull/15010), [#14855](https://github.com/vercel/turborepo/pull/14855) | Ver §8. Importante aqui: el `.gitattributes` raiz normaliza `eol=lf` en `.mjs/.json/.yaml/.sh` |
+| 14.12.5 | Hashing de inputs mas robusto: renames staged, `tracked outputs` como inputs, symlinks dentro del repo, patch contents (Bun), permisos ejecutables tras future flag | [#14855](https://github.com/vercel/turborepo/pull/14855), [#14831](https://github.com/vercel/turborepo/pull/14831), [#14825](https://github.com/vercel/turborepo/pull/14825) | Menos falsos cache hits/misses en un arbol con scripts ejecutables (`scripts/hooks/*.sh`, `scripts/*.mjs`) |
+| 14.12.6 | Cache remote: se mantienen las **lecturas** con token read-only o upload prohibido; restauracion sin nombres temporales; manifiesto escrito antes de retornar | [#14797](https://github.com/vercel/turborepo/pull/14797), [#14898](https://github.com/vercel/turborepo/pull/14898), [#14872](https://github.com/vercel/turborepo/pull/14872) | Si algun dia se configura `TURBO_TOKEN` de solo lectura en CI, los hits siguen funcionando |
+| 14.12.7 | `turbo setup` ya no exige `.turbo/` en `.gitignore` | [#14822](https://github.com/vercel/turborepo/pull/14822) | El repo lo mantiene igualmente (§5) |
+| 14.12.8 | `turbo query` expone **hash** y **log file** de cada task | [#14995](https://github.com/vercel/turborepo/pull/14995), [#14996](https://github.com/vercel/turborepo/pull/14996) | Debug de cache sin `--dry=json` completo: el hash de `worker#build` es consultable |
 
 ## 14.7 v2.11.3 — Sep 22, 2026
 
@@ -530,7 +574,7 @@ jobs:
 |---|---------|--------|---------------------|
 | 14.11.1 | **`fix: Ignore Vercel OIDC token rotation in .env.local cache inputs`** | [PR #14356](https://github.com/vercel/turborepo/pull/14356) | **Aplicable SI** — Vercel OIDC tokens cambian frecuentemente, causando cache misses innecesarios. Si CryptoDuels usa OIDC en Vercel, este fix previene cache invalidation por tokens rotativos. |
 
-> **Highlight 2.11.x**: Los fixes de **2.11.3–2.11.6** son colectivamente el upgrade mas relevante — mejoran la deteccion de `--affected` desde multiples angulos (root deps, negated deps, hash stabilization, input normalization). CryptoDuels se beneficia automaticamente. `^2.10.13` ya incluye todos estos fixes por semver. `2.11.7` es un fix menor de OIDC que aplica si se usa Vercel OIDC.
+> **Highlight 2.11.x**: Los fixes de **2.11.3–2.11.6** son colectivamente el upgrade mas relevante — mejoran la deteccion de `--affected` desde multiples angulos (root deps, negated deps, hash stabilization, input normalization). `^2.11.10` (pin del repo) ya incluye todos estos fixes por semver, mas los de 2.11.11–2.11.13 (§14.12).
 
 ### 14.0 Deprecations y Breaking (preparar 3.0)
 
@@ -596,7 +640,7 @@ jobs:
 | 14.6.7 | **Pass through LOCALAPPDATA by default** | [PR #14056](https://github.com/vercel/turborepo/pull/14056) | Windows: `LOCALAPPDATA` se pasa por defecto. CryptoDuels en Windows — herramientas de Node pueden depender de esta variable. Beneficio automatico. |
 | 14.6.8 | **Support pnpm 6 single-package lockfiles** | [PR #13928](https://github.com/vercel/turborepo/pull/13928) | Fix backward compatibility con lockfiles antiguos. CryptoDuels no usa pnpm 6 pero asegura migraciones. |
 
-> **Highlight v2.10.13**: La mayoria son **performance interna** (binary search, compiled matchers, dense membership, batch queries). CryptoDuels se beneficia automaticamente. El fix de task metadata (§14.6.2) es el unico cambio observable directamente. **`^2.10.13` es la version minima recomendada para CryptoDuels.**
+> **Highlight v2.10.13**: La mayoria son **performance interna** (binary search, compiled matchers, dense membership, batch queries). CryptoDuels se beneficia automaticamente. El fix de task metadata (§14.6.2) es el unico cambio observable directamente. **`^2.11.10` (pin actual) es el minimo recomendado para CryptoDuels.**
 
 ## 15. Anti-Patterns
 
@@ -605,8 +649,8 @@ jobs:
 | Barrel imports from `packages/shared` | Loads entire package, breaks tree-shaking | Import from specific source file |
 | Missing `dependsOn: ["^build"]` in app tasks | Shared package not built before app | Always declare upstream deps |
 | `"cache": true` on `dev` tasks | Dev server cached, never re-runs | `"cache": false, "persistent": true` |
-| No `--filter` in Railway build | Builds all packages including contracts | `--filter=worker` |
-| Missing `--env-mode=loose` on Railway | Build fails — undeclared env vars | Add to Railway build command |
+| No `--filter` in the worker image build | `turbo build --filter worker` sin filtro compila contracts y web dentro de la imagen | `--filter worker` (lo que hace el Dockerfile) |
+| `pnpm --filter worker build` en el Dockerfile | `@cryptoduels/shared` exporta `./dist/*`: 38 imports sin resolver | `pnpm turbo build --filter worker` (respeta `^build`) |
 | `fetch-depth: 1` in CI + `--affected` | Change detection broken, all packages run | `fetch-depth: 0` |
 | Barrel `index.ts` re-exporting everything | Forces full rebuild on any change | Direct file imports only |
 | `outputs` missing `.next/**` | Next.js build not cached | Always include build output dirs |
@@ -625,8 +669,10 @@ jobs:
 | Full config examples | `references/turbo-config-examples.md` |
 | Novedades 2.9+ (microsyntax, query, etc.) | `references/turbo-2-9-features.md` |
 | `turbo prune` + Docker deploy | `references/turbo-prune-deployment.md` |
-| 3.0 migration guide (deprecations, global.inputs, daemon removal) | https://turbo.build/repo/docs/reference/command-line-reference |
-| Turborepo official docs | https://turbo.build/repo/docs |
+| 3.0 migration guide (deprecations, global.inputs, daemon removal) | https://turborepo.dev/docs/reference/command-line-reference |
+| Turborepo official docs (dominio canonico) | https://turborepo.dev/docs |
+| Caching + worktree cache sharing | https://turborepo.dev/docs/crafting-your-repository/caching |
+| Releases (fuente de verdad de versiones) | https://github.com/vercel/turborepo/releases |
 
 | # | Feature | Cuando aplicarlo en CryptoDuels |
 |---|---------|--------------------------------|

@@ -8,21 +8,28 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "wagmi@^2"
-    description: "wagmi debe ser ^2 (latest v2 2.19.5, peer viem 2.x) — tanto-widget requiere v2, no v3. Verificado 2026-09-01"
+    description: "wagmi debe ser ^2 (latest v2 2.19.5, peer viem 2.x) — tanto-widget 0.0.5 declara peer wagmi 2.x; v3 (3.7.11, 2026-11-03) es la linea vigente de npm pero incompatible. Verificado 2026-11-17"
     severity: error
 
   - id: frontend-web3/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.56.7"
-    description: "viem ^2.56.7 (pin declarado en apps/web) — resuelve a latest 2.57.17 via pnpm-lock.yaml + --frozen-lockfile. npm dist-tag latest = 2.57.17 (2026-11) DENTRO del caret ^2.56.7 (>=2.56.7 <3.0.0). Breaking changes 2.57.0: entrypoints modulares eliminados, logIndex/transactionIndex bigint->number. Patches: 2.57.4 waitForTransactionReceipt reverted, 2.57.11 block cacheTime, 2.57.12 replacement detection + watchEvent strict, 2.57.17 parseEventLogs filter fix. Verificado 2026-11-10"
+    expect: "viem@2.57.16"
+    description: "viem pin exacto 2.57.16 en apps/web. npm latest = 2.58.4 (2026-11-21), sin breaking entre 2.57.16 y 2.58.4 (todos minor/patch) — bump seguro cuando toque. 2.57.18 añade iterateLogs/blockRange en getLogs (paginacion de bloques, relevante para el limite Ronin de 200 bloques por getLogs). Breaking 2.57.0: entrypoints modulares eliminados, logIndex/transactionIndex bigint->number, prepareRequest rename. Verificado 2026-11-24"
     severity: error
+
+  - id: frontend-web3/react-query-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "@tanstack/react-query@^5.107.1"
+    description: "@tanstack/react-query ^5.107.1 (npm latest 5.108.0). Metodos imperativos fetchQuery/fetchInfiniteQuery/prefetchQuery/prefetchInfiniteQuery/ensureQueryData DEPRECATED desde query-core 5.102.0 -> queryClient.query()/infiniteQuery(). Verificado 2026-11-17"
+    severity: warn
 
   - id: frontend-web3/tanto-widget-version
     type: version
     target: "apps/web/package.json"
     expect: "@sky-mavis/tanto-widget@^0.0.5"
-    description: "tanto-widget debe ser ^0.0.5 — npm latest 0.0.5 (re-verificado 2026-09-01); 0.0.6 solo en GitHub releases, no publicado a NPM"
+    description: "tanto-widget ^0.0.5 — npm latest sigue 0.0.5 (re-verificado 2026-11-17); 0.0.6 solo en GitHub releases, no publicado a NPM. Peer: wagmi 2.x, viem 2.x, react >=18"
     severity: warn
 
   # --- Anti-patterns ---
@@ -58,7 +65,21 @@ rules:
     type: anti-pattern
     target: "apps/web/package.json"
     expect: "wagmi.*3\\."
-    description: "No actualizar wagmi a v3 — tanto-widget requiere v2"
+    description: "No actualizar wagmi a v3 — @sky-mavis/tanto-widget@0.0.5 declara peer wagmi 2.x (y viem 2.x)"
+    severity: error
+
+  - id: frontend-web3/no-deprecated-queryclient-methods
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "queryClient\\.(fetchQuery|fetchInfiniteQuery|prefetchQuery|prefetchInfiniteQuery|ensureQueryData)\\("
+    description: "Metodos imperativos de QueryClient deprecados desde 5.102.0 — usar queryClient.query()/infiniteQuery(); prefetch = .catch(noop); ensure = query({..., staleTime: 'static'}). query() trae retry:false por defecto. Verificado 2026-11-17"
+    severity: warn
+
+  - id: frontend-web3/no-removed-viem-entrypoints
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "from ['\"]viem/(abi|contract|public|wallet|actions/.*prepareRequest)['\"]"
+    description: "viem 2.57.0 elimino los entrypoints modulares viem/abi, viem/contract, viem/public, viem/wallet — importar desde 'viem'. prepareRequest -> prepareTransactionRequest"
     severity: error
 
   # --- Pattern rules ---

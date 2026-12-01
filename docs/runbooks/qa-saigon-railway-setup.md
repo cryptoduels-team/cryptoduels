@@ -17,7 +17,7 @@
 | Redis (estado matchmaking + nonces SIWE) | **Railway** | servicio Redis privado (`redis.railway.internal`) |
 | Contratos (Vault/VRF/USDC) | Ronin **Saigon** (202601) | addresses abajo |
 
-El worker ya responde `healthz/readyz` (`https://worker-production-93ca.up.railway.app/healthz` → `{"status":"ok","state":"ready"}`). **Sin `REDIS_URL`, el worker es solo in-memory: el PR #1047 añadió fallback de nonces para que conecte, pero para QA multi-jugador + bot necesitas Redis.**
+El worker ya responde `healthz/readyz` (`https://worker-production-93ca.up.railway.app/healthz` → `{"status":"ok","state":"ready"}`). **Sin `REDIS_URL` el worker arranca fatal (NonceManager fail-closed) — Redis es obligatorio también para QA multi-jugador + bot.**
 
 ---
 
@@ -28,6 +28,24 @@ El worker ya responde `healthz/readyz` (`https://worker-production-93ca.up.railw
 - CLI Vercel autenticado (para web): `vercel login`.
 - Wallet **deployer** con RON + USDC en Saigon (para financiar al bot).
 - Scripts listos: `contracts/scripts/setup-bot-wallet.ts`.
+- **Redis local en `127.0.0.1:6379`** para el harness e2e de Saigon (ver abajo) —
+  no es el Redis de Railway.
+
+### Redis local para el harness `test:e2e:integration:saigon`
+
+`scripts/e2e-integration/lib/saigon-env.ts` escribe `REDIS_URL=redis://127.0.0.1:6379`
+en el `.env` del worker que lanza. Es obligatorio: el `NonceManager` es **fail-closed**
+(`apps/worker/src/auth/nonce.ts`) — sin Redis el worker arranca fatal, `/healthz`
+nunca responde y el pre-flight del harness muere por timeout antes del primer spec.
+
+```powershell
+pnpm wire:redis start     # Memurai local, espera a que responda
+pnpm wire:redis status    # ping + versión
+Test-NetConnection 127.0.0.1 -Port 6379   # probe TCP si sospechas que no escucha
+```
+
+> Requiere Memurai instalado localmente (`scripts/dev/redis-local.mjs` falla con
+> exit 2 si no está). Alternativa CI: un contenedor `redis:8-alpine` en 6379.
 
 ---
 
@@ -43,7 +61,7 @@ El worker ya responde `healthz/readyz` (`https://worker-production-93ca.up.railw
    REDIS_URL=${{Redis.REDIS_URL}}
    ```
    (o la URL privada escrita; Railway llena la referencia automáticamente al añadir Redis).
-   > Sin `REDIS_URL` el worker ya no crashea (fallback in-memory del nonce, PR #1047), pero auth SIWE y matchmaking vuelven a estar en memoria: **no apto para QA real**. Para el bot y las colas, `REDIS_URL` es obligatorio.
+   > Sin `REDIS_URL` el worker arranca **fatal** (NonceManager fail-closed — ver §2): auth SIWE, matchmaking y nonces requieren Redis obligatoriamente.
 
 ---
 
@@ -106,9 +124,31 @@ Por tanto, en Saigon debes:
 |----------|-------|-------|
 | `BOT_ENABLED` | `true` | Se ignora en mainnet por el gate anti-mainnet |
 | `BOT_PRIVATE_KEY` | 0x + 64 hex | **Se deriva `BOT_ADDRESS` de ella al arrancar si no se setea** (`botAddress` derived). Genérala con `setup-bot-wallet.ts` (abajo) |
-| `BOT_MATCH_DELAY_MS` | `5000` | default; pausa antes de que el bot se una a la cola |
-| `BOT_CONSENT_ENABLED` | `true` | **Recomendado 2026**: emite `queue:bot_offered` y espera tu aceptación (constitución Property #8). `false` = auto-inject legacy (no recomendado) |
-| `BOT_CONSENT_TIMEOUT_MS` | `10000` | ventana para aceptar |
+| `BOT_CONSENT_ENABLED` | `true` | Constitución Property #8: el worker OFRECE (`queue:bot_offered`) tras el `queue:timeout` y el jugador ACEPTA (`queue:bot_accepted`) o declina (`queue:leave`/silencio 30s). **El bot solo se inyecta con consentimiento** (restaurado 2026-11-22; el auto-inject de #1066 fue retirado). Nota 2026-11-22: la variable no se lee hoy — el consent es el ÚNICO camino (no hay flag de apagado); la conservamos para el flip documentado en `bot-consent-flip.md` |
+
+### Liveness del bot (T1, 2026-11-22)
+
+El bot ya NO se auto-inyecta a los 5 s (`scheduleBotMatch` es un no-op registrado,
+`bot:schedule_retired`). Es el **plan C** del estudio lichess (`odd/rea-intelligence/
+matchmaking/lichess-pool-study.md` §5.4): se ofrece solo cuando el `queue:timeout`
+del jugador humano dispara (`MAX_QUEUE_WAIT_MS`, default 60 s). Sin oferta aceptada,
+nunca hay emparejamiento contra bot — la ventana ELO dinámica ya no puede ser
+interceptada por el bot (defecto de los duelos 28-31 en Saigon).
+
+### Ventana dinámica (MM_WIDEN_*)
+
+| Variable | Valor | Notas |
+|----------|-------|-------|
+| `MM_WIDEN_RATE` | `2` (default) | puntos ELO por segundo de espera del ancla |
+| `MM_WIDEN_CAP` | `300` (default) | techo del ensanche; anclas <1000 ELO top 100; ≥2 timeouts/24h top 150. **Kill switch: `0` = FIFO puro** |
+
+**Incidente 2026-11-22 (duelos 28-31)**: el bot (1500) interceptaba a dos humanos
+con brecha 32 porque su timer de 5 s + reintentos corría DENTRO de la carrera de la
+ventana (widen 16 < 32). Mitigación inmediata: `MM_WIDEN_CAP=0`. Raíz arreglada el
+mismo día (bot gated a liveness + consent #8) y **CAP restaurado a 300** — la A/B
+de la ventana vuelve a medir el comportamiento diseñado. Si volviera el defecto:
+`railway variables --set MM_WIDEN_CAP=0 --service worker` (kill switch inmediato,
+sin deploy) y reportar en `odd/tasks/bot-fallback-liveness.md`.
 
 ### Importante
 - **`BOT_ENABLED=true` en mainnet es bloqueado por el gate** (`resolveBotEnabled` solo permite `chainId === 202601`): si algo está corregido, ver boot logs `bot:disabled_by_network_gate`.

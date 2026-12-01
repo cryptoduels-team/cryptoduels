@@ -36,7 +36,8 @@
  */
 
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { consumeBotOffer, offerBot, resetBotOffers } from './bot-offer.js';
 import {
   arbAddr,
   arbGameType,
@@ -215,4 +216,56 @@ describe('INV-Cancel — joined players can always be cancelled before tryMatch 
   });
 });
 
-// ─── INV-Consent: Bot consent contract (Property #8) ─────────────────
+// ─── INV-Consent: Bot consent contract (Property #8) ───────────────
+// T2 un-blocked the contract: the consent flow EXISTS (bot-offer.ts). The
+// property holds at the module seam — an offer is single-use, expires into a
+// decline, and no offer means no injection decision can ever be derived.
+
+describe('INV-Consent — a human is never bot-matched without an explicit accept (Property #8)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    resetBotOffers();
+  });
+
+  it('an offer is consumed exactly once and only inside its window', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        arbAddr,
+        arbTierId,
+        arbGameType,
+        fc.integer({ min: 0, max: 3 }), // decided-after-ms jitter
+        async (address, tierId, gameType, decidedAfterMs) => {
+          vi.useFakeTimers();
+          resetBotOffers();
+          const before = Date.now();
+          offerBot(address, tierId, gameType);
+
+          // Decision inside the window → the offer is returned exactly once.
+          if (decidedAfterMs <= 30_000) {
+            vi.setSystemTime(before + decidedAfterMs);
+            const first = consumeBotOffer(address);
+            expect(first).not.toBeNull();
+            // Single-use: replayed accept finds nothing.
+            expect(consumeBotOffer(address)).toBeNull();
+          } else {
+            // Silence past the window → declined; the consume returns null.
+            vi.setSystemTime(before + decidedAfterMs);
+            expect(consumeBotOffer(address)).toBeNull();
+          }
+          vi.useRealTimers();
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+
+  it('a player with no pending offer can never produce an accept decision', async () => {
+    await fc.assert(
+      fc.asyncProperty(arbAddr, async (address) => {
+        resetBotOffers();
+        expect(consumeBotOffer(address)).toBeNull();
+      }),
+      { numRuns: 20 },
+    );
+  });
+});

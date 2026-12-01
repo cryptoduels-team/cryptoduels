@@ -80,6 +80,16 @@ describe('update-skills automations stay copies of each other', () => {
       '## Criterio de adopcion (2026)',
       'Autocritica antes de reportar',
       'pnpm validate:skills',
+      // 5b fixed report structure (R4-K skills review 2026-11-30): removing
+      // the block from one or all copies must fail CI, not drift silently.
+      // The delimiter row and the section headers pin the shape itself, not
+      // just a phrase that also appears in prose.
+      '5b. Estructura FIJA del reporte',
+      '|-------|----|------|-------|-------|-----|----------|--------|',
+      '## Resumen por skill',
+      '## Hallazgos abiertos',
+      '## Traspasado desde el run anterior',
+      '## Reglas STALE nuevas',
     ])
       assert.ok(text.includes(marker), `the shared procedure lost "${marker}"`);
   });

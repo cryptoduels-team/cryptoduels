@@ -57,6 +57,11 @@ export function buildSaigonEnvLines(p: SaigonEnvParams): string[] {
     `VAULT_ADDRESS=${p.vaultAddress}`,
     `USDC_ADDRESS=${p.usdcAddress}`,
     `VRF_ADDRESS=${p.vrfAddress}`,
+    // NonceManager is fail-closed (D2): without Redis the worker boots fatal
+    // and /healthz never answers — the pre-flight 60s budget dies. A local
+    // Redis (Memurai on 6379) is part of the harness contract since the
+    // single-door lobby flow took the two-signature path.
+    'REDIS_URL=redis://127.0.0.1:6379',
     'NODE_ENV=test',
     // SIWE auth domain — the frontend signs with window.location.host =
     // localhost:3000 under `next start`. Without this the worker's siweDomains

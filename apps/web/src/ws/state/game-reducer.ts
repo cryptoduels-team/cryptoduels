@@ -24,8 +24,9 @@
  * (AGENTS.md 400-line compliance split).
  */
 
-import { wsLog } from '@/ws/lib/ws-log';
+import { handleForceCancelled } from '@/ws/state/force-cancelled-reducer';
 import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
+import { handlePongMessage } from '@/ws/state/pong-reducer';
 
 /** Bot address from env — used to detect bot opponents on the client side */
 const BOT_ADDRESS = (process.env.NEXT_PUBLIC_BOT_ADDRESS ?? '').toLowerCase();
@@ -46,6 +47,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
       pendingGameStart: null,
       pendingPongGameStart: null,
       pongOpponentDisconnect: null,
+      commitRequired: null,
+      // A stale bot offer must never survive an explicit start-over (#8).
+      botOffer: null,
       // Clear lastError: derivePhase() freezes UI on stale errors (RESET_MATCH = explicit start-over).
       lastError: null,
       // NOTE: lastDuelId is intentionally NOT cleared here. It persists through
@@ -56,6 +60,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
   }
   if (action.type === 'CLEAR_PENDING_GAME_START') return { ...state, pendingGameStart: null };
   if (action.type === 'CLEAR_FORCE_CANCELLED') return { ...state, forceCancelledDuel: null };
+  // S5d: the offer countdown expired — the server has already consumed or
+  // expired the offer; a dead card must not linger in the UI.
+  if (action.type === 'CLEAR_BOT_OFFER') return { ...state, botOffer: null };
   if (action.type === 'CLEAR_PENDING_PONG_GAME_START')
     return { ...state, pendingPongGameStart: null };
   if (action.type !== 'WS_MESSAGE') return state;
@@ -68,6 +75,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         lastError: msg.payload.code,
         // Reset to idle if still searching — the queue:join failed
         matchPhase: state.matchPhase === 'searching' ? 'idle' : state.matchPhase,
+        // A connection error kills the match:commit_required state
+        commitRequired: null,
       };
     case 'queue:joined': {
       // Guard: only accept from idle, searching, or resolved (play-again flow).
@@ -87,6 +96,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'searching',
         duelResult: null,
         lastError: null,
+        commitRequired: null,
+        // A new search invalidates any pending bot offer (#8): the player is
+        // in the queue again, not deciding on a bot.
+        botOffer: null,
       };
     }
     case 'queue:left':
@@ -106,6 +119,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchedTierId: null,
         forceCancelledDuel: null,
         pendingGameStart: null,
+        commitRequired: null,
       };
     case 'queue:position_update':
       // Only meaningful during active queue search — stale position pings
@@ -117,6 +131,40 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // the queue. No state change needed — just silence unexpected messages.
       if (state.matchPhase !== 'searching') return state;
       return state;
+    case 'queue:timeout':
+      // H2 (bot-consent-settlement-fix): the sweeper evicts stale entries and
+      // now NOTIFIES (the contract's docblock always promised the client
+      // clears the matching UI on this message — the case never existed and
+      // the eviction was invisible: the player sat on a dead searching UI).
+      // Reset the search the way queue:left does — the server has removed
+      // the player from the queue. R2 (enterprise-review #1752 M): clear
+      // botOffer too — the server consumed or expired the offer before this
+      // timeout; a dead card here invites a 4048 on the next accept click.
+      if (state.matchPhase !== 'searching') return state;
+      return {
+        ...state,
+        matchPhase: 'idle',
+        queuePosition: null,
+        lastError: null,
+        botOffer: null,
+      };
+    case 'queue:bot_offered': {
+      // Constitution #8: the worker offered a bot after the player's max-wait
+      // expired. Store the offer for the UI (accept/decline); matchPhase stays
+      // 'searching' — the player is visibly still waiting, now with a choice.
+      // The deadline is client-derived (CM.9-11 semantics: relative window
+      // wins; 0 stays the honest floor).
+      const nowSec = Math.floor(Date.now() / 1000);
+      const expiresAt = nowSec + Math.max(0, Math.floor(msg.payload.expiresInMs / 1000));
+      return {
+        ...state,
+        botOffer: {
+          tier: msg.payload.tier,
+          gameType: msg.payload.gameType,
+          expiresAt,
+        },
+      };
+    }
     case 'match:pending':
       // guard: valid from 'searching' (human match arriving).
       // All phase transitions clear lastError (P4.4: stale errors freeze UI).
@@ -167,6 +215,65 @@ export function gameReducer(state: GameState, action: Action): GameState {
         duelResult: null,
         // Hygiene: clear any transient error so a stale `lastError` does not
         // survive a confirmed match (Fix 5 — matchmaking feedback hardening).
+        lastError: null,
+        // The duel is now on-chain — clear the commit-required state.
+        commitRequired: null,
+      };
+    }
+    case 'match:commit_required': {
+      // Guard: accept from every PRE-MATCH phase ('searching', 'pending').
+      // The pairing announcement IS the commit request (the saga no longer
+      // sends match:pending — bot-consent-settlement-fix S2), so any
+      // pre-match announcement must not swallow the commit that follows it:
+      // the B2 defect (enterprise-review #1749) dropped the commit after
+      // match:pending moved the phase, and the CTA never rendered.
+      // INV-MonotonicMatchPhase is preserved: setting phase back to
+      // 'searching' here only happens while commitRequired is set — the UI is
+      // in a commit flow, not a regression to idle browsing. A commit from a
+      // POST-match phase (matched/resolving/resolved) is stale and stays
+      // absorbed.
+      if (state.matchPhase !== 'searching' && state.matchPhase !== 'pending') return state;
+      // Hygiene: clear stale errors so the commit-required CTA is visible.
+      //
+      // The LOCAL deadline is derived ONCE at message receipt, not the wire's
+      // absolute `expiresAt`: both the countdown and the create-duel CTA gate
+      // compare it to the CLIENT clock, and a device clock minutes ahead (real
+      // on phones) sees the server deadline already past → CTA permanently
+      // disabled while the sweeper keeps re-pairing the player with the stake
+      // escrowed. The relative window (`expiresInMs`, still sent by the worker
+      // during the alias window) measured from receipt is skew-immune — both
+      // instants use the client clock — and only loses the sub-second network
+      // latency correction. Without it (pre-alias worker or missing fields)
+      // the window is already over: 0 renders 0:00 and the CTA stays disabled
+      // instead of a misleading countdown.
+      // (game-state keeps `expiresAt` a plain `number`, so the missing case is
+      // coerced here, at the wire boundary.)
+      const nowSec = Math.floor(Date.now() / 1000);
+      // 0 (not nowSec) is the honest floor when no deadline field arrived:
+      // the window is already over, so the UI shows 0:00 and the CTA stays
+      // disabled instead of a misleading full countdown.
+      const expiresAt =
+        msg.payload.expiresInMs !== undefined
+          ? nowSec + Math.floor(msg.payload.expiresInMs / 1000)
+          : msg.payload.expiresAt !== undefined
+            ? nowSec + Math.max(0, msg.payload.expiresAt - nowSec)
+            : 0;
+      return {
+        ...state,
+        opponent: msg.payload.opponent,
+        matchedGameType: msg.payload.gameType,
+        matchedTierId: msg.payload.tier,
+        matchPhase: 'searching',
+        commitRequired: {
+          opponent: msg.payload.opponent,
+          gameType: msg.payload.gameType,
+          tier: msg.payload.tier,
+          // Local deadline (receipt + window), never the wire value verbatim:
+          // countdown and CTA gate compare it to the client clock, so storing
+          // the server's absolute deadline would disable the CTA on skewed
+          // devices.
+          expiresAt,
+        },
         lastError: null,
       };
     }
@@ -232,6 +339,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
           pendingGameStart: null,
           pendingPongGameStart: null,
           pongOpponentDisconnect: null,
+          commitRequired: null,
         };
       }
       return {
@@ -244,52 +352,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
         pendingGameStart: null,
         pendingPongGameStart: null,
         pongOpponentDisconnect: null,
+        commitRequired: null,
       };
-    case 'duel:force_cancelled': {
-      const { duelId, reason } = msg.payload ?? {};
-      // Computed up front so BOTH log paths report the same field set — a
-      // malformed payload can then be triaged from a single log line.
-      // `rawReason` is captured as `unknown` first: inside the `!reasonValid`
-      // branch the declared union is already narrowed to `never`, which would
-      // make the diagnostic read below unreachable to the type checker.
-      const rawReason: unknown = reason;
-      // `timeout` was removed as a productive token — the worker now resolves
-      // fallback correctly. A rolling deploy may still send it from an
-      // outdated worker; the web tolerates unknown tokens (falls back to
-      // 'emergency') so the UI never crashes.
-      const reasonValid = reason === 'emergency' || reason === 'expired';
-      if (!duelId) {
-        // Structured log — discrete fields only, no payload spread
-        // (project rule: "Never log WS payloads or auth tokens").
-        wsLog('ws:invalid_force_cancelled_payload', { duelIdPresent: false, reasonValid });
-        return state;
-      }
-      // Forward compatibility during rolling deploys: a NEWER worker may send
-      // a reason token this build does not know. Dropping the message would
-      // leave the player stuck on the duel screen — degrade to 'emergency'
-      // and log the unknown token for observability.
-      const effectiveReason = reasonValid ? (reason as 'emergency' | 'expired') : 'emergency';
-      if (!reasonValid) {
-        wsLog('ws:unknown_force_cancelled_reason', {
-          duelIdPresent: true,
-          // Truncated and type-narrowed: the token is server-supplied, but a
-          // bounded field keeps a rogue emitter from inflating log lines.
-          reasonToken: typeof rawReason === 'string' ? rawReason.slice(0, 32) : typeof rawReason,
-        });
-      }
-      return {
-        ...state,
-        activeDuelId: null,
-        opponent: null,
-        isOpponentBot: false,
-        matchPhase: 'idle',
-        duelResult: null,
-        pendingGameStart: null,
-        pendingPongGameStart: null,
-        pongOpponentDisconnect: null,
-        forceCancelledDuel: { duelId, reason: effectiveReason },
-      };
-    }
+    case 'duel:force_cancelled':
+      return handleForceCancelled(state, msg);
     case 'chess:game_start':
       // Phase + duelId guard (P4.4 R2, Sonnet R2-5): without this, a stale
       // chess:game_start from a previous duel could pre-populate the chess
@@ -307,21 +373,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
         },
       };
     case 'pong:game_start':
-      // Dual guard: same pattern as chess:game_start (P4.4 R2, Sonnet R2-5).
-      if (state.matchPhase !== 'matched' || state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pendingPongGameStart: msg.payload };
     case 'pong:opponent_disconnected':
-      if (state.activeDuelId !== msg.payload.duelId) return state;
-      // Store the wire payload verbatim — the countdown start instant is captured
-      // in the view (PongDisconnectBanner), keeping this reducer pure.
-      return { ...state, pongOpponentDisconnect: msg.payload };
     case 'pong:opponent_reconnected':
-      if (state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pongOpponentDisconnect: null };
     case 'pong:game_over':
-      // Only clear pong UI state — matchPhase advances via duel:resolved.
-      if (state.activeDuelId !== msg.payload.duelId) return state;
-      return { ...state, pendingPongGameStart: null, pongOpponentDisconnect: null };
+      return handlePongMessage(state, msg);
     default:
       return state;
   }

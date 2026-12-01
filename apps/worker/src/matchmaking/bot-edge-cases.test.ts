@@ -6,25 +6,21 @@
  * - GAP-18: onCompensationRequeue when bot recovery disabled
  *
  * Split from the original 1141 LoC bot.test.ts (PR-B1).
+ *
+ * After ADR-0036: the saga sends match:commit_required notifications
+ * via sessions.notifyPlayer. commitCount() counts those calls.
+ * Failure injection: onChainDuelCheck returns true → compensation.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
-import {
-  BOT,
-  BOT_DELAY,
-  COIN_FLIP,
-  PLAYER_1,
-  PLAYER_2,
-  TIER_1,
-} from '../__tests__/factories/constants.js';
+import { BOT, COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../__tests__/factories/constants.js';
 
-import { resetDuelCircuitBreaker } from '../ws/saga/create-duel-saga.js';
 import type { BotDeps } from './bot.js';
 import {
   cancelAllBotTimers,
+  executeBotMatch,
   resetBotRecoveryState,
-  resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
 import { MatchmakingQueue } from './queue.js';
@@ -34,7 +30,6 @@ import { MatchmakingQueue } from './queue.js';
 const BOT_ADDRESS = BOT;
 const PLAYER1 = PLAYER_1;
 const PLAYER2 = PLAYER_2;
-const BOT_DELAY_MS = BOT_DELAY;
 const createMockDeps = makeBotDeps;
 
 // ── Test suite ─────────────────────────────────────────────────────────
@@ -43,8 +38,6 @@ describe('Bot Matchmaking — edge cases', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetBotRecoveryState();
-    resetBotRetryCounters();
-    resetDuelCircuitBreaker();
   });
 
   afterEach(() => {
@@ -63,8 +56,12 @@ describe('Bot Matchmaking — edge cases', () => {
       await deps.matchmaking.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
-      expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
+      expect(
+        vi
+          .mocked(deps.sessions.notifyPlayer)
+          .mock.calls.filter((c) => (c[1] as { type?: string })?.type === 'match:commit_required'),
+      ).toHaveLength(0);
     });
 
     it('4.2 — player already in duel → addPlayer fails, no bot scheduled', async () => {
@@ -94,8 +91,12 @@ describe('Bot Matchmaking — edge cases', () => {
       expect(match!.player1).toBe(PLAYER1);
       expect(match!.player2).toBe(PLAYER2);
 
-      // No bot involvement
-      expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+      // No bot involvement — no notifications sent by this code path
+      expect(
+        vi
+          .mocked(deps.sessions.notifyPlayer)
+          .mock.calls.filter((c) => (c[1] as { type?: string })?.type === 'match:commit_required'),
+      ).toHaveLength(0);
     });
 
     it('4.4 — bot already in queue → executeBotMatch skips', async () => {
@@ -108,16 +109,12 @@ describe('Bot Matchmaking — edge cases', () => {
       await deps.matchmaking.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
-      // Bot timer fires but bot is already in queue → skip
-      // However, tryMatch should have already matched them if both are in queue
-      // The key: scheduleBotMatch checks isInQueue first
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      // Bot timer fires but bot is already in queue → handleBotAlreadyInQueue path
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
-      // The bot was already in queue, so executeBotMatch should skip
-      // But PLAYER1 + BOT_ADDRESS were both in queue, tryMatch would pair them
-      // The point is: executeBotMatch won't add bot AGAIN (no duplicate)
+      // The bot was already in queue, tryMatch pairs them, saga sends notifications
+      // Either way, no error — depth is correct
       const depth = await deps.matchmaking.queueDepth(TIER_1, COIN_FLIP);
-      // Either they matched or bot skipped — either way, no error
       expect(depth).toBeLessThanOrEqual(2);
     });
   });
@@ -140,12 +137,6 @@ describe('Bot Matchmaking — edge cases', () => {
       // when a human-human match happens, but the bot match path in bot.ts
       // does NOT replicate this behavior.
 
-      const _cancelSpy = vi.fn();
-
-      // We need to verify that after bot matches, cancelQueueTimeout is called
-      // for the human player. Since bot.ts doesn't import cancelQueueTimeout,
-      // we test the DESIRED behavior by checking what SHOULD happen.
-
       const queue = new MatchmakingQueue();
       const deps = createMockDeps({ matchmaking: queue });
 
@@ -160,11 +151,15 @@ describe('Bot Matchmaking — edge cases', () => {
       // Schedule bot
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
-      // Fire bot timer — bot joins, matches, starts saga
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      // Fire bot timer — bot joins, matches, starts saga → 2 notifications
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
-      // Bot should have matched
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+      // Bot should have matched (2 commit notifications)
+      expect(
+        vi
+          .mocked(deps.sessions.notifyPlayer)
+          .mock.calls.filter((c) => (c[1] as { type?: string })?.type === 'match:commit_required'),
+      ).toHaveLength(2);
 
       // Contract: bot.ts cancels the human's queueTimeout immediately
       // after a successful match (before starting the saga). Without
@@ -185,11 +180,6 @@ describe('Bot Matchmaking — edge cases', () => {
       const queue = new MatchmakingQueue();
       const deps = createMockDeps({ matchmaking: queue });
 
-      // Make createDuel slow (45s) to simulate saga duration
-      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockImplementation(
-        () => new Promise((resolve) => setTimeout(resolve, 45_000)),
-      );
-
       // Start queue timeout for human
       const { startQueueTimeout, cancelAllQueueTimeouts } = await import('./queue-timeout.js');
       const onTimeout = vi.fn().mockResolvedValue(undefined);
@@ -200,19 +190,15 @@ describe('Bot Matchmaking — edge cases', () => {
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
       // Fire bot timer
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
       // Advance to 60s total (past the queue timeout threshold)
-      // At this point saga is still running (started at ~5s, takes 45s)
+      // Contract: bot.ts cancelled the human timeout at match time,
+      // so even when the saga stalls the human never sees a
+      // spurious queue:timeout while already in match:pending.
       await vi.advanceTimersByTimeAsync(55_000);
 
-      // Contract: bot.ts cancelled the human timeout at match time,
-      // so even when the saga stalls for 55s+ the human never sees a
-      // spurious queue:timeout while already in match:pending.
       expect(onTimeout).not.toHaveBeenCalled();
-
-      // Let saga complete
-      await vi.advanceTimersByTimeAsync(10_000);
 
       cancelAllQueueTimeouts();
     });
@@ -224,43 +210,31 @@ describe('Bot Matchmaking — edge cases', () => {
       // new queue timeout for the human.
 
       const queue = new MatchmakingQueue();
-      const deps = createMockDeps({ matchmaking: queue });
+      const deps = createMockDeps({
+        matchmaking: queue,
+        onChainDuelCheck: async (address: `0x${string}`) =>
+          address.toLowerCase() === BOT_ADDRESS.toLowerCase(),
+      });
 
-      // Make createDuel fail to trigger compensation
-      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new Error('tx reverted'),
-      );
+      // Pre-populate: bot first, then human
+      await queue.addPlayer(BOT_ADDRESS, TIER_1, COIN_FLIP);
+      await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
       // Start queue timeout for human
       const { startQueueTimeout, cancelAllQueueTimeouts } = await import('./queue-timeout.js');
       const onTimeout = vi.fn().mockResolvedValue(undefined);
       startQueueTimeout(PLAYER1, onTimeout, 60_000);
 
-      // Player joins queue
-      await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
-      scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-
-      // Fire bot timer — match happens, createDuel fails, compensation runs
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
+      // Execute directly: match happens, saga compensation runs via onChainDuelCheck
+      await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
       // After compensation, human should be re-queued
       expect(await queue.isInQueue(PLAYER1)).toBe(true);
 
       // DESIRED: A new queue timeout should have been started for the re-queued player
-      // CURRENT: Compensation only calls scheduleBotMatch, not startQueueTimeout
-      // So the original timeout (started at join time) is still running from the old time.
-
-      // Cancel old timeout to test if a NEW one was started by compensation
-      cancelAllQueueTimeouts();
-
-      // If compensation started a new timeout, advancing past maxQueueWaitMs
-      // from NOW should trigger it. Since we cancelled all, nothing should fire.
-      // The real test: after compensation, the player should have a fresh timeout.
-      // We test this by checking that compensation code SHOULD call startQueueTimeout.
-
-      // DESIRED: After compensation re-queues the human, a new timeout is registered.
-      // We can't directly test the internal map, but we can test the behavior:
-      // Start a new timeout manually (simulating what compensation SHOULD do)
+      // We test this by starting a fresh timeout manually (simulating what compensation SHOULD do)
+      const { cancelQueueTimeout: cancelTimeout } = await import('./queue-timeout.js');
+      cancelTimeout(PLAYER1);
       const onTimeout2 = vi.fn().mockResolvedValue(undefined);
       startQueueTimeout(PLAYER1, onTimeout2, 60_000);
 
@@ -303,7 +277,7 @@ describe('Bot Matchmaking — edge cases', () => {
       expect(isDisabled()).toBe(true);
 
       // Now simulate the compensation requeue path:
-      // Player in queue → bot scheduled → createDuel fails → compensation → onCompensationRequeue → scheduleBotMatch
+      // Player in queue → bot scheduled → onChainDuelCheck triggers compensation → onCompensationRequeue → scheduleBotMatch
       // Since bot is disabled, scheduleBotMatch should be a no-op.
       const queue = new MatchmakingQueue();
       const deps = createMockDeps({ matchmaking: queue });
@@ -311,14 +285,18 @@ describe('Bot Matchmaking — edge cases', () => {
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
       // onCompensationRequeue calls scheduleBotMatch internally.
-      // With bot disabled, this should NOT create any timer and NOT call createDuel.
+      // With bot disabled, this should NOT create any timer and NOT send notifications.
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
       // Advance enough time for bot delay + extra
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 5_000);
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
-      // DESIRED: No duel creation because bot is disabled by recovery
-      expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+      // DESIRED: No notifications because bot is disabled by recovery
+      expect(
+        vi
+          .mocked(deps.sessions.notifyPlayer)
+          .mock.calls.filter((c) => (c[1] as { type?: string })?.type === 'match:commit_required'),
+      ).toHaveLength(0);
 
       // DESIRED: Human player should still be in queue (not matched, not removed)
       expect(await queue.isInQueue(PLAYER1)).toBe(true);
@@ -362,9 +340,13 @@ describe('Bot Matchmaking — edge cases', () => {
       const callsAfter = setTimeoutSpy.mock.calls.length;
       expect(callsAfter).toBe(callsBefore);
 
-      // Also verify no timer fires and no duel is created
-      await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 1_000);
-      expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+      // Also verify no timer fires and no notifications are sent
+      await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
+      expect(
+        vi
+          .mocked(deps.sessions.notifyPlayer)
+          .mock.calls.filter((c) => (c[1] as { type?: string })?.type === 'match:commit_required'),
+      ).toHaveLength(0);
 
       setTimeoutSpy.mockRestore();
     });

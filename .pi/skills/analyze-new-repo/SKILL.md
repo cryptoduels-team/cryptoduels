@@ -5,7 +5,7 @@ description: >-
   risks, and structural weight. Use when cloning a new repo, onboarding, or evaluating
   third-party libraries.
 trigger: "analyze repo, new repo, repo walkthrough, onboard, what does this repo do, architecture analysis, evaluate library"
-verified: 2026-10-06
+verified: 2026-11-17
 scope: root
 auto_invoke:
   - "Use when cloning a new repo, onboarding, or evaluating third-party libraries"
@@ -119,7 +119,15 @@ Find:
 
 If commands disagree across files, call that out explicitly.
 
-**Code intelligence tools**: If the repo has a code knowledge graph, semantic search index, AST-based analysis, or call graph infrastructure (e.g., codegraph, similar tools), use it as a primary source — these capture structural relationships that file-by-file reading cannot. They reveal impact radius, community structure, bridge nodes, and execution flows that are invisible to surface inspection. See Thoughtworks Radar Vol 34 on "Code intelligence as agentic tooling."
+**Code intelligence tools**: If the repo has a code knowledge graph, semantic search index, AST-based analysis, or call graph infrastructure (e.g., codegraph, similar tools), use it as a primary source — these capture structural relationships that file-by-file reading cannot: impact radius, community structure, bridge nodes, execution flows.
+
+In this monorepo the two paths are already decided, so do not invent a third:
+
+- structural questions (who calls what, impact radius): `codegraph`
+- text: `tgrep <pattern>` against the index in `.tgrep/` (measured 27-36 ms, vs 38-42 ms for `rg`); `rg` stays legal for hidden/ignored paths and when no tgrep server is up; `git grep` for "what is tracked"
+- recursive `grep -r` is **refused by `hooks-guard`**, not discouraged: it walks `node_modules`, `.git` and `.next` (measured 29.5 s on this tree). Treat the refusal as the answer and do not route around it.
+
+The technique itself is still `Assess` on the Radar, last reviewed in Vol 34 and not re-reviewed in the current Vol 35 ([blip](https://www.thoughtworks.com/radar/techniques/code-intelligence-as-agentic-tooling)). Search-path rules come from this repo's `AGENTS.md`.
 
 ### 5. Read the Critical Path
 
@@ -134,7 +142,7 @@ For each important module, summarize:
 
 Favor a small number of high-value modules over broad shallow coverage.
 
-**Graph-assisted deep reads**: When code intelligence tools are available, use them to identify bridge nodes (architectural chokepoints), hub nodes (highly connected code), and community boundaries before reading source. This avoids the common mistake of reading files in isolation and missing cross-module coupling.
+**Graph-assisted deep reads**: When code intelligence tools are available (here: `codegraph`), use them to identify bridge nodes (architectural chokepoints), hub nodes (highly connected code), and community boundaries before reading source. This avoids the common mistake of reading files in isolation and missing cross-module coupling.
 
 ### 6. Assess Quality Signals
 
@@ -209,7 +217,8 @@ Let dependency manifests influence where you look first.
 - `Cargo.toml`: identify binaries vs libraries, workspace members, and feature flags.
 - `go.mod`: check module boundaries, `cmd/` directories, and internal package layout.
 - `docker-compose*`, `Dockerfile*`, Terraform, Helm, or deployment config: use these as evidence for operational shape, not just packaging.
-  - **TypeScript 7.x**: The native Go compiler port (~10x faster than 6.x, 7.0.2 stable 2026-07-08) is the current upstream stable ([announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/), [releases](https://github.com/microsoft/TypeScript/releases/tag/v7.0.2)). When analyzing a new repo, treat 7.x as the modern baseline but verify tooling-ecosystem compatibility before recommending migration — this repo remains pinned at ~6.0.3.
+  - **TypeScript 7.x**: the native Go compiler port (~10x faster than 6.x) is the current upstream stable at `7.0.2` ([announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/), [release](https://github.com/microsoft/TypeScript/releases/tag/v7.0.2)). Treat 7.x as the modern default for a new repo, then check the tooling ecosystem before recommending migration — the compiler *API* is what breaks, not the language.
+  - **Dual TypeScript is a legitimate finding, not a smell to fix.** This repo runs `typescript` `7.0.2` at the root, `apps/worker`, `contracts` and `packages/shared`, while `apps/web` resolves `npm:@typescript/typescript6@6.0.2`. Reason: TS 7 ships no compiler API, `typescript-eslint` (pulled in by `eslint-config-next`) imports it, and the alias re-exports the 6.0 API plus a `tsc6` binary so `tsc` still resolves to 7.0.2 ([`docs/product/STACK.md`](../../../docs/product/STACK.md)). When a repo does this, report *why* it does it; recommending a flatten to a single version would break lint.
 
 If the stack is not covered above, use manifest filenames, workspace config, source layout, and CI workflows to infer the same things: entrypoints, package boundaries, build paths, and deployment shape.
 
@@ -257,6 +266,13 @@ Use this skill when:
 - Evaluating Ronin ecosystem repos (SDKs, VRF, bridges)
 - Investigating third-party libraries before adoption (rocketh, siwe, etc.)
 - Onboarding to unfamiliar codebases during research
+
+Applying it to this monorepo:
+
+- Name workspaces by role, never as a flat list: deployable `apps/web` (Next.js App Router) and `apps/worker` (Node WebSocket), on-chain `contracts` (Solidity + Hardhat), shared `packages/shared` (types, zod schemas, state machines only), supporting `subgraph` and BDD `specs`.
+- Package manager is pnpm-only (`pnpm-workspace.yaml`, `nodeLinker: hoisted`): analysis commands are `pnpm ...`, never `npm install`/`npx` — `npm install` ignores the workspace file and leaves a `node_modules` no gate validates.
+- A finding is a claim, not a fix: this skill never repairs the repo. If the analysis ends in "adopt this library", hand the verdict to `evaluate-dependency` (ADR + `docs/dependencies.md`), do not issue it here.
+- When the analysis touches code, the gate that decides "done" is `pnpm ci:local`; the short loop is `pnpm lint` → `pnpm type-check` → the touched package's tests.
 
 Output language: Spanish (matching project convention). Code identifiers in English.
 

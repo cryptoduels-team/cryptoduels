@@ -76,9 +76,9 @@ function ProblematicComponent() {
    recommended preset incluye reglas que detectan render loops, trabajo costoso
    en effects, y acceso inseguro a refs durante render
 
-### Contexto Next.js 16.2
+### Contexto Next.js 16.4
 
-Next.js 16.2 incluye optimizacion SWC que solo aplica el compiler a archivos
+Next.js 16.4 incluye optimizacion SWC que solo aplica el compiler a archivos
 con JSX o React Hooks, manteniendo builds rapidos. La configuracion en
 `next.config.ts`:
 

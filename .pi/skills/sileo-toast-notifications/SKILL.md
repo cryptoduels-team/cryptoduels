@@ -24,15 +24,13 @@ metadata:
   version: "0.1.6"
 ---
 
-> Actualizado 2026-11-05: sileo **0.1.6** es el latest en npm (2026-10-13) y coincide con el pin del proyecto (`^0.1.6`); el frontmatter declaraba 0.1.5 [verified] https://registry.npmjs.org/sileo.
+> Actualizado 2026-11-16: **v0.1.6** es el latest en npm (publicado 2026-10-13) y ya hay release notes públicas — antes se creía que no existían. Corregidas: dep runtime (`motion ^12.34.0`, no `^13.4.0`), montaje real (`LazyToaster` en `(interactive)/layout.tsx`, no `Toaster` en `app/layout.tsx`), wrapper real (`toast.*` en `src/shared/lib/toast.ts`, no `notify()` en `notify.ts`), prop `type` de `SileoOptions` (faltaba) y el consejo de `aria-live="assertive"` (no es una prop: está hardcodeado a `polite`).
 
 # sileo-toast-notifications
 
-> Actualizado: 2026-09-28 — NPM v0.1.5 estable (sin releases nuevos). Actualizado metadata version a 0.1.5, corregido `version: 0.2.0` → `0.1.5`, documentado Toaster `theme="light"` del layout real, y alineado seccion 10 con wrapper notify.ts real (signatura `notify(title, opts)` con stack cap, no `notify.success()` por metodo). Se mantuvo Sonner como alternativa preferente (shadcn official, activamente mantenida, ~400% growth en 2026).
+Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Released February 2026; latest **0.1.6** (2026-10-13). Peer deps: `react`/`react-dom` `>=18`. Runtime dep: `motion ^12.34.0` (resuelto a 12.43.0 en `pnpm-lock.yaml`).
 
-Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18. Runtime dep: `motion ^13.4.0`.
-
-**Source:** [npm/sileo](https://registry.npmjs.org/sileo), [GitHub](https://github.com/hiaaryan/sileo) (1.6k ★), [Docs](https://sileo.aaryan.design/docs)
+**Source:** [npm/sileo](https://registry.npmjs.org/sileo), [GitHub](https://github.com/hiaaryan/sileo) (1.8k ★), [release v0.1.6](https://github.com/hiaaryan/sileo/releases/tag/v0.1.6), [Docs](https://sileo.aaryan.design/docs)
 
 ## 1. Setup
 
@@ -40,47 +38,57 @@ Physics-based toast notifications for React. Spring animations + gooey SVG morph
 pnpm add sileo
 ```
 
-Import CSS and Toaster in your root layout:
+Upstream minimal form (from the package README):
 
 ```tsx
-// apps/web/app/layout.tsx
-import { Toaster } from "sileo";
-import "sileo/styles.css";
+import { sileo, Toaster } from "sileo";
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="es">
-      <body>
-        <Toaster
-          position="bottom-right"
-          theme="light"
-          options={{
-            fill: "#171717",
-            roundness: 16,
-            duration: 5000,
-          }}
-        />
-        {children}
-      </body>
-    </html>
-  );
+export default function App() {
+  return <><Toaster position="top-right" /><YourApp /></>;
 }
 ```
 
-`<Toaster>` es un render target compatible con Server Components — colocarlo una vez en el root layout.
+**CryptoDuels does NOT do that.** The real chain is two files, because `sileo` imports the
+full `motion` component (not `m`), which would drag motion's whole DOM feature set into
+the first load of every route — see §10. Mount point:
+
+```tsx
+// apps/web/app/(interactive)/layout.tsx  — NOT the root layout
+import 'sileo/styles.css';               // static: first toast must never be unstyled
+import { LazyToaster } from '@/shared/providers/LazyToaster';
+
+const TOASTER_FILL = '#18181b';
+
+<LazyToaster
+  position="bottom-right"
+  theme="light"              // light text on dark fill; "dark" = dark text on dark fill
+  options={{ fill: TOASTER_FILL, roundness: 16, duration: 5000 }}
+/>
+```
+
+```tsx
+// apps/web/src/shared/providers/LazyToaster.tsx
+type ToasterProps = ComponentProps<typeof import('sileo')['Toaster']>;
+const LazySileoToaster: ComponentType<ToasterProps> = dynamic(
+  () => import('sileo').then((mod) => mod.Toaster as ComponentType<ToasterProps>),
+  { ssr: false },
+);
+export function LazyToaster(props: ToasterProps) { return <LazySileoToaster {...props} />; }
+```
+
+`ssr: false` porque el contenedor no renderiza nada en servidor (se suscribe a un store en
+memoria). Los cinco layouts estáticos (`/privacy`, `/terms`, …) no lo alcanzan: nunca cargan
+sileo. `apps/web/src/shared/providers/lazy-motion-boundary.test.ts` lo fija como contrato
+(prohíbe `import … from 'sileo'` y el stylesheet en el layout raíz).
 
 ### `<Toaster>` props
 
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `position` | `SileoPosition` | `"top-right"` | Default toast position |
-| `offset` | `number \| string \| { top?, right?, bottom?, left? }` | — | Distance from viewport edges |
-| `options` | `Partial<SileoOptions>` | — | Defaults merged into every toast |
-| `children` | `ReactNode` | — | App content to render alongside toasts |
-| `roundness` | `number` | (via options) | Border radius in px (documented per-toast; can also set via Toaster options) |
-| `theme` | `"light" \| "dark" \| "system"` | `"system"` | Sets text color contrast relative to fill. `"light"` produces light text, `"dark"` produces dark text. CryptoDuels uses `theme="light"` because toasts use dark fill (dark backgrounds with light text). |
+Solo cinco props existen: `children`, `position`, `offset`, `options`, `theme`.
+`roundness` va dentro de `options`, no en el `<Toaster>`; `aria-live` no es prop (§7).
 
-Fuente: [sileo aaryan.design/docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster) · Ejemplo real en el repo: `apps/web/app/layout.tsx` (path relativo a la raiz)
+Detalle: `references/toaster-props.md`
+
+Fuente: [sileo aaryan.design/docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster) · Montaje real: `apps/web/app/(interactive)/layout.tsx` + `LazyToaster` (§1, §10)
 
 ## 2. Basic Usage
 
@@ -94,6 +102,9 @@ sileo.info({ title: "Matchmaking", description: "Looking for an opponent..." });
 ```
 
 Todos los metodos devuelven un `string` toast ID utilizable con `sileo.dismiss(id)`.
+
+> En CryptoDuels **nunca** importes `sileo` desde un componente: usa `toast` de
+> `@/shared/lib/toast` (§10), que además aplica stack cap y carga lazy.
 
 ## 3. Promise-Based Toasts
 
@@ -149,188 +160,67 @@ sileo.action({
 
 ## 5. Full API Reference
 
-### Methods
+Métodos: `success`, `error`, `warning`, `info`, `action`, `show` (todos devuelven un `string`
+id), `promise(promise | thunk, opts)` → `Promise<T>` (misma promesa recibida), `dismiss(id)`,
+`clear(position?)`. Posiciones: seis (`top|bottom` × `left|center|right`); CryptoDuels usa
+`bottom-right` para no tapar el área de juego.
 
-| Method | Returns | Description |
-|--------|---------|-------------|
-| `sileo.success(options)` | `string` | Green success toast |
-| `sileo.error(options)` | `string` | Red error toast |
-| `sileo.warning(options)` | `string` | Amber warning toast |
-| `sileo.info(options)` | `string` | Blue info toast |
-| `sileo.action(options)` | `string` | Toast with action button |
-| `sileo.show(options)` | `string` | Generic toast |
-| `sileo.promise(promise, opts)` | `Promise` | Loading → success/error |
-| `sileo.dismiss(id)` | `void` | Dismiss by ID |
-| `sileo.clear(position?)` | `void` | Clear all or by position |
+Campos de `SileoOptions`: `title`, `description`, `type` (override de estado para `show()`),
+`position`, `duration` (`null` = sticky), `icon`, `fill`, `styles`, `roundness`, `autopilot`,
+`button`. `SileoPromiseOptions<T>` lleva `loading`/`success`/`error` (valor o callback) y un
+`action` opcional que reemplaza el toast de éxito.
 
-### `SileoOptions` (TypeScript)
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `title` | `string` | — | Toast heading |
-| `description` | `ReactNode \| string` | — | Body content, supports JSX |
-| `position` | `SileoPosition` | Toaster default | Per-toast position override |
-| `duration` | `number \| null` | `6000` | Auto-dismiss ms; `null` = sticky |
-| `icon` | `ReactNode \| null` | State icon | Custom icon; `null` hides it |
-| `fill` | `string` | `"#FFFFFF"` | SVG background fill color |
-| `styles` | `SileoStyles` | — | Class overrides per sub-element |
-| `roundness` | `number` | `16` | Border radius in px (default: 16) |
-| `autopilot` | `boolean \| { expand?: number; collapse?: number }` | `true` | Auto expand/collapse timing |
-| `button` | `SileoButton` | — | Action button config |
-
-```ts
-type SileoPosition = "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right";
-type SileoState = "success" | "loading" | "error" | "warning" | "info" | "action";
-
-interface SileoStyles { title?: string; description?: string; badge?: string; button?: string; }
-interface SileoButton { title: string; onClick: () => void; }
-interface SileoOptions {
-  title?: string; description?: ReactNode | string; position?: SileoPosition;
-  duration?: number | null; icon?: ReactNode | null; fill?: string;
-  styles?: SileoStyles; roundness?: number;
-  autopilot?: boolean | { expand?: number; collapse?: number }; button?: SileoButton;
-}
-```
-
-### `SileoPromiseOptions<T>`
-
-```ts
-interface SileoPromiseOptions<T = unknown> {
-  loading: SileoOptions;
-  success: SileoOptions | ((data: T) => SileoOptions);
-  error: SileoOptions | ((err: unknown) => SileoOptions);
-  action?: SileoOptions | ((data: T) => SileoOptions);  // optional, replaces success toast
-  position?: SileoPosition;
-}
-```
-
-The optional `action` field replaces the success toast with an action state.
-Source: [sileo aaryan.design/docs/api#sileepromiseoptions](https://sileo.aaryan.design/docs/api#sileepromiseoptions)
-
-### Positioning
-
-Six available positions: `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, `bottom-right`.
-CryptoDuels recommendation: `bottom-right` — keeps game area unobstructed.
+Detalle: `references/api-reference.md`
 
 ## 6. Customization
 
-### Fill Color
+**CryptoDuels: `fill` es el único hex permitido aquí.** El repo prohíbe hex literals en
+estilos, pero `fill` alimenta un `<rect fill>` SVG — no acepta `var(--token)` de Tailwind
+con `@theme`. Por eso vive como constante `TOASTER_FILL = '#18181b'` en el layout, y todo
+lo demás (colores de estado) va por tokens CSS. No agregues más hex.
 
-The `fill` prop sets the SVG background. Use `"#171717"` or `"black"` for dark toasts:
+CryptoDuels mapea las CSS vars de Sileo a tokens `@theme` en `apps/web/app/globals.css`
+en vez de redefinir colores nuevos:
 
-CryptoDuels uses dark fill with light text via `theme="light"` at the Toaster level:
-```tsx
-<Toaster
-  position="bottom-right"
-  theme="light"            // light text on dark background
-  options={{
-    fill: "#171717",        // dark toast background
-    roundness: 16,
-    duration: 5000,
-  }}
-/>
+```css
+:root {
+  --sileo-state-success: var(--accent);
+  --sileo-state-error: var(--danger);
+  --sileo-state-warning: var(--warning);
+  --sileo-state-info: #478ad2;      /* único literal: independiente del color USDC */
+  --sileo-state-loading: var(--text-muted);
+  --sileo-state-action: var(--accent);
+  --sileo-width: 360px;
+}
+
+[data-sileo-description] { color: var(--text-secondary); }
+[data-sileo-title]       { font-family: var(--font-body); }
+[data-sileo-button]      { font-family: var(--font-body); font-weight: 500; }
 ```
 
-Per-toast override examples:
-```ts
-sileo.success({ title: "Duel won", fill: "#1a1a2e", styles: { badge: "bg-white/20!" } });
-sileo.warning({ title: "Maintenance", duration: null }); // sticky
-sileo.info({ title: "VRF pending", icon: <SpinnerIcon /> });
-sileo.info({ title: "Matchmaking", duration: null, autopilot: false });
-sileo.show({ title: "Loading VRF proof", type: "loading" });
-sileo.clear("bottom-right");
-sileo.success({ title: "Custom radius", roundness: 24 });
-```
+Regla de rendimiento: mantener `roundness` en `16` — multiplica el `stdDeviation` del filtro
+blur, y más roundness = más área filtrada por frame (v0.1.6 ya recortó ese filtro ~40%).
 
-### Style Overrides
+Resto (defaults de CSS vars, overrides de `styles`, autopilot, per-toast examples):
+`references/styling-css-variables.md`
 
-Use the `styles` prop to override classes on individual sub-elements. Tailwind's `!` modifier ensures specificity:
-
-```ts
-sileo.success({
-  title: "Dark toast",
-  fill: "black",
-  styles: {
-    title: "text-white!",
-    description: "text-white/75!",
-    badge: "bg-white/20!",
-    button: "bg-white/10!",
-  },
-});
-```
-
-Available style keys: `title` ([data-sileo-title]), `description` ([data-sileo-description]), `badge` ([data-sileo-badge]), `button` ([data-sileo-button]).
 Source: [sileo aaryan.design/docs/styling](https://sileo.aaryan.design/docs/styling)
-
-### CSS Variables
-
-Sileo exposes CSS custom properties configurable globally:
-
-```css
-:root {
-  /* State colors (oklch) */
-  --sileo-state-success: oklch(0.723 0.219 142.136);
-  --sileo-state-loading: oklch(0.556 0 0);
-  --sileo-state-error: oklch(0.637 0.237 25.331);
-  --sileo-state-warning: oklch(0.795 0.184 86.047);
-  --sileo-state-info: oklch(0.685 0.169 237.323);
-  --sileo-state-action: oklch(0.623 0.214 259.815);
-
-  /* Dimensions */
-  --sileo-width: 350px;
-  --sileo-height: 40px;
-
-  /* Animation */
-  --sileo-duration: 600ms;
-}
-```
-
-CryptoDuels brand color override:
-
-```css
-:root {
-  --sileo-state-success: oklch(0.7 0.2 200);
-}
-```
-
-Source: [sileo aaryan.design/docs/styling#css-variables](https://sileo.aaryan.design/docs/styling#css-variables)
-
-### Global Defaults
-
-```tsx
-<Toaster
-  position="bottom-right"
-  theme="light"
-  options={{
-    fill: "#171717",
-    roundness: 16,
-    duration: 5000,
-    styles: {
-      title: "text-white!",
-      description: "text-white/75!",
-    },
-  }}
-/>
-```
-
-### Autopilot
-
-- `autopilot: false` — disables auto expand/collapse (hover to expand)
-- `autopilot: { expand: ms, collapse: ms }` — custom timing per phase
-
-### Roundness Performance
-
-Higher `roundness` values increase the SVG blur radius for gooey morph effect, which is more expensive to render. Recommended value: `16` for balance between aesthetics and performance.
 
 ## 7. Accessibility
 
-Sileo uses `aria-live="polite"` on viewport sections and respects `prefers-reduced-motion`:
+Sileo usa `aria-live="polite"` **hardcodeado** en el `<section data-sileo-viewport>` y respeta
+`prefers-reduced-motion` (media query que anula animaciones y transiciones). Verificado en el
+código publicado de 0.1.6; no hay prop para cambiarlo.
 
-1. **Inspect at runtime:** verify `aria-live="polite"` in rendered DOM. For user-action toasts (tx confirmations), consider a second `<Toaster>` with `aria-live="assertive"`.
-2. **Sensitivity model:** user actions → `assertive`; background events → `polite`.
+1. **Inspecciona en runtime:** confirma `aria-live="polite"` en el DOM. Es el único valor posible.
+2. **Sensitivity model:** user actions → `assertive`; background events → `polite`. Sileo cubre
+   solo `polite`, así que un evento crítico necesita una región propia (ver 5).
 3. **Never sole UI:** toast is ephemeral. Duel result + tx status MUST persist in panel UI.
 4. **2-line cap:** WCAG 1.4.4 — cap descriptions to ~2 lines. Use inline error for more content.
-5. **Consider assertive Toaster:** for critical tx confirmations, add a second `<Toaster aria-live="assertive">` (not `polite`) so screen readers announce immediately.
+5. **`<Toaster aria-live="assertive">` NO existe** (era consejo erróneo de esta skill): los tipos
+   publicados solo aceptan `children`, `position`, `offset`, `options`, `theme`, y TS lo rechazaría.
+   Si necesitas anuncio inmediato, monta tú un `<div role="status" aria-live="assertive">` con el
+   texto del evento crítico — y deja el toast como refuerzo visual.
 
 ## 8. Anti-Patterns
 
@@ -344,63 +234,67 @@ Sileo uses `aria-live="polite"` on viewport sections and respects `prefers-reduc
 
 ## 9. Sileo vs Alternatives
 
-| | Sileo | Sonner | React Hot Toast |
-|---|---|---|---|
-| Unique feature | SVG morphing + spring physics | shadcn/ui official, stacked | Battle-tested, minimal |
-| Bundle size | ~motion dep | ~11KB | ~5KB |
-| Promise support | Yes | Yes | Yes |
-| Dark mode | CSS variables or `fill` | Automatic + `richColors` | Manual |
-| CSS vars customization | Yes (`--sileo-*`) | No | No |
-| Status | Pre-1.0, stable (v0.1.5) | **Community default** | Stable |
-| Last npm release | 2026-02-22 | Active | Stable |
+Compite con Sonner (shadcn/ui oficial, built-in ARIA, más maduro) y React Hot Toast.
+**Choose Sonner** when you need battle-tested, actively-maintained (~400% growth en 2026,
+estándar shadcn/ui para React 19). Sileo gana en lo visual (SVG morphing + spring physics) y
+en customización por CSS vars (`--sileo-*`), a costa de ser pre-1.0.
 
-**Choose Sonner** when you need battle-tested, actively-maintained. ~400% growth in 2026, shadcn/ui standard for React 19 + shadcn.
+Detalle: `references/comparison-sonner.md`
 
-## 10. Wrapper `notify()` (CryptoDuels)
+## 10. Wrapper `toast` (CryptoDuels)
 
-Implementacion real en `apps/web/src/shared/lib/notify.ts`:
+Implementación real en `apps/web/src/shared/lib/toast.ts` — el **único** boundary de Sileo del
+repo. La API es `toast.<metodo>(...)` (no `notify()` en `notify.ts`, como decía esta skill antes).
 
 ```ts
-// apps/web/src/shared/lib/notify.ts
-import { sileo } from "sileo";
-import type { SileoOptions } from "sileo";
+// apps/web/src/shared/lib/toast.ts  (extracto — el archivo real es la fuente de verdad)
+import type { SileoOptions } from 'sileo';
+import { logEvent } from '@/shared/lib/log-event';
 
 const MAX_TOASTS = 3;
-const activeToastIds: string[] = [];
+const AUTO_CLEANUP_MS = 6_000;
 
-export function notify(title: string, options?: Omit<SileoOptions, "title">) {
-  // Stack cap: dismiss the OLDEST toast when full.
-  while (activeToastIds.length >= MAX_TOASTS) {
-    const oldest = activeToastIds.shift();
-    if (oldest) sileo.dismiss(oldest);
-  }
-  const id = sileo.show({ title, ...options });
-  activeToastIds.push(id);
-  return id;
-}
+export const toast = {
+  success(title: string, description?: string): string,
+  error(title: string, description?: string): string,
+  warning(title: string, description?: string): string,
+  info(title: string, description?: string): string,
+  sticky(title: string, description?: string): string,          // duration: null, nunca auto-dismiss
+  notify(title: string, opts?: Omit<SileoOptions,'title'> & { type?: SileoOptions['type'] }): string,
+  promise<T>(promise: Promise<T>, loadingTitle: string,
+             successFn?: (d: T) => { title: string; description?: string },
+             errorFn?: (e: unknown) => { title: string; description?: string }): Promise<T>,
+  txPending<T>(...): Promise<T>,                                 // alias de promise
+  action(title: string, buttonTitle: string, onClick: () => void, description?: string): string,
+  dismiss(id: string): void,
+  clear(): void,
+} as const;
 
-export function notifyPromise<T>(
-  loadingTitle: string,
-  fn: () => Promise<T>,
-  options?: { success: SileoOptions; error: SileoOptions },
-) {
-  return sileo.promise(fn, {
-    loading: { title: loadingTitle, type: "loading" },
-    success: options?.success ?? { title: "Completado" },
-    error:   options?.error   ?? { title: "Error" },
-  });
-}
-
-export function dismissToast(id: string) { sileo.dismiss(id); }
+export const notify = toast.notify;     // alias de `toast.notify`
+export function preloadToasts(): Promise<void>;   // opcional, ver abajo
 ```
 
-**Diferencias con el patron de ejemplo anterior:**
-- Firma: `notify(title, opts)` (funcion simple, no `notify.success()` por metodo)
-- Usa `sileo.show()` internamente (no los metodos shorthand `sileo.success()` etc.)
-- Stack cap MAX=3 con FIFO dismiss del mas antiguo
-- `notifyPromise()` acepta `(loadingTitle, fn, options)` — firma mas simple que `sileo.promise()` raw
+### Qué hace además de reenviar
 
-**Reglas:** NUNCA importar `sileo` directamente en componentes. Solo `notify`. Permite migrar a Sonner cambiando un solo archivo.
+| Comportamiento | Por qué |
+|---|---|
+| **Carga lazy + ids locales** | `sileo` arrastra el componente `motion` completo. El wrapper hace `import('sileo')` en el primer toast y devuelve un id **local** (`toast-7`) mapeado al id real cuando el chunk llega; `dismiss()` antes de eso se recuerda y se aplica al llegar. Ningún call site hace `await`. |
+| **Stack cap `MAX_TOASTS = 3`** | Al llegar al tope se dismissa el **más antiguo** (FIFO), nunca `clear()` — `approve → deposit → success` deben convivir. Fijado por `toast.test.ts` (TST.5, TST.8). |
+| **`AUTO_CLEANUP_MS = 6_000`** | 5 s de `duration` + buffer de animación: libera el slot FIFO cuando el toast ya se fue solo. |
+| **Fallo del chunk no rompe nada** | `catch` → `logEvent('toast_chunk_load_failed', …, 'warn')` y el próximo toast reintenta el import. Un toast es feedback, nunca un paso de un flujo de fondos. |
+| **`preloadToasts()`** | Opcional: calienta el chunk si sabes que viene un toast. **No** se llama on-mount a propósito (medido: 21 KB gzip para visitantes que nunca ven un toast). |
+
+### Por qué hay dos copias de motion
+
+`apps/web` usa `motion ^14.8.0` (Framer Motion); `sileo@0.1.6` depende de **su propio**
+`motion ^12.34.0` (resuelto a `12.43.0` en `pnpm-lock.yaml`, entrada
+`sileo@0.1.6 → motion: 12.43.0`). pnpm no puede deduplicar entre majors. Medido 2026-11-09 en
+`/lobby`: contenedor 21 KB + feature set de motion 35 KB gzip (52 KB), **fuera del first load**
+gracias a `LazyToaster`. No concluyas que los bytes desaparecieron: se movieron.
+
+**Reglas:** importar `toast`/`notify` desde `@/shared/lib/toast`, **nunca** `sileo` en
+componentes. Migrar a Sonner = un solo archivo. Call sites reales hoy:
+`apps/web/src/ws/WebSocketProvider.tsx` y `apps/web/app/(interactive)/(app)/toast-demo/page.tsx`.
 
 ## 11. CryptoDuels — Eventos criticos
 
@@ -416,49 +310,51 @@ export function dismissToast(id: string) { sileo.dismiss(id); }
 | `duels/` | `duel-resolved-lost` | `error` (tono neutro) |
 | `duels/` | `vrf-pending` | `info` (spinner icon) |
 | `auth/` | `siwe-failed` | `error` |
-| RPC/WS | `ws-disconnected` → `reconnected` | warning sticky → success |
+| RPC/WS | `ws-disconnected` → `reconnected` | `toast.sticky` → `toast.success` |
 
-## 12. Maintenance Status (verificado 2026-07-28)
+**Estado real (2026-11-16):** implementados solo los de `ws/` — `WebSocketProvider.tsx` usa
+`toast.error` / `toast.info` para eventos de socket, más la página demo `toast-demo`. El resto
+de la tabla es el **contrato previsto** para wallet/lobby/duels, no código existente. La columna
+de tipo ahora nombra el método del wrapper (`toast.sticky`, `toast.promise`, `toast.txPending`)
+porque los componentes no importan `sileo`.
+
+## 12. Maintenance Status (verificado 2026-11-16)
 
 **Estado: SEGUIMOS — wrapper abstraccion implementado.**
 
-| Senal | Valor | Fuente |
-|-------|-------|--------|
-| Ultima release | v0.1.5 (22 feb 2026) | [npm/sileo](https://registry.npmjs.org/sileo), [GitHub releases](https://github.com/hiaaryan/sileo/releases) |
-| Versión | 0.1.x (pre-1.0) | Sin estabilidad API garantizada |
-| Maintainers | 1 (`hiaaryan`) | [GitHub contributors](https://github.com/hiaaryan/sileo/graphs/contributors) |
-| Issues abiertos | 15 | [GitHub issues](https://github.com/hiaaryan/sileo/issues) |
-| Last npm modify | 2026-02-22 | [npm time](https://registry.npmjs.org/sileo) |
-| React 19 compat | peerDep `>=18` | Compatible |
+Señales: última release **v0.1.6** (13 oct 2026), versión `0.1.x` pre-1.0 sin estabilidad API,
+1 maintainer (`hiaaryan`), peerDep `react >=18` (resuelto `react@19.3.1`), dep runtime
+`motion ^12.34.0` → 12.43.0.
 
-**Feb 2026 reevaluado:** 5+ meses sin releases nuevos. Wrapper `lib/notify.ts` mitiga swap. Si v0.2.0 con breaking API emerge → migrar a Sonner. Sonner creció ~400% en 2026 y es el default para React 19 + shadcn.
+Detalle: `references/maintenance-status.md`
+
+**Nov 2026 reevaluado:** hubo ciclo de release el 2026-10-13 (7+ meses después de 0.1.5) con
+bugfix de estado stale del `Toaster` en cambios de ruta, un recorte del filtro gooey (~40% menos
+área en toasts con descripción) y el filtro movido de CSS a SVG. Sigue pre-1.0 y sin CHANGELOG
+de repo: el único changelog público es la página de releases. Si v0.2.0 con breaking API emerge →
+migrar a Sonner. El wrapper `src/shared/lib/toast.ts` ya aisla el swap.
 
 **Alternativa preferente:** [Sonner](https://sonner.emilkowal.ski/) — shadcn/ui official, API similar (`toast.success`, `toast.promise`), stacked design, built-in ARIA.
 
 ## 13. Correction Summary
 
-| # | Cambiado | Antiguo | Nuevo | Por que |
-|---|----------|---------|-------|---------|
-| 1 | `theme` prop en Toaster | Se documentaba como prop de Toaster | Eliminado — no existe en API (2026-07) | Docs oficiales no listaban `theme` prop; ver [docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster) |
-| 2 | `theme` prop en Toaster | Eliminado (corregido 2026-07) | Reagregado a tabla de props | Sileo añadió `theme` a la API post-2026-07: `light/dark/system`; ver [docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster) |
-| 3 | Swipe-to-dismiss | Se menccionaba en tabla de comparacion | Eliminado de skill | No se menciona en docs oficiales de sileo (ver [sileo.aaryan.design/docs](https://sileo.aaryan.design/docs)) |
-| 4 | CSS Variables | NO existia | Seccion completa nueva | Seccion "CSS Variables" existe en docs/styling (ver [sileo aaryan.design/docs/styling#css-variables](https://sileo.aaryan.design/docs/styling#css-variables)) |
-| 5 | `SileoPromiseOptions.action` | No se documentaba | Campo `action` opcional documentado | Se menciona en [docs/api#sileepromiseoptions](https://sileo.aaryan.design/docs/api) como campo opcional |
-| 6 | Rich description | Sin ejemplo | Se agrega ejemplo de contenido rico con JSX | Seccion "Custom Description" existe en docs/styling (ver [sileo aaryan.design/docs/styling](https://sileo.aaryan.design/docs/styling)) |
-| 7 | roundness performance | Sin advertencia | Nota de rendimiento SVG blur | Documentado en [docs/styling#roundness](https://sileo.aaryan.design/docs/styling#roundness) |
-| 8 | ARIA live assertive | Sin mencion en section 7 | Nota de `<Toaster aria-live="assertive">` | Mejora de accesibilidad para tx confirmaciones criticas |
-| 9 | Metadata version | `0.2.0` | `0.1.5` | Package.json pinna a `^0.1.5`; skill metadata debe coincidir |
-| 10 | Toaster en layout.tsx | Ejemplo simplificado sin `theme`/`options` | Ejemplo real con `theme="light"`, `fill`, `duration` | Alineado con `apps/web/app/layout.tsx` real |
-| 11 | Wrapper notify (seccion 10) | Patron `notify.success()` con tipos N/NBtn | Firma real `notify(title, opts)` con stack cap MAX=3 | Alineado con `apps/web/src/shared/lib/notify.ts` real |
-| 12 | Fill Color (seccion 6) | Solo ejemplos per-toast | Seccion CryptoDuels `theme="light"` + per-toast examples | Documentado patron de configuracion real del layout |
-| 13 | Reglas rules.yaml | `notify.ts`, `MAX`, `src/**`, `Toaster` genérico | `notify(`, `MAX_TOASTS`, `theme="light"`, dominio especifico | Reglas verificables alineadas con implementation real |
+Las 20 correcciones de esta skill (2026-07 → 2026-11-16) están trazadas con su fuente en
+`references/correction-history.md`. Las que más importan hoy, ya aplicadas arriba: el montaje es
+`LazyToaster` (§1), el wrapper es `toast.<metodo>()` (§10), `SileoOptions.type` existe (§5) y
+`<Toaster aria-live="assertive">` no existe (§7).
 
 ## 14. Reference Map
 
+- Local detail: `references/api-reference.md`, `references/toaster-props.md`,
+  `references/styling-css-variables.md`, `references/comparison-sonner.md`,
+  `references/maintenance-status.md`, `references/correction-history.md`,
+  `references/rules.yaml`
 - Animation context: `framer-motion-game-animations`
 - Wallet/tx flows: `frontend-web3`
 - Official API docs: https://sileo.aaryan.design/docs/api
 - Toaster docs: https://sileo.aaryan.design/docs/api/toaster
 - Styling/CSS vars: https://sileo.aaryan.design/docs/styling
+- Release notes (único changelog público): https://github.com/hiaaryan/sileo/releases
+- Types de referencia: `dist/index.d.mts` del tarball de npm
 - GitHub: https://github.com/hiaaryan/sileo
 - NPM: https://registry.npmjs.org/sileo

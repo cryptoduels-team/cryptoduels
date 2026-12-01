@@ -1,195 +1,103 @@
-# getLogs Polling — Backfill y Fallback HTTP
+# getContractEvents — polling, backfill y chunks
 
-## Cuándo usar getLogs en lugar de watchContractEvent
+> Verificado: 2026-11-17 contra `apps/worker/src/events/{listener,block-sweeper,constants}.ts` y `packages/shared/src/lib/rpc-log-range.ts`. Fuente del límite de rango: medición propia 2026-10-25 (ver `post-l2-hardfork.md`).
 
-- Startup backfill (recuperar eventos perdidos desde el último checkpoint)
-- Durante reconexión WS (gap entre última block conocida y head actual)
-- Fallback completo si WS no está disponible
-- Queries históricas puntuales (analytics, debug)
+## Cuándo se usa HTTP
 
-## Constantes por Época
+- Replay al arrancar (`EventListener.start` → `replayMissedEvents`)
+- Fallback completo cuando el WS cae o `RONIN_WS_URL` no está configurado
+- Cualquier reconciliación puntual (reorg, script, test E2E)
+- Consultas desde `apps/web` (`fetchContractEventsChunks` en los hooks de verificación de resultado)
+
+Lo que **no** se usa en este repo: `client.getLogs`. El listener usa `getContractEvents` porque el `abi` va ya en la llamada, el resultado viene decodificado (`eventName`/`args`) y `strict: true` está disponible.
+
+## Constantes reales
 
 ```ts
-// Pre-L2 / Ronin sidechain (block < 55_577_490n mainnet, < 45_528_550n Saigon)
-const BATCH_SIZE_PRE_L2    = 200n     // nodos L1 pueden timeout con rangos > ~200
-const POLL_INTERVAL_PRE_L2 = 4_000   // ~3s/block → 1-2 bloques por ciclo
+// apps/worker/src/events/constants.ts
+export const CHUNK_SIZE      = Number(process.env.RONIN_MAX_BLOCK_RANGE ?? '200');
+export const CHUNK_PRE_L2    = Number(process.env.RONIN_MAX_BLOCK_RANGE_PRE_L2  ?? CHUNK_SIZE);
+export const CHUNK_POST_L2   = Number(process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? CHUNK_SIZE);
 
-// Post-L2 / OP Stack (block ≥ boundary)
-const BATCH_SIZE_POST_L2    = 2000n   // ~8 min historia; paid RPC soporta hasta 10k
-const POLL_INTERVAL_POST_L2 = 1_000  // ~250ms/block → ~4 bloques por ciclo
-
-// Selección automática
-const RONIN_MAINNET_L2_BOUNDARY = 55_577_490n
-const RONIN_SAIGON_L2_BOUNDARY  = 45_528_550n
-
-function epochConstants(currentHead: bigint, boundary: bigint) {
-  return currentHead >= boundary
-    ? { batchSize: BATCH_SIZE_POST_L2, pollInterval: POLL_INTERVAL_POST_L2 }
-    : { batchSize: BATCH_SIZE_PRE_L2,  pollInterval: POLL_INTERVAL_PRE_L2  }
-}
+// packages/shared/src/lib/rpc-log-range.ts
+export const MAX_BLOCKS_INCLUSIVE = 200n;   // 200 inclusive; 201 → -32602
 ```
 
-## Polling Loop Completo (HTTP Fallback)
+No existe `GETLOGS_BATCH_SIZE`, ni `2000n`, ni `10_000n` en este repo. Ambas épocas usan 200: el límite lo pone el endpoint, no el hardfork. Si algún día un endpoint dedicado acepta más, se sube por env (`RONIN_MAX_BLOCK_RANGE*`) y se re-mide; no se cambia el default a ciegas.
 
-Usar cuando WS no está disponible y se necesita escucha continua via HTTP.
+## Polling loop (fallback)
 
 ```ts
-import { createPublicClient, http } from 'viem'
-import { loadCheckpoint, saveCheckpoint } from './checkpoint'
-
-export async function startHttpPollingFallback(
-  client: PublicClient,
-  vaultAddress: Address,
-  vaultAbi: Abi,
-  handlers: EventHandlers,
-  boundary: bigint,  // RONIN_MAINNET_L2_BOUNDARY o RONIN_SAIGON_L2_BOUNDARY
-): Promise<() => void> {
-  let running = true
-  let cursor = await loadCheckpoint()
-
-  async function poll(): Promise<void> {
-    while (running) {
-      try {
-        const head = await client.getBlockNumber()
-        const { batchSize, pollInterval } = epochConstants(head, boundary)
-
-        if (cursor >= head) {
-          await sleep(pollInterval)
-          continue
-        }
-
-        // Procesar en batches epoch-aware
-        while (cursor < head && running) {
-          // Si cursor está cerca del boundary, ajustar epoch para ese batch
-          const { batchSize: bs } = epochConstants(cursor, boundary)
-          const toBlock = cursor + bs - 1n < head ? cursor + bs - 1n : head
-
-          const logs = await client.getLogs({
-            address: vaultAddress,
-            abi: vaultAbi,
-            fromBlock: cursor,
-            toBlock,
-          })
-
-          for (const log of logs) {
-            await processLog(log, handlers)
-          }
-
-          cursor = toBlock + 1n
-          await saveCheckpoint(toBlock)
-        }
-
-        await sleep(pollInterval)
-
-      } catch (err) {
-        logger.error({ err, cursor }, 'getLogs polling error')
-        const head = await client.getBlockNumber().catch(() => cursor)
-        const { pollInterval } = epochConstants(head, boundary)
-        await sleep(pollInterval * 2)  // backoff en error
-      }
+// apps/worker/src/events/listener.ts (resumen fiel)
+const tick = async () => {
+  try {
+    if (Effect.runSyncExit(checkListenerCB(this.cbRef))._tag === 'Failure') return;  // CB abierto
+    const latestBlock = await getBlockNumberSafe(this.httpClient);   // latest - 2
+    if (latestBlock > this.lastProcessedBlock) {
+      await withTimeout(sweepBlocks(this.lastProcessedBlock + 1n, latestBlock,
+        (fb, tb) => this.fetchAndProcess(fb, tb, true)), SWEEP_TIMEOUT_MS, 'poll-sweep');
+      if (this.wsClient) this.tryReconnectWs();
     }
+    recordListenerSuccess(this.cbRef);
+  } catch (err) {
+    recordListenerFailure(this.cbRef);
+    logger.error('events:polling_error', { error: ... });
+  } finally {
+    if (this.isPolling) this.pollingTimer = setTimeout(() => void tick(), this.cfg.eventsPollIntervalMs);
   }
-
-  poll().catch(err => logger.error({ err }, 'Polling loop crashed'))
-  return () => { running = false }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, ms))
-}
+};
 ```
 
-## Backfill al Startup / Reconexión
+Puntos que se rompen si los cambias:
 
-Función one-shot para backfill de un rango específico. Usa `backfillSafeAcrossHardfork`
-(definida en `post-l2-hardfork.md`) cuando el rango puede cruzar el boundary L1↔L2.
+- `setTimeout` encadenado, no `setInterval`: no hay ticks solapados ni dos barridos concurrentes escribiendo checkpoint.
+- `eventsPollIntervalMs` viene de `EVENTS_POLL_INTERVAL_MS` (**default 2000**). A 2 s/bloque, un tick ≈ 1 bloque nuevo.
+- `SWEEP_TIMEOUT_MS = 30_000` acota el barrido completo del tick; al expirar cuenta como fallo para el circuit breaker.
+- `getBlockNumberSafe()` pide `getBlock({ blockTag: 'latest' })` y devuelve `number - 2`; el `getBlock({ blockTag: 'safe' })` solo alimenta el log de lag y su fallo no rompe el tick.
+
+## Backfill de un rango
 
 ```ts
-export async function backfillRange(
-  client: PublicClient,
-  contracts: Array<{ address: Address; abi: Abi; name: string }>,
-  fromBlock: bigint,
-  toBlock: bigint,
-  batchSize: bigint,  // calcula el caller según época (200n pre-L2, 2000n post-L2)
-): Promise<void> {
-  logger.info({ fromBlock, toBlock, blocks: toBlock - fromBlock }, 'Starting backfill')
-
-  for (const contract of contracts) {
-    let cursor = fromBlock
-
-    while (cursor <= toBlock) {
-      const end = cursor + batchSize - 1n < toBlock
-        ? cursor + batchSize - 1n
-        : toBlock
-
-      const logs = await client.getLogs({
-        address: contract.address,
-        abi: contract.abi,
-        fromBlock: cursor,
-        toBlock: end,
-      })
-
-      logger.debug({ contract: contract.name, fromBlock: cursor, toBlock: end, count: logs.length }, 'Backfill batch')
-
-      for (const log of logs) {
-        await processLog(log, handlers)
-      }
-
-      cursor = end + 1n
-    }
-  }
-
-  logger.info('Backfill complete')
-}
+// Una llamada por chunk. strict: true filtra logs no conformes al ABI.
+await sweepBlocks(fromBlock, toBlock, async (fb, tb) => {
+  const logs = await client.getContractEvents({
+    address, abi: vaultAbi, fromBlock: fb, toBlock: tb, strict: true,
+  });
+  sortLogs(logs);              // viem no garantiza orden; el checkpoint lo exige
+  await onLogs(logs);
+});
 ```
 
-## getLogs multi-evento en un solo request
+`sweepBlocks` corta en el boundary L1↔L2 y elige `CHUNK_PRE_L2`/`CHUNK_POST_L2` por bloque, así el caller no necesita saber en qué época está.
 
-Si el contrato emite múltiples eventos y tienes el ABI completo, un solo getLogs sin `eventName` trae todos los eventos del contrato para ese rango. Con el ABI completo, viem los decodifica automáticamente y popula `log.eventName` y `log.args`.
+Para código fuera del listener (frontend, reconciliación, scripts) usa el helper compartido:
 
 ```ts
-// Sin event filter → todos los eventos del address
-const allLogs = await client.getLogs({
-  address: VAULT_ADDRESS,
-  abi: VAULT_ABI,           // ABI completo con DuelCreated, DuelResolved, Deposited, Withdrawn
-  fromBlock: 1_000_000n,
-  toBlock: 1_002_000n,      // post-L2: hasta 2000 bloques por batch en paid RPC
-})
+import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
 
-// Log.eventName estará poblado: 'DuelCreated' | 'DuelResolved' | 'Deposited' | 'Withdrawn'
-for (const log of allLogs) {
-  switch (log.eventName) {
-    case 'DuelCreated':  handleDuelCreated(log.args); break
-    case 'DuelResolved': handleDuelResolved(log.args); break
-    // ...
-  }
-}
+const logs = await fetchContractEventsChunks(client, { address, abi }, fromBlock, 'latest');
 ```
 
-## Combinación multi-contrato (Vault + VRF Coordinator)
+- Ventanas consecutivas de ≤200 inclusive, **sin hueco ni solape**.
+- `toBlock: 'latest'` se resuelve a número antes de pedir: nunca se envía `fromBlock..latest`, que es exactamente la forma que el RPC rechaza.
+- **Fail-closed**: cualquier error de chunk propaga con el rango intentado en el mensaje. Un RPC inalcanzable nunca se confunde con "el evento no ocurrió".
+
+## Multi-evento en una llamada
+
+Sin `eventName`, una sola llamada devuelve todos los eventos del contrato decodificados. Es lo que hace el listener: el `switch` de `EventProcessor` reparte por `decoded.eventName`.
 
 ```ts
-// Un getLogs por contrato — no se pueden mezclar addresses en un solo request fiablemente
-// (viem soporta address[] pero el RPC puede no soportarlo)
-const [vaultLogs, vrfLogs] = await Promise.all([
-  client.getLogs({ address: VAULT_ADDRESS, abi: VAULT_ABI, fromBlock, toBlock }),
-  client.getLogs({ address: VRF_ADDRESS,   abi: VRF_ABI,  fromBlock, toBlock }),
-])
-
-// Merge y ordenar por blockNumber, logIndex para procesar en orden
-const allLogs = [...vaultLogs, ...vrfLogs].sort((a, b) => {
-  const blockDiff = Number(a.blockNumber! - b.blockNumber!)
-  if (blockDiff !== 0) return blockDiff
-  return Number(a.logIndex - b.logIndex)
-})
+const logs = await client.getContractEvents({ address: vault, abi: vaultAbi, fromBlock, toBlock, strict: true });
+for (const log of logs) { /* log.eventName: 'DuelCreated' | 'DuelResolved' | ... */ }
 ```
 
-## Throttling para Ronin (resumen)
+No mezcles direcciones en una llamada "para ahorrar": el repo tiene un solo contrato escuchado. Si hiciera falta un segundo, serían dos barridos independientes con checkpoint propio (y un ADR que justifique la segunda fuente de verdad).
 
-| Época | batchSize | pollInterval | Req/día (steady) | Budget Chainstack free |
-|-------|-----------|-------------|-----------------|------------------------|
-| Pre-L2 | 200n | 4.000ms | ~21.600 | 0.7% |
-| Post-L2 | 2000n | 1.000ms | ~86.400 | 2.9% |
+## Throttling
 
-Con proveedor paid (Alchemy/Chainstack Growth): holgura suficiente en ambas épocas.
-Ver `references/ronin-rate-limits.md` para presupuesto completo incluyendo operator txs.
+| Modo | Requests por tick | A 2 s/bloque |
+|---|---|---|
+| Steady (WS caído) | `getBlock` latest + `getBlock` safe + 1 `getContractEvents` | ~3 req / 2 s |
+| Catch-up | 2 + `ceil(bloques/200)` | hueco de 30 min = 900 bloques = 5 requests |
+
+El listener es uno por worker, no uno por jugador: miles de concurrentes no multiplican estas cifras. Las cifras de rate limit por proveedor no son verificables como dato duro — ver `ronin-rate-limits.md`.

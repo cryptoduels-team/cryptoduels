@@ -209,7 +209,9 @@ For the rare cases where duration-based animation is appropriate (repeating loop
 6. **Reduced motion**: every spring must have an opacity-only fallback
 7. **No GSAP + Framer Motion mixing**: use one system per component tree
 
-## Motion 13.x Feature Index
+## Motion 13.x Feature Index (histórico)
+
+> El repo resuelve **motion 14.14.0** (pin `^14.8.0`). Este índice es de la línea 13.x; para 14.x ver SKILL.md §1.18. `isValidProp` y `motion.create()` siguen vigentes.
 
 | Feature | Version | Source |
 |---------|---------|--------|

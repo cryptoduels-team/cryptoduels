@@ -1,7 +1,18 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreBinaries": ["aderyn", "forge", "gambit", "goldsky", "k6", "pi", "opencode", "tgrep", "sha256sum"],
-  "ignoreFiles": [".pi/skills/**"],
+  "ignoreBinaries": [
+    "forge",
+    "gambit",
+    "goldsky",
+    "k6",
+    "pi",
+    "opencode",
+    "tgrep",
+    "sha256sum"
+  ],
+  "ignoreFiles": [
+    ".pi/skills/**"
+  ],
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
@@ -13,21 +24,49 @@
         "skills/**/*.mjs",
         ".deepsec/**/*.ts"
       ],
-      "ignoreDependencies": ["k6", "deepsec"]
+      "ignoreDependencies": [
+        "k6",
+        "deepsec"
+      ]
     },
     "apps/web": {
-      "entry": ["src/sw.ts!", "e2e/**/*.ts", "lighthouserc.cjs", "playwright.live.config.ts", "scripts/**/*.mjs"],
-      "ignoreDependencies": ["@tanstack/react-virtual", "undici", "postcss-load-config"]
+      "entry": [
+        "src/sw.ts!",
+        "e2e/**/*.ts",
+        "lighthouserc.cjs",
+        "playwright.live.config.ts",
+        "scripts/**/*.mjs"
+      ],
+      "ignoreDependencies": [
+        "@tanstack/react-virtual",
+        "undici",
+        "postcss-load-config"
+      ]
     },
     "apps/worker": {
-      "entry": ["scripts/**/*.ts", "tests/golden/**/*.ts"]
+      "entry": [
+        "scripts/**/*.ts",
+        "tests/golden/**/*.ts"
+      ]
     },
     "contracts": {
-      "entry": ["deploy/**/*.ts", "scripts/**/*.ts", "rocketh/**/*.ts"],
-      "ignoreDependencies": ["@openzeppelin/contracts", "@openzeppelin/contracts-upgradeable", "forge-std"]
+      "entry": [
+        "deploy/**/*.ts",
+        "scripts/**/*.ts",
+        "rocketh/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "@openzeppelin/contracts",
+        "@openzeppelin/contracts-upgradeable",
+        "forge-std"
+      ]
     },
     "specs": {
-      "entry": ["step-definitions/**/*.ts", "support/**/*.ts"]
-    }
+      "entry": [
+        "step-definitions/**/*.ts",
+        "support/**/*.ts"
+      ]
+    },
+    "packages/shared": {}
   }
 }

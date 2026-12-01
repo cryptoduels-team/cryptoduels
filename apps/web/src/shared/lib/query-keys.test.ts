@@ -51,3 +51,10 @@ describe('queryKeys — transactions + config', () => {
     expect(queryKeys.config.supportedGames()).toEqual(['config', 'supportedGames']);
   });
 });
+
+describe('queryKeys — chain', () => {
+  it('QK.7 — chain.safeBlock keeps the raw blockNumber tuple shape with chainId', () => {
+    expect(queryKeys.chain.safeBlock(2020)).toEqual(['blockNumber', 'safe', 2020]);
+    expect(queryKeys.chain.safeBlock(202601)).toEqual(['blockNumber', 'safe', 202601]);
+  });
+});

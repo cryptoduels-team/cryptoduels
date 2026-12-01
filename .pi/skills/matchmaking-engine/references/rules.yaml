@@ -1,109 +1,138 @@
 # Reglas verificables — Skill: matchmaking-engine
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Sync 2026-11-17: contratos reales de apps/worker/src/matchmaking.
 
 rules:
-  - id: matchmaking-engine/atomic-pair-lua
+  - id: matchmaking-engine/atomic-pair-script
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "ZPOPMIN|ZMPOP"
-    description: Pair extraction MUST use ZPOPMIN or ZMPOP (atomic) — never ZRANGE + ZREM as two separate calls
+    target: "apps/worker/src/matchmaking/redis-queue.ts"
+    expect: "atomicPair"
+    description: Pair extraction MUST go through the atomicPair Lua command — a bare ZPOPMIN/ZMPOP in application code leaves the player with no in-duel mark and no pending proposal
+    severity: error
+
+  - id: matchmaking-engine/atomic-pair-writes-proposal
+    type: pattern
+    target: "apps/worker/src/matchmaking/lua/atomic-pair.lua"
+    expect: "pending"
+    description: The pairing script MUST write the pending proposal and the sweep entry in the same execution as the ZPOPMIN (a pop without a proposal is an inDuel limbo)
     severity: error
 
   - id: matchmaking-engine/player-lock-setnx
     type: pattern
     target: "apps/worker/src/ws/commands/join-queue.ts"
     expect: "playerMutex|mutex\\.acquire"
-    description: Every queue join MUST use PlayerMutex.acquire() (Redis SET NX PX) before writing to prevent double-join
+    description: Every queue join MUST use PlayerMutex.acquire() (Redis SET NX PX) before writing to prevent double-join; release in finally
     severity: error
 
-  - id: matchmaking-engine/queue-key-format
+  - id: matchmaking-engine/player-lock-key
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "cryptoduels:mm:"
-    description: Queue keys MUST follow pattern cryptoduels:mm:queue:{tierId}:{tierUsdc} with sorted set score = Date.now() for FIFO
+    target: "apps/worker/src/infra/player-mutex.ts"
+    expect: "lock:player:"
+    description: Player mutex key MUST be lock:player:{address} with a 10s TTL — do not introduce a second naming (player:{addr}:lock is stale)
     severity: warn
 
   - id: matchmaking-engine/lock-release-lua
     type: pattern
     target: "apps/worker/src/infra/player-mutex.ts"
     expect: "redis\\.call\\('DEL'"
-    description: Lock release MUST use Lua compare-and-delete (check token matches before DEL) — never blind DEL. Implemented in PlayerMutex.release() via inline Lua eval
+    description: Lock release MUST use Lua compare-and-delete (check token matches before DEL) — never blind DEL
     severity: error
+
+  - id: matchmaking-engine/queue-key-format
+    type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "cryptoduels:mm:"
+    description: Queue keys MUST follow cryptoduels:mm:queue:{tierId}:{gameSuffix} (QUEUE_KEY in redis-queue-keys.ts), score = joinedAt ms for FIFO; tierId is whole USDC, gameSuffix from queueGameSuffix
+    severity: warn
 
   - id: matchmaking-engine/grace-period-on-disconnect
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "GRACE_PERIOD"
-    description: On WS disconnect, players MUST NOT be immediately removed from queue — use grace period timer (GRACE_PERIOD_MS) for reconnect
-    severity: warn
+    target: "apps/worker/src/matchmaking/redis-queue-keys.ts"
+    expect: "GRACE_PERIOD_SECONDS"
+    description: Disconnect grace MUST be a Redis JSON grace key written by atomic-remove.lua (15s TTL) preserving joinedAt — not an in-memory timer
+    severity: error
 
   - id: matchmaking-engine/max-queue-size
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "zcard|ZCARD"
-    description: Queue join MUST check zcard before ZADD to enforce max queue size and prevent runaway growth (redis-queue.ts addPlayer)
+    target: "apps/worker/src/matchmaking/redis-queue.ts"
+    expect: "maxQueueSize|MAX_QUEUE_SIZE"
+    description: Queue join MUST check ZCARD against maxQueueSize (100, soft cap) before the atomic add to prevent runaway growth
     severity: warn
 
   - id: matchmaking-engine/queue-timeout
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "expireStaleQueueEntries"
-    description: Stale queue entries MUST be expired based on tier-specific timeouts via expireStaleQueueEntries — implemented in queue-timeout.ts
+    target: "apps/worker/src/matchmaking/queue-timeout.ts"
+    expect: "getQueueTimeout"
+    description: Per-tier timeouts MUST come from QUEUE_TIMEOUT_S keyed by whole USDC tier ids (1:30, 5:45, 10:60, 50:120, 100:60) with a 60s default
     severity: warn
+
+  - id: matchmaking-engine/pending-sweep-wired
+    type: pattern
+    target: "apps/worker/src/bootstrap-background.ts"
+    expect: "createPendingMatchSweeper|sweepPending"
+    description: The pending-match sweeper MUST run so unsigned proposals release the inDuel marks; otherwise a player who never signed can never rejoin
+    severity: error
+
+  - id: matchmaking-engine/requeue-pair-atomic
+    type: pattern
+    target: "apps/worker/src/matchmaking/requeue-pair.ts"
+    expect: "REQUEUE_PAIR_LUA"
+    description: Compensation MUST requeue both halves in one Lua script and skip any player whose duel partner differs from the proposal partner
+    severity: error
 
   - id: matchmaking-engine/on-chain-induel-check
     type: pattern
     target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "inDuel"
-    description: Before createDuel, MUST re-verify inDuel on-chain for BOTH players as defense-in-depth — implemented in build-saga-deps.ts (vault.inDuel via readContract with 3s abort timeout) and consumed by create-duel-saga.ts
+    description: Before createDuel, MUST re-verify inDuel on-chain for BOTH players as defense-in-depth — build-saga-deps.ts (vault.inDuel via readContract with abort timeout) consumed by create-duel-saga.ts; the vault guard remains the authority
     severity: error
 
   - id: matchmaking-engine/tick-interval
-    type: config
-    target: "apps/worker/src/matchmaking/**/*.ts"
+    type: pattern
+    target: "apps/worker/src/matchmaking/tick.ts"
     expect: "TICK_INTERVAL"
-    description: "Matchmaking tick MUST run at configurable interval (default 500ms) with error handling per tick — NOTE: code currently uses hardcoded setInterval(500) without constant"
+    description: Matchmaking tick MUST run at TICK_INTERVAL = 500ms with a per-queue try/catch
     severity: warn
+
+  - id: matchmaking-engine/tick-concurrency
+    type: pattern
+    target: "apps/worker/src/matchmaking/tick.ts"
+    expect: "MAX_TICK_CONCURRENCY|pLimit"
+    description: The tick MUST bound concurrency with a single pLimit instance (MAX_TICK_CONCURRENCY = 8). limit.map(items, fn, {concurrency}) does not exist in p-limit 7.3.3
+    severity: error
+
+  - id: matchmaking-engine/tick-fail-closed
+    type: pattern
+    target: "apps/worker/src/matchmaking/tick.ts"
+    expect: "pubsubDegraded"
+    description: The tick MUST skip pairing when Redis pub/sub is degraded (fail-closed) — pairing locally while no peer worker can be notified is worse than waiting
+    severity: error
 
   - id: matchmaking-engine/redis-define-command
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
+    target: "apps/worker/src/matchmaking/redis-queue-commands.ts"
     expect: "defineCommand"
-    description: Lua scripts MUST be registered via redis.defineCommand for EVALSHA caching — never raw redis.eval() per call
-    severity: warn
+    description: Lua scripts MUST be registered via redis.defineCommand (EVALSHA caching, NOSCRIPT fallback) — never raw redis.eval() per call
+    severity: error
 
   - id: matchmaking-engine/ioredis-command-timeout
-    type: config
-    target: "apps/worker/package.json"
-    expect: "ioredis"
-    description: ioredis client MUST have commandTimeout configured (recommended 3000ms) to prevent tick blocking
+    type: pattern
+    target: "apps/worker/src/infra/redis.ts"
+    expect: "commandTimeout"
+    description: ioredis client MUST configure commandTimeout (3000ms) and maxRetriesPerRequest (3); the pLimit(8) tick assumes every task settles
     severity: warn
 
   - id: matchmaking-engine/idempotency-key
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "generateMatchEventKey|createDuelSaga.*eventKey"
-    description: createDuel operator tx MUST include an idempotency key (addr1:addr2:tier:timestamp) to prevent duplicate submissions. The matchmaking/bot paths generate it via generateMatchEventKey and pass it to createDuelSaga
-    severity: error
-
-  - id: matchmaking-engine/idempotency-key-impl
-    type: pattern
     target: "apps/worker/src/ws/saga/create-duel-saga-idempotency.ts"
-    expect: "isAlreadyProcessed|markProcessed|generateMatchEventKey"
-    description: Idempotency key implementation and Redis dedupe (isAlreadyProcessed/markProcessed) that the matchmaking path relies on
-    severity: error
-
-  - id: matchmaking-engine/notify-after-redis-write
-    type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "player:"
-    description: WS notification MUST be sent AFTER writing Redis state to prevent race on reconnect
+    expect: "generateMatchEventKey|isAlreadyProcessed|markProcessed"
+    description: createDuel MUST claim a unique event key (sorted addresses + gameType + tierId + monotonic counter) via SADD on saga:processed-events with a 7d TTL pipeline; the counter is required for play-again
     severity: error
 
   - id: matchmaking-engine/queue-info-ttl
-    type: config
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "expire"
-    description: Player queue-info hash MUST have TTL expiry (120s safety) to prevent unbounded memory growth
+    type: pattern
+    target: "apps/worker/src/matchmaking/redis-queue-keys.ts"
+    expect: "PLAYER_KEY_TTL_SECONDS"
+    description: Player queue-info hash MUST have a 600s crash-recovery TTL (plus 0-3s jitter in the add script) to prevent unbounded memory growth
     severity: warn

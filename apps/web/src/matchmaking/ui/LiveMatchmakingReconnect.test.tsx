@@ -11,7 +11,7 @@
  * must NOT re-queue — that phase has its own PENDING_TIMEOUT recovery.
  */
 
-import { act, render } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
@@ -52,9 +52,19 @@ vi.mock('next/navigation', () => ({
 
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { harness, queueEntryOfAnswer } from '@/test/wagmi-harness';
 import { makeWsValue } from '@/test/ws-context';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
 import { WsContext } from '@/ws/WebSocketProvider';
+
+// ADR-0036 T5 (S5): LiveMatchmakingInner reads the on-chain queue entry via
+// useQueueEntry — the wagmi harness scripts that eth_call with an ACTIVE
+// entry so the entry-less redirect stays off and the phase assertions below
+// are unchanged.
+const entryHarness = harness({
+  eth_call: () =>
+    queueEntryOfAnswer(1_000_000n, BigInt(Math.floor(Date.now() / 1000)) + 300n, 1, 0),
+});
 
 // The suite mutates mockWs between renders, so the provider re-reads it every
 // render instead of capturing it once.
@@ -69,9 +79,11 @@ function WsWrapper({ children }: { children: ReactNode }) {
 // Pages need both contexts; nesting keeps each provider independent.
 function CombinedWrapper({ children }: { children: ReactNode }) {
   return (
-    <WalletWrapper>
-      <WsWrapper>{children}</WsWrapper>
-    </WalletWrapper>
+    <entryHarness.Wrapper>
+      <WalletWrapper>
+        <WsWrapper>{children}</WsWrapper>
+      </WalletWrapper>
+    </entryHarness.Wrapper>
   );
 }
 
@@ -116,14 +128,19 @@ afterEach(() => {
 });
 
 describe('LiveMatchmaking — reconnect re-join', () => {
-  it('LM.RC1 — first connect sends queue:join exactly once', () => {
+  it('LM.RC1 — first connect sends queue:join exactly once', async () => {
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    // The first join waits for the live-entry read to resolve (single door, ADR-0036 T5).
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
   });
 
-  it('LM.RC2 — reconnect while searching re-sends queue:join', () => {
+  it('LM.RC2 — reconnect while searching re-sends queue:join', async () => {
     const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
 
     // Socket drops then reconnects: connected → reconnecting → connected.
     act(() => {
@@ -139,9 +156,11 @@ describe('LiveMatchmaking — reconnect re-join', () => {
     expect(queueJoinCalls()).toHaveLength(2);
   });
 
-  it('LM.RC3 — reconnect during pending does NOT re-send queue:join', () => {
+  it('LM.RC3 — reconnect during pending does NOT re-send queue:join', async () => {
     const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
 
     // Match found mid-flight (pending), then the socket flaps.
     act(() => {
@@ -158,9 +177,11 @@ describe('LiveMatchmaking — reconnect re-join', () => {
     expect(queueJoinCalls()).toHaveLength(1);
   });
 
-  it('LM.RC5 — repeated drop+reconnect while searching re-sends each time', () => {
+  it('LM.RC5 — repeated drop+reconnect while searching re-sends each time', async () => {
     const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
 
     for (let i = 0; i < 2; i++) {
       act(() => {
@@ -177,9 +198,11 @@ describe('LiveMatchmaking — reconnect re-join', () => {
     expect(queueJoinCalls()).toHaveLength(3);
   });
 
-  it('LM.RC4 — matchPhase change without a drop does NOT re-send queue:join', () => {
+  it('LM.RC4 — matchPhase change without a drop does NOT re-send queue:join', async () => {
     const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(queueJoinCalls()).toHaveLength(1);
+    await waitFor(() => {
+      expect(queueJoinCalls()).toHaveLength(1);
+    });
 
     // Server progresses search → offered → searching without any socket drop.
     act(() => {

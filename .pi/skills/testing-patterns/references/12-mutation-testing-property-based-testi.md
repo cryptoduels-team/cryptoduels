@@ -55,28 +55,26 @@ npx stryker run
 
 > **Caveat**: mutation testing es costoso (3-10x slowdown). Ejecutar en CI solo en paths criticos no full-repo cada PR. Full mutation analysis cada 2-4 sprintes como gate de calidad. **2026**: usar `--git diff` para diff-scoped mutation testing — solo mutar archivos cambiados, reduciendo tiempo de 10-30min a 1-3min. Ver seccion 14d.
 
-### CRITICAL — Stryker 10.0.0 BREAKING (2026-08-14)
+### CRITICAL — Stryker 10.x (10.0.0 BREAKING 2026-08-14 · 10.1.x activo)
 
-Stryker 10.0.0 introduce cambios que impactan a CryptoDuels:
+El repo corre `@stryker-mutator/core` + `vitest-runner` **^10.1.1** (resuelto 10.1.1, upstream latest 10.1.1).
+Lo de 10.0.0 ya está absorbido; lo relevante de 10.1.0 es que **corrige dos formas de mentir del score**:
 
-| Cambio (v10) | Impacto CryptoDuels | Action |
-|--------|---------------------|--------|
-| **[BREAKING] Node.js 20 drop** — requiere Node.js 22+ | CryptoDuels ya usa Node 22+ --> **sin impacto** | Verificar CI: `node --version` >= 22 |
-| **[BREAKING] Babel major bump to v8** | Stryker usa Babel internamente --> **sin impacto** para `vitest-runner` | Ningun cambio |
-| NEW `empty-expression-mutator` | Nueva mutacion `x;` --> `void 0` | Opcional: agregar a `excludedMutations` |
-| NEW `mutant filtering` | Campo `testPatterns` para filtrar mutantes | Opcional: usar en suites grandes |
-| NEW TypeScript@7 experimental | No aplica (CryptoDuels usa TS 5.x) | Ignorar |
-| NEW `--testFiles` option | Limita a que archivos de test ejecutar mutantes | Util para diff-scoped mutation |
-| NEW `--concurrency` percentage | Concurrency basada en % de CPU | Util para CI con recursos limitados |
-| vitest-runner: fix ruido warnings (PR #6098) | Mejora DX | Sin accion |
+| Cambio | Versión | Impacto CryptoDuels | Acción |
+|--------|---------|---------------------|--------|
+| **[BREAKING] Node.js 20 drop** — requiere Node.js 22+ | 10.0.0 | CryptoDuels usa Node 24 → sin impacto | — |
+| **[BREAKING] Babel major bump to v8** | 10.0.0 | Interno; no afecta a `vitest-runner` | — |
+| `vitest-runner`: reporta fallos de recolección de mutantes en vez de contarlos como *survived* | 10.1.0 | **Crítico para el gate de 75%**: antes un mutante que no se podía instrumentar se contaba como survived y hundía el score por un artefacto | Ninguna: el fix ya está activo |
+| `vitest-runner`: deja de seleccionar tests cuyo nombre solo **empieza** por el filtrado | 10.1.0 | Menos mutantes mal cubiertos por falsos positivos de nombre | Revisar `testPatterns` si usas prefijos |
+| Timing por fase de mutación (reporter sidecar, opt-in) | 10.1.0 | Diagnosticar qué fase come el tiempo del job de mutation | Opcional |
+| `--testFiles`, diff-scoped (`--git diff`) | 10.0.0 | Mutar solo lo cambiado en el PR: 1-3 min en vez de 10-30 | Usar en PRs; full cada 2-4 sprints |
 
 ```bash
-pnpm up @stryker-mutator/core@^10.0.0 @stryker-mutator/vitest-runner@^10.0.0
-node --version  # >= v22.x.x
-npx stryker run --testFiles "src/**/*.test.ts"
+pnpm up @stryker-mutator/core@^10.1.1 @stryker-mutator/vitest-runner@^10.1.1
+pnpm --filter worker test:mutation --testFiles "src/**/*.test.ts"
 ```
 
-> **Fuentes**: [Stryker 10.0.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.0.0) -- Node 20 drop #6002, Babel v8 #6104, empty-expression-mutator #6012, mutant filtering #6010, --testFiles #5713, vitest noise fix #6098.
+> **Fuentes**: [Stryker 10.1.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0) (mutant collection failures, name-prefix filtering, timing diagnostics), [Stryker 10.0.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.0.0) (Node 20 drop #6002, Babel v8 #6104, empty-expression-mutator #6012, mutant filtering #6010, --testFiles #5713).
 
 ### Property-Based Testing (fast-check)
 
@@ -84,7 +82,7 @@ Genera automaticamente miles de inputs aleatorios para verificar propiedades inv
 
 > **Cita verificada**: PBT detecta defects que tests example-based no cubren porque genera inputs en espacios de busqueda que humanos no consideran (boundary cases, edge inputs de BigInt).
 
-**Integracion con Biome (2026-09)**: Biome 2.5.12 corrige `noMisplacedAssertion` para `@fast-check/vitest` — `test.prop(...)(...)` ahora se trata con el mismo layout que `test.each`/`test.for` (PR #11492). Sin esta correccion, Biome marcaba `test.prop()` como misplaced assertion. CryptoDuels usa `^2.5.10` (pin del proyecto), que incluye este fix en versiones >= 2.5.12.
+**Integracion con Biome (2026-09)**: Biome 2.5.12 corrige `noMisplacedAssertion` para `@fast-check/vitest` — `test.prop(...)(...)` ahora se trata con el mismo layout que `test.each`/`test.for` (PR #11492). Sin esta correccion, Biome marcaba `test.prop()` como misplaced assertion. CryptoDuels usa `@biomejs/biome@2.6.6`, muy por encima de 2.5.12: el fix esta activo.
 
 > **Fuente**: [Biome 2.5.12](https://github.com/biomejs/biome/releases/tag/@biomejs/biome@2.5.12)
 
@@ -117,6 +115,24 @@ describe('USDC precision roundtrip', () => {
 })
 ```
 
+#### fast-check 4.10 — Plugin API y deprecaciones (pin `^4.10.2`, activo)
+
+4.10.0 introduce una **Plugin API** y depreca el ciclo de vida pasado por parámetros. Lo que aún funciona
+pero está deprecado (y conviene migrar antes de fast-check 5):
+
+| Deprecado (parámetro) | Sustituto (plugin) |
+|---|---|
+| `reporter` / `asyncReporter` | Plugin + `onAllRunsComplete` |
+| `timeout` / `interruptAfterTimeLimit` (parámetro) | Plugin `timeout` / `interruptAfterTimeLimit` |
+| `onFinished`, `beforeRun` | Plugins `beforeEach` / `afterEach` |
+| `onPropertyFailure`, `afterFailure` | Plugin `afterEach` |
+| `pathBuilder` | Plugins `beforeEach` / `afterEach` |
+
+Los plugins se pueden configurar globalmente. Para `apps/worker` (PBT de fees/seed→outcome) el cambio es de
+mecánica, no de propiedades: las `fc.assert(fc.property(...))` siguen igual.
+
+> **Fuente**: [fast-check v4.10.0](https://github.com/dubzzz/fast-check/releases/tag/v4.10.0) ("Introduce a plugin API", "Deprecate life-cycle methods", "Deprecate `reporter` and `asyncReporter` from parameters").
+
 ## 13. AI-assisted test generation (con caveats)
 
 LLM como **acelerador del primer draft**, NUNCA como autor final. Sirve para boilerplate de factories, enumerar edge cases en pure functions, y convertir tests entre frameworks. NO confiar para: mocks de módulos completos (`vi.mock` inventa shapes), lógica de negocio compleja (invariantes de USDC/VRF/mutex), tests de seguridad, o snapshots auto-generados (captura el bug, no el comportamiento).
@@ -148,12 +164,12 @@ La pirámide clásica ahora tiene 2 capas adicionales (2026):
 
 Esto eleva la pirámide de 3 a 5 capas. Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-## 14b. Biome Testing Lint (pin: `@biomejs/biome@^2.5.10` → upstream latest **2.6.6**)
+## 14b. Biome Testing Lint (pin: `@biomejs/biome@2.6.6` → upstream latest **2.6.8**)
 
 ### Biome 2.6.x — Reglas de testing que pasaron de nursery a stable (2.6.2)
 
 > Biome 2.6.2 movió 59 reglas de nursery a stable. Las reglas de testing que afectan a CryptoDuels: [2.6.2](https://github.com/biomejs/biome/releases), [2.6.3](https://github.com/biomejs/biome/releases).
-> **Pin de proyecto NO actualizado aún**. Se listan para cuando se haga bump a `^2.6.x`.
+> **Pin 2.6.6 — estas reglas YA están activas en este repo** (2.6.6 > 2.6.2). Los rangos 2.6.5–2.6.8 solo añaden reglas **nursery** (inactivas por defecto), sin breaking.
 
 | Regla (stable en 2.6.2) | Detecta | Impacto CryptoDuels |
 |--------------------------|---------|---------------------|
@@ -172,9 +188,13 @@ Esto eleva la pirámide de 3 a 5 capas. Fuente: [fwctecnologia.com/blog/test-dri
 
 | Regla (nursery en 2.6.3) | Detecta | Impacto |
 |--------------------------|---------|---------|
-| `noPlaywrightNthMethods` (NEW) | Uso de `nth(0)` y similares de Playwright | Playwright 1.65 rompió estos métodos — prevenir su uso en tests E2E. Fuente: [2.6.3](https://github.com/biomejs/biome/releases) |
+| `noPlaywrightNthMethods` (NEW) | Uso de `nth(0)` y similares de Playwright | Preferir `getByRole`/`getByLabel`/`getByTestId`: un `nth()` es un selector posicional acoplado al orden del DOM. Fuente: [2.6.3](https://github.com/biomejs/biome/releases) |
 
-> **Nota**: Biome 2.6.3 también incluyó `noPlaywrightNthMethods` como nursery. Dado que Playwright 1.65 rompió los métodos nth, esta regla es preventiva para tests E2E de CryptoDuels.
+> **Nota**: `noPlaywrightNthMethods` es nursery (no activa por defecto) en 2.6.3+. Es preventiva: el repo la usa
+> en `apps/web/e2e/helpers.ts` y `apps/web/e2e/pages/duel-lobby.ts`.
+> *Corrección*: la versión anterior de esta skill justificaba la regla diciendo que "Playwright 1.65 rompió los
+> métodos nth". Las notas de release de Playwright 1.63–1.65 no lo mencionan; la justificación correcta es de
+> robustez de selectores, no una ruptura.
 
 ### Reglas anteriores (siguen en nursery — 2.5.x)
 
@@ -257,34 +277,34 @@ npx @biomejs/biome check . --diagnostic-level=warn
 
 > **Fuentes**: [Tailwind 4.3.0](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.0), [4.3.1](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.1), [4.3.2](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.2), [4.3.3](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3).
 
-## 14d. jsdom 30 — Node.js Version Breaking Change
+## 14d. jsdom 30 → 31 — engines y rupturas
 
-jsdom 30.0.1 (latest) rompe compatibilidad con Node.js < 22.22.2. Esto afecta a todos los tests que usan `jsdom` como environment de Vitest (frontend/components).
+El repo resuelve **jsdom 30.1.3** (`apps/web/package.json: "jsdom": "30.1.3"`). Upstream latest es **31.0.1**.
+jsdom 30 ya exigía Node >= 22.22.2; 31 estrecha los engines a `^22.22.2 || ^24.15.0 || >=26`
+(verificado en el manifest de npm de 31.0.1). El repo corre Node 24.
+
+**Qué rompe jsdom 31.0.0** ([release](https://github.com/jsdom/jsdom/releases/tag/v31.0.0)):
+
+| Ruptura | Consecuencia en `apps/web` | Acción si se hace bump |
+|---------|----------------------------|----------------------|
+| CSS parsing, selector matching y computed styles reescritos (cascade layers, nesting, `@scope`, `@property`, `::part`, adopted stylesheets) | `getComputedStyle()` y serializaciones **pueden diferir** de 30.x | Pasar la suite completa de componentes, no solo los tests tocados |
+| Backend de canvas pasa de `canvas` a `@napi-rs/canvas` (v1.0.13+) | Tests que dibujan o leen imágenes pueden cambiar bytes | Instalar el nuevo backend si algún test lo usa |
+| `JSDOM.fromURL()` / `JSDOM.fromFile()` pueden devolver documentos **parcialmente parseados** | Un helper que asumía DOM completo puede leer nodos ausentes | Esperar `DOMContentLoaded` (o `load`), comprobando `document.readyState` |
+| `load` ahora solo dispara en `window` | Listeners en `document` dejan de recibirlo | Usar `window.addEventListener('load', ...)` |
+| Errores XML tras parsing asíncrono van al virtual console como `xml-parsing` | Ruido nuevo en tests que loguean el virtual console | Filtrar en el harness |
 
 **Impacto en CryptoDuels**:
 
-| Escenario | Afectado | Action |
+| Escenario | Afectado | Acción |
 |-----------|----------|--------|
-| `apps/web` tests con jsdom env | YES — React Testing Library render | Asegurar Node >= 22.22.2 |
-| `apps/worker` tests (Node env) | NO — usa Node, no jsdom | Ningun cambio |
-| `packages/shared` tests | NO — sin DOM | Ningun cambio |
+| `apps/web` tests con `environment: jsdom` (RTL render) | SÍ | Node >= 22.22.2 (hoy 24) y pasar la suite tras el bump |
+| `apps/worker` tests (Node env) | NO — no usa jsdom | Nada |
+| `packages/shared` tests | NO — sin DOM | Nada |
 
-**Verificacion rapida**:
+**Recomendación**: no es urgente (30.1.3 es estable), pero es la única dep de test con un major por delante que
+toca DOM: tratarlo como migración de una PR propia, con la suite de componentes en verde antes y después.
 
-```bash
-# Check Node version antes de correr tests
-node --version  # Debe ser >= v22.22.2 para jsdom 30
-
-# Si el CI usa Node menos reciente, actualizar .nvmrc / engine restrictios
-# package.json: "engines": { "node": ">=22.22.2" }
-
-# Alternativa: congelar jsdom en v24 (soporta Node 18+) si no se puede migrar Node
-# npm i jsdom@24 — pero se pierden fixes de seguridad y features nuevas
-```
-
-**Recomendacion**: migrar el workspace completo a Node 22+ (o el LTS mas reciente que soporte jsdom 30). jsdom 30 tiene mejoras de accuracy en DOM parsing y soporte CSS completo que valen la migracion.
-
-> **Fuente**: [jsdom v30.0.1 release](https://github.com/jsdom/jsdom/releases/tag/v30.0.1) ("Node >= 22.22.2 required").
+> **Fuentes**: [jsdom v30.1.3](https://github.com/jsdom/jsdom/releases/tag/v30.1.3), [jsdom v31.0.0](https://github.com/jsdom/jsdom/releases/tag/v31.0.0), [engines de 31.0.1](https://registry.npmjs.org/jsdom/31.0.1).
 
 ## 14e. Mutation Testing Trends (2026)
 
@@ -328,7 +348,10 @@ jobs:
 
 **Fuente**: [Stryker 10.0.0 diff-scoped](https://github.com/stryker-mutator/stryker-js/pull/5713), [fingerprint detection](https://github.com/stryker-mutator/stryker-js/issues/5947).
 
-### CRITICAL — Vitest 5.0 BREAKING CHANGES (RC2, 2026-08-17)
+### Vitest v4→v5 BREAKING CHANGES (histórico — ya migrado; pin actual `^5.1.0`)
+
+Se conserva como referencia de migración: el repo ya está en 5.1.0, así que estas reglas describen el
+comportamiento vigente, no trabajo pendiente.
 
 | Breaking | Impacto CryptoDuels | Action |
 |----------|---------------------|--------|
@@ -344,47 +367,70 @@ jobs:
 | **`expect.schemaMatching`** | Matching con Zod en assertions | Util para contract testing con Zod |
 
 ```bash
-pnpm up vitest@^5.0.0-rc.2
-# Vitest.config.ts: clearMocks: false si necesitas mocks acumulados
+# Ya aplicado: el repo corre vitest 5.1.0. Solo para una migración v4→v5 desde cero:
+pnpm up vitest@^5.1.0
+# clearMocks es true por defecto en v5; poner clearMocks: false solo si necesitas mocks acumulados
 ```
 
-> **Fuentes**: [Vitest 5.0-rc.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-rc.2), `vi.when()` PR #10174, Temporal PR #10654, `--repeats` PR #10504, `toHaveTextContent` strict PR #10473, `@vitest/runner` inlined PR #10613, `clearMocks` default PR #10511.
+> **Fuentes**: [Vitest 5.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0), [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0), `vi.when()` PR #10174, Temporal PR #10654, `--repeats` PR #10504, `toHaveTextContent` strict PR #10473, `@vitest/runner` inlined PR #10613, `clearMocks` default PR #10511.
 
 Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), ver skill `vitest-worker-testing`. Para tests React, skill `react-component-testing`.
 
 
-## 14f. Playwright 1.65 — Breaking Changes (pin: `1.63.0` → NO activas aún)
+## 14f. Playwright 1.65 — cambios activos (pin `1.65.0` en `apps/web`)
 
-> **CRÍTICO**: Playwright 1.65 tiene 7 breaking changes. No hacer bump sin migrar. Fuente: [v1.65.0](https://github.com/microsoft/playwright/releases).
+> El pin es **1.65.0** y resuelve 1.65.0: lo de las notas de 1.65 **ya corre** en `apps/web/e2e` y
+> `apps/web/e2e-integration`. Solo se documenta lo verificado en las notas de release.
+> Fuente: [v1.65.0](https://github.com/microsoft/playwright/releases/tag/v1.65.0).
 
-### Breaking changes que afectan a CryptoDuels
+### Ruptura confirmada: firma de `skip`/`fixme`/`fail`/`slow`
 
-| Breaking | Descripción | Impacto CryptoDuels | Acción |
-|----------|-------------|---------------------|--------|
-| `inert` attribute | Chrome/Chromium cambió semántica de `inert` a usar `aria-disabled`/`hidden` en lugar del atributo plano | `getByRole('button', {name: 'X', hidden: true})` puede dejar de matchear | Revisar E2E tests con elementos `inert`; actualizar a aria-based selectors |
-| RFC 6265 cookies | Cookies `SameSite=None` ya no requieren `Secure`; cookies sin `Secure` no se envían en HTTPS | Tests de autenticación SIWE/sesiones pueden fallar si usan cookies sin flag Secure en HTTPS | Verificar cookies de sesión en tests E2E; asegurar que cookies de auth tienen flags correctos |
-| Aria snapshots format | `toMatchAriaSnapshot()` cambia formato de snapshot (refactorizado por Playwright team) | Snapshots existentes de componentes web3 (wallet connect, duel screens) pueden fallar | Actualizar snapshots con `PLAYWRIGHT_HTML_REPORT=1 npx playwright test --update-snapshots` |
-| `test.skip()`/`test.fail()` signature | Ya no aceptan función como segundo argumento — solo string description | `test.skip('reason', () => {...})` → TypeError | Cambiar a `test.skip('reason')` o `test.skip()` |
-| `failures` reporter | Nuevo reporter que imprime resultados de tests fallidos al final | Cambia output de CI/logs de Playwright | Opcional: agregar a config de Playwright si se quiere más visibilidad |
-| `-exclusive-` lock | Playwright bloquea ejecución cuando hay tests exclusivos (solo/exclusive) | CI puede fallar silenciosamente si hay `test.only` sin este lock | Verificar que no hay `test.only` en repos; el lock es protección adicional |
+`test.skip()`, `test.fixme()`, `test.fail()` y `test.slow()` aceptan **solo una descripción**; se registra como
+anotación del test. La forma con callback ya no es válida:
+
+```typescript
+// ANTES (válido en <=1.64) — ya no
+test.skip('sin stack Saigon', () => { /* ... */ })
+
+// AHORA (1.65)
+test.skip('sin stack Saigon')
+```
+
+En el repo la forma usada ya es de una línea (`test.slow()`, `test.skip(...)`) en
+`apps/web/e2e-integration/*.integration.spec.ts` → **sin migración pendiente**.
+
+### Features nuevas (opt-in)
+
+| Feature | Uso en CryptoDuels |
+|---|---|
+| Reporter `failures` + `onlyFailures` en HTML/JSON/JUnit | `reporter: [['failures'], ['html', { onlyFailures: true }]]` — CI del money-path sin ruido de progreso |
+| Test lock `-exclusive-` (`test('...', { lock: '-exclusive-' }, ...)`) | El test que reinicia el stack corre solo cuando no hay otros; el resto sigue en paralelo |
+| Runner bajo Bun (`bunx --bun playwright test`) | Fuera de alcance: el repo usa pnpm + Node 24 |
+| Nuevas APIs (`cdpSession.send()` con `timeout`/`signal`, `testRun.mode()`, `PLAYWRIGHT_TRANSFORM_CACHE_DIR`) | Solo si aparece la necesidad |
 
 ### Reglas GGA aplicables
 
-- `test.only`/`test.skip` en commits → BLOCKER (regla GGA ya existe)
-- Biome 2.6.3 `noPlaywrightNthMethods` → detectar uso de `nth(`) en tests E2E antes de bump de Playwright
-- Playwright 1.65 + `inert` → si hay tests que confían en selector de elementos inert, se romperán
+- `test.only` / `test.skip` en commits → BLOCKER (regla GGA)
+- `nth(` en E2E → preferir `getByRole`/`getByLabel`/`getByTestId` (Biome `noPlaywrightNthMethods`, nursery)
+- Playwright solo donde el dinero o el auth es visible (`docs/testing/TESTING-GUIDELINES.md` §4)
 
-> **Fuentes**: [Playwright v1.65.0](https://github.com/microsoft/playwright/releases/tag/v1.65.0), [Biome 2.6.3](https://github.com/biomejs/biome/releases) — `noPlaywrightNthMethods` (nursery).
+> **Lo que NO está aquí, a propósito**: la versión anterior de esta sección afirmaba 7 breaking changes
+> (atributo `inert` reescrito, RFC 6265 en cookies, formato nuevo de aria snapshots, `-exclusive-` como bloqueo
+> de `test.only`). Ninguna aparece en las notas de release de 1.63, 1.64 ni 1.65. Eran plausibles, no estaban
+> verificadas: se eliminaron. Los snapshots visuales ya están estabilizados por config
+> (`toHaveScreenshot: { animations: 'disabled' }`), que es el riesgo real de este repo.
+
+> **Fuentes**: [Playwright v1.65.0](https://github.com/microsoft/playwright/releases/tag/v1.65.0), [v1.65.1](https://github.com/microsoft/playwright/releases/tag/v1.65.1) (patch: clases decoradas con `useDefineForClassFields: false`), [Biome 2.6.3](https://github.com/biomejs/biome/releases) — `noPlaywrightNthMethods` (nursery).
 
 ## 15. Resources
 
 - [Vitest Docs](https://vitest.dev) + sec. 14 para breaking changes V5
 - [Vitest Test Context / `test.extend`](https://vitest.dev/guide/test-context)
-- [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds, diff-scoped (v10.0.0)
-- [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators, vitest adapter (v4.10.2 latest)
-- [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices` (v1.62.1: component testing stories, AbortSignal, WebP screenshots, isolated retries)
-- [Biome Docs](https://biomejs.dev) — linter/formatter, nursery rules, JS/TS speed (~10x ESLint+Prettier) (v2.5.12 latest, project pin ^2.5.10)
-- [jsdom](https://github.com/jsdom/jsdom) — DOM environment para Vitest (v30.0.1: Node >= 22.22.2 required)
+- [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds, diff-scoped (v10.1.1 = pin del repo)
+- [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators, vitest adapter (v4.10.2 = pin del repo; Plugin API desde 4.10.0)
+- [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices` (v1.65.0 = pin del repo)
+- [Biome Docs](https://biomejs.dev) — linter/formatter, nursery rules, JS/TS speed (~10x ESLint+Prettier) (pin `2.6.6`, latest 2.6.8)
+- [jsdom](https://github.com/jsdom/jsdom) — DOM environment para Vitest (pin 30.1.3; latest 31.0.1 con rupturas CSS/canvas/parsing)
 - [Imperialis — AI testing failures](https://imperialis.tech/) — 2026 studies on AI-assisted testing 70-95% failure rate at scale
 - [fwctecnologia — TDD guide 2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026) — 5-layer pyramid (contract + mutation)
 - [gabogil — PBT benefits](https://gabogil.com/2026/05/09/embracing-property-based-testing-for-more-robust-code/) — PBT detects ~35% more behavioral defects than coverage alone

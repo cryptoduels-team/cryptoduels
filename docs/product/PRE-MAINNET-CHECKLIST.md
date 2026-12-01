@@ -66,6 +66,8 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | A21 | El vault nunca retiene RON | **DONE** | `contracts/test/invariants/native-and-escrow.test.ts` + `vrf-refund-native-zero.test.ts` (usa el coordinador de testnet, que sí reembolsa). Verificado en cadena el 2026-10-20 | N |
 | A22 | Skill duels liquidados por atestación del árbitro | **PENDING** | `settleSkillDuel` existe en `CryptoDuelsVaultSkill.sol` con 13 tests. **Falta el cliente y el worker** | Y |
 | A23 | Rol `ATTESTOR_ROLE` separado del break-glass | **DONE** | `CryptoDuelsVaultSkill.sol` + `contracts/test/post-deploy/validate-separate-attestor-role.test.ts` | N |
+| A24 | Split de la clave ATTESTOR verificado on-chain (post-deploy) | **DONE** (2026-11-21) | `cd contracts && node --import tsx scripts/diag-attestor-split.ts --operator 0x<operador-actual>` (fail-closed: sin `--operator` ni `OPERATOR_ADDRESS` hace exit 2) — condición de paso: **exit 0 sin `--allow-concentrated`** (ATTESTOR_ROLE no está en la clave del operator; ADR-0024). Ejecutado 2026-11-21: grant a `0x46e9…3C97` (tx `0x1fe6…e58b`, bloque 58010259) + revoke del operator (tx `0x9e53…5caf`, bloque 58010261); diag PASS | N |
+| A25 | Vault source bajo el límite EIP-170 (24.576 bytes) — requisito para CUALQUIER upgrade futuro | **DONE** (2026-11-22) | `node -e "const a=require('./artifacts/contracts/CryptoDuelsVault.sol/CryptoDuelsVault.json');const b=(a.deployedBytecode.length-2)/2;console.log(b, b<=24576?'OK':'OVER')"` tras `npx hardhat compile --force` — condición de paso: **≤ 24576**. El hallazgo original (27.288 B "source no desplegable") era un ARTEFACTO STALE compilado con el pipeline legacy (sin viaIR); el compile de producción (viaIR, runs 200) mide 23.627 B. Rediseño permanente: `assertFreshProductionArtifact` (compile forzado + aserción EIP-170) en los 3 scripts de upgrade — el artefacto stale es imposible en el punto de firma. REBIND COMPLETADO 2026-11-22: impl 0x03ba…1d54 (tx 0xb35d…0af15, bloque 58012042), vault apunta a 0x68c8…5776, guard ZeroRefundAddress ACTIVO en producción; Railway VRF_ADDRESS + VRF_COORDINATOR_ADDRESS actualizadas, worker sano (vrf_oracle_starting, 0 mismatch) | N |
 
 > **A10 y A11 han bajado de `DONE` a `PENDING`.** Declaraban 100 % de kill rate con informes
 >mutation que **no están en el repositorio** (están en `.gitignore`, y además no hay Stryker
@@ -85,7 +87,7 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | B5 | Custodia de la clave del operator documentada | **UNKNOWN** | El worker tiene operator; la gestión de claves no está documentada | Y |
 | B6 | Operator con RON solo para break-glass | **PENDING** | `emergencyCancel` existe (`CryptoDuelsVault.sol:160`). El saldo ya no cubre VRF: lo paga el jugador (ADR-0022) | Y |
 | B7 | Alertas de balance del operator solo para break-glass | **PENDING** | Parcial (2026-11-16): `OperatorBalanceMonitor` ya emite `balance:tier_change`, `balance:critical`, `balance:emergency` con **`duelsServable`** (duelos que el saldo aún paga, coste medido 0,002226 RON), y el monitor `operator-balance-low` está especificado en `ops/axiom-alerts.json` filtrado por `duelsServable < 2000`, con su gate `pnpm check:alerts`. Falta crearlo en la consola de Axiom y separar el umbral de break-glass (6 tests nuevos). | N |
-| B8 | ~~Fondear el contrato con RON para VRF~~ | **N/A** | Anulado por ADR-0022: el VRF lo paga el jugador en `joinDuel`; el vault no retiene RON | N |
+| B8 | ~~Fondear el contrato con RON para VRF~~ | **N/A** | Anulado por ADR-0022 y vigente con ADR-0036: el VRF lo paga el jugador que firma `createDuelFromQueue`; el vault no retiene RON | N |
 | B9 | Alertas de refill sobre el saldo del contrato | **N/A** | Consecuencia de ADR-0022: el contrato no gasta RON, así que no hay saldo que rellenar | N |
 | B10 | Monitoring activo (Vercel Analytics, Grafana o equivalente) | **UNKNOWN** | Los logs estructurados existen; el pipeline a producción no está verificado | Y |
 | B11 | SLOs definidos | **PENDING** | — | Y |
@@ -152,17 +154,17 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 
 ## Recuento
 
-**71 condiciones** (A: 23, B: 23, C: 12, D: 7, E: 6).
+**72 condiciones** (A: 24, B: 23, C: 12, D: 7, E: 6).
 
 | Estado | Antes | **Ahora** | Cambio |
 |---|---|---|---|
 | DONE | 25 | **23** | −2: A10 y A11 (evidencia inexistente) |
-| PENDING | 32 | **34** | +2: A10 y A11; +1: C3 (pasó de UNKNOWN, el aviso existe pero no en la UI de juego); −1: B9 (pasó a N/A) |
+| PENDING | 32 | **36** | +2: A10 y A11; +1: C3 (pasó de UNKNOWN, el aviso existe pero no en la UI de juego); −1: B9 (pasó a N/A); +1: A24 (nueva, 2026-11-21); +1: A25 (nueva, 2026-11-21, resuelta 2026-11-22) |
 | UNKNOWN | 10 | **9** | −1: C3 |
 | BLOCKED | 1 | **1** | A13 |
 | N/A | 3 | **4** | +1: B9 |
 
-**Bloquean el lanzamiento: 49** de 71 (C5 incluido: bloquea si la jurisdicción de C4 lo exige).
+**Bloquean el lanzamiento: 50** de 72 (C5 incluido: bloquea si la jurisdicción de C4 lo exige).
 
 ### Los tres caminos más largos
 
@@ -204,3 +206,5 @@ Huecos conocidos, registrados para que no se confundan con «todo verde»:
 |---|---|---|
 | 1.0 | 2026-05-28 | Versión inicial. Auditoría empírica post-sesión maratón. |
 | 2.0 | 2026-10-26 | **Reclasificado a clase F** y reauditado entero contra el repositorio. La política de bloqueo pasa a `PHASES.md`; aquí queda solo el estado, con la fecha. Cambios materiales: **A10 y A11 de `DONE` a `PENDING`** — declaraban 100 % de kill rate de mutation testing con informes que no están en el repo (están en `.gitignore` y no hay Stryker configurado para contratos); **A12 ya no es "DONE en CI"** — el PR que lo activa (#1533) sigue abierto; **A19 corregido**: el cooldown real es de 7 días, no 72 h; **B20 corregido**: 19 workflows y 15 con `--frozen-lockfile`, no 21 y 16; **B9 de `PENDING` a `N/A`** — con ADR-0022 el contrato no gasta RON, así que no hay nada que rellenar; **C3 precisado**: el aviso «no es un casino» existe en `practice/` pero no en la UI de juego. Añadida la sección «Lo que este gate NO cubre», que antes no existía: un gate que solo enseña lo que pasa puede leerse como cobertura total. |
+| 2.1 | 2026-11-18 | B8 corregido tras ADR-0036: el VRF lo paga el jugador que firma `createDuelFromQueue` (antes citaba `joinDuel`, retirado). |
+| 2.2 | 2026-11-21 | Añadida A24: gate post-deploy de split de la clave ATTESTOR (`contracts/scripts/diag-attestor-split.ts`, security-audit run-2). A: 23 → 24, total 71 → 72. |

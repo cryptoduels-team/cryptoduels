@@ -113,6 +113,27 @@ describe('ChessResolver', () => {
     );
   });
 
+  // JD-K-001: the winner path must persist its replayHash via the same
+  // DuelStateManager record the settlement controller's getPendingDrawSeed
+  // fallback reads — otherwise an agreed report-less consensus drops the
+  // missing_replay_hash instead of settling.
+  it('resolve() winner path persists replayHash via setPendingDrawSeed BEFORE resolveSkillDuel (settle fallback)', async () => {
+    await resolver.resolve({
+      duelId: DUEL_ID,
+      winner: PLAYER_A,
+      reason: 'checkmate',
+      replayLog: [],
+    });
+
+    const [duelArg, , hash] = creator.resolveSkillDuel.mock.calls[0];
+    expect(duelArg).toBe(DUEL_ID);
+    expect(state.setPendingDrawSeed).toHaveBeenCalledWith(DUEL_ID.toString(), hash);
+    // Persistence must happen BEFORE the on-chain resolution (recoverability).
+    const persistIdx = state.setPendingDrawSeed.mock.invocationCallOrder[0];
+    const resolveIdx = creator.resolveSkillDuel.mock.invocationCallOrder[0];
+    expect(persistIdx).toBeLessThan(resolveIdx);
+  });
+
   // ── Draw-seed flow ─────────────────────────────────────────────────
 
   it('resolve() with draw delegates to drawSeedService.requestDrawSeed', async () => {

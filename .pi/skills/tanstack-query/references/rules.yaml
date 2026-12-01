@@ -7,8 +7,15 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "@tanstack/react-query@^5"
-    description: "CryptoDuels usa TanStack Query v5 (v6 no existe para React)"
+    description: "CryptoDuels usa TanStack Query v5 (latest 5.108.4; v6 no existe para React)"
     severity: error
+
+  - id: tanstack-query/version-tanstack-minor
+    type: version
+    target: "apps/web/package.json"
+    expect: "@tanstack/react-query@^5.107"
+    description: "Pin del proyecto >=5.107.1: 5.107.0 corrige el infinite render loop de select con React 19 + React Compiler (#12540)"
+    severity: warn
 
   - id: tanstack-query/anti-pattern/use-effect-fetch
     type: anti-pattern
@@ -34,8 +41,8 @@ rules:
   - id: tanstack-query/anti-pattern/invalidate-all
     type: anti-pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
-    expect: "invalidateQueries"
-    description: "invalidateQueries() sin queryKey específico — scope siempre, nunca invalidar todo"
+    expect: "invalidateQueries\\(\\s*\\)"
+    description: "invalidateQueries() sin argumentos invalida todo el cache — pasar siempre { queryKey }"
     severity: error
 
   - id: tanstack-query/anti-pattern/suspense-no-boundary
@@ -61,9 +68,9 @@ rules:
 
   - id: tanstack-query/pattern/query-keys-factory
     type: pattern
-    target: "apps/web/src/**|apps/web/app/**/query-keys.ts"
-    expect: "queryKeys"
-    description: "Deben existir query key factory centralizados (lib/query-keys.ts)"
+    target: "apps/web/src/shared/lib/query-keys.ts"
+    expect: "export const queryKeys"
+    description: "Query key factory centralizada en apps/web/src/shared/lib/query-keys.ts (alias @/shared/lib/query-keys)"
     severity: warn
 
   - id: tanstack-query/anti-pattern/dual-client-wagmi
@@ -74,7 +81,7 @@ rules:
     severity: error
 
   - id: tanstack-query/pattern/mutation-invalidation
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "onSuccess"
     description: "Mutaciones deben invalidar queries relevantes en onSuccess/onSettled"
@@ -82,7 +89,35 @@ rules:
 
   - id: tanstack-query/pattern/environment-manager
     type: pattern
-    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
-    expect: "environmentManager"
-    description: "Usar environmentManager.isServer() (v5.101+) en lugar de typeof window === 'undefined'"
+    target: "apps/web/src/shared/lib/query-client.ts"
+    expect: "typeof window === 'undefined'"
+    description: "El singleton usa el guard de servidor probado en query-client.ts. environmentManager.isServer() (v5.101+) es la via publica si se toca ese archivo; no reescribirlo sin reason"
     severity: info
+
+  - id: tanstack-query/anti-pattern/deprecated-prefetch
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "prefetchQuery|fetchQuery|prefetchInfiniteQuery|fetchInfiniteQuery|ensureQueryData"
+    description: "Deprecados en v5.102+ (se eliminan en el próximo major) — usar queryClient.query()/infiniteQuery(); ensureQueryData → query({ staleTime: 'static' })"
+    severity: warn
+
+  - id: tanstack-query/anti-pattern/fire-and-forget-query-no-catch
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "void queryClient\\.query\\s*\\([^;]*\\);"
+    description: "queryClient.query() rechaza (a diferencia de prefetchQuery) — un void sin .catch(noop) produce unhandled rejection en cada fetch fallido"
+    severity: error
+
+  - id: tanstack-query/anti-pattern/cache-time-v4
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "cacheTime"
+    description: "cacheTime no existe en v5 (renombrado a gcTime); se ignora en silencio en runtime"
+    severity: error
+
+  - id: tanstack-query/anti-pattern/rest-destructuring
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "\\.\\.\\.rest\\} = use(Query|SuspenseQuery|InfiniteQuery)"
+    description: "Rest destructuring del resultado de useQuery desactiva tracked properties (Proxy) y re-renderiza por cualquier prop — acceder puntualmente a query.data"
+    severity: warn

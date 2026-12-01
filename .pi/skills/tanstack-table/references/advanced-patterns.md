@@ -48,24 +48,24 @@ const rowVirtualizer = useVirtualizer({
 
 ## Column Pinning — Full Sticky Implementation
 
-Full `getCommonPinningStyles` helper including shadow cues for left/right boundaries:
+Full `getCommonPinningStyles` helper including shadow cues for the start/end boundaries. v9 renamed the vocabulary (`start`/`end`, no deprecated aliases), so `column.getIsPinned()` returns `'start' | 'end' | false`:
 
 ```typescript
 import type { Column, CSSProperties } from '@tanstack/react-table'
 
 export const getCommonPinningStyles = (column: Column<unknown>): CSSProperties => {
   const isPinned = column.getIsPinned()
-  const isLastLeftPinnedColumn = isPinned === 'left' && column.getIsLastColumn('left')
-  const isFirstRightPinnedColumn = isPinned === 'right' && column.getIsFirstColumn('right')
+  const isLastStartPinned = isPinned === 'start' && column.getIsLastColumn('start')
+  const isFirstEndPinned = isPinned === 'end' && column.getIsFirstColumn('end')
 
   return {
-    boxShadow: isLastLeftPinnedColumn
+    boxShadow: isLastStartPinned
       ? '-4px 0 4px -4px hsl(var(--border)) inset'
-      : isFirstRightPinnedColumn
+      : isFirstEndPinned
         ? '4px 0 4px -4px hsl(var(--border)) inset'
         : undefined,
-    left: isPinned === 'left' ? `${column.getStart('left')}px` : undefined,
-    right: isPinned === 'right' ? `${column.getAfter('right')}px` : undefined,
+    left: isPinned === 'start' ? `${column.getStart('start')}px` : undefined,
+    right: isPinned === 'end' ? `${column.getAfter('end')}px` : undefined,
     position: isPinned ? 'sticky' : 'relative',
     zIndex: isPinned ? 1 : 0,
     width: column.getSize(),
@@ -79,12 +79,13 @@ Apply to both `<TableHead>` and `<TableCell>` via `style={getCommonPinningStyles
 
 Table setup:
 ```typescript
-const table = useReactTable({
-  enableColumnPinning: true,
+const features = tableFeatures({ columnPinningFeature })
+
+const table = useTable({
+  features,
   initialState: {
-    columnPinning: { left: ['game'], right: ['tx'] },
+    columnPinning: { start: ['game'], end: ['tx'] },
   },
-  // ...
 })
 ```
 
@@ -94,19 +95,19 @@ const table = useReactTable({
 
 ## Column Resizing — Performant CSS Variables Pattern
 
-Full implementation: calculate ALL sizes once, distribute via CSS vars, memoize the body.
+Sizes are calculated once per update and distributed as CSS vars; each cell then reads a var instead of calling `column.getSize()` during the drag.
+
+**React Compiler (this repo):** the object is built inline, not in `useMemo` — the compiler memoizes it and `useMemo`/`useCallback` are rejected by lint. Sources: [React Compiler guide](https://tanstack.com/table/latest/docs/framework/react/guide/react-compiler#can-i-remove-usememo-and-usecallback).
 
 ```typescript
-// 1. Memoize all column sizes as CSS variables — runs only when sizing state changes
-const columnSizeVars = useMemo(() => {
-  const headers = table.getFlatHeaders()
-  const vars: Record<string, number> = {}
-  for (const header of headers) {
-    vars[`--header-${header.id}-size`] = header.getSize()
-    vars[`--col-${header.column.id}-size`] = header.column.getSize()
-  }
-  return vars
-}, [table.getState().columnSizingInfo, table.getState().columnSizing])
+// 1. Build all column sizes as CSS variables — recomputed when sizing state changes,
+//    memoized by the React Compiler (no useMemo in apps/web).
+const state = table.state // or a Subscribe over columnResizing/columnSizing
+const columnSizeVars: Record<string, number> = {}
+for (const header of table.getFlatHeaders()) {
+  columnSizeVars[`--header-${header.id}-size`] = header.getSize()
+  columnSizeVars[`--col-${header.column.id}-size`] = header.column.getSize()
+}
 
 // 2. Apply to the outermost wrapper
 <div style={{ ...columnSizeVars, width: table.getTotalSize() }}>
@@ -118,58 +119,71 @@ const columnSizeVars = useMemo(() => {
 <div style={{ width: `calc(var(--col-${cell.column.id}-size) * 1px)` }}>
 ```
 
-```typescript
-// 5. Memoized TableBody — prevents re-renders of all rows during active resize drag
-export const MemoizedTableBody = React.memo(
-  TableBody,
-  (prev, next) => prev.table.options.data === next.table.options.data,
-) as typeof TableBody
+**Body split.** During an active drag the body must not re-render per frame. In v8 that was `React.memo(TableBody, prev.data === next.data)`; in v9 a body whose only prop is the stable core `table` can be skipped by the compiler, so give it an explicit `Subscribe` over the sizing slice instead:
 
-// Usage: swap in/out based on resize state
-{table.getState().columnSizingInfo.isResizingColumn
-  ? <MemoizedTableBody table={table} />
-  : <TableBody table={table} />}
+```tsx
+function TableBody({ table }: { table: CoreTable<typeof features, DuelRecord> }) {
+  return (
+    <Subscribe source={table.store} selector={(s) => s.columnSizing}>
+      {() => table.getRowModel().rows.map((row) => /* ... */)}
+    </Subscribe>
+  )
+}
 ```
 
-**Config:** `columnResizeMode: 'onEnd'` (default) avoids per-frame recalculations. Use `'onChange'` only with CSS var pattern active.
+Pass `data` (or the rows) as a prop as well when the rows arrive from a refetch or a WS push — a selector cannot see external data replacement.
+
+**Config:** `columnResizeMode: 'onEnd'` (default) avoids per-frame recalculations. Use `'onChange'` only with the CSS var pattern active.
 
 ---
 
-## Custom Feature (_features) — Full Type-Safe Example
+## Custom Feature — Type-Safe Example (v9)
 
-```typescript
-// features/density-feature.ts
-import type { TableFeature, RowData } from '@tanstack/react-table'
+V9 registers custom features through the same `tableFeatures()` object as the built-ins; the v8 `_features: [DensityFeature]` array and the `createTable` hook are gone. `TableFeature` in v9 exposes `getInitialState`, `getDefaultTableOptions`, `getDefaultColumnDef`, `constructTableAPIs` (`assignTableAPIs`), and per-row/column/header counterparts. ([Custom Features guide](https://tanstack.com/table/latest/docs/framework/react/guide/custom-features))
 
-export type DensityState = 'sm' | 'md' | 'lg'
+Step 1 — declare the types for the feature's state, options and APIs, then register them in the feature maps so TS infers them only on tables that include the feature:
 
+```ts
 declare module '@tanstack/react-table' {
-  interface TableState { density: DensityState }
-  interface InitialTableState { density?: DensityState }
-  interface TableOptionsResolved<TData extends RowData> {
-    onDensityChange?: (density: DensityState) => void
+  interface Plugins {
+    densityPlugin: TableFeature
   }
-  interface Table<TData extends RowData> {
-    setDensity: (density: DensityState) => void
-    getDensity: () => DensityState
+  interface TableState_FeatureMap {
+    densityPlugin: TableState_Density
+  }
+  interface TableOptions_FeatureMap<TFeatures extends TableFeatures, TData extends RowData> {
+    densityPlugin: TableOptions_Density
+  }
+  interface Table_FeatureMap<TFeatures extends TableFeatures, TData extends RowData> {
+    densityPlugin: Table_Density
   }
 }
+```
 
-export const DensityFeature: TableFeature = {
-  getInitialState: (state) => ({ density: 'md', ...state }),
-  createTable: (table) => {
-    table.setDensity = (density) => table.options.onDensityChange?.(density)
-    table.getDensity = () => table.getState().density
+Step 2 — the feature object itself:
+
+```ts
+export const densityPlugin: TableFeature = {
+  getInitialState: (initialState) => ({ density: 'md', ...initialState }), // initialState last
+  getDefaultTableOptions: (table) => ({
+    enableDensity: true,
+    onDensityChange: makeStateUpdater('density', table),
+  }),
+  constructTableAPIs: (table) => {
+    assignTableAPIs('densityPlugin', table, {
+      table_setDensity: { fn: (updater: Updater<DensityState>) => table.options.onDensityChange?.(updater) },
+      table_toggleDensity: { fn: (value?: DensityState) => { /* … */ } },
+    })
   },
 }
 ```
 
-Usage:
-```typescript
-const table = useReactTable({
-  _features: [DensityFeature],
-  state: { density },
-  onDensityChange: setDensity,
-  // ...
-})
+Step 3 — register it by key, alongside any built-ins:
+
+```ts
+const features = tableFeatures({ densityPlugin, rowSortingFeature })
+const table = useTable({ features, columns, data })
 ```
+
+> For CryptoDuels this is almost always overkill: table-level extras are cheaper as plain `useState` next to the table (the guide says so explicitly). Reach for a feature only when the extra state must participate in `table.state`/atoms — and then it must be read through `Subscribe`/`useSelector` like any other slice, because the same React Compiler skip rule applies.
+

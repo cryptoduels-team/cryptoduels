@@ -1,7 +1,6 @@
 'use client';
 
-import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
-import { flexRender, stockFeatures, useTable } from '@tanstack/react-table';
+import { coreRowModelsFeature, flexRender, stockFeatures, useTable } from '@tanstack/react-table';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
@@ -13,6 +12,14 @@ import type { Transaction } from '@/wallet/data/transaction-types';
 // Subtle fade applied only to opacity — no transform, no bounce. Data tables
 // are information-dense UI; use the enter token (180 ms ease-out).
 const FADE = { duration: motionDurationS.enter, ease: motionEase.out } as const;
+
+// Same feature composition as shared/ui/DataTable (DATASET_FEATURES):
+// stockFeatures + coreRowModelsFeature, so getRowModel() carries its explicit
+// capability instead of relying on the implicit coreFeatures fallback.
+export const transactionListFeatures = {
+  ...stockFeatures,
+  ...coreRowModelsFeature,
+} as typeof stockFeatures;
 
 interface TransactionListProps {
   /**
@@ -38,7 +45,7 @@ function EmptyState() {
 
 export function TransactionList({ chainId, transactions, className }: TransactionListProps) {
   const table = useTable<typeof stockFeatures, Transaction>({
-    features: stockFeatures,
+    features: transactionListFeatures,
     data: transactions,
     columns: transactionColumns,
   });
@@ -46,16 +53,9 @@ export function TransactionList({ chainId, transactions, className }: Transactio
   return (
     <div className={cn('flex flex-col gap-5', className)}>
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-1">
-          <span className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-            Actividad reciente
-          </span>
-          <h2 className="font-display text-[26px] font-semibold tracking-[-0.3px] text-foreground">
-            Transacciones
-          </h2>
-        </div>
-      </div>
+      <h2 className="font-display text-[26px] font-semibold tracking-[-0.3px] text-foreground">
+        Transacciones
+      </h2>
 
       {/* List card — AnimatePresence fades empty↔rows on swap (opacity only). */}
       <AnimatePresence mode="wait" initial={false}>
@@ -163,7 +163,6 @@ export function TransactionList({ chainId, transactions, className }: Transactio
           )}
         >
           Ver todo el historial
-          <ArrowRightIcon size={14} weight="light" aria-hidden="true" />
         </Link>
       )}
     </div>

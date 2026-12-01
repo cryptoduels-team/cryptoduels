@@ -2,6 +2,8 @@
 name: bdd-gherkin
 description: "Escribir features Gherkin y step definitions Cucumber en CryptoDuels — estructura specs/, BDDWorld, runner, CI, convenciones español RAE. Trigger: crear/modificar features .feature, step definitions, escenarios BDD, Cucumber Expressions, tags, @bdd, run-bdd, test:bdd."
 trigger: "cuando escribas features Gherkin, step definitions Cucumber, o escenarios BDD en specs/"
+verified: 2026-11-24
+version_tracked: "@cucumber/cucumber 13.3.0"
 scope: shared
 auto_invoke:
   - "escribir feature Gherkin"
@@ -15,39 +17,42 @@ auto_invoke:
 
 ## Contexto del Proyecto (CryptoDuels)
 
-Sistema BDD con Cucumber 13.3.0 (latest npm 2026-10-05, verified 2026-10-13) + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Living BDD source of truth is `specs/features/` + `specs/step-definitions/` (352 implemented scenarios (verificado 2026-09-16) across auth, matchmaking, duels, events, WS).
+Sistema BDD con Cucumber 13.3.0 (última estable, release 2026-10-05 — [releases](https://github.com/cucumber/cucumber-js/releases), [CHANGELOG](https://github.com/cucumber/cucumber-js/blob/main/CHANGELOG.md)) + `tsx ^4.23.15` como loader + `@cucumber/cucumber-expressions` 20.1.0 (transitiva de 13.3.0, ver `pnpm-lock.yaml`), runnable con `pnpm test:bdd`. Living BDD source of truth is `specs/features/` + `specs/step-definitions/` (352 escenarios en 43 features, contado 2026-11-17, across auth, matchmaking, duels, events, WS).
 
 ### Notas de Cucumber 13.x (breaking changes y novedades)
 
+- **`cucumber-expressions` 20.0.0 es ESM puro** (breaking, PR #431): un consumidor CommonJS ya no puede `require()` el paquete, tiene que `import` o usar `.mjs`. Aquí no rompe porque `specs/tsconfig.json` compila en `NodeNext` y el loader es `tsx`; sí rompe cualquier script `.cjs`/`require()` propio que quisiera reutilizar las expresiones. Ver [CHANGELOG](https://github.com/cucumber/cucumber-expressions/blob/main/CHANGELOG.md).
+- **Exponente en `{float}`/`{double}`/`{bigdecimal}`** (20.1.0): aceptan `E+`/`E-` (`1.5E+3`), que antes no matcheaba. Si un step con `{float}` recibía notación científica y caía en `undefined`, ya no cae: revisa los `Then` que asumían el fallo. Ver [CHANGELOG](https://github.com/cucumber/cucumber-expressions/blob/main/CHANGELOG.md) y la [guía oficial de Cucumber Expressions](https://cucumber.io/docs/cucumber/cucumber-expressions/).
 - **Runtime paralelo re-implementado**: workers usan `worker_threads` (no `child_process`). Comparten memoria con el hilo principal; si hay OOM, dar más memoria a Node (ver [PR #2710](https://github.com/cucumber/cucumber-js/pull/2710)).
 - **`BeforeAll`/`AfterAll` siempre se ejecutan**: ya no falla al primer error de hook. Verificar que los hooks funcionen con estado incompleto de hooks previos.
 - **`Cli` export removido** (v13.0.0): si se ejecuta Cucumber programáticamente, usar `runCucumber` de la JS API, no `Cli`. El runner actual (`scripts/run-bdd.mjs`) usa CLI, no se ve afectado.
 - **Ambiguous colons en `format`**: paths con `:` (ej. `file://hostname/...`) ahora requieren comillas dobles `"<format>":"<path>"` en config/CLI. [Breaking v13.0.0](https://github.com/cucumber/cucumber-js/blob/main/UPGRADING.md#ambiguous-colons-in-formats).
 - **`SummaryFormatter` / `ProgressFormatter` deprecatos** (v13.0.0): nueva arquitectura de formatters. Formateo en CLI sigue igual (los formatters por defecto son wrappers).
 - **`option.where`** (v13.2.0): nueva forma de aplicar hooks condicionales a nivel global con `option.where: [...]`. Ver sec 5 de gherkin-reference.md, [PR #2880](https://github.com/cucumber/cucumber-js/pull/2880).
-- **Node 20/25 removidos, Node 22/24/26 soportados**: `enum` en `specs/` ya no compila (Node 22 strip-only, ver Anti-Patrones).
+- **Node 20/25 removidos, Node 22/24/26 soportados**: `enum` en `specs/` no compila con type stripping (`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`), ver Anti-Patrones.
 - **Error.cause chain** (v13.0.0): los errores con `.cause` se muestran en output con stack frames (ver [PR #2813](https://github.com/cucumber/cucumber-js/pull/2813)). Útil para debugging de step definitions que envuelven errores.
 - **`printAttachments` → `includeAttachments`** (v13.0.0 deprecated): si tienes `formatOptions` con `printAttachments`, cambia a `includeAttachments` (ver [PR #2708](https://github.com/cucumber/cucumber-js/pull/2708)).
 - **`FORCE_COLOR` env var** (v13.0.0): basado en la deprecación de `printAttachments`, el color de output ahora se controla vía `FORCE_COLOR`, no vía format option (ver [PR #2769](https://github.com/cucumber/cucumber-js/pull/2769)).
 - **`willBeRetried` deprecatos** (v13.3.0): el callback `willBeRetried` en hooks `After` fue deprecado; los hooks After no reciben este flag. Ver [PR #2968](https://github.com/cucumber/cucumber-js/pull/2968). En `specs/support/hooks.ts` (si existe un After que lo use), eliminar el parámetro.
 - **Steps con data table + doc string simultáneos** (v13.3.0): Cucumber ahora permite que un step tenga tanto una data table como un doc string al mismo tiempo (#2967). Aplicación a CryptoDuels: los `Scenario Outline` + `Examples` (ya usados en `duel-matching.feature`, `prize-distribution.feature`, `queue-ops.feature`) pueden ahora enriquecerse con doc strings descriptivos sin perder las tablas de datos. Ver [PR #2967](https://github.com/cucumber/cucumber-js/pull/2967).
+- **Comments dentro de descripciones** (Gherkin 42, en cucumber-js ≥12; el repo corre 13.3.0): `#` dentro de la descripción libre de `Feature`/`Rule`/`Example`/`Scenario Outline` ya es legal. Ver [CHANGELOG gherkin](https://github.com/cucumber/gherkin/blob/main/CHANGELOG.md) y la sec 1 de gherkin-reference.md.
 
 ```
 specs/
-├── cucumber.json                  # Config Cucumber (strict, parallel 4, tags, retry)
-├── tsconfig.json                  # TS para step definitions (CommonJS, strict)
+├── cucumber.json                  # Config Cucumber (strict, tags, retry limit 0, requireModule tsx, timeout 30s)
+├── tsconfig.json                  # TS para step definitions (NodeNext, noEmit; strict heredado de la raíz)
 ├── features/<dominio>/            # Gherkin .feature (inglés keywords, español RAE)
 └── support/
     ├── bdd-world-model.ts         # BDDWorld: estado tipado por escenario (USAR ESTE)
-    ├── bdd-setup.ts               # Re-export legacy (DEPRECATED)
-    ├── hooks.ts                   # Before @bdd: reset + boot worker; After: cleanup
+    ├── bdd-setup.ts               # Re-export legacy (DEPRECATED) — el runner todavía lo exige
+    ├── hooks.ts                   # Before @bdd/@c1..@c6/@auth-siwe/@redis/@fake-timers: reset + boot; After: cleanup 30s
     └── bdd-fixture-helpers.ts     # Factories de datos
-scripts/run-bdd.mjs                # Runner (parallel, shard, tags, module, lcov)
-.github/workflows/bdd.yml          # CI: core + shards 4 + LCOV + artifacts
+scripts/run-bdd.mjs                # Runner (shard, tags, module, quiet/silent, timeout 60s)
+.github/workflows/bdd.yml          # CI (schedule): gates de aserción + origen + @capa1, core + shards 1..4 + LCOV
 apps/worker/tests/bdd-helpers.ts   # Bridge worker ↔ BDD (mocks, boot, players)
 ```
 
-Los step definitions viven en `specs/step-definitions/<dominio>/` (shared, matchmaking, duels, events, ws, auth). Los `Then` de verificación usan estado del `BDDWorld`, NO IO async del worker (ver Anti-Patrones).
+Los step definitions viven en `specs/step-definitions/<dominio>/` (shared, matchmaking, duels, duel-lifecycle, events, ws, auth, game-resolution, monitoring-reliability). Los `Then` de verificación usan estado del `BDDWorld`, NO IO async del worker (ver Anti-Patrones).
 
 ## Conceptos Clave
 
@@ -56,7 +61,7 @@ Los step definitions viven en `specs/step-definitions/<dominio>/` (shared, match
 - **Cucumber Expressions vs Regex**: Cucumber soporta ambos pero NO se mezclan en el mismo expression. El proyecto usa mayormente **regex literal** (`/texto...$/`) con captura `"([^"]*)"`. Expressions: `{int}`, `{float}`, `{word}`, `{string}`, `{}` (anónimo), `{bigdecimal}`, `{biginteger}`; paréntesis = texto opcional/alternativa (`cucumber(s)`, `belly/stomach`); escapar `\(` y `\{`.
 - **World model**: Cucumber crea un `World` nuevo por escenario (aislamiento). CryptoDuels usa `BDDWorld` (extiende `World` de `@cucumber/cucumber`) con `state: BDDWorldState` tipado. **Nunca uses arrow functions** en hooks/steps: pierden el `this` del World.
 - **Step results**: `passed`, `undefined` (sin step definition), `pending` (`return 'pending'`), `failed` (throw/Error), `skipped`, `ambiguous` (2+ step definitions matchean). Con `strict: true`, undefined/pending/ambiguous hacen fallar el run.
-- **Tags**: `@tag` sobre Feature/Rule/Scenario/Outline/Examples; **herencia** de Feature → escenarios. Filtro base del proyecto: `@bdd and not @skip`.
+- **Tags**: `@tag` sobre Feature/Rule/Scenario/Outline/Examples; **herencia** de Feature → escenarios. Filtro base real (`specs/cucumber.json` y el runner): `(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @auth-siwe or @chess or @game-resolution) and not @skip` — la lista larga existe porque los escenarios de dominio llevan su propia etiqueta de prioridad; añadir un tag nuevo obliga a tocar los dos sitios.
 
 ## Patrones y Best Practices
 
@@ -128,19 +133,23 @@ pnpm test:bdd                      # run completo (config cucumber.json)
 node scripts/run-bdd.mjs --module matchmaking   # solo un módulo
 node scripts/run-bdd.mjs --tags "@critical"     # override tags
 node scripts/run-bdd.mjs --shard 1/4            # shard (CI)
-node scripts/run-bdd.mjs --lcov                 # LCOV en reports/bdd-coverage/
-node scripts/run-bdd.mjs --quiet                # CI-friendly
+node scripts/run-bdd.mjs --quiet                # CI-friendly (stdio: pipe)
+node scripts/run-bdd.mjs --silent               # WORKER_LOG_LEVEL=off (logs del worker a silencio)
+pnpm test:bdd:lcov                              # LCOV (scripts/bdd-lcov.mjs, run aparte)
 ```
 
-- Exit code ≠ 0 si falla cualquier escenario (strict) o si en parallel el pass-rate < 90%.
-- Reportes en `reports/cucumber-report.{json,html}` y `reports/cucumber-results.xml` (JUnit).
-- CI (`bdd.yml`) corre en push a `main`/PRs que toquen `specs/**`, `run-bdd.mjs`, `bdd-helpers.ts`, `apps/worker/src/**`.
+- Exit code ≠ 0 si falla cualquier escenario (`strict: true`).
+- **`--parallel` no se reenvía a Cucumber**: el runner lo parsea pero lo deja fuera del argv a propósito — con `worker_threads` en Windows los workers heredan un CWD roto y `tsx` no resuelve. El paralelismo real son los shards. El chequeo de pass-rate de después del run lee `report.stats`, clave que el JSON de Cucumber no tiene (es un array de features): no se evalúa, no fíes de él.
+- Timeout duro del subproceso: 60 s (`BDD_CUCUMBER_TIMEOUT_MS`). Al expirar, el runner decide por el reporte: cualquier `undefined`/`pending`/`ambiguous` → exit 1.
+- Reportes en `reports/cucumber-report.{json,html}` y `reports/cucumber-results.xml` (JUnit). `reports/` **sí** está en `.gitignore` (línea 138).
+- CI (`.github/workflows/bdd.yml`): solo `schedule` (cron `0 3 */4 * *`) y `workflow_dispatch` — **no** en push ni en PR. Pasos, en orden: `check-bdd-assertions.mjs`, `bdd-origin-report.mjs --fail-on-orphan`, core `run-bdd.mjs`, shards 1..4, `bdd-lcov.mjs`, `bdd-capa1-tags.mjs`, `bdd-origin-report.mjs --authorities`. `bdd-mutation.yml` (misma cadencia) corre `scripts/bdd-mutation-suite.mjs` contra `specs/bdd-mutation-suite.json`.
 
 ### Verificación previa al commit
 
 - Corre local `pnpm test:bdd` (o `node scripts/run-bdd.mjs --module <tu-dominio>`) y confirma exit 0.
 - `--dry-run` no existe en este runner; para detectar steps undefined, ejecuta normalmente y revisa `reports/cucumber-report.json` — los steps undefined aparecen como `undefined` en el resultado de cada step.
-- `reports/` no está en `.gitignore`: no lo commitees (añade a .gitignore si se te olvida).
+- Los gates de BDD (`check-bdd-assertions`, `bdd-origin-report`, `bdd-capa1-tags`) hacen `require('@typescript/typescript6')` porque TypeScript 7 no trae API de compilador. Si ese paquete no está instalado el gate muere con `MODULE_NOT_FOUND` — eso no es un PASS.
+- `reports/` está ignorado por git: no hay nada que limpiar antes del commit, pero tampoco commitees el HTML/JSON generado.
 - Recuerda que el hook GGA pre-commit revisa el archivo completo: no toques líneas ajenas o el commit puede quedar bloqueado con findings pre-existentes.
 
 ## Visión Obligatoria del BDD en CryptoDuels
@@ -157,7 +166,7 @@ node scripts/run-bdd.mjs --quiet                # CI-friendly
 
 3. **PASS en CI == feature funciona**: la batería de escenarios BDD es la única fuente de verdad sobre si una funcionalidad opera correctamente. Si el CI da verde, cualquier jugador que llegue a ese flujo en la app real debe experimentar el comportamiento descrito. Si encontramos un caso donde el CI da verde pero la app real no se comporta así, es un bug en el BDD (falso positivo) y se trata con la misma prioridad que un bug de producción.
 
-4. **Cobertura exhaustiva**: los escenarios BDD deben cubrir todos los casos de uso reales del proyecto. No vale cubrir solo el happy path. El living BDD en `specs/features/` (auth, matchmaking, duels, eventos, WS) ya incluye 352 escenarios implementados (verificado 2026-09-16) — cada dominio debe tener escenarios que cubran:
+4. **Cobertura exhaustiva**: los escenarios BDD deben cubrir todos los casos de uso reales del proyecto. No vale cubrir solo el happy path. El living BDD en `specs/features/` (auth, matchmaking, duels, eventos, WS) ya incluye 352 escenarios en 43 features (contado 2026-11-17) — cada dominio debe tener escenarios que cubran:
    - Happy path (lo normal)
    - Edge cases (límites, valores extremos)
    - Error paths (lo que debe fallar y cómo)
@@ -218,7 +227,7 @@ Estado que **escribió la producción**, nunca lo que el propio paso guardó: `w
 
 ### El ratchet
 
-`scripts/check-bdd-assertions.mjs` falla si un `Then` nace sin aserción y no está en `specs/.bdd-assertion-baseline.json`. El baseline **solo decrece**, lo que permite aterrizar el gate antes de pagar la deuda sin romper CI. Al añadir un helper de aserción propio, registrarlo en `ASSERTING_SIGNALS` o el ratchet no lo reconocerá y el número mentirá.
+`scripts/check-bdd-assertions.mjs` falla si un `Then` nace sin aserción y no está en `specs/.bdd-assertion-baseline.json`. El baseline **solo decrece**; a fecha 2026-11-17 está vacío (`thenSteps: []`, `noop: []`), o sea deuda pagada: cualquier `Then` mudo o `Given/When` vacío nuevo rompe CI en el acto. Al añadir un helper de aserción propio, registrarlo en `ASSERTING_SIGNALS` o `HELPER_CALL_SIGNALS` — el gate lee el cuerpo del paso, no sigue la llamada, y el helper puede estar en otro archivo.
 
 ### Trampas de instrumentación (pagadas con dos roturas)
 
@@ -254,7 +263,9 @@ Un `Then` cuyo cuerpo de una línea llama a un helper local **no es vacío**: la
 
 ### El verde no es la pregunta: ¿de dónde viene el valor comparado?
 
-Que un `Then` compare algo **no** significa que compare algo que produjo el sistema. Medido en este repo sobre los 456 `Then`: **15%** lee producción (`worker.`, `testCapa1`, `sessionManager`), **47%** lee solo campos del world que escribió un paso anterior (`this.state.saga`, `this.state.duel`…), **38%** no lee el world (función pura o literal). Esa métrica es un **olor, no un veredicto**: el `When` suele llenar el world con valores que sí vienen de producción.
+Que un `Then` compare algo **no** significa que compare algo que produjo el sistema. `scripts/check-bdd-assertions.mjs` imprime en cada run el reparto (lee producción / lee solo campos del world / no lee el world), porque el `When` suele llenar el world con valores que sí vienen de producción y eso no se decide leyendo un solo paso: es un **olor**, no un veredicto.
+
+El veredicto es transitivo y sí bloquea: `scripts/bdd-origin-report.mjs` recorre qué paso escribe cada campo que el `Then` lee y marca **huérfano** cuando ningún escritor toca producción (`testCapa1`, `worker.`, `vault.`, `sessionManager`, `getDuel(`, `findMessage(`, `redis`…). En CI corre con `--fail-on-orphan`: un `Then` cuyo valor comparado no tiene escritor de producción es cero tolerado. La lista de fuentes vive en `PRODUCTION` dentro de ese script: si añades una autoridad nueva, añádela ahí o el oráculo la verá como huérfana.
 
 ### El estándar ejecutable: un mutante de producción debe matar el escenario
 
@@ -263,15 +274,19 @@ node scripts/bdd-mutation-probe.mjs --source apps/worker/src/auth/nonce.ts \
   --find 'this.redis.getdel(' --replace 'this.redis.get(' --label 'NonceManager.consume'
 ```
 
-Rompe una regla del **código de producción** que el escenario dice probar y exige que el suite caiga; restaura el archivo byte a byte. `MUTANTE ELIMINADO` = el escenario está conectado; `MUTANTE SOBREVIVIO` = su verde no proviene de ese código, sea cual sea su color. Es la única respuesta honesta a «¿se cumple el escenario?»: **un escenario no está verificado hasta que un mutante lo mata.** Comprobado en 5 módulos (`NonceManager`, `SiweVerifier`, `DuelStateManager`, `EventDedup`, `MatchmakingQueue`): los 5 mutantes murieron.
+Rompe una regla del **código de producción** que el escenario dice probar y exige que el suite caiga; restaura el archivo byte a byte. `MUTANTE ELIMINADO` = el escenario está conectado; `MUTANTE SOBREVIVIO` = su verde no proviene de ese código, sea cual sea su color. Es la única respuesta honesta a «¿se cumple el escenario?»: **un escenario no está verificado hasta que un mutante lo mata.** El manifiesto es `specs/bdd-mutation-suite.json` (13 entradas, 2026-11-17; `kind: production` prueba conexión al sistema, `kind: authority` prueba que un `Then` de lógica pura compara contra una regla y no contra una constante) y lo ejecuta `node scripts/bdd-mutation-suite.mjs` (`pnpm test:bdd:mutations`; `pnpm test:bdd:mutation` es la sonda de una sola mutación).
 
 ### Doble ≠ contrato
 
 Los escenarios de fondos afirman contra `TestableVault`, un doble que vive en `apps/worker/src/testable-vault.ts`, **no** contra `CryptoDuelsVault.sol`. Un verde ahí dice «el doble se comporta», no «el contrato paga». La verificación on-chain es de Foundry/Hardhat (`forge test`, invariantes); no confundir cobertura de BDD con cobertura del contrato.
 
-### La producción no está exigida en ningún escenario
+### `@capa1` declara la producción, y hay gate
 
-Ninguna de las 43 features usa `@capa1` (0 de 352 escenarios). `testCapa1` lo asigna `specs/support/hooks.ts`, así que existe — pero si faltara, 3 ramas degradan en silencio (`if (!this.state.testCapa1) { record...; return; }`, y una registra en vez de fallar). Un `Then` que puede pasar sin tocar producción debería declararlo o fallar.
+`testCapa1` (estado de producción) lo asigna `specs/support/hooks.ts`. Los pasos que lo necesitan llaman `requireCapa1`, que lanza si no está; el tag `@capa1` es la declaración de que el escenario ejecuta producción (37 tags en `specs/features/02-duel-lifecycle-*.feature`, 2026-11-17).
+
+`scripts/bdd-capa1-tags.mjs` (gate de CI) cruza el JSON del reporte —`match.location` dice qué definición corrió— con los step definitions que llaman `requireCapa1`, y falla si un escenario ejecutó producción sin declararlo; `--apply` inserta los tags que falten. Requiere un `reports/cucumber-report.json` de la misma sesión: sin reporte fresco, el gate no tiene fuente.
+
+Regla al escribir: si tu `When` llama a una clase de producción, el escenario declara `@capa1`; si un `Then` puede pasar sin tocar producción, se declara o se falla.
 
 ## Anti-Patrones
 
@@ -282,7 +297,7 @@ Ninguna de las 43 features usa `@capa1` (0 de 352 escenarios). `testCapa1` lo as
 | Drift de frase entre feature y step | Feature dice "el emparejamiento debe ser del mismo tier" y step registra "de tier" → escenario undefined (bug real #891) | Texto idéntico, con acentos y "del mismo" |
 | `{int}`/`{string}` dentro de `(...)` opcional | Cucumber 13.x lanza `CucumberExpressionError` (descubierto en auth-wallet) | Regex separado o un solo patrón con captura |
 | Regex ambiguo `===?` junto a `==` | Cucumber reporta duplicate patterns / match ambiguo (descubierto en duel-lifecycle) | Anclar `$` y capturar variantes explícitas |
-| `enum` en specs/ | Node 22 strip-only rechaza TS enum | `as const` + union type |
+| `enum` en specs/ | El type stripping de Node ≥22 rechaza TS enum | `as const` + union type |
 | `return 'pending'` | Cucumber lo auto-genera; con `strict: true` rompe el run | Implementar el step o eliminar |
 | Arrow functions en hooks/steps | Pierden `this` del World → Cannot read state | `function (this: BDDWorld) {}` |
 | IO async en Then | Steps Then deben verificar estado observable; IO async los hace flaky y mezcla responsabilidades (corregido en R2 review) | El When ejecuta la acción y guarda snapshot; el Then asevera `this.state` |

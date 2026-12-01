@@ -1,48 +1,22 @@
-# Aderyn False Positives & Known Issues
+# Aderyn False Positives — Historical Reference
 
-## CryptoDuels-Specific False Positives
+> **NOTE:** Aderyn is RETIRED (2026-11-13). This document is preserved as a
+> record of what was suppressed when Aderyn was actively used.
 
-### Expected False Positives
+## Suppressed Findings
 
 | Finding | Why | Action |
-|---|---|---|
-| `weak-randomness` (`block.timestamp`) | CryptoDuels uses Ronin VRF | Ignore — not used as randomness |
-| `centralization-risk` on `operator` | By design — operator IS the backend worker | Document rationale |
-| `unsafe-erc20-operation` | If SafeERC20 wrapper is in place | Verify, then suppress |
-| `selfdestruct` | Ronin doesn't support it | Suppress |
+|---------|-----|--------|
+| `weak-randomness` (`block.timestamp`) | CryptoDuels uses Ronin VRF | Ignored via detector exclusion |
+| `centralization-risk` on `operator` | By design — operator IS backend | Documented historically in `aderyn.toml` (removed 2026-11-30 with the tool) |
+| `selfdestruct-identifier` | Ronin (OP Stack L2) doesn't support selfdestruct | Suppressed in `aderyn.toml` (file removed 2026-11-30 with the tool) |
+| `push-zero-opcode` | Solidity 0.8.28 uses PUSH0 (valid) | Suppressed in `aderyn.toml` (file removed 2026-11-30 with the tool) |
+| `unspecific-solidity-pragma` | Project pins `0.8.28` explicitly | Suppressed in `aderyn.toml` (file removed 2026-11-30 with the tool) |
+| `semantically-sorted-state-variables` | viaIR ordering — false positive for UUPS storage layout that is manually verified before each upgrade | Not auto-detected in current workflow |
 
-### Suppressed in `aderyn.toml`
+## Current Coverage
 
-```toml
-[detectors]
-exclude = [
-  "push-zero-opcode",       # Solidity 0.8.28 uses PUSH0
-  "unspecific-solidity-pragma",  # Project pins 0.8.28
-]
-```
-
-## Aderyn Known Issues (Aug 2026 — checked against GitHub issues)
-
-### Reported (unresolved)
-
-| Issue | Summary | |
-|---|---|---|
-| `--fail-low / --fail-high` | Flags for filtering by severity (feature request) | Low |
-```
-
-## False Positive Management Process
-
-1. Run `aderyn . --highs-only` first (fast, focus on critical)
-2. For each Low finding: determine if real risk or false positive
-3. If false positive: add to `aderyn.toml` exclude list
-4. Document why each suppression exists (comment above the line in toml)
-5. Never suppress `centralization-risk` without review — that's the whole point
-
-## Cross-Reference with Slither
-
-**True positive = flagged by BOTH tools.** Priority order:
-
-1. Both Slither + Aderyn → Fix immediately
-2. Aderyn High only → Investigate (Aderyn catches different patterns)
-3. Slither only → Usually deeper analysis needed (taint/dataflow)
-4. Aderyn Low only → Document or suppress if FP
+These findings are now covered by:
+- **Slither** — `push-zero-opcode`, `unspecific-solidity-pragma` (same suppression logic)
+- **Manual review** — `weak-randomness` (VRF is the only path), `centralization-risk`
+- **On-chain invariant** — `selfdestruct-identifier` (OP Stack doesn't support it, but documented in threat model)

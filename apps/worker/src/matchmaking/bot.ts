@@ -17,29 +17,15 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
-import {
-  type BotMatchDeps,
-  handleBotAlreadyInQueue,
-  handleBotInDuelRetry,
-  isRetryExhausted,
-} from './bot-queue-handler.js';
+import { botEnterQueue } from './bot-enter-queue.js';
+import { type BotMatchDeps, handleBotAlreadyInQueue } from './bot-queue-handler.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
 import { buildBotSagaDeps } from './bot-saga-deps.js';
-import { queueKey } from './queue-keys.js';
 import { cancelQueueTimeout } from './queue-timeout.js';
-
-/** Delay before retrying bot matchmaking after a successful recovery (ms) */
-const RECOVERY_RETRY_DELAY_MS = 1_500;
-
-/** Pending bot timer per queue key — prevents duplicate bot joins */
-const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
-
-/** Retry counters per queue key — prevents infinite retry/reschedule loops */
-const retryCounters = new Map<string, number>();
 
 /**
  * Cap on bot:queue_state_desync recovery cycles per (tierId, gameType).
@@ -53,8 +39,15 @@ const desyncRecoveryCounters = new Map<string, number>();
 export type BotDeps = BotMatchDeps;
 
 /**
- * Schedule a bot join for a queue. Idempotent per queue key.
- * Called after a real player joins — fires after BOT_MATCH_DELAY_MS.
+ * Retired scheduler — bot auto-inject is GONE (odd/tasks/bot-fallback-liveness.md
+ * T1/S3) and, since bot-consent-settlement-fix S4c, the compensation/requeue
+ * call sites re-enter via the liveness path (next queue:timeout fire), so
+ * nothing schedules anymore. Kept as a logged no-op ONLY because the desync
+ * branch of handleBotAlreadyInQueue still passes it to buildBotSagaDeps —
+ * the next cleanup deletes it together with that parameter.
+ *
+ * @security The empty body is the fix: any accidental call site fails the
+ * bot-liveness tests (L1.1/L1.4) instead of silently pairing a bot.
  */
 export function scheduleBotMatch(
   tierId: number,
@@ -62,66 +55,27 @@ export function scheduleBotMatch(
   deps: Readonly<BotDeps>,
 ): void {
   if (!deps.config.botEnabled || !deps.config.botAddress?.startsWith('0x')) return;
-  if (isBotDisabledByRecovery()) return;
-
-  const key = queueKey(tierId, gameType);
-
-  // Check retry counter — prevents infinite compensation reschedule loops
-  if (
-    isRetryExhausted(
-      retryCounters,
-      key,
-      tierId,
-      gameType,
-      'bot:compensation_retries_exhausted',
-      deps.bus,
-    )
-  )
-    return;
-
-  // Already scheduled for this queue — skip
-  if (pendingTimers.has(key)) return;
-
-  const timer = setTimeout(() => {
-    pendingTimers.delete(key);
-    void executeBotMatch(tierId, gameType, deps);
-  }, deps.config.botMatchDelayMs);
-
-  // Do not keep the process alive just for the bot timer
-  timer.unref();
-  pendingTimers.set(key, timer);
-
-  logger.debug('bot:scheduled', {
+  logger.debug('bot:schedule_retired', {
     tierId,
     gameType,
-    delayMs: deps.config.botMatchDelayMs,
+    note: 'bot auto-inject removed — executeBotMatch fires only from the queue-timeout path',
   });
 }
 
-/** Cancel a pending bot join for a queue (real match found or player left). */
-export function cancelBotMatch(tierId: number, gameType: GameType | undefined): void {
-  const key = queueKey(tierId, gameType);
-  const timer = pendingTimers.get(key);
-  if (timer) {
-    clearTimeout(timer);
-    pendingTimers.delete(key);
-    logger.debug('bot:cancelled', { tierId, gameType });
-  }
-}
-
-/** Cancel all pending bot timers (graceful shutdown). */
+/** Reset all bot scheduling state (graceful shutdown). */
 export function cancelAllBotTimers(): void {
-  for (const timer of pendingTimers.values()) {
-    clearTimeout(timer);
-  }
-  pendingTimers.clear();
-  retryCounters.clear();
   desyncRecoveryCounters.clear();
 }
 
-export function resetBotRetryCounters(): void {
-  retryCounters.clear();
-  desyncRecoveryCounters.clear();
+/**
+ * S4c (bot-consent-settlement-fix): the pending scheduler map is gone, so
+ * there is nothing to cancel. Kept as a no-op for the remaining call sites
+ * (server close, leave/rejoin paths) until they are pruned — deleting the
+ * call sites and the export together is one separate pure-motion commit.
+ */
+export function cancelBotMatch(_tierId: number, _gameType: GameType | undefined): void {
+  void _tierId;
+  void _gameType;
 }
 
 /** Reset recovery state — exposed for testing (delegates to bot-recovery) */
@@ -129,18 +83,29 @@ export function resetBotRecoveryState(): void {
   resetRecoveryState();
 }
 
-// @security Reads vault balance and triggers duel creation (escrow). Pre-checks: vault balance >= tier entry,
-// bot not inDuel on-chain. Failure triggers compensation (clear inDuel + requeue human).
 /**
- * Execute a bot match attempt: pre-checks, join queue, tryMatch, run createDuelSaga.
- * Idempotent per (tierId, gameType) via pendingTimers and retryCounters; invoked
- * directly by scheduleBotMatch and via pendingTimers retries.
+ * Execute a bot match attempt: pre-checks, on-chain entry (B1), join queue, tryMatch, run createDuelSaga.
+ * S4c (bot-consent-settlement-fix): the retryCounters map is DELETED. With
+ * the scheduler retired, an incremented counter never unlocked — one
+ * compensation permanently disarmed the bot per queue key while it kept
+ * consuming human consents (the R2-1 livelock). executeBotMatch is
+ * idempotent per (tierId, gameType) via the on-chain queueEntryOf
+ * pre-flight (B1): a second attempt finds the live matching entry and
+ * passes without a second transaction.
+ * Called ONLY from the liveness path — the queue-timeout handler in
+ * join-queue.ts fires it when a waiting human's max-wait expires. The old
+ * auto-inject (5s timer + ~2s retries) let the bot intercept the dynamic
+ * rating window before two humans could pair (live defect: duels 28-31 on
+ * Saigon — see odd/tasks/bot-fallback-liveness.md S1).
  */
 export async function executeBotMatch(
   tierId: number,
   gameType: GameType | undefined,
   deps: BotDeps,
 ): Promise<void> {
+  // Liveness gate: config gate first (disabled bot = no-op), then address.
+  if (!deps.config.botEnabled || !deps.config.botAddress?.startsWith('0x')) return;
+  if (isBotDisabledByRecovery()) return;
   const botAddress = deps.config.botAddress.toLowerCase() as `0x${string}`;
 
   const depth = await deps.matchmaking.queueDepth(tierId, gameType);
@@ -151,10 +116,9 @@ export async function executeBotMatch(
 
   // Check: bot is already in a queue.
   // In multi-instance setups, another worker may have added the bot to the
-  // shared queue. When retry counter is 0 (no prior compensation on this
-  // instance), attempt tryMatch directly — a human may be stuck waiting.
-  // When counter > 0, this is a compensation retry that will be handled by
-  // the scheduled timer from onCompensationRequeue.
+  // shared queue. Every re-entry here attempts tryMatch directly — a human
+  // may be stuck waiting; the desync branch below is bounded by
+  // MAX_DESYNC_RECOVERIES and re-entry otherwise rides the next queue:timeout.
   if (await deps.matchmaking.isInQueue(botAddress)) {
     // Verify the bot's stored queue info matches THIS pairing. The Redis
     // backend can desync: `isInQueue` checks PLAYER_KEY (a hash with TTL)
@@ -183,22 +147,22 @@ export async function executeBotMatch(
         gameType,
         depth,
         cancelQueueTimeout,
-        retryCounters,
         desyncRecoveryCounters,
         deps,
         scheduleBotMatch,
       );
-      // All outcome paths (matched, desync_cleaned, retry_exhausted, busy)
-      // end this branch — retry scheduling is owned by the handlers.
+      // All outcome paths (matched, desync_cleaned, desync_exhausted)
+      // end this branch — re-entry is the next queue:timeout fire.
       return;
     }
   }
 
-  // Check: bot is not in a duel (in-memory state may lag behind on-chain)
+  // Check: bot is not in a duel (in-memory state may lag behind on-chain).
+  // Liveness gate: NO retry loop — the only re-entry is the next queue:timeout
+  // fire (the human was already notified queue:timeout by the handler that
+  // called this). Log and return.
   if (await deps.matchmaking.isInDuel(botAddress)) {
-    // In-memory inDuel may be stale (DuelResolved event not yet processed).
-    // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
-    handleBotInDuelRetry(tierId, gameType, retryCounters, pendingTimers, executeBotMatch, deps);
+    logger.warn('bot:skip_in_duel_redis', { tierId, gameType, botAddress });
     return;
   }
 
@@ -242,22 +206,11 @@ export async function executeBotMatch(
 
     if (inDuel) {
       logger.warn('bot:skip_in_duel_onchain', { tierId, gameType, botAddress });
-      // Attempt self-healing via bot-recovery module
+      // Attempt self-healing via bot-recovery module. NO scheduling retry: the
+      // bot returns via the next queue:timeout fire (liveness path only).
       const recovered = await attemptBotRecovery(botAddress, deps);
       if (recovered) {
-        // Reset retry counter after successful recovery so the bot doesn't
-        // permanently stop after 5 recovery cycles across process lifetime.
-        retryCounters.delete(queueKey(tierId, gameType));
-
-        // Re-trigger bot matchmaking after a short delay to let on-chain state settle
-        logger.info('bot:recovery:scheduling_retry', {
-          tierId,
-          gameType,
-          delayMs: RECOVERY_RETRY_DELAY_MS,
-        });
-        setTimeout(() => {
-          scheduleBotMatch(tierId, gameType, deps);
-        }, RECOVERY_RETRY_DELAY_MS).unref();
+        logger.info('bot:recovery:done', { tierId, gameType });
       }
       return;
     }
@@ -286,15 +239,54 @@ export async function executeBotMatch(
     botAddress,
   });
 
+  // B1 (bot-consent-settlement-fix S1; R2 hardcore guard from enterprise
+  // review #1752): the bot escrows for the SAME concrete (gameType, tier) the
+  // saga will announce. An offerless/undefined gameType must never reach the
+  // on-chain entry (viem cannot encode undefined for a uint8 — the old `as
+  // GameType` cast made the type lie). Callers pass offer.gameType, which
+  // offerBot resolves to a concrete game at offer time.
+  if (gameType === undefined) {
+    logger.error('bot:skip_undefined_game_type', {
+      action: 'bot_skip_undefined_game_type',
+      tierId,
+    });
+    return;
+  }
+  const resolvedGameType: GameType = gameType;
+  const entryResult = await botEnterQueue(tierId, resolvedGameType, tier.entryAmount, {
+    publicClient:
+      deps.publicClient as unknown as import('./bot-enter-queue.js').BotEnterQueueDeps['publicClient'],
+    config: deps.config,
+    walletClient: deps.botWalletClient,
+    onChainQueueEntry: deps.onChainQueueEntry,
+  });
+  if (!entryResult.ok) {
+    logger.warn('bot:skip_cannot_settle', {
+      action: 'bot_skip_cannot_settle',
+      tierId,
+      gameType,
+      reason: entryResult.reason,
+    });
+    // The bot cannot commit on-chain → do NOT announce a doomed pairing.
+    await deps.matchmaking.removePlayer(botAddress);
+    return;
+  }
+
   const match = await deps.matchmaking.tryMatch(tierId, gameType);
   if (!match) {
+    // Senior-gate A1 fix (enterprise-review #1752): tryMatch may pop a
+    // HUMAN-HUMAN pair (they out-prioritized us in FIFO order), leaving the
+    // bot queued WITH its live on-chain escrow. A later join/tick pairing
+    // (bot, human) would bypass the consent gate (#8) — that human never
+    // accepted. Remove the bot from the Redis queue; the unused entry
+    // expires via the vault's queue TTL (settled on the next re-enter).
     logger.warn('bot:no_match_after_join', { tierId, gameType });
+    await deps.matchmaking.removePlayer(botAddress);
     return;
   }
 
   cancelQueueTimeout(match.player1);
   cancelQueueTimeout(match.player2);
-  retryCounters.delete(queueKey(tierId, gameType));
 
   logger.info('bot:match_found', {
     action: 'bot_match',
@@ -305,7 +297,7 @@ export async function executeBotMatch(
   });
 
   // Single saga-wiring owner (buildBotSagaDeps) — receipt-check trust-chain (Decision #3).
-  const sagaDeps = buildBotSagaDeps(deps, retryCounters, scheduleBotMatch);
+  const sagaDeps = buildBotSagaDeps(deps, scheduleBotMatch);
 
   // Use match.gameType (concrete) for the saga — instant-mode pairs receive
   // their resolved random game from tryMatch (engram #1681).

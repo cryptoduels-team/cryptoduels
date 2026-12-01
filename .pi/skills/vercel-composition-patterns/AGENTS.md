@@ -1,8 +1,8 @@
 # Patrones de composicion React
 
-**Version 2.3.0**
+**Version 2.9.0**
 Vercel Engineering (adaptado para CryptoDuels)
-Verificado: 2026-07-16
+Verificado: 2026-11-16
 
 > **Nota:**
 > Este documento es principalmente para agentes y LLMs al mantener,
@@ -15,11 +15,11 @@ Verificado: 2026-07-16
 
 - **Arquitectura domain-first**: componentes en `duels/`, `games/`, `wallet/`,
   `lobby/`, `auth/` -- NO en carpetas genericas `components/`
-- **React 19** + **React Compiler** activo (`babel-plugin-react-compiler`)
-- **Next.js 16.2** (App Router, Server Components por defecto)
-- **Tailwind CSS v4.3.2** + **shadcn/ui** customizado
+- **React 19.3.1** + **React Compiler** activo (`babel-plugin-react-compiler` 1.0)
+- **Next.js 16.4.5** (App Router, Server Components por defecto)
+- **Tailwind CSS v4.2.4** + **shadcn/ui** customizado
 - NO `useMemo`/`useCallback` manual -- el compiler optimiza
-- `use()` en vez de `useContext()`, ref como prop regular
+- `useContext()` incondicional, `use()` condicional; ref como prop regular
 
 ---
 
@@ -109,8 +109,8 @@ necesita proveer datos al hijo.
 ### 4. APIs de React 19 (ALTO)
 
 **4.1 Cambios de API** -- ALTO
-- `ref` es prop regular (sin `forwardRef`)
-- `use()` reemplaza `useContext()` (puede llamarse condicionalmente)
+- `ref` es prop regular (sin `forwardRef`); `<Fragment ref>` (Fragment Refs, 19.3) para grupos de nodos sin padre unico
+- Contexto: `useContext()` para lectura incondicional; `use()` solo para lectura condicional (19.3 anade warning DEV si `use` se usa mal en un condicional)
 
 **4.2 Composicion con Actions** -- ALTO
 Las Actions son la primitiva de composicion para mutaciones:
@@ -122,12 +122,19 @@ Las Actions son la primitiva de composicion para mutaciones:
 - **CryptoDuels**: DepositForm/WithdrawForm en `wallet/`, JoinDuel optimistic en `lobby/`, SIWE en `auth/`
 - **Gotcha**: mutaciones on-chain NO caben en Server Action — la Action orquesta la llamada al worker
 
-**4.3 Activity stable** -- ALTO
+**4.3 Activity y ViewTransition** -- ALTO
 - `<Activity mode="visible|hidden">` estable para Suspense prioritization de sibling branches
-- `<ViewTransition>` para animaciones de navegacion nativas
-- Seguro para produccion en React 19.2+
+- `<ViewTransition>` **estable desde 19.3.0** (ya no experimental) para animaciones de navegacion nativas; solo anima dentro de un Transition, y `addTransitionType()` mapea animaciones por causa
+- Solo anima updates dentro de `startTransition`, reveal de `<Suspense>` o `useDeferredValue`
+- **CryptoDuels**: transiciones de navegacion; las animaciones de resultado de partida siguen en `motion` 14.8.0
+- source: https://react.dev/blog/2026/09/09/react-19-3
 
-**4.4 useEffectEvent** -- ALTO *(React 19.2.10+)*
+**4.3b browser()** -- MEDIO
+- `use(browser())` (react-dom 19.3) opta un componente fuera del SSR: suspende en servidor, no en cliente
+- Sustituye `useState(mounted)` + `useEffect` y `typeof window !== 'undefined'` en render
+- source: https://react.dev/blog/2026/09/09/react-19-3
+
+**4.4 useEffectEvent** -- ALTO *(React 19.2+)*
 - `useEffectEvent` separa handlers de UI del scope closure de `useEffect`
 - Usar para callbacks pasados a efectos: WS `onmessage`, event listeners, timeouts
 - Evita re-creacion del efecto en cada render al cambiar las refs del handler
@@ -158,6 +165,12 @@ Con `babel-plugin-react-compiler` activo:
 - Cada dominio (games/, wallet/, lobby/) decide sus propios boundaries
 - shadcn/ui son Client Components (usan Radix/DOM)
 
+**6.2 Context en RSC (19.3+)** -- ALTO
+- Un Server Component puede importar y renderizar `<Ctx value={...}>` desde un modulo `'use client'`, sin wrapper Provider que solo reenvia la prop
+- Los Server Components renderizan Context pero no lo crean: `createContext` vive en el modulo cliente
+- Mantener el wrapper solo si aporta estado propio, efectos o composicion de varios contextos
+- source: https://react.dev/blog/2026/09/09/react-19-3
+
 ---
 
 ## Aplicacion en dominios CryptoDuels
@@ -187,3 +200,4 @@ Con `babel-plugin-react-compiler` activo:
 11. [Next.js Composition Patterns](https://nextjs.org/docs/app/building-your-application/rendering/composition-patterns)
 12. [Vercel Academy: Compound Components with shadcn/ui](https://vercel.com/academy/shadcn-ui/compound-components-and-advanced-composition)
 13. [Vercel: What's new in React 19](https://vercel.com/blog/whats-new-in-react-19)
+14. [React 19.3](https://react.dev/blog/2026/09/09/react-19-3)

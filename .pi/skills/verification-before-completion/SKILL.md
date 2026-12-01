@@ -9,11 +9,12 @@ auto_invoke:
   - "validar antes de crear PR"
   - "evidencia antes de afirmaciones"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+verified: 2026-11-17
 ---
 
 # Verification Before Completion
 
-> Verificado: 2026-10-06 (Vitest ^5.0.1 GA, Biome ^2.5.14, TypeScript ~6.0.3, Hardhat ^3.17.0 + rocketh ^0.21.0, viem ^2.56.x (repo pin: 2.56.7; npm latest: 2.57.3 — gap documented), Zod ^4.6, pino 10, jscpd 5.4 DRY gate, Stryker ^10.0.0 — principios EVERGREEN)
+> Verificado: 2026-11-17 — gate de registro `pnpm ci:local`, pnpm 12.5.1 único (nunca `npx`), Vitest 5.1.0 resuelto en repo (latest 5.1.1), Biome 2.6.6 (latest 2.6.8), Hardhat 3.21.2 + rocketh 0.26.2, viem 2.57.16, Stryker 10.1.1, Zod 4.6.7, pino 10, jscpd 5.4, TS 7.0.2 root / 6.0.2 en `apps/web` — principios EVERGREEN
 
 ## Overview
 
@@ -46,6 +47,53 @@ BEFORE claiming any status or expressing satisfaction:
 
 Skip any step = lying, not verifying
 ```
+
+## Gate de registro — `pnpm ci:local`
+
+En este repo "terminado" se contrasta contra el gate completo, no contra un test suelto. `AGENTS.md`
+lo nombra como el gate a correr antes de declarar algo terminado.
+
+```bash
+pnpm ci:local          # pipeline completo antes de declarar terminado
+pnpm ci:local --list   # ver los stages sin ejecutarlos
+```
+
+Stages que ejecuta (`scripts/ci-local.mjs`, con cap de 4 en paralelo y salida reproducible en orden):
+`type-check` (`pnpm -w turbo run type-check`) · `lint` (`pnpm biome check .`) · `layers` · `test-hygiene` ·
+`alerts` · `redis-keyspace` · `web-tests` (`pnpm --filter web test:coverage`) · `worker-tests`
+(`pnpm --filter worker test:coverage`) · `shared-tests` (`pnpm --filter @cryptoduels/shared test:coverage`) ·
+`property-tests` · `bundle-gate` · `contracts` (`pnpm hardhat test`) · `forge` (`forge test`) ·
+`contracts-coverage` (`pnpm --filter @cryptoduels/contracts test:coverage`) ·
+`slither` (`slither . --fail-high --exclude-dependencies`) · `subgraph`.
+
+Loop corto mientras trabajas — **no sustituye** al gate:
+
+```bash
+pnpm lint                       # biome check --error-on-warnings . (más estricto que el stage `lint` de ci:local)
+pnpm type-check
+pnpm --filter web test:run
+pnpm --filter worker test:run
+pnpm --filter contracts test
+```
+
+Contratos, si tocas storage o ABI:
+
+```bash
+pnpm --filter contracts storage:check   # storage layout drift (scripts/storage-layout/cli.ts --check)
+pnpm check:abi-parity                   # snapshot ABI vs contratos compilados
+```
+
+Skills, si tocas `.pi/skills/`:
+
+```bash
+pnpm validate:skills && pnpm test:skills && pnpm check:rules
+```
+
+Regla derivada: correr tres stages no es evidencia de "pasa". O corres `pnpm ci:local` completo, o dices
+exactamente qué stages corriste y cuáles no.
+
+Un solo package manager y un solo runtime: `pnpm` 12.5.1 y Node 24. `npx` ignora `pnpm-workspace.yaml`
+y deja un `node_modules` que ningún gate valida; para herramientas puntuales es `pnpm dlx`.
 
 ## Common Failures
 
@@ -80,6 +128,10 @@ Skip any step = lying, not verifying
 ```
 
 Si un test falla: (1) fix inmediato, o (2) abrir issue y linkear en el `.skip`. Nunca esconder fallos silenciosamente.
+
+Un test con `it(...)` sin ningún matcher **no puede fallar**, así que no es evidencia de nada: es lo que
+caza la regla `no-assertion` de `pnpm test:hygiene`. Y un test cuyo único matcher es `toHaveBeenCalled*`
+es un detector de cambios, no de comportamiento (`call-only-assertions`).
 
 ## Rationalization Prevention
 
@@ -122,105 +174,125 @@ Cada capa tiene su propia secuencia obligatoria. Tests pasan ≠ capa verificada
 #### Contracts (`contracts/`)
 
 ```bash
-# 1. Tests automatizados (Hardhat ^3.17.0)
-cd contracts && npx hardhat test           # solidity + nodejs
-cd contracts && npx hardhat test nodejs    # solo TS/node:test
-cd contracts && npx hardhat test solidity  # solo .t.sol
+# 1. Tests automatizados (Hardhat 3.21.2)
+pnpm --filter contracts test        # hardhat test: .t.sol + node:test
+pnpm --filter contracts test:gas    # forge test --gas-report
 
-# 2. Mutation testing en Solidity — Aderyn (Cyfrin) post Hardhat test
-#    cd contracts && npx @cyfrin/aderyn --config aderyn-config.json
-#    Thoughtworks Radar Vol 34: Aderyn como análisis estático complementario
-#    Cross-ref: aderyn-analysis, solidity-testing
+# 2. Análisis estático — los mismos comandos que corre ci:local
+#    (Aderyn retirado 2026-11-30: sin script, sin workflow, sin config)
+(cd contracts && slither . --fail-high --exclude-dependencies)   # stage `slither` de ci:local
 
-# 3. Deploy en Saigon (testnet real — obligatorio antes de declarar "listo")
-cd contracts && npx hardhat run scripts/deploy.ts --network saigon  # rocketh ^0.21.0 handle deploy
+# 3. Mutation testing de Solidity — harness propio (Gambit), NO Aderyn
+pnpm --filter contracts mutation:vault      # gambit-config-vault.json
+pnpm --filter contracts mutation:resolver   # gambit-config-resolver.json
 
-# 4. Smoke test manual: deposit/withdraw de importe pequeño en Saigon
+# 4. Deploy en Saigon (testnet real — obligatorio antes de declarar "listo")
+pnpm --filter contracts deploy:saigon    # preflight + compile + hardhat deploy (rocketh 0.26.2)
+
+# 5. Smoke test manual: deposit/withdraw de importe pequeño en Saigon
 #    Verificar que el evento on-chain coincide con lo esperado (ver §On-chain)
 ```
 
-**No es suficiente**: tests en verde. **Es suficiente**: tests + mutate + deploy Saigon + smoke manual.
+**No es suficiente**: tests en verde. **Es suficiente**: tests + slither/aderyn + deploy Saigon + smoke manual.
+
+Aderyn y Slither son análisis estático; el mutation testing de Solidity es `scripts/mutation/cli.ts`
+(`mutation:vault`, `mutation:resolver`). Confundirlos produce la ilusión de haber mutado cuando solo se linteó.
 
 #### Worker (`apps/worker/`)
 
 ```bash
-# 1. Tests automatizados (Vitest ^5.0.1 GA con pool=forks obligatorio)
-cd apps/worker && npx vitest run --pool=forks --reporter=agent
+# 1. Tests automatizados — Vitest 5.1.0 (pool 'forks' ya fijado en vitest.config.ts, no es un flag)
+pnpm --filter worker test:run        # vitest run
+pnpm --filter worker test:agent      # --reporter=agent (output reducido)
 
-# 2. Mutation testing (Stryker ^10.0.0) — domain logic crítico
-#    Ranear antes de PR sobre el diff (config: testRunner=vitest, mutate=src/**/*.ts)
-#    Mutation score ≥ 80% en código de fundos (matchmaking, nonce queue, saga).
-#    Thoughtworks Radar Vol 34 (Mutating — Adopt): mutation testing como sensor de calidad.
-#    Si no pasa: NO declarar worker verificado.
-#    Nota: stryker.run puede tardar 3-10min en workspace grande; aceptable pre-PR.
-#    Stryker 10: mutation filtering por diff-scoped, fixtures, concurrent worker pools.
+# Re-verificación barata tras un fix (Vitest 5.1.0+, flags aditivos):
+pnpm --filter worker exec vitest run --last-failed      # solo los que fallaron la última vez
+pnpm --filter worker exec vitest run --since-last-run   # solo lo afectado desde la última corrida (cachea el árbol de deps, no necesita git)
+
+# 2. Mutation testing (Stryker 10.1.1) — la puerta la fija el config, no una cifra copiada de un blog:
+#    apps/worker/stryker.config.json -> thresholds.break = 100 (cualquier mutante superviviente
+#    injustificado rompe el gate; los justificados van inline).
+#    coverageAnalysis=perTest: re-ejecutar la suite entera por mutante tarda horas.
+#    Si rompe: NO declarar worker verificado.
 
 # 3. Verificación de concurrencia: 2 clientes WS simultáneos local
 #    Conectar dos clientes en paralelo, ejecutar flujos que compartan estado
 #    (ej: matchmaking simultáneo, operación de escrow concurrente)
-#    Cross-ref: vitest-worker-testing §real WS harness (Q2 2026)
+#    Cross-ref: vitest-worker-testing §real WS harness
 ```
 
 **Anti-pattern**: correr solo 1 cliente WS no detecta race conditions en mutex/nonce queue.
 
-Nota Vitest 5.0 GA: el reporter `agent` se activa con `--reporter=agent` (alias de `minimal`). Features GA: Soft Nav support, `mockThrow`, `vi.when()`, `toMatchTextContent`, `--repeats`, `detect-async-leaks` (ver vitest-worker-testing para details).
+Nota Vitest 5.1.x: `--last-failed` y `--since-last-run` entran en 5.1.0; 5.1.1 es patch (env vars del fs
+module cache, fixes de retry/shard/fixtures). Fuentes:
+https://github.com/vitest-dev/vitest/releases/tag/v5.1.0 y
+https://github.com/vitest-dev/vitest/releases/tag/v5.1.1
+
+Ninguno de los dos flags sustituye al gate: `--last-failed` sobre una caché vieja te dice qué falló
+*entonces*, no si el código de hoy pasa.
 
 **Worker pre-startup checks:**
 ```bash
-# Env validation (Zod ^4.6) — fall-fast pattern
-# apps/worker/src/config/env-validator.ts usa z.object() con Zod 4
+# Env validation (Zod 4.6.7) — fall-fast pattern en apps/worker/src/config/env-validator.ts
 # Zod 4: stricter string formats, __proto__ removal, JSON Schema __proto__ hardening
 # Si el worker arranca sin env validation, los valores por defecto son silenciosos
-# Verificar: grep -r "env-validator" apps/worker/src/ — debe existir y ejecutarse al startup
+# Verificar (rg / tgrep: el grep recursivo lo deniega hooks-guard en este árbol):
+rg -n "env-validator" apps/worker/src/
 ```
 
-**pino 10 logging** (apps/worker/package.json):
+**pino 10 logging** (`apps/worker/package.json`):
 ```bash
-# Pino 10: structured logging con pino 10 — verificar que no hay console.log en prod
-grep -r "console\." apps/worker/src/ --include="*.ts" | grep -v test | grep -v "\.d\.ts" || true
 # El worker usa pino para wide events; console.log en code path de producción = bug
+rg -n "console\." apps/worker/src/ -g '!*.test.ts' -g '!*.d.ts' || true
 ```
 
 #### Frontend (`apps/web/`)
 
 ```bash
-# 1. Tests automatizados (Vitest + React Testing Library)
-cd apps/web && npx vitest run --reporter=agent
+# 1. Tests automatizados (Vitest 5.1.0 + React Testing Library)
+pnpm --filter web test:run
+pnpm --filter web test:property    # property-based
+pnpm --filter web test:mutation    # Stryker, thresholds.break = 75 (apps/web/stryker.config.json)
 
-# 2. React Doctor — score floor 100 (obligatorio antes de PR)
-pnpm dlx react-doctor@latest apps/web --score
-# Si score < 100: NO declarar frontend verificado
+# 2. Bundle gate (stage `bundle-gate` de ci:local)
+pnpm check:bundle
 
-# 3. Flujo manual completo en Saigon (rocketh ^0.21.0):
+# 3. Flujo manual completo en Saigon (rocketh 0.26.2):
 #    connect wallet → deposit USDC → crear duelo → completar duelo → withdraw
 #    Cada paso: verificar evento on-chain + balance UI coincide con contrato
 ```
 
-**Anti-pattern**: `react-doctor` con score 85 "es suficiente" — el floor es 100, sin excepciones. Ver Vitest ^5.0.1 GA con `--reporter=agent` para output agente optimizado. Vitest 5 GA: `inlineProjects` extiende root config por defecto, `vi.when()` API, `mockThrow`, `toMatchTextContent`, `--repeats`, `detect-async-leaks` (ver vitest-worker-testing para details).
+`react-doctor` es advisory local, **no** es stage de `pnpm ci:local` ni tiene gate propio en CI:
+
+```bash
+pnpm dlx react-doctor@latest apps/web --score   # el floor lo define la skill `react-doctor` (95), no esta
+```
+
+Úsalo como señal de regresión al tocar `.tsx`; no lo presentes como verificación bloqueante si ningún
+workflow lo corre. Overrides en `apps/web/react-doctor.config.json`.
 
 #### Lint y Build (todos los paquetes)
 
 ```bash
-# Lint (Biome ^2.5.14) -- exit code != 0 si hay errores
-pnpm exec biome check .
-pnpm exec biome ci .   # CI mode: falla en warnings (más estricto)
-pnpm exec biome check . --reporter=concise  # modo agente: output reducido (ahorra tokens)
+# Lint (Biome 2.6.6; latest 2.6.8) -- exit code != 0 si hay errores
+pnpm lint            # biome check --error-on-warnings . (script root)
+pnpm biome check .   # lo que corre el stage `lint` de ci:local
 
-# Reglas promoted desde nursery (v2.5.x → v2.5.14 stable):
-#   noUndeclaredClasses, noUnusedClasses, use-error-cause, no-unnecessary-conditions
-#   73+ reglas promovidas de nursery a stable
-#   noRestrictedDependencies: detecta deps reemplazables (e18e/replacements.fyi)
-#   Biome v2.5.x promoted 73 rules from nursery to stable (noUndeclaredClasses, noUnusedClasses, etc.)
-#   Regla extra pre-commit: verificar reglas "unused" sin efectos
-#     pnpm exec biome check . --diagnostic-level warn 2>&1 | grep -i "unused\|deprecated" || true
+# Biome 2.6.7/2.6.8 son patch: solo añaden reglas nursery (noBufferConstructor,
+# noConfusingArraySplice, noDynamicRequire, noMisusedSpread…), sin cambio de CLI ni de gate.
+# Fuente: https://github.com/biomejs/biome/blob/main/packages/@biomejs/biome/CHANGELOG.md
 
-# DRY gate (jscpd 5.4) — CLONES NUEVOS bloquean PR (CI workflow dry-gate.yml)
-# Pre-existing ~110 clones tolerated: gate solo bloquea NEW clones
-pnpm test:dry:gate   # --fail-on-new-clones vs origin/main baseline
+# Gates de higiene estructural (los tres están en CI)
+pnpm test:dry:gate          # jscpd: solo bloquea CLONES NUEVOS vs origin/main
+pnpm check:dead-code:gate   # knip: exports/deps muertas vs baseline
+pnpm test:hygiene           # ratchet vs baseline: mocks de source/Redis/viem/logger, ioredis-mock,
+                            # call-only assertions, tests >45 líneas y tests sin ningún matcher
+
+# Type-check (dual TypeScript: 7.0.2 root/worker/contracts/shared; 6.0.2 en apps/web)
+pnpm type-check
 
 # Build
-cd apps/web && pnpm run build
-cd apps/worker && pnpm run build
+pnpm build   # turbo build (web: next build, worker: tsup)
 ```
 
 **Regression tests (TDD Red-Green):**
@@ -250,13 +322,16 @@ cd apps/worker && pnpm run build
 **Smart contracts (CryptoDuels) — runtime > tests:**
 ```
 ✅ Tests verdes  + invariante on-chain verificada:
-   sum(playerBalances) + sum(escrows) == USDC.balanceOf(contract)
-   (post-deploy Saigon o en test stateful/foundry invariant)
+   sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault)
+   (contracts/test/invariants/accounting.test.ts vía assertAccountingInvariant,
+    y contracts/foundry/invariant/AccountingInvariant.t.sol)
 ❌ "Tests pasan" sin verificar la invariante de fondos
 ```
+La variante sin `accumulatedFees` es una invariante **distinta**: con fees acumuladas en el vault da falso
+negativo, y deja pasar la desaparición de fees sin detectarla.
 La invariante de contabilidad es la única garantía de solvencia. Los tests unitarios pueden pasar y aun así haber un leak. Si la skill se aplica a `contracts/`, exigir esta invariante **después de cada test que mueva fondos** antes de declarar el trabajo "completo".
 
-**On-chain verification — evento vs receipt (viem 2.55.x → 2.56.x):**
+**On-chain verification — evento vs receipt (viem 2.57.16, pin del repo):**
 ```typescript
 // ❌ Confiar solo en receipt.status
 const receipt = await publicClient.waitForTransactionReceipt({ hash })
@@ -273,8 +348,8 @@ const events = parseEventLogs({
   eventName: 'DuelSettled', // o el evento esperado
 })
 // Verificar que los valores del evento coinciden con lo esperado:
-expect(events[0].args.winner).toBe(expectedWinner)
-expect(events[0].args.amount).toBe(expectedAmount)
+expect(events[0]?.args.winner).toBe(expectedWinner)
+expect(events[0]?.args.amount).toBe(expectedAmount) // BigInt: toBe compara valor, no referencia
 ```
 
 `receipt.status === 'success'` solo confirma que la TX no revirtió. No confirma que los valores transferidos sean los esperados. Solo `parseEventLogs` da evidencia de comportamiento correcto. Cross-ref: `defi-security` §invariant checks.
@@ -326,4 +401,5 @@ This is non-negotiable.
 | `vitest-worker-testing` | Real WS harness Q2 2026 — setup para 2 clientes WS simultáneos | Verificación runtime Worker |
 | `usdc-erc20-approval-flows` | §3.2: `parseEventLogs` para confirmar evento vs expected en transfers USDC | Verificación on-chain post-TX |
 | `playwright-best-practices` | v1.63.x: AbortSignal, WebP screenshots, isolated retries, waitForFunction, scroll:none, test locks, aria traces | E2E con auth y storage |
-| `defi-security` | Invariant checks — `sum(balances) + sum(escrows) == USDC.balanceOf` pattern | Después de cualquier test que mueva fondos |
+| `defi-security` | Invariant checks — `sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault)` | Después de cualquier test que mueva fondos |
+| `react-doctor` | Score floor y triage del scan React (advisory, fuera de `ci:local`) | Al tocar `.tsx` en `apps/web` |

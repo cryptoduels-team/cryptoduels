@@ -1,11 +1,7 @@
 import { createWorkerRuntime } from './infra/bootstrap-runtime.js';
 import { shutdownTelemetry } from './infra/otel.js';
 import { connectRedis } from './infra/redis-bootstrap.js';
-import {
-  configureSlowlog,
-  createSlowlogReporter,
-  resolveSlowlogConfig,
-} from './infra/redis-slowlog.js';
+import { bootstrapSlowlog } from './infra/slowlog-bootstrap.js';
 /**
  * CryptoDuels Worker — Bootstrap / Composition Root
  *
@@ -24,6 +20,7 @@ import { bootstrapChess } from './chess/bootstrap-chess.js';
 import type { DrawSeedService } from './chess/resolver.js';
 import { ChessResolver } from './chess/resolver.js';
 import { startRpcGuards } from './config/rpc-guards.js';
+import { createSettlementController } from './config/settlement.js';
 import { verifyAndWatchVaultTimeoutAlignment } from './config/vault-timeout-alignment.js';
 import { startVrfOracleIfConfigured } from './config/vrf-oracle.js';
 import { config } from './config.js';
@@ -42,10 +39,13 @@ import { stopAllBulkheads } from './infra/bulkhead.js';
 import { disconnectRedis } from './infra/redis.js';
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
+import { wireExhaustionHandler } from './matchmaking/exhaustion-wiring.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
-import { createClients } from './operator/clients.js';
+import { wireSweepNotifier } from './matchmaking/sweep-notifier.js';
+import { createClients, createReaperChainClient } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { createShutdownHandler } from './shutdown.js';
+import { createVrfOracleService } from './vrf/oracle-service.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
@@ -113,6 +113,7 @@ export async function main(): Promise<void> {
     bus,
     checkpointStore,
     matchmaking,
+    ratingStore,
     playerMutex,
     compensationMonitor,
     stopDlqMonitor,
@@ -128,44 +129,30 @@ export async function main(): Promise<void> {
   }
   const nonceManager = new NonceManager(redis);
 
-  // ── Redis slow-command log ────────────────────────────────────────
-  // The datastore's own "slow query log": configured at boot (best effort) and
-  // read every interval, emitting one event per new slow command. See
-  // infra/redis-slowlog.ts for why a managed Redis may refuse CONFIG and why that
-  // must not stop the worker.
-  const slowlogConfig = resolveSlowlogConfig(process.env);
-  const slowlogLog = (payload: Record<string, unknown>): void => {
-    const { action, level, ...rest } = payload;
-    const name = typeof action === 'string' ? action : 'redis:slowlog';
-    if (level === 'warn') logger.warn(name, rest);
-    else logger.info(name, rest);
-  };
-  const slowlogReporter =
-    slowlogConfig === undefined
-      ? undefined
-      : createSlowlogReporter({ redis, config: slowlogConfig, log: slowlogLog });
-  if (slowlogConfig !== undefined) {
-    await configureSlowlog(redis, slowlogConfig, slowlogLog);
-    slowlogReporter?.start();
-  }
+  const slowlogReporter = await bootstrapSlowlog(redis);
+
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
-  const duelState = new DuelStateManager();
-  // Vault and randomness adapters implement the port interfaces.
-  const vaultAdapter = new ViemVaultAdapter({
+  // H2: sweep → queue:timeout (sweep-notifier.ts); in-memory queue skipped.
+  wireSweepNotifier(matchmaking, sessions);
+  wireExhaustionHandler(matchmaking, sessions);
+  const duelState = new DuelStateManager({ redis });
+  // ELO: skill duels only, best-effort in the store; no Redis = no ratings.
+  if (ratingStore) {
+    duelState.onDuelResolved((a, b, winner, { isSkill, duelId }) => {
+      if (isSkill) void ratingStore.updateAfterSettle(duelId, a, b, winner);
+    });
+  }
+  // Vaults share ONE viem client set + operator identity (D2 fail-closed above).
+  const adapterClients = {
     publicClient: clients.publicClient,
     walletClient: clients.walletClient,
     nonceQueue,
     cfg: config,
     account: clients.operatorAccount,
-  });
-  const randomnessAdapter = new ViemRandomnessAdapter({
-    publicClient: clients.publicClient,
-    walletClient: clients.walletClient,
-    nonceQueue,
-    cfg: config,
-    account: clients.operatorAccount,
-  });
+  };
+  const vaultAdapter = new ViemVaultAdapter(adapterClients);
+  const randomnessAdapter = new ViemRandomnessAdapter(adapterClients);
   const clock = systemClock;
 
   const duelCreator = new DuelCreator(vaultAdapter, randomnessAdapter, clock, config);
@@ -179,13 +166,12 @@ export async function main(): Promise<void> {
   });
 
   // ── Chess subsystem ───────────────────────────────────────────────
-  const { chessManager, chessBot, clockTicker, orphanHandler, engineDetectionDrain } =
-    bootstrapChess({
-      config,
-      bus,
-      sessions,
-      redis,
-    });
+  const { chessManager, chessBot, clockTicker, engineDetectionDrain } = bootstrapChess({
+    config,
+    bus,
+    sessions,
+    redis,
+  });
 
   // ── Pong subsystem ────────────────────────────────────────────────
   const pong = createPongBootstrap({ bus, duelCreator, duelState, drawSeedService });
@@ -267,6 +253,19 @@ export async function main(): Promise<void> {
   const chessResolver = new ChessResolver(duelCreator, duelState, drawSeedService);
   chessResolver.start(bus);
 
+  // @security Settlement consensus (permissionless skill-duel settlement, T2/T3): wiring lives in
+  // config/settlement.ts (env-audits precedent) — bootstrap only makes the call.
+  const settlement = createSettlementController({
+    clients,
+    nonceQueue,
+    config,
+    redis,
+    duelState,
+    matchmaking,
+    sessions,
+    duelCreator,
+  });
+
   // @security The pong resolver settles duels on-chain via DuelCreator. Starting BEFORE
   // replay would cause the same nonce desync as chess.
   pong.resolver.start(bus);
@@ -290,6 +289,7 @@ export async function main(): Promise<void> {
     chessManager,
     chessBot,
     pongManager: pong.manager,
+    settlement,
     pauseController,
     fencingToken,
     onAuthenticated,
@@ -303,7 +303,6 @@ export async function main(): Promise<void> {
   heartbeat.start();
   const statsBroadcaster = new StatsBroadcaster(matchmaking, sessions, bus);
   statsBroadcaster.start();
-
   const { duelReaper, orphanKeeper, matchmakingTick, balanceMonitor, stopPendingSweep } =
     startBackgroundServices({
       redis,
@@ -311,7 +310,8 @@ export async function main(): Promise<void> {
       sessions,
       duelState,
       duelCreator,
-      publicClient: clients.publicClient,
+      nonceQueue,
+      publicClient: createReaperChainClient(clients.walletClient),
       operatorAddress: clients.operatorAccount.address,
       pauseController,
       config,
@@ -320,8 +320,9 @@ export async function main(): Promise<void> {
   // ── Ready ─────────────────────────────────────────────────────────
   healthServer.setState('ready');
 
-  const stopVrfOracle = await startVrfOracleIfConfigured(clients);
-
+  const stopVrfOracle = await startVrfOracleIfConfigured(clients, nonceQueue, (cfg) =>
+    createVrfOracleService({ ...cfg, nonceQueue }),
+  );
   if (config.botEnabled && config.botAddress) {
     logger.info('bot:enabled', {
       botAddress: config.botAddress,
@@ -361,7 +362,6 @@ export async function main(): Promise<void> {
       chessResolver.stop();
       clockTicker.stop();
       chessBot.shutdown();
-      orphanHandler.shutdown();
       chessManager.shutdown();
 
       // Drain in-flight engine analysis jobs before closing chess manager.

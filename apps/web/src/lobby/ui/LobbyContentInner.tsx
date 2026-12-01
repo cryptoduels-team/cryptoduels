@@ -6,21 +6,21 @@ import {
   CrownIcon,
   GameControllerIcon,
   LightningIcon,
-  SwordIcon,
 } from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useOptimistic, useState, useTransition } from 'react';
-import { DuelIntentSection } from '@/duel-intent/ui/DuelIntentSection';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { useActiveTiers } from '@/lobby/hooks/useActiveTiers';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { GameCard } from '@/lobby/ui/GameCard';
 import { SearchButton } from '@/lobby/ui/SearchButton';
+import { TxStatusNotice } from '@/queue/ui/TxStatusNotice';
+import { useEnterQueue } from '@/queue/useEnterQueue';
+import { useQueueEntry } from '@/queue/useQueueEntry';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { useWallet } from '@/wallet/context/WalletContext';
 
 // ─── Stagger variants for game card list (D3: staggered orchestration) ───
@@ -76,7 +76,6 @@ function yieldSchedule<T extends (...args: Parameters<T>) => void>(
   }
 }
 
-// ─── Pure helper: resolveTierParam ───
 function resolveTierParam(param: string | null, tiers: readonly MockTier[]): number | null {
   if (param === null) return null;
   const asNum = Number(param);
@@ -84,7 +83,6 @@ function resolveTierParam(param: string | null, tiers: readonly MockTier[]): num
   return null;
 }
 
-// ─── LobbyContentSkeleton ───
 function LobbyContentSkeleton() {
   return (
     <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
@@ -116,19 +114,16 @@ function LobbyContentSkeleton() {
 
 type GameMode = 'instant' | 'chess' | 'pong';
 
-const MODE_COPY: Record<GameMode, { eyebrow: string; title: string; description: string }> = {
+const MODE_COPY: Record<GameMode, { title: string; description: string }> = {
   instant: {
-    eyebrow: 'DUELOS INSTANTÁNEOS',
     title: 'Juegos rápidos',
     description: 'El juego se asigna al azar al emparejarte. Duelos P2P con USDC.',
   },
   chess: {
-    eyebrow: 'DUELOS DE HABILIDAD',
     title: 'Ajedrez',
     description: 'Estrategia pura contra otro jugador. Duelos P2P con USDC.',
   },
   pong: {
-    eyebrow: 'DUELOS DE HABILIDAD',
     title: 'Pong',
     description: 'Reflejos contra reflejos en tiempo real. Duelos P2P con USDC.',
   },
@@ -155,6 +150,28 @@ function LobbyContentInner() {
 
   const { inactiveTierIds } = useActiveTiers();
 
+  // Single source of the mode→game-type mapping (the on-chain gameType
+  // constants): consumed by the escrow write AND the /matchmaking URL.
+  const gameType = selectedMode === 'chess' ? 3 : selectedMode === 'pong' ? 4 : 0;
+  /**
+   * lobby-one-button S2/S4/S5: navigation is gated on the write outcome.
+   * S5: a live entry skips the second signature — enterQueue would revert
+   * AlreadyQueued. S2/S4: sign the escrow entry; navigate ONLY when
+   * `enter()` reports 'confirmed'. A rejected/reverted write stays in the
+   * lobby with the mapped error visible (TxStatusNotice); a 'sent' outcome
+   * (tx left the wallet, receipt unverified) does not retry — a second call
+   * would revert if the first confirmed — so the notice offers the explorer
+   * link instead.
+   */
+  const {
+    entry,
+    error: entryError,
+    isLoading: entryLoading,
+    isFetching: entryFetching,
+    settled: entrySettled,
+  } = useQueueEntry();
+  const enterQueue = useEnterQueue();
+
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
     import('@/lobby/data/mock-lobby').then((mod) => setMockStats(mod.MOCK_STATS));
@@ -179,19 +196,48 @@ function LobbyContentInner() {
     }, tierId);
   }
 
-  function handleSearch() {
+  async function handleSearch() {
     if (!isConnected) {
       openConnectModal();
       return;
     }
     if (selectedTierId === null) return;
-    if (selectedMode === 'chess') {
-      push(`/matchmaking?game=3&tier=${selectedTierId}`);
-    } else if (selectedMode === 'pong') {
-      push(`/matchmaking?game=4&tier=${selectedTierId}`);
-    } else {
-      push(`/matchmaking?tier=${selectedTierId}`);
+    // S5-reuse / fail-forward: a read error means the entry state is unknown —
+    // the player may hold a live entry the read could not see, and signing
+    // again would burn a tx that reverts AlreadyQueued (JD-A-5). Fail forward:
+    // /matchmaking owns the entry-gated error screen. No signing here.
+    if (entryError !== null) {
+      pushByMode(selectedTierId);
+      return;
     }
+    // S5: a live entry skips the second signature — enterQueue would revert.
+    // Same stale-read gates as /matchmaking's S5 (isFetching + settled): a
+    // cached EXPIRED entry revalidating in the background must not read as
+    // "reuse" — signing again would revert AlreadyQueued (R3 senior gate:
+    // both doors encode the same invariant).
+    if (!entryLoading && !entryFetching && entrySettled && entry?.active) {
+      pushByMode(selectedTierId);
+      return;
+    }
+    // A previous write left the wallet unverified ('sent'): a second
+    // enterQueue reverts if the first confirmed, so retry is not offered.
+    if (enterQueue.step === 'sent') return;
+    // S2/S4: sign the escrow entry; navigate ONLY when the receipt confirms
+    // ('confirmed'). Anything else stays in the lobby with TxStatusNotice.
+    const outcome = await enterQueue.enter(gameType, selectedTierId);
+    if (outcome === 'confirmed') {
+      pushByMode(selectedTierId);
+    }
+  }
+
+  /** Same URL per mode the S3 spec pins (chess/pong carry the game). */
+  function pushByMode(tierId: number) {
+    // Derived from the gameType mapping above — one source of truth (R2).
+    push(
+      gameType !== 0
+        ? `/matchmaking?game=${gameType}&tier=${tierId}`
+        : `/matchmaking?tier=${tierId}`,
+    );
   }
 
   const canSearch = selectedTierId !== null && !inactiveTierIds.has(selectedTierId);
@@ -201,8 +247,7 @@ function LobbyContentInner() {
       <div className="flex w-full max-w-[1320px] flex-col gap-12 xl:flex-row">
         {/* Left column — game selection */}
         <div className="flex w-full min-w-0 flex-col gap-7 xl:w-[54%] xl:shrink-0">
-          <div className="flex flex-col gap-3">
-            <EyebrowBadge>{MODE_COPY[selectedMode].eyebrow}</EyebrowBadge>
+          <div className="flex flex-col">
             <h1 className="font-display text-[40px] font-semibold leading-none tracking-[-0.025em] text-foreground">
               {MODE_COPY[selectedMode].title}
             </h1>
@@ -251,12 +296,9 @@ function LobbyContentInner() {
 
         {/* Right column — tier selection */}
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <div className="flex flex-col gap-3">
-            <EyebrowBadge>TARIFA DE ENTRADA</EyebrowBadge>
-            <h2 className="font-display text-[28px] font-semibold leading-none tracking-[-0.02em] text-foreground">
-              Tarifa de entrada
-            </h2>
-          </div>
+          <h2 className="font-display text-[28px] font-semibold leading-none tracking-[-0.02em] text-foreground">
+            Tarifa de entrada
+          </h2>
 
           <TierGrid
             tiers={MOCK_TIERS}
@@ -265,7 +307,6 @@ function LobbyContentInner() {
             disabledTierIds={inactiveTierIds}
           />
 
-          {/* Online indicators */}
           {mockStats && (
             <section
               className="flex items-center justify-center gap-5"
@@ -293,15 +334,23 @@ function LobbyContentInner() {
             </section>
           )}
 
-          {/* Primary CTA */}
+          {/* Primary CTA — the single door: signs the entry and navigates.
+              Disabled while the entry read is in flight or the write is busy. */}
           <SearchButton
-            disabled={!canSearch && isConnected}
-            onClick={handleSearch}
+            disabled={isConnected && (!canSearch || entryLoading || enterQueue.isBusy)}
+            onClick={() => void handleSearch()}
             label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
           />
-
-          {/* Duel intent — create or join */}
-          <DuelIntentSection />
+          {/* The write's own notice (failed/sent + tx link) shows here: a
+              rejected signature stays in the lobby with its error (S4). The
+              failed/sent steps carry role=alert inside TxStatusNotice. */}
+          {isConnected && enterQueue.step !== 'idle' && (
+            <TxStatusNotice
+              step={enterQueue.step}
+              error={enterQueue.error}
+              txHash={enterQueue.txHash}
+            />
+          )}
 
           {/* Secondary CTA — practice mode */}
           <Link
@@ -316,7 +365,6 @@ function LobbyContentInner() {
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
             ].join(' ')}
           >
-            <SwordIcon size={16} weight="light" aria-hidden="true" />
             Practicar sin dinero
           </Link>
         </div>

@@ -7,7 +7,8 @@
  * pill must see it marked pressed. Both branches are tested explicitly.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 
@@ -63,11 +64,11 @@ describe('QuickAmountPills', () => {
     }
   });
 
-  it('QP.7 — onSelect is called with the "X.00" amountStr on click', () => {
+  it('QP.7 — onSelect is called with the "X.00" amountStr on click', async () => {
     const onSelect = vi.fn();
     render(<QuickAmountPills amounts={AMOUNTS} selected="" onSelect={onSelect} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Seleccionar 100 USDC' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Seleccionar 100 USDC' }));
 
     // Contract: callers always receive the canonical "X.00" form (not the raw number).
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('100.00');

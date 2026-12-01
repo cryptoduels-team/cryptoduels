@@ -31,11 +31,21 @@ export type ErrorCode =
   | 'UNKNOWN_MESSAGE_TYPE'
   | 'ALREADY_AUTHENTICATED'
   | 'INTERNAL_ERROR'
+  /** Generic duel-not-found (settlement consensus guard — no existence leak for non-participants). */
+  | 'DUEL_NOT_FOUND'
   | 'COOLDOWN_ACTIVE'
   | 'PAIRING_IN_PROGRESS'
   | 'DUPLICATE_REQUEST_ID'
   /** The address in the client's message is malformed or has a bad EIP-55 checksum. */
-  | 'INVALID_ADDRESS';
+  | 'INVALID_ADDRESS'
+  /** Settlement consensus: a second report from the proposing player is rejected (first-tap-locks). */
+  | 'SETTLE_PROPOSAL_LOCKED'
+  /** Settlement consensus already terminal (agreed or voided). */
+  | 'SETTLE_CONSENSUS_FINAL'
+  /** settle:report on a non-skill duel. */
+  | 'SETTLE_NOT_SKILL_DUEL'
+  /** queue:bot_accepted without a live offer (constitution #8 — single-use consent). */
+  | 'BOT_NO_PENDING_OFFER';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Re-exports — all existing imports keep working

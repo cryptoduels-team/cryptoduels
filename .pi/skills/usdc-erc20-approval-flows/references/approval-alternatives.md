@@ -2,7 +2,7 @@
 
 > Lazy-load: only read this when evaluating alternatives to classic `approve`, designing batch flows, or assessing front-running risks beyond the CryptoDuels base flow.
 
-> Verified: 2026-11-10 (CCIP Bridged USDC on Ronin still has no `permit()`, no EIP-3009, no Permit2 deployment. wagmi 3.x broke `Hooks.zone.useDepositStatus`; viem 2.55.8 removed `portalAddresses`; viem 2.56.0 breaking is scoped entirely to `viem/tempo` — no impact on the CryptoDuels exact-approve flow. dist-tag `latest` de viem = 2.57.17, verificado en el registry (fuente: https://registry.npmjs.org/viem); **el proyecto resuelve 2.56.7 solo por pnpm-lock.yaml + CI `--frozen-lockfile`, no por el caret `^2.56.7` que SÍ incluye 2.57.x** — breaking changes en §1.5 de la skill. viem 2.57.6–2.57.17: sin breaking changes adicionales; new features (parseEventLogs filter fix, cacheTime, replacement detection) relevantes para approval flows. wagmi v2 latest 2.19.5 with peer `viem: 2.x`, so the wagmi-v3-blocked-on-tanto decision stands). package.json: `"viem": "^2.56.7"`, `"wagmi": "^2"`. All viem imports in codebase use `from "viem"` directly — no `viem/contract`, `viem/abi`, `viem/wallet`, or `viem/public` entrypoints found.
+> Verified: 2026-11-24 (claims CCIP/permit/EIP-3009 sin cambio: docs.circle.com no resolvió DNS en la última verificación — regla vigente sin evidencia contraria). CCIP Bridged USDC on Ronin has no `permit()`, no EIP-3009, no Permit2 deployment; EIP-2612 y EIP-3009 siguen sin estado Final (https://eips.ethereum.org/all). **EIP-5792 alcanzo estado Final** (https://eips.ethereum.org/EIPS/eip-5792), lo que NO cambia el soporte de wallets: Ronin Wallet/Tanto siguen sin anunciar `atomicBatch`, asi que la via por defecto sigue siendo el approve exacto de 2 pasos. Version pin, breaking changes y bump recomendado: `SKILL.md` (verificado 2026-11-24) — viem dist-tag `latest` = 2.58.4 (https://github.com/wevm/viem/releases), `next` = 3.0.0-next.15 (https://registry.npmjs.org/viem), **repo fija `"viem": "2.57.16"` EXACTO sin caret** en los cinco `package.json`, bump manual. All viem imports in the codebase use `from "viem"` directly — no `viem/contract`, `viem/abi`, `viem/wallet`, `viem/public` entrypoints found.
 
 ---
 
@@ -12,39 +12,15 @@ CryptoDuels uses classic `approve` + `transferFrom`. Below is the full landscape
 
 ### 1a. EIP-2612 Permit (gasless off-chain approval)
 
-```typescript
-// Ronin CCIP Bridged USDC does NOT implement permit() — confirmed by ABI inspection.
-// Do NOT call permit() on Ronin USDC — it will revert.
-//
-// How to check permit support at runtime (for future-proofing):
-import { erc20PermitAbi } from "viem";
+Ronin CCIP Bridged USDC does NOT implement `permit()` — confirmed by ABI inspection; calling it reverts. Runtime check for future-proofing: read `DOMAIN_SEPARATOR` with `erc20PermitAbi`; a throw means no permit support. Result for Ronin USDC (mainnet and Saigon): false → classic `approve` → deposit.
 
-async function supportsPermit(tokenAddress: `0x${string}`): Promise<boolean> {
-  try {
-    await publicClient.readContract({
-      address: tokenAddress,
-      abi: erc20PermitAbi,
-      functionName: "DOMAIN_SEPARATOR",
-    });
-    return true;
-  } catch {
-    return false; // Function not present → no permit support
-  }
-}
-
-// Result for Ronin USDC (both mainnet and Saigon): false
-// Fallback: always use classic approve → deposit flow
-```
-
-**Note:** Native USDC on Ethereum/Arbitrum/Base supports both EIP-2612 permit AND EIP-3009 `transferWithAuthorization`. CCIP Bridged USDC (Ronin) supports neither. Re-evaluate if Ronin gets native USDC via CCTP V3 (planned 2026).
+Native USDC on Ethereum/Arbitrum/Base supports EIP-2612 permit AND EIP-3009 `transferWithAuthorization`; CCIP Bridged USDC (Ronin) supports neither. Re-evaluate if Ronin gets native USDC via CCTP V3 (planned 2026).
 
 ### 1b. Uniswap Permit2 (universal signature-based approvals)
 
 Permit2 is a singleton contract (`0x000000000022d473030f116ddee9f6b43ac78ba3`) that wraps any ERC-20 with off-chain signature approvals:
 
-1. One-time `approve(PERMIT2_CONTRACT, MaxUint256)` to the Permit2 contract
-2. Then sign off-chain EIP-712 messages for granular, time-limited sub-approvals per dApp
-3. Two sub-modes: **AllowanceTransfer** (persistent allowance with deadline) and **SignatureTransfer** (one-shot signed transfer)
+Flow: one-time `approve(PERMIT2_CONTRACT, MaxUint256)`, then off-chain EIP-712 sub-approvals per dApp, in two modes — **AllowanceTransfer** (persistent allowance with deadline) and **SignatureTransfer** (one-shot signed transfer).
 
 **Permit2 deployment (verified 2026-05-01):** Ethereum, Optimism, Arbitrum, Polygon, Celo, Base — and growing across Uniswap-supported chains. **NOT deployed on Ronin.**
 
@@ -66,7 +42,7 @@ Built into Circle's native FiatToken on Ethereum/L2s — eliminates the approval
 
 ERC-7674 proposes `temporaryApprove(spender, value)` using EIP-1153 transient storage. The allowance exists only for the current transaction and auto-clears after.
 
-**Status (May 2026):** Still draft. Circle's official blog now endorses temporary approvals as "a cheaper & safer way to do DeFi" — gas cost ~10% of classic approve. Combined with EIP-7702, an EOA can set a temp approval and execute the DeFi action atomically in the same transaction.
+**Status (May 2026; reconfirmado 2026-11-24: sigue en Review, NO Final — https://eips.ethereum.org/EIPS/eip-7674):** Still draft. Circle's official blog now endorses temporary approvals as "a cheaper & safer way to do DeFi" — gas cost ~10% of classic approve. Combined with EIP-7702, an EOA can set a temp approval and execute the DeFi action atomically in the same transaction.
 
 **CryptoDuels impact:** None for MVP. Monitor for post-EIP-7702 mainstream adoption — could simplify `useDepositFlow` to a single tx.
 
@@ -131,9 +107,9 @@ async function safeApprove(amount: bigint) {
 
 ---
 
-## 3. Batch Approve + Deposit (EIP-5792, Experimental)
+## 3. Batch Approve + Deposit (EIP-5792 — standard Final, wallet support is the gate)
 
-Wagmi v2 exposes `useWriteContracts` (from `wagmi/experimental`) for wallets supporting EIP-5792 batch transactions. This combines approve + deposit into a single user action.
+**EIP-5792 (Wallet Call API: `wallet_sendCalls`, `wallet_getCallsStatus`, `wallet_showCallsStatus`, `wallet_getCapabilities`) es Final** ([spec](https://eips.ethereum.org/EIPS/eip-5792)): el estandar no cambia, pero viem sigue exponiendolo como experimental (`sendCalls` con `experimental_fallback`). La puerta para CryptoDuels es la capability reportada en runtime, no el estado del EIP. Wagmi v2 expone `useWriteContracts` (`wagmi/experimental`) para wallets con batch: combina approve + deposit en una accion.
 
 ```typescript
 // apps/web/src/wallet/useBatchDeposit.ts (experimental — requires wallet support)
@@ -171,7 +147,7 @@ export function useBatchDeposit() {
 }
 ```
 
-**Status (May 2026):** Ronin Wallet does not support EIP-5792. Tanto Widget does not announce EIP-5792 capability. Use only as progressive enhancement:
+**Status (sin evidencia de cambio a 2026-11-17):** ni Ronin Wallet ni Tanto Widget anuncian EIP-5792; ser Final no altera eso — `atomicBatch` sigue siendo la unica puerta valida. Use only as progressive enhancement:
 
 ```typescript
 import { useCapabilities } from "wagmi/experimental";
@@ -192,9 +168,9 @@ Wagmi recently introduced `wagmi/tempo` with token-specific helpers like `Hooks.
 
 > **Breaking (2026-07):** wagmi 3.7.4 removed `Hooks.zone.useDepositStatus` ([source](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4)). viem 2.55.8 removed `portalAddresses` from `viem/tempo` ([source](https://github.com/wevm/viem/releases/tag/viem%402.55.8)).
 >
-> **Breaking (2026-08, scoped to `viem/tempo` only — no CryptoDuels impact):** viem 2.56.0 renamed `Abis.abis` → `Abis.all`, moved `viem/tempo/zones` exports into `viem/tempo`, replaced curried Zone network factories with built-in definitions + `Zone.from`, and swapped per-chain portal registries for deterministic `Addresses.zonePortal(id)` ([source](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). viem 2.56.1 patched Tempo declaration emit only ([source](https://github.com/wevm/viem/releases/tag/viem%402.56.1)). Patches 2.56.2–2.56.7: `parseEventLogs` RpcLog normalization improved ([source: viem releases](https://github.com/wevm/viem/releases)) — no impact on CryptoDuels.
+> **Breaking (2026-08, scoped to `viem/tempo` only — no CryptoDuels impact):** viem 2.56.0 renamed `Abis.abis` → `Abis.all`, moved `viem/tempo/zones` into `viem/tempo`, replaced curried Zone factories with built-in definitions + `Zone.from`, and swapped per-chain portal registries for `Addresses.zonePortal(id)` ([source](https://github.com/wevm/viem/releases/tag/viem%402.56.0)); 2.56.1 patched Tempo declaration emit ([source](https://github.com/wevm/viem/releases/tag/viem%402.56.1)); 2.56.2–2.56.7 improved `parseEventLogs` RpcLog normalization — no impact (https://github.com/wevm/viem/releases).
 >
-> viem 2.57.0 removed `viem/public` from its modular entrypoints list (§1.5.1 of skill), in addition to `viem/abi`, `viem/contract`, `viem/wallet` removed in 2.56.x. Because CryptoDuels never imports `viem/tempo`, the bump to 2.57.x is inert for the exact-approve flow — though 2.57.0 IS inside the caret range (`^2.56.7` includes 2.57.x), so the lockfile + `--frozen-lockfile` is what keeps 2.56.7 in place. If Tempo is ever adopted, pin an exact version (viem breaks tempo in minors).
+> viem 2.57.0 also removed `viem/public` (`viem/abi`, `viem/contract`, `viem/wallet` went in 2.56.x). CryptoDuels never imports `viem/tempo`, so the bump is inert — and it already happened: the repo runs **2.57.16 con pin exacto** en los cinco `package.json`, con `--frozen-lockfile` en CI. Si Tempo se adopta alguna vez, mantener el pin exacto (viem rompe tempo en minors).
 
 **Status (July 2026):** Experimental, now partially broken in wagmi 3.x. API surface unstable. Do NOT adopt for CryptoDuels production code yet — the existing `useDepositFlow` (SKILL.md §2.2) gives finer control over the multi-step state machine.
 
@@ -314,11 +290,12 @@ Re-open this skill when ANY of the following happens:
 | Trigger | What changes |
 |---------|--------------|
 | Permit2 deployed canonically on Ronin | Re-evaluate §1b — could simplify multi-token flows |
-| Tanto Widget / Ronin Wallet ships EIP-5792 | Promote §3 batch flow from experimental to default |
+| Tanto Widget / Ronin Wallet ships EIP-5792 `atomicBatch` | Promote §3 batch flow from experimental to default. El EIP ya es Final (2026); el blocker es la wallet, no el estandar |
 | CCTP V3 brings native USDC to Ronin | Native FiatToken supports `permit()` + `transferWithAuthorization` — rewrite §1a, §1c |
 | EIP-7702 + ERC-7674 mainstream | Single-tx atomic deposit becomes possible — rewrite `useDepositFlow` |
 | `wagmi/tempo` token hooks reach GA | Replace manual approve+wait choreography with hook abstraction |
-| viem 3.0 reaches `latest` (currently only `3.0.0-next.13` on dist-tag `next` — [source](https://registry.npmjs.org/-/package/viem/dist-tags)) | Audit `parseEventLogs`, `erc20Abi`, and Token Actions against the new major before bumping; `^2.56.7` will NOT auto-pull v3, so this is a deliberate migration, not a drift risk. viem 2.57.0 `logIndex`/`transactionIndex` bigint→number change must be verified against v3 behavior |
+| viem 3.0 reaches `latest` (currently only `3.0.0-next.15` on dist-tag `next` — [source](https://registry.npmjs.org/viem)) | Audit `parseEventLogs`, `erc20Abi`, and Token Actions against the new major before bumping; the exact `2.57.16` pin will NOT auto-pull v3, so this is a deliberate migration. viem 2.57.0 `logIndex`/`transactionIndex` bigint→number change must be verified against v3 behavior |
+| viem 2.58.4 bump lands in the repo | Desbloquea `signal` en `waitForTransactionReceipt` (2.57.18) para abortar waits de approve/deposit en unmount, y las caches acotadas de 2.58.0; actualizar §1.5.5/§2.2 y `rules.yaml` |
 
 ---
 

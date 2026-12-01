@@ -157,6 +157,17 @@ test('pre-push.sh — file-size gate wiring', () => {
   );
 });
 
+test('pre-push.sh — text-floor gate wiring (HOOKS-INVENTORY 2c)', () => {
+  // HOOKS-INVENTORY row 2c documents this gate in the pre-push chain; the
+  // inventory is the normative enforcement record, so a missing invocation
+  // would be a documented gate that never runs.
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(
+    content.includes('check-text-floor.mjs'),
+    'pre-push.sh must run scripts/check-text-floor.mjs (the 11px floor gate)',
+  );
+});
+
 /* ------------------------------------------------------------------ */
 /*  11b — the DRY new-clones gate: hook wiring + CI parity             */
 /*                                                                    */

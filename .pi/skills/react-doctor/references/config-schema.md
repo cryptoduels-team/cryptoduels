@@ -109,15 +109,17 @@ CODEX_CI, OPENCODE, AMP_HOME
 
 **Implicación para CryptoDuels**: cuando se ejecuta `pnpm dlx react-doctor@latest install` desde Claude Code, las env vars `CLAUDECODE` y/o `CLAUDE_CODE` están set, por lo que el comando es **no-interactivo por diseño**. Instala para todos los agentes detectados sin preguntar. **No es un bug**, es behavior intencional. Si querés interactividad explícita: ejecutar desde terminal raw fuera de Claude Code, o pasar `--no-yes` (si está soportado por la versión).
 
-### Auto-flip --offline (CI proper)
+### Auto-flip de telemetría en CI (CI proper)
 
-Solo este subconjunto **más restrictivo** auto-flippea `--offline` (no telemetry, no share URL):
+Solo este subconjunto **más restrictivo** auto-desactiva telemetría (no telemetry, no share URL):
 
 ```
 GITHUB_ACTIONS, GITLAB_CI, CIRCLECI, CI=true
 ```
 
-Otras vars non-interactive (Jenkins, agentic sessions) **siguen mandando telemetry por defecto**. Pasar `--offline` explícito para evitarlo en agentic sessions de larga duración.
+Otras vars non-interactive (Jenkins, agentic sessions) **siguen mandando telemetry por defecto**. Pasar `--no-telemetry` explícito para evitarlo en agentic sessions de larga duración.
+
+> **Verificado 2026-11-18 sobre el tarball 0.9.23**: el flag `--offline` ya **no existe** (cero ocurrencias en `dist/`), el sustituto es `--no-telemetry` (o `REACT_DOCTOR_NO_TELEMETRY`). Corrección aplicada: cualquier doc o script que siga pasando `--offline` fallará como opción desconocida.
 
 ## Ejemplos
 
@@ -146,7 +148,7 @@ Otras vars non-interactive (Jenkins, agentic sessions) **siguen mandando telemet
 }
 ```
 
-Usar en CI antes de un release: muestra TODA suppression que el equipo añadió. Combinar con `--respect-inline-disables=false` flag para overrride one-shot.
+Usar en CI antes de un release: muestra TODA suppression que el equipo añadió. Combinar con el flag `--no-respect-inline-disables` (audit mode) para override one-shot — **no existe** un `--respect-inline-disables` positivo: el respeto de suppressions inline es el default.
 
 ### Ejemplo 3 — Solo react-doctor curated (ignorar jsx-a11y / react/* base rules)
 
@@ -168,13 +170,15 @@ score=$(pnpm dlx react-doctor@latest apps/web --score)
 test "$score" -ge 74 || { echo "Score $score < 74 baseline"; exit 1; }
 ```
 
-O con `--fail-on error` para fail solo si hay errores:
+O con `--blocking error` para fallar solo si hay errores (`--fail-on` es alias deprecado):
 
 ```bash
-pnpm dlx react-doctor@latest apps/web --fail-on error
+pnpm dlx react-doctor@latest apps/web --blocking error
 ```
 
-## CLI flags completo (extraído de `cli.ts` upstream)
+## CLI flags completo (verificado contra el tarball 0.9.23 el 2026-11-18)
+
+Fuente primaria: `dist/cli.js` de `react-doctor@0.9.23` (las descripciones entrecomilladas son las del propio binario) + el SKILL.md que embarca el paquete (`version: 1.2.0`).
 
 | Flag | Tipo | Equivalente config | Descripción |
 |------|------|---------------------|-------------|
@@ -188,17 +192,23 @@ pnpm dlx react-doctor@latest apps/web --fail-on error
 | `--json-compact` | bool | — | JSON report sin pretty-print |
 | `-y, --yes` | bool | — | Skip prompts, scan all workspace projects |
 | `--full` | bool | overrides `diff` | Skip prompts + always full scan (overrides `diff: true` en config) |
+| `--scope <changed\|contextual\|lines\|full>` | string | — | Qué reporta un scan: introducido vs base, contexto de lo editado, sólo líneas, o todo (default `full`) |
 | `--project <name>` | string | — | Comma-separated workspace projects |
 | `--diff [base]` | bool/string | `diff: …` | Solo files changed vs base (default `main`) |
 | `--staged` | bool | — | Solo staged files (pre-commit) |
-| `--offline` | bool | — | Skip telemetry / share URL upload |
-| `--fail-on <level>` | string | `failOn: …` | `error` / `warning` / `none` |
-| `--annotations` | bool | — | GitHub Actions annotation format |
+| `--include-untracked` | bool | — | Incluye no trackeados (requiere `--staged`/`--diff`) |
+| `--blocking <level>` | string | `blocking: …` | `error` (default) / `warning` / `none` — nivel que falla CI |
+| `--fail-on <level>` | string | `failOn: …` | **[deprecado]** alias oculto de `--blocking` |
+| `--warning-exit-code <2-255>` | number | — | Exit code para warnings no bloqueantes (GitLab `allow_failure`) |
+| `--baseline <report.json>` | string | — | Compara contra un scan `--json` guardado y reporta sólo lo nuevo |
 | `--explain <file:line>` | string | — | Diagnose por qué una rule fired en una línea específica |
 | `--why <file:line>` | string | — | Alias de `--explain` (issue [#161](https://github.com/millionco/react-doctor/issues/161) tracking) |
-| `--respect-inline-disables` | bool | `respectInlineDisables: …` | Override config (audit mode si false) |
+| `--no-respect-inline-disables` | bool | `respectInlineDisables: false` | Audit mode: neutraliza suppressions inline antes del scan |
+| `--no-telemetry` | bool | — | Sin telemetría ni share URL (sustituye al difunto `--offline`) |
 | `-h, --help` | bool | — | Show help |
+
+**Flags retirados que siguen apareciendo en docs viejas**: `--offline` (→ `--no-telemetry`), `--include-test-stories` (eliminado; no hay sustituto documentado), `--annotations` (no está en 0.9.23), `--respect-inline-disables` (siempre fue default; sólo existe la forma negativa).
 
 ## Schema URL
 
-react-doctor expone JSON schema en `https://www.react.doctor/schema.json` (referenciado vía `$schema` field). Permite autocomplete + validation en VS Code.
+react-doctor expone JSON schema en `https://react.doctor/schema/config.json` (es la ruta que escribe 0.9.23; el archivo del repo apunta a `https://www.react.doctor/schema.json`). Permite autocomplete + validation en VS Code.

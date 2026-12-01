@@ -2,13 +2,14 @@
 
 name: performance-load-testing
 description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels — WS concurrent, matchmaking queue, message flood, reconnect storm, Chromium CDP bridge con Playwright. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load, shared-array-memory, chromium-cdp.
-verified: 2026-10-06
+verified: 2026-11-18
 versions:
-  k6: "2.3.0"
-  k6-v1-branch: "1.8.1"
-  lhci-cli: "0.15.1"
-  lighthouse: "12.6.1"
+  k6: "2.4.0"
+  k6-v1-branch: "1.8.3"
+  lhci-cli: "0.16.1"
+  lighthouse: "13.6.0"
   web-vitals: "6.2.3"
+  playwright: "1.65.0 (repo pin) / 1.65.1 (latest)"
   k6-operator: "1.0.0"
 trigger: "cuando hagas load testing, performance budgets, bundle analysis, stress tests, o WS load testing del worker"
 scope: shared
@@ -32,9 +33,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-10-06. **web-vitals 6.2.3** (2026-09-28, latest stable v6, +1 patch from 6.2.2): Soft Nav metrics support, CrUX integration, `scheduler.yield()` support. No breaking changes from 6.0.0 — thresholds and API shapes preserved. [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md).
+> Verificado: 2026-11-18. **k6 2.4.0** (2026-11-12, stable): experimental native tracing (`--features=native-tracing` + `--traces-output=otel=...`, spans `k6.run` → `scenario` → `vu` → `iteration`), Ed25519/X25519 en WebCrypto, `http.query()`, `--http-debug-redact`. **Breaking**: `browser_data_received` ahora usa el tamaño de transferencia codificado de Chrome DevTools (incluye redirects) — revalidar thresholds existentes ([#6496](https://github.com/grafana/k6/pull/6496)). **Deprecación**: outputs `influxdb` y `experimental-prometheus-rw` se retiran en k6 v3 — migrar a `--out opentelemetry` ([#6665](https://github.com/grafana/k6/pull/6665), [release](https://github.com/grafana/k6/releases/tag/v2.4.0)). **k6 v1.x branch en 1.8.3** (2026-11-13): fixes de seguridad `x/net` v0.62.0 + `klauspost/compress` v1.20.4 ([release](https://github.com/grafana/k6/releases/tag/v1.8.3)). **web-vitals 6.2.3** (2026-09-28, latest stable v6, +1 patch from 6.2.2): Soft Nav metrics support, CrUX integration, `scheduler.yield()` support. No breaking changes from 6.0.0 — thresholds and API shapes preserved. [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md).
 
-**k6 2.2.0** (2026-08-10): chromium.connectOverCDP(), log streaming cloud runs, SharedArray no longer deep-freezes JS primitives (~1GB→~100MB memory), frozen __ENV, merge-run-tags, handleSummaryTimeout configurable, WebSocket bufferedAmount/Deadlock fixes. No breaking changes. **k6 1.8.1** (2026-08-12, patch v1.x): **cloud secret source revert** (#6274) — crítica para scripts con secret-source config; **HTTP/2 negotiation fix** (#6275) under Go 1.27; security updates (grpc, x/net, x/text, crypto, otel, klauspost/compress). **k6 2.1.0** (2026-07, estable): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 2.0.0 breaking**: planned changes tracked at github.com/grafana/k6/issues/5062 — wait before migrating. **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
+**k6 2.2.0** (2026-08-10): chromium.connectOverCDP(), log streaming cloud runs, SharedArray no longer deep-freezes JS primitives (~1GB→~100MB memory), frozen __ENV, merge-run-tags, handleSummaryTimeout configurable, WebSocket bufferedAmount/Deadlock fixes. No breaking changes. **k6 1.8.1** (2026-08-12, patch v1.x): **cloud secret source revert** (#6274) — crítica para scripts con secret-source config; **HTTP/2 negotiation fix** (#6275) under Go 1.27; security updates (grpc, x/net, x/text, crypto, otel, klauspost/compress). **k6 2.1.0** (2026-07, estable): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 v2.0.0** ya migrado (contexto abajo). **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
 
 ## Contexto CryptoDuels
 
@@ -57,7 +58,19 @@ Frontend (Lighthouse target):
   - Bundle apps/web — JS < 300KB gzip por ruta
 ```
 
-**Estado actual**: Sin load tests ni performance budgets configurados.
+**Estado actual (verificado 2026-11-18)** — ya hay red, no estaba vacío:
+
+| Pieza | Ruta | Estado |
+|-------|------|--------|
+| k6 WS/HTTP | `tests/load/{api-healthcheck,ws-matchmaking,ws-message-flood,ws-reconnect-storm}.ts` | versionados, con thresholds reales |
+| Gate k6 por PR | `.github/workflows/performance.yml` job `validate` | `k6 inspect` sobre cada `tests/load/*.ts` (sin red, sin secretos) |
+| Smoke programado | mismo workflow, job `smoke` | `k6 run --once` cada 4 días; requiere `PERF_WS_URL` (secret) + `PERF_BASE_URL` (variable) |
+| Bundle budget | `apps/web/scripts/check-bundle-size.mjs` (`pnpm check:bundle`) | existe, **no** cableado a ningún workflow |
+| Web Vitals reales | `apps/web/scripts/measure-web-vitals.mjs` (`pnpm measure:vitals`) | existe, Chromium vía Playwright, manual |
+| Lighthouse CI | `apps/web/lighthouserc.cjs` | **drift**: `@lhci/cli` no instalado, ningún workflow lo ejecuta, y la config arranca `pnpm dev` (ver Capa 2) |
+| `ws-concurrent.ts` (100/500/1000 VUs) | — | **no versionado**: el escenario de alta concurrencia sigue siendo el hueco real |
+
+**Línea de carga (por qué aguanta miles de conexiones)**: `constant-vus` mantiene N sockets abiertos sin re-conectar — el coste es la conexión, no el mensaje; `SharedArray` dejó de deep-freezear primitivas en k6 2.2.0 (~1 GB → ~100 MB), que es lo que hacía OOM en runs de 1000 VUs; el rate limiter del worker acota mensajes por conexión, así que la carga útil se escala por concurrencia; y desde 2.4.0 `--features=native-tracing` atribuye la latencia a `scenario`/`vu`/`iteration` sin tocar el script. El worker ya exporta OTLP (`resilience-patterns`), así que run y servidor pueden compartir collector.
 
 ## Arbol de Decision
 
@@ -163,7 +176,7 @@ Cache-Control: public, s-maxage=60, stale-while-revalidate=300
 # Windows: winget install k6 | choco install k6
 # Mac: brew install k6
 # Linux: sudo apt install k6 (o snap)
-k6 version  # verificar >= 2.3.0 — mínimo para --scenario y --once (secciones siguientes)
+k6 version  # verificar >= 2.4.0 (el CI del repo no pinea: setup-k6-action instala stable 2.x)
 ```
 
 **Notas migración k6 v2.0 (scripts de usuario sin cambios, solo afecta extensiones):**
@@ -218,6 +231,46 @@ k6 cloud test list  # listar tests cloud del account
 k6 x  # lista agent, docs, explore, mcp, etc.
 ```
 
+### k6 v2.4.0 — Tracing nativo, deprecación de outputs (2026-11-12)
+
+Sin breaking changes para scripts de usuario salvo el metric de browser (abajo). [Release](https://github.com/grafana/k6/releases/tag/v2.4.0)
+
+**Tracing experimental del árbol de ejecución** (#6605) — spans para el run, cada escenario, cada activación de VU y cada iteración; los spans de browser cuelgan de su iteración. Es la pieza que faltaba para atribuir latencia: con `ws-matchmaking` en 500 VUs, un p99 alto deja de ser un número global y pasa a ser «este escenario, esta iteración».
+
+```bash
+# Requiere un traces output habilitado; sin él la feature no hace nada
+k6 run --features=native-tracing --traces-output=otel=http://localhost:4318 \
+  --env WS_URL="$WS_URL" tests/load/ws-reconnect-storm.ts
+```
+
+> CryptoDuels: el worker ya exporta OTLP (`resilience-patterns`), así que el run k6 y el worker pueden aterrizar en el mismo backend y cruzar `scenario`/`vu` con los spans del servidor. Jerarquía: `k6.run` → `scenario` → `vu` → `iteration`; iteraciones que fallan registran error, las cortadas por fin de escenario quedan `interrupted`.
+
+**`--http-debug-redact`** (#6607) — enmascara `Authorization`, `Proxy-Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, `X-Auth-Token`, `X-Amz-Security-Token` en `--http-debug` (también metadata gRPC). Off por defecto; `K6_HTTP_DEBUG_REDACT` o `httpDebugRedact`.
+
+```bash
+k6 run --http-debug --http-debug-redact --env BASE_URL="$BASE_URL" tests/load/api-healthcheck.ts
+```
+
+> CryptoDuels: el flujo SIWE manda `Authorization: Bearer <JWT>`; sin redaction, cada `--http-debug` deja el JWT de un jugador en los logs del runner de CI. Query params y bodies (`--http-debug=full`) **no** se enmascaran — no metas el nonce en la URL.
+
+**`browser_data_received` cambió de semántica** (#6496) — ahora es el tamaño de transferencia codificado que reporta Chrome DevTools al terminar la respuesta, incluidos redirects. Para respuestas comprimidas difiere del valor anterior, así que **un threshold `browser_data_received` copiado de la era 2.3 puede pasar o fallar por el cambio, no por el código**. No hay browser tests en el repo hoy; si se añaden, fija el baseline con 2.4.0 y no lo compares con runs viejos.
+
+**Outputs InfluxDB y Prometheus remote-write deprecados** (#6665) — siguen funcionando en 2.4.0 pero loguean warning y desaparecen en k6 v3.
+
+```bash
+# Antes: --out experimental-prometheus-rw
+# Ahora: métricas por OTLP (mismo collector que los traces)
+k6 run --out opentelemetry --env WS_URL="$WS_URL" tests/load/ws-message-flood.ts
+```
+
+> CryptoDuels: no hay ningún `--out influxdb`/`experimental-prometheus-rw` en `.github/workflows/performance.yml` ni en `tests/load/`, así que la deprecación no rompe nada hoy. La regla para el futuro: cualquier dashboard de carga se construye sobre `--out opentelemetry`, nunca sobre remote-write.
+
+**Fixes que tocan directo los scripts WS del repo**:
+- #6379 — crear una conexión en el **init context** ahora es error explícito. Los tres scripts WS del repo llaman a `ws.connect(...)` dentro de la función del escenario (a nivel de módulo, el run falla en 2.4.0).
+- #6575 — race entre inicialización del transporte HTTP y el uso de la config TLS del mismo VU por WebSocket/gRPC. Importa en `api-healthcheck.ts` + scenarios WS en el mismo run.
+- #6406 — unhandled promise rejections ahora son script exceptions (abort reason `script-error`). Un `await` de socket sin catch ya no se traga silenciosamente.
+- #6614 — promesa pendiente al quedarse el event loop sin trabajo = error de script.
+
 ### k6 v2.3.0 — Nuevas features (2026-09-21)
 
 No breaking changes. **Directamente aplicable a CryptoDuels** — los escenarios del repo (matchmaking, message flood, reconnect) usan `scenarios` nombrados y WebSocket.
@@ -232,7 +285,7 @@ k6 run --scenario matchmaking tests/load/ws-matchmaking.ts
 k6 run --scenario healthcheck tests/load/api-healthcheck.ts
 ```
 
-> CryptoDuels: los scripts existentes (`api-healthcheck.ts`, `ws-matchmaking.ts`) definen sus propios bloques `scenarios` nombrados (`healthcheck`, `matchmaking`). `--scenario` permite correr solo ese escenario desde CI sin split de scripts ni env var hacks. Los nombres `ws-concurrent`, `ws-message-flood` y `ws-reconnect-storm` son el set objetivo aún NO versionado (ver reporte verify-skills). `--scenario` funciona con `k6 cloud run` y `k6 archive` (archivos retienen configuración seleccionada).
+> CryptoDuels: los scripts versionados (`api-healthcheck.ts`, `ws-matchmaking.ts`, `ws-message-flood.ts`, `ws-reconnect-storm.ts`) definen sus propios bloques `scenarios` nombrados (`healthcheck`, `matchmaking`, `flood`, `reconnect`). `--scenario` permite correr solo ese escenario desde CI sin split de scripts ni env var hacks, y funciona con `k6 cloud run` y `k6 archive` (archivos retienen la configuración seleccionada). `ws-concurrent` sigue siendo el único nombre del set objetivo sin script.
 
 **`--once` flag** — reutilizar scripts de load testing para smoke/functional testing. [PR #6338](https://github.com/grafana/k6/pull/6338)
 
@@ -338,13 +391,13 @@ k6 cloud load-zone list  # ver zones disponibles para distributed run
 
 **WritableStream experimental** — streams modulos (experimental). PR #6132.
 
-### k6 v2.0.0 — Breaking Changes Planeadas (watch)
+### k6 v2.0.0 — Ya migrado (contexto histórico)
 
-k6 v2.0.0 es la siguiente release planificada. Breaking changes en github.com/grafana/k6/issues/5062. **No migrar aún** — monitorear.
+v2.0.0 **ya salió**; el repo corre 2.4.0, así que la migración está hecha y no hay nada que esperar. Lo que cambió en esa major: import path `go.k6.io/k6/v2` (solo extensiones), HTTP API sin arranque por defecto (`--address` si se usaba), easyjson → `encoding/json` estándar, executor `externally-controlled` eliminado. Scripts JS/TS, thresholds y scenarios de usuario: sin cambios.
 
-> CryptoDuels: usar k6 2.2.0 (actual) que NO tiene breaking changes. k6 2.0.0 breaking changes planificados en github.com/grafana/k6/issues/5062 — monitorear antes de migrar.
+> CryptoDuels: las cuatro scripts de `tests/load/` son válidas tal cual bajo 2.x. Lo siguiente que romperá es **k6 v3**, y lo único anunciado son los outputs `influxdb`/`experimental-prometheus-rw` ([#6665](https://github.com/grafana/k6/pull/6665)). El issue histórico de breaking changes es github.com/grafana/k6/issues/5062.
 
-### k6 v1.8.1 — Patch Critico (2026-08-12, branch v1.x)
+### k6 v1.8.x — Patch Critico (branch v1.x, actual 1.8.3)
 
 Patch de mantenimiento en branche v1.x. **CRITICO para CI** — si usas `k6 cloud run --local-execution` con secret-source personalizado:
 
@@ -352,7 +405,7 @@ Patch de mantenimiento en branche v1.x. **CRITICO para CI** — si usas `k6 clou
 
 > k6 1.8.0 habilitó el Grafana Cloud secret source por defecto en `k6 cloud run --local-execution`, lo que rompió scripts que configuran su propio secret-source (`no secret source with name "default" is configured`). **v1.8.1 revierte esto**, restaurando el comportamiento v1.7.
 >
-> **CryptoDuels**: si usas `k6 cloud run --local-execution` con secret-source personalizado, **DEBES usar k6 ≥ 1.8.1**. k6 2.2.0 no tiene este bug (estaba en v1.x-only). Si tu CI tiene `grafana/setup-k6-action@v1` que instala 2.2.0, no impacta. Si usas 1.x branch, actualizar.
+> **CryptoDuels**: si usas `k6 cloud run --local-execution` con secret-source personalizado en la rama v1.x, **DEBES usar k6 ≥ 1.8.1**; la última de esa rama es **1.8.3** (2026-11-13, seguridad `x/net` + `klauspost/compress`, fix de panic en `click()` de browser). k6 2.x no tiene este bug (era v1.x-only). Este repo no pinea versión en `setup-k6-action`, así que instala stable 2.x y no le afecta.
 >
 > - PR: https://github.com/grafana/k6/pull/6274
 > - Issue: https://github.com/grafana/k6/issues/6093
@@ -386,28 +439,33 @@ k6 x httpbin  # si no está en binary → k6 lo provisiona automáticamente
 
 ### Scripts de Test
 
-Scripts completos en `references/k6-test-examples.md`:
+Plantillas de la skill → `references/k6-test-examples.md`. **Solo cuatro existen en el repo** (`tests/load/`), el resto son plantillas a copiar:
 
-| Script | Proposito | VUs | Threshold clave |
-|--------|-----------|-----|-----------------|
-| `api-average.ts` | Carga sostenida normal | 50 (2min) | p95 < 500ms, p99 < 1s, errors < 1% |
-| `api-spike.ts` | Pico repentino 10x | 100 (30s) | p95 < 2s, errors < 5% |
-| `api-breakpoint.ts` | Encontrar limite | 50→200 ramp | p99 < 1s, `abortOnFail: true` |
-| `ws-concurrent.ts` | WS connect + auth + heartbeat × N | 100/500/1000 | connect p95 < 500ms, msg p99 < 200ms |
-| `ws-matchmaking.ts` | N players join queue → pair time | 100 (5min) | matchmaking p99 < 6s |
-| `ws-message-flood.ts` | Burst `duel.action.*` messages | 50 (2min) | msg p99 < 200ms, errors < 1% |
-| `ws-reconnect-storm.ts` | Kill connections, medir recovery | 100 | reconect p95 < 2s |
+| Script | Proposito | VUs | Threshold clave | ¿En repo? |
+|--------|-----------|-----|-----------------|-----------|
+| `api-healthcheck.ts` | Probe HTTP sostenido | 10 (30s) | p95 < 500ms, `http_req_failed` < 1% | ✅ |
+| `ws-matchmaking.ts` | `queue:join` → pair time | 5 (30s) | join p95 < 500ms, checks > 0.99 | ✅ |
+| `ws-message-flood.ts` | round-trip `ping` bajo concurrencia | 50 (30s) | rt p95 < 500ms, rate_limited count==0 | ✅ |
+| `ws-reconnect-storm.ts` | Conexión/reconexión en bucle | `RECONNECT_VUS` | handshake p95 < 500ms, checks > 0.95 | ✅ |
+| `api-average.ts` | Carga sostenida normal | 50 (2min) | p95 < 500ms, p99 < 1s, errors < 1% | ❌ |
+| `api-spike.ts` | Pico repentino 10x | 100 (30s) | p95 < 2s, errors < 5% | ❌ |
+| `api-breakpoint.ts` | Encontrar limite | 50→200 ramp | p99 < 1s, `abortOnFail: true` | ❌ |
+| `ws-concurrent.ts` | WS connect + heartbeat × N | 100/500/1000 | connect p95 < 500ms | ❌ (hueco real) |
 
-Patrón común API: `setup()` autentica una vez (SIWE), `default()` ejecuta requests con `sleep(1)`.
+Patrón de los scripts del repo: un escenario nombrado (`healthcheck`, `matchmaking`, `flood`, `reconnect`) con una función con nombre exportada (no `default`), `Trend` propios por métrica de dominio, y tags `test_type:load,endpoint:<nombre>` en cada threshold. `sleep()` solo en HTTP; los WS mantienen la conexión viva.
 
 ```bash
-# Ejecutar localmente
-k6 run tests/load/api-average.ts --env BASE_URL=http://localhost:3000
-k6 run tests/load/api-average.ts --out json=results.json  # output para CI
+# HTTP local
+k6 run --env BASE_URL=http://localhost:3000 tests/load/api-healthcheck.ts
+k6 run --env BASE_URL=http://localhost:3000 --out json=results.json tests/load/api-healthcheck.ts
 
-# WS contra worker (Railway staging)
-k6 run tests/load/ws-concurrent.ts --env WS_URL=wss://worker-staging.cryptoduels.com/ws
-k6 run tests/load/ws-matchmaking.ts --env WS_URL=wss://worker-staging.cryptoduels.com/ws
+# WS contra worker (staging Railway) — requiere Origin de la allowlist o el upgrade se rechaza
+k6 run --env WS_URL=wss://worker-staging.cryptoduels.com/ws --env ORIGIN=https://cryptoduels.gg \
+  tests/load/ws-message-flood.ts
+
+# Un solo escenario, sin editar el script (k6 >= 2.3)
+k6 run --scenario reconnect --env WS_URL=wss://worker-staging.cryptoduels.com/ws \
+  --env ORIGIN=https://cryptoduels.gg tests/load/ws-reconnect-storm.ts
 
 # Distributed (k6 Operator en Kubernetes — alternativa a k6 Cloud)
 # Ver referencias/k6-test-examples.md sección "Distributed"
@@ -430,34 +488,49 @@ k6 run tests/load/ws-matchmaking.ts --env WS_URL=wss://worker-staging.cryptoduel
 
 ### Escenarios de carga CryptoDuels (Worker WS)
 
-Los 4 escenarios críticos contra staging Railway. Scripts completos en `references/k6-test-examples.md`.
+Los 4 escenarios críticos contra staging Railway. **Estado real de `tests/load/`** (verificado 2026-11-18):
 
-| Escenario | Archivo | Qué mide | Threshold clave |
-|-----------|---------|----------|-----------------|
-| WS Concurrent (100/500/1000 VUs) | `ws-concurrent.ts` | connection time, heartbeat latency | heartbeat p99 < 200ms |
-| Matchmaking Queue | `ws-matchmaking.ts` | `enqueue → duel_matched` time | p99 < 6s |
-| Message Flood (10 msg/s × VU) | `ws-message-flood.ts` | backpressure, latencia bajo burst | action p99 < 200ms |
-| Reconnect Storm | `ws-reconnect-storm.ts` | re-auth + re-enqueue tras corte | p95 < 2s |
+| Escenario | Archivo | Qué mide | Threshold real en el script |
+|-----------|---------|----------|------------------------------|
+| Message Flood (N conns × 1 msg/s) | `ws-message-flood.ts` ✅ | round-trip `ping`/`pong` bajo concurrencia | `ws_message_flood_rt_latency p95 < P95_MS`, `checks rate > 0.95`, `ws_message_flood_rate_limited count==0` |
+| Reconnect Storm | `ws-reconnect-storm.ts` ✅ | handshake tras corte, rate de conexión | `ws_reconnect_handshake_latency p95 < P95_MS`, `checks rate > CONNECT_RATE` |
+| Matchmaking Queue | `ws-matchmaking.ts` ✅ | `queue:join` → primer mensaje del server | `ws_matchmaking_join_latency p95 < P95_MS`, `checks{endpoint:matchmaking} rate > 0.99` |
+| WS Concurrent (100/500/1000 VUs) | — ❌ no versionado | connection time, heartbeat latency | — |
+
+> Dos lecciones ya escritas en esos scripts, no repetirlas mal:
+> 1. **`http_req_duration` no mide el queue ni el round-trip WS** — el módulo `k6/ws` no registra mensajes como HTTP. De ahí los `Trend` propios (`ws_matchmaking_join_latency`, `ws_message_flood_rt_latency`).
+> 2. **El flood va a 1 msg/s por conexión, no a 50.** El rate limiter del worker (`apps/worker/src/ws/rate-limiter.ts`: bucket `_default` capacidad 10 / refill 5/s, y límite global 60 msg/min por conexión, 3 violaciones cierran el socket) convierte un flood agresivo en un test del limiter que pasa en verde. La carga se genera por concurrencia.
+
+> `ws-message-flood.ts` solo manda `ping` a propósito: `queue:join` deja ghost players en la cola de staging y `duel:cancel` cancelaría duelos reales.
 
 ### Lo que NO se load-testea en la app
 
 **Deposit / Withdraw on-chain**: el bottleneck es externo (RPC Alchemy/Chainstack, gas limit de Ronin). La app solo encola la operación en el worker. Testear el encolado sí (POST /api/withdraw latencia), pero NO simular el flujo on-chain completo bajo carga — gastaría gas real y no mide nada de la app.
 
-### CI smoke test con `--once` (nuevo k6 2.3.0)
+### CI smoke test con `--once` — ya en uso, así es como está montado
 
-> **Patrón recomendado para CI pre-merge**: ejecutar cada escenario WS una vez para detectar breaks funcionales sin gastar tiempo. AÚN NO en uso: ningún workflow del repo invoca `--once` hoy — es el patrón a adoptar cuando se versionen los scripts que faltan.
+> A diferencia de lo que decía esta skill antes de 2026-11-18, **sí hay workflow**: `.github/workflows/performance.yml`. Dos jobs, ninguno necesita infra propia.
 
-> **Scripts existentes en `tests/load/`**: `api-healthcheck.ts`, `ws-matchmaking.ts`. Los escenarios `ws-concurrent`, `ws-message-flood` y `ws-reconnect-storm` aún NO están versionados (ver reporte verify-skills) — el ejemplo siguiente es el objetivo, no el estado actual.
+**Job `validate` (cada PR que toque `tests/load/**` o `apps/worker/**`)** — `k6 inspect` sobre cada script: parsea el JS, valida la estructura de exports e imprime el árbol de scenarios/thresholds. Cero red, cero secretos, ~segundos.
 
-```yaml
-# Ejemplo GitHub Actions (objetivo — solo ws-matchmaking existe hoy)
-k6 run --once --scenario ws-concurrent tests/load/ws-concurrent.ts      # pendiente de versionar
-k6 run --once --scenario ws-matchmaking tests/load/ws-matchmaking.ts    # existe
-k6 run --once --scenario ws-message-flood tests/load/ws-message-flood.ts  # pendiente de versionar
-k6 run --once --scenario ws-reconnect-storm tests/load/ws-reconnect-storm.ts  # pendiente de versionar
-# Si todos pasan → smoke test verde → merge
-# Sin --once: cada test tarda 2-5 min. Con --once: ~3s cada uno.
+```bash
+k6 inspect tests/load/ws-matchmaking.ts   # lo que corre el job, por cada *.ts
 ```
+
+**Job `smoke` (cron `0 4 */4 * *` + dispatch)** — `k6 run --once` contra un worker vivo. `--once` convierte el escenario en 1 VU × 1 iteración **preservando la config del escenario**; `--vus/--iterations` la reemplazan por default y el script muere con `executor default: function 'default' not found in exports` (los scripts del repo exportan funciones con nombre, no `default`).
+
+```bash
+# HTTP: contra la variable PERF_BASE_URL (URL pública, probe read-only)
+k6 run --once --env BASE_URL="$PERF_BASE_URL" --env HEALTH_PATH=/healthz tests/load/api-healthcheck.ts
+
+# WS: contra el secret PERF_WS_URL, con Origin de la allowlist (CSWSH)
+k6 run --once --env WS_URL="$PERF_WS_URL" --env ORIGIN="$PERF_ORIGIN" tests/load/ws-message-flood.ts
+k6 run --once --env WS_URL="$PERF_WS_URL" --env ORIGIN="$PERF_ORIGIN" tests/load/ws-reconnect-storm.ts
+```
+
+**Por qué `ws-matchmaking.ts` NO está en el smoke programado**: `queue:join` mete jugadores reales en una cola real; contra un endpoint vivo deja ghost players, así que ese script se queda manual hasta que exista staging. El loop del workflow lista los dos scripts a mano justo por eso — un glob `ws-*.ts` lo re-incluiría en silencio.
+
+**Knobs de los scripts** (todos por `__ENV`, ningún default apunta a producción): `WS_URL` (`ws://localhost:3000/ws`), `BASE_URL` (`http://localhost:3000`), `HEALTH_PATH` (`/api/healthcheck` en web, `/healthz` en el health server del worker), `ORIGIN` (vacío → sin header, el worker rechaza el upgrade por CSWSH), `P95_MS` (500), `CHECK_RATE` (0.95), `CONNECT_RATE` (0.95), `FLOOD_VUS` (50), `FLOOD_MESSAGES` (1), `FLOOD_DURATION` (30s), `RECONNECT_VUS` (20), `RECONNECT_DURATION` (30s).
 
 ### k6 Cloud free tier (500 VUh)
 
@@ -465,28 +538,34 @@ Grafana Cloud k6 ofrece 500 Virtual User Hours gratuitos — suficiente para smo
 
 ### Nota: k6 v1.8.1 — Cloud Secret Source Revert
 
-Si tu pipeline CI usa `k6 cloud run --local-execution` con secret-source personalizado y la versión de k6 es la v1.8.0, **fallará** con `no secret source with name "default" is configured`. El fix llegó en v1.8.1 (Aug 12). `setup-k6-action@v1` instala 2.2.x que no tiene el bug (era v1.x-only), pero CI que bindea k6 1.x directamente necesita ≥ 1.8.1.
+Si tu pipeline CI usa `k6 cloud run --local-execution` con secret-source personalizado y la versión de k6 es la v1.8.0, **fallará** con `no secret source with name "default" is configured`. El fix llegó en v1.8.1; la rama v1.x va por 1.8.3. `setup-k6-action@v1` instala la stable 2.x (hoy 2.4.0), que no tiene el bug (era v1.x-only), pero CI que bindea k6 1.x directamente necesita ≥ 1.8.3.
 
-## Capa 2: Lighthouse CI (lhci 0.15.1, Lighthouse 12.6.1) — Core Web Vitals
+## Capa 2: Lighthouse CI (lhci 0.16.1, Lighthouse 13.6.0) — Core Web Vitals
 
-> **Nota web-vitals v6**: La librería `web-vitals` (para instrumentación en runtime) está en 6.2.3 (+1 patch from 6.2.2) con soporte para Soft Navigation metrics (CrUX v2). Lighthouse CLI (herramienta separada, `lighthouse` 13.5.0) usa sus propias mediciones LCP/INP/CLS. No confundir: `web-vitals` 6.x → instrumentación frontend; `lighthouse` → CLI de auditoría. LHCI 0.15.x usa Lighthouse 12.x (compatible con Node 22+), no 13.x (requiere Node 22.19+).
+> **Nota web-vitals v6**: La librería `web-vitals` (para instrumentación en runtime) está en 6.2.3 con soporte para Soft Navigation metrics (CrUX v2). Lighthouse CLI es herramienta separada y trae sus propias mediciones LCP/INP/CLS. No confundir: `web-vitals` 6.x → instrumentación frontend; `lighthouse` → CLI de auditoría dentro de `@lhci/cli`.
+>
+> **lhci 0.16.x cambió el motor**: desde 0.16.0 (2026-11-02) `@lhci/cli` empaqueta **Lighthouse 13.6.0** (antes 12.6.1) y exige **Node.js 22 mínimo** (imagen Docker `node:22-bookworm-slim`). El repo corre Node 24, así que el mínimo se cumple; el motivo que esta skill daba para quedarse en 0.15.1 («Lighthouse 13 sin peer LHCI») ya no existe. 0.16.1 (2026-11-11) arregla fragmentos `#hash` de URL en upload/assert. [releases](https://github.com/GoogleChrome/lighthouse-ci/releases) · [v0.16.0](https://github.com/GoogleChrome/lighthouse-ci/releases/tag/v0.16.0)
+>
+> **Ni `lighthouse` ni `@lhci/cli` están instalados en `apps/web`** (verificado 2026-11-18): `apps/web/lighthouserc.cjs` existe pero ningún workflow lo ejecuta. Instalarlo es una decisión pendiente, no un hecho.
 
 ### Setup
 
 ```bash
-pnpm add -D -w @lhci/cli@0.15.1
+pnpm add -D --filter web @lhci/cli@0.16.1
 ```
 
-> **Nota web-vitals v6 → Lighthouse**: `web-vitals` 6.2.3 es la librería de instrumentación frontend (Soft Nav, CrUX). `lighthouse` 13.5.0 es el CLI de auditoría (separado, `@lhci/cli` usa su propia versión). LHCI 0.15.x empaqueta Lighthouse 12.x, compatible con Node 22+. Lighthouse 13+ requiere Node 22.19+ y aún no tiene LHCI peer-compatible — mantener `0.15.1` hasta nueva versión de LHCI. PWA category removida en Lighthouse 12 (mayo 2024) — no añadirla a asserts. LHCI v0.15.0: wizard default branch cambió a `main`, viewer origin configurable con `--viewerOrigin`.
+> PWA category removida en Lighthouse 12 (mayo 2024) — no añadirla a `assertions` (rompe el collect en 13.x también). LHCI v0.15.0 en adelante: wizard default branch `main`, `--viewerOrigin` configurable.
 
 ### Configuracion
+
+**Objetivo** (lo que esta skill exige). El archivo real del repo diverge: ver el bloque siguiente.
 
 ```javascript
 // apps/web/lighthouserc.cjs — landing + lobby de CryptoDuels
 module.exports = {
   ci: {
     collect: {
-      startServerCommand: 'pnpm --filter web start',
+      startServerCommand: 'pnpm --filter web start',  // NUNCA 'pnpm dev' (sin minificar, no representa producción)
       startServerReadyPattern: 'Ready',
       startServerReadyTimeout: 30000,
       url: ['http://localhost:3000/', 'http://localhost:3000/lobby'],
@@ -510,20 +589,24 @@ module.exports = {
 }
 ```
 
+**Drift conocido del archivo real** (`apps/web/lighthouserc.cjs`): arranca `pnpm dev` en vez de `build && start`, y solo asserta `categories:*` — sin `largest-contentful-paint` ni `cumulative-layout-shift`, así que un LCP de 4s pasa en verde siempre que el score global quede ≥ 0.8. Medir un dev server y llamarlo Core Web Vitals es el anti-patrón que esta misma skill lista. `references/rules.yaml` marca ambas cosas.
+
 ### Ejecutar
 
+pnpm exclusivo — `npx` ignora `pnpm-workspace.yaml` y está fuera de las reglas del repo.
+
 ```bash
-# Build + run
-npm run build && npx lhci autorun
+# Build + run (pnpm dlx, nunca npx)
+pnpm --filter web build && pnpm dlx @lhci/cli@0.16.1 autorun
 
 # Solo collect (sin asserts)
-npx lhci collect
+pnpm dlx @lhci/cli@0.16.1 collect
 
 # Solo assert (contra resultados previos)
-npx lhci assert
+pnpm dlx @lhci/cli@0.16.1 assert
 
-# Viewer origin configurable (v0.15.0+) — LHCI v0.15.0 cambió wizard default branch a main
-npx lhci autorun --config=lighthouserc.cjs --viewerOrigin=https://lighthouse.example.com
+# Viewer origin configurable (v0.15.0+)
+pnpm dlx @lhci/cli@0.16.1 autorun --config=apps/web/lighthouserc.cjs --viewerOrigin=https://lighthouse.example.com
 ```
 
 ## Material de referencia

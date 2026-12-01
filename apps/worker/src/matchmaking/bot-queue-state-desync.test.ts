@@ -26,14 +26,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
-import {
-  BOT,
-  BOT_DELAY,
-  CHESS,
-  COIN_FLIP,
-  PLAYER_1,
-  TIER_1,
-} from '../__tests__/factories/constants.js';
+import { BOT, CHESS, COIN_FLIP, PLAYER_1, TIER_1 } from '../__tests__/factories/constants.js';
 import {
   captureWideEvents,
   type WideEventCapture,
@@ -41,8 +34,8 @@ import {
 import type { BotDeps } from './bot.js';
 import {
   cancelAllBotTimers,
+  executeBotMatch,
   resetBotRecoveryState,
-  resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
 
@@ -55,7 +48,6 @@ describe('bot queue state desync recovery', () => {
     capture = captureWideEvents();
     vi.useFakeTimers();
     deps = makeBotDeps();
-    resetBotRetryCounters();
     resetBotRecoveryState();
     cancelAllBotTimers();
   });
@@ -78,7 +70,7 @@ describe('bot queue state desync recovery', () => {
     const removePlayerSpy = vi.spyOn(deps.matchmaking, 'removePlayer');
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+    await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
     expect(tryMatchSpy).toHaveBeenCalledWith(TIER_1, COIN_FLIP);
     expect(capture.fields('warn', 'bot:queue_state_desync')).toContainEqual(
@@ -87,18 +79,22 @@ describe('bot queue state desync recovery', () => {
     expect(removePlayerSpy).toHaveBeenCalledWith(BOT);
   });
 
-  it('BD.4 — bot in queue with matching info AND tryMatch returns a pair: bot:match_found is logged', async () => {
+  it('BD.4 — bot in queue with matching info AND tryMatch returns a pair: bot:match_found is logged and saga notifications fire', async () => {
     // Regression: the new `botInThisQueue` gate must not block the happy path.
     await deps.matchmaking.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
     await deps.matchmaking.addPlayer(BOT, TIER_1, COIN_FLIP);
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+    await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
     expect(capture.fields('info', 'bot:match_found')).toContainEqual(
       expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
     );
-    expect(vi.mocked(deps.duelCreator.createDuel)).toHaveBeenCalledOnce();
+    // After ADR-0036: the saga sends notifications, not duelCreator.createDuel
+    // 2x match:commit_required (one per player). bot-consent-settlement-fix S2:
+    // the pending step is gone — commit_required is the only announcement.
+    expect(vi.mocked(deps.sessions.notifyPlayers).mock.calls.length).toBe(0);
+    expect(vi.mocked(deps.sessions.notifyPlayer).mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it('BD.5 — desync recovery is capped: after MAX attempts logs exhausted and stops', async () => {
@@ -111,9 +107,10 @@ describe('bot queue state desync recovery', () => {
     vi.spyOn(deps.matchmaking, 'tryMatch').mockResolvedValue(null);
     vi.spyOn(deps.matchmaking, 'removePlayer').mockResolvedValue(false);
 
-    scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    // Run enough virtual time for several desync recovery cycles (5s each).
-    await vi.advanceTimersByTimeAsync((BOT_DELAY + 100) * 5);
+    // T1: no timer retries — drive the desync path with repeated liveness invocations.
+    for (let i = 0; i < 5; i++) {
+      await executeBotMatch(TIER_1, COIN_FLIP, deps);
+    }
 
     expect(capture.fields('error', 'bot:queue_state_desync_exhausted')).toContainEqual(
       expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
@@ -122,8 +119,15 @@ describe('bot queue state desync recovery', () => {
     // warns fire on subsequent ticks. Reset first: the buffer still holds the
     // warns from the recovery attempts above.
     capture.reset();
-    await vi.advanceTimersByTimeAsync((BOT_DELAY + 100) * 3);
-    expect(capture.fields('warn', 'bot:queue_state_desync')).toHaveLength(0);
+    // T1: no timer loop — each liveness fire attempts ONE desync cleanup. The cap
+    // now bounds fires-to-exhaustion (3 fires → 3 warns → 1 exhausted error), and
+    // the exhausted path returns without further same-fire work.
+    for (let i = 0; i < 3; i++) {
+      await executeBotMatch(TIER_1, COIN_FLIP, deps);
+    }
+    // Exactly one desync warn per fire (bounded), then exhaustion.
+    expect(capture.fields('warn', 'bot:queue_state_desync')).toHaveLength(3);
+    expect(capture.fields('error', 'bot:queue_state_desync_exhausted')).toHaveLength(1);
   });
 
   it('BD.2 — bot is in queue for a different (tier, gameType): logs stale + removes bot + falls through', async () => {
@@ -136,7 +140,7 @@ describe('bot queue state desync recovery', () => {
     const removePlayerSpy = vi.spyOn(deps.matchmaking, 'removePlayer');
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
-    await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
+    await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
 
     expect(capture.fields('warn', 'bot:stale_player_key_different_queue')).toContainEqual(
       expect.objectContaining({

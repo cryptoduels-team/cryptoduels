@@ -16,16 +16,29 @@
  * `DuelCreated` may claim that. A proposal is a proposal.
  */
 import type { Redis } from 'ioredis';
+import { withAbortTimeout } from '../concurrency/abort-signal-timeout.js';
 import { PREFIX } from './redis-queue-keys.js';
 
 /**
  * How long a pair has to sign before the proposal is abandoned.
  *
- * Below the contract's 60s intent TTL on purpose: the creator spends that TTL
- * waiting for the joiner, so the proposal must expire first and leave room for
- * the joiner's own transaction to land.
+ * ADR-0040 raised this from 45s: the player-side flow reads the queue entry
+ * over the public RPC (read-after-write lag plus TanStack revalidation), and
+ * 45s let the proposal expire before a slow client could even see the
+ * "commit required" card — the lobby-one-button e2e lost that race 14 runs
+ * running. 90s is still well inside the on-chain queue entry TTL
+ * (`QUEUE_TTL` = 600 s in CryptoDuelsVaultQueue.sol): a stalled pairing
+ * dissolves first, so the sweeper re-queues both players and re-matches them
+ * while their escrowed queue entries are still live.
  */
-export const PENDING_MATCH_TTL_MS = 45_000;
+export const PENDING_MATCH_TTL_MS = 90_000;
+
+/**
+ * Bound for the proposal read. A wedged Redis read must not stall the
+ * matchmaking path: `withAbortTimeout` rejects the read so callers fail
+ * closed. Same 3 s cap as the vault RPC reads (ws/commands/join-queue.ts).
+ */
+export const PENDING_MATCH_READ_TIMEOUT_MS = 3_000;
 
 export const PENDING_KEY_PREFIX = `${PREFIX}:pending:`;
 
@@ -49,7 +62,10 @@ export async function readPendingMatch(
   redis: Redis,
   address: `0x${string}`,
 ): Promise<PendingMatch | null> {
-  const hash = await redis.hgetall(pendingMatchKey(address));
+  const hash = await withAbortTimeout(
+    redis.hgetall(pendingMatchKey(address)),
+    PENDING_MATCH_READ_TIMEOUT_MS,
+  );
   if (hash.partner === undefined) return null;
   return {
     address,
@@ -67,6 +83,13 @@ export async function readPendingMatch(
  * It takes the expected partner because a proposal may already have been
  * replaced: if the pair timed out and the same player was re-paired, deleting
  * blindly would erase the new proposal and leave that pair unable to commit.
+ *
+ * NOTE (senior gate R3, PR #1775): this is NOT the production clearing path —
+ * the sweeper clears proposals inside the atomic `requeuePair` Lua step, so
+ * the read-then-del here is a residual primitive with zero production
+ * callers. Do not wire new code to it: the read→del window is not atomic
+ * (a sweeper re-pair landing between the two calls would be erased). New
+ * clearing belongs in requeue-pair.ts.
  */
 export async function clearPendingMatch(
   redis: Redis,

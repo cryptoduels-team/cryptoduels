@@ -2,21 +2,22 @@
 name: saga-orchestration
 description: >-
   Saga orchestration pattern for CryptoDuels multi-step flows.
-  Covers four sagas: Deposit, Withdraw (observer), Duel create+match, Cancel (observer).
-  Orchestrator-based sagas with compensation actions, NEVER-PAUSE rule for user-initiated
+  One orchestrated saga (Duel create+match) plus three observer flows (Deposit, Withdraw, Cancel).
+  Orchestrator-based saga with compensation actions, NEVER-PAUSE rule for user-initiated
   on-chain flows, event-driven observer flows, idempotency by eventKey (txHash:logIndex),
-  JSON structured logs for fund-moving steps, outbox pattern for Redis+WS delivery,
+  JSON structured logs for fund-moving steps, outbox producer for Redis+WS delivery,
   DLQ/stuck-saga handling, saga state persistence in Redis, durable execution.
-  viem 2.56.x gas estimation Math.round. Zod 4.6.x. ioredis v6 pub/sub.
-  Effect 4.0.x STABLE (rc.115 → stable). Breaking changes RC→STABLE fixed.
+  viem 2.57.16 pin (2.58.4 latest). Zod 4.6.7. ioredis 6.1.0 latest (pin
+  ^6.0.0) pub/sub.
+  Effect 4.1.2 pin (4.1.4 latest, floor 4.1.3 for race-loser termination).
   Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
   transaction, duel flow, timeout, recovery, step, deposit, withdraw.
-  Redis 8.10 compact hashes, stringNumbers, ioredis-mock deprecated.
+  Redis 8.2.11 deployed / 8.12.0 upstream, compact hashes, XREAD MAXCOUNT/MAXSIZE.
 trigger: "cuando se implementan flujos multi-paso con compensación"
 scope: backend
 auto_invoke:
   - "Implementing multi-step duel creation flow"
-  - "Handling VRF timeout with compensation"
+  - "Handling createDuel timeout with compensation"
   - "Designing rollback for failed transactions"
   - "Persisting saga state for crash recovery"
   - "Deposit or withdraw flow implementation"
@@ -36,126 +37,167 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> **Refresh 2026-11-05 (deep)** — Deltas que tocan la durabilidad de las sagas: viem latest es **2.57.16** (2026-11-03); el repo resuelve `2.56.7`. `2.57.10` añade el parámetro `replacement` a `waitForTransactionReceipt`, que detecta una tx reemplazada por RBF cuando el nodo la descartó antes de que el wait leyera el resultado, y corrige que `onReplaced` no se invocara con `confirmations > 1` (#5284) ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.10)) — cierra el edge case en que un paso de saga quedaba esperando un receipt que ya no existía. `2.57.15` propaga el nonce consumido en `sendTransaction`/`sendTransactionSync` cuando el envío falla tras `consume`, y `2.57.16` corrige el duplicado de nonce con nonce consumido `0` (#5244, #5373) — afecta a la compensación de un paso de depósito fallido ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.15)). Effect-TS latest es **4.1.2** (2026-11-02) frente al pin `4.0.0-rc.115`: sin breaking en las APIs usadas, pero la migración renombra `FiberRef` → `Context.Reference` y `Services` → `Context.Service` ([migration guide](https://effect.website/docs/migration)). Effect 4 expone además módulos durables Workflow/`DurableQueue` y `Effect.tx` (STM), alternativa nativa a la persistencia de saga en Redis ([blog 4.0](https://effect.website/blog/releases/effect/40)). Redis 8.10 refuerza el outbox: `XREAD`/`XREADGROUP` con `MAXCOUNT`/`MAXSIZE` para acotar el reply y compact hashes para el estado de saga con schema compartido ([what's new 8.10](https://redis.io/docs/latest/develop/whats-new/8-10/)); Redis 8.6 añadió idempotencia de streams `IDMP`/`IDMPAUTO` ([what's new 8.6](https://redis.io/docs/latest/develop/whats-new/8-6/)).
+> **Refresh 2026-11-24 (deep, familia on-chain worker)** — solo deltas de versión, sin breaking:
 >
-> Verificado: 2026-10-12. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.56.9 is the last of the 2.56.x line (2026-09-24); npm dist-tag latest is 2.57.5 — repo pin `^2.56.7` via pnpm-lock.yaml (2.57.x compat patch). Zod 4.6.x estable (catch handling, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6.0.0 estable (RESP3 default, pub/sub concurrent, stringNumbers, himport). Effect 4.0.x STABLE (≈2026-10-01): ya no es RC. Breaking changes RC recap [documentados](https://effect.website/blog/effect-v4-rc-august-recap) — MessagePack/RPC removed, Config constructors PascalCase, Socket API pull-based, fast-check no re-exportado — ninguno impacta CryptoDuels en prod. PRs RC→STABLE fixes: [#8607 race](https://github.com/Effect-TS/effect/pull/8607), [#8719 cached/RcRef](https://github.com/Effect-TS/effect/pull/8719), [#8619 Queue.takeN/State.takers](https://github.com/Effect-TS/effect/pull/8619), [#8580 Schema.brand](https://github.com/Effect-TS/effect/pull/8580) — todos aplicados en STABLE. Pin repo actual `4.0.0-rc.115` (acción pendiente: bump a `4.0.x`). Redis 8.10+ compact hashes para saga state con schema compartido. Redis 8.10.1 security patch — verificar con `INFO server` post-deploy.
+> - `viem` latest **2.58.4** (2026-11-21); 2.58.1–2.58.4 son patch-only. En 2.58.1: `unsubscribe` de clientes WS/IPC ya no cuelga con fallos de socket o respuesta perdida ([#5584](https://github.com/wevm/viem/pull/5584)) y respuesta HTTP vacía lanza `HttpRequestError` en vez de resolver `undefined` ([#5578](https://github.com/wevm/viem/pull/5578)). El pin **2.57.16** no cambia y **sigue expuesto al colgón de unsubscribe**: por debajo del fix, `watchContractEvent`/cierre de cliente WS-RPC puede quedarse colgado; la salida de hoy es el drenado de shutdown (ver `resilience-patterns`), no un parche propio.
+> - `ioredis` **6.1.0 estable** (2026-11-23): handoffs por notificación de mantenimiento (`maintNotifications`, **desactivado por defecto**), health check de sharded subscribers y fixes de reconexión (los comandos descartados al reconectar **rejectan** en vez de colgarse). El pin `^6.0.0` resuelve a 6.1.0 en el próximo install; sin breaking. Impacto en la saga: ref §19b.
+> - Redis upstream **8.12.0** (2026-11-22): expiration por miembro de Set (`SADDEX`/`SEXPIRE`/`STTL`…) y `ZMOVE`/`BZMOVE` ([release](https://github.com/redis/redis/releases/tag/8.12.0)). **No toca la dedup de §6** (la ventana es TTL de toda la clave `saga:processed-events`, no por miembro) ni nada del pattern actual; el desplegado sigue en **8.2.11**.
+> - Verificado: 2026-11-24. [viem releases](https://github.com/wevm/viem/releases) · [ioredis v6.1.0](https://github.com/redis/ioredis/releases/tag/v6.1.0) · [Redis 8.12.0](https://github.com/redis/redis/releases/tag/8.12.0)
+
+> **Refresh 2026-11-17 (deep, familia resiliencia/orquestación)** — corrección contra `apps/worker/src/**` y deltas de versión:
+>
+> - **La única saga con estado es `createDuel+match`** (`apps/worker/src/ws/saga/`). Deposit, withdraw y cancel son **observados** (`events/balance-handlers.ts` vía `events/processor.ts`): sin estado de saga, sin compensación, y **sin balances en Redis** — el ledger de USDC es on-chain.
+> - `effect` latest **4.1.4** (2026-11-11), pin del worker **4.1.2**, sin breaking en las APIs usadas ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). **Piso 4.1.3**: desde ahí `Effect.race`/`raceFirst`/`raceAll` interrumpen al loser y no pierden su resultado si llega tarde ([#10367](https://github.com/Effect-TS/effect/pull/10367)). Con el pin 4.1.2 un timeout NO liquida el intento perdedor: el paso debe abortar su controller (`withAbortTimeout` en `concurrency/abort-signal-timeout.ts`).
+> - `4.1.x` añade los módulos durables `Workflow`, `DurableQueue`, `PersistedQueue` (`deduplicate: "untilExecuted"`, [#10316](https://github.com/Effect-TS/effect/pull/10316)) y `ClusterWorkflowEngine`: **evaluados, no adoptados** (el estado sigue en Redis, ADR-0009).
+> - `viem` latest **2.58.0** (2026-11-17; **supersedido por 2.58.4 el 2026-11-21**, arriba), pin **2.57.16**, sin breaking. `2.57.18` añade `signal` a `waitForTransactionReceipt` ([#5443](https://github.com/wevm/viem/pull/5443)) — **por encima del pin, no disponible hoy**. `2.58.0` acota las caches de `prepareTransactionRequest`, que crecían una entrada por client ([#5543](https://github.com/wevm/viem/pull/5543)).
+> - Redis: upstream **8.10.3** (2026-10-26, release de seguridad; **supersedido por 8.12.0 el 2026-11-22**, arriba), desplegado **8.2.11**. `8.10` añade `XREAD`/`XREADGROUP` `MAXCOUNT`/`MAXSIZE` y compact hashes ([release](https://github.com/redis/redis/releases/tag/8.10.0)). `EVAL`/`EVALSHA` **no** están deprecados.
+> - `ws`: latest **8.23.0** cierra un DoS de agotamiento de memoria por flood de Ping (`maxPendingAutoPongs`); el pin **8.22.2** está expuesto ([release](https://github.com/websockets/ws/releases/tag/8.23.0)).
+> - Verificado: 2026-11-17. `xstate` pin `5.33.4` == latest; `6.0.0-beta.3` **no** se adopta (beta con breaking). Zod 4.6.7 == pin. ioredis **6.1.0** (2026-11-23; `§19b` del ref; el pin `^6.0.0` lo resuelve sin breaking).
 
 # Saga Orchestration — CryptoDuels
 
 ## 1. Catálogo de flujos
 
-CryptoDuels tiene **dos flujos orquestados** (el worker firma y coordina) y **dos flujos observados** (el usuario actúa on-chain, el worker solo reacciona).
+CryptoDuels tiene **una saga orquestada** (el worker firma y coordina: `createDuel`) y **tres flujos observados** (el usuario o el path de VRF actúan on-chain, el worker solo reacciona).
 
-| Flujo | Tipo | Worker firma | Compensación posible |
-|-------|------|-------------|---------------------|
-| Deposit | Orquestado | Sí (`transferFrom`) | Sí (pasos previos) |
-| Duel create + match | Orquestado | Sí (`createDuel`, `resolveDuel`) | Sí (`cancelDuel`) |
-| Withdraw | Observado | NO — NEVER-PAUSE | N/A |
-| Cancel duel (VRF stuck) | Observado | NO — NEVER-PAUSE | N/A |
+| Flujo | Tipo | Worker firma | Estado en Redis | Compensación |
+|-------|------|-------------|-----------------|--------------|
+| Duel create + match | Orquestado | Sí (`createDuel`) | `cryptoduels:saga:create-duel:{sagaId}` | Sí (`clearDuel` + requeue + notify) |
+| Deposit | Observado | No — el usuario hace `approve` + `deposit` | — | N/A |
+| Withdraw | Observado | NO — NEVER-PAUSE | — | N/A |
+| Cancel duel (VRF stuck) | Observado | NO — NEVER-PAUSE | — | N/A |
 
-**Flujos observados no son sagas** en sentido estricto: no hay estado de saga en Redis, no hay compensación. Son event listeners que ajustan estado off-chain cuando el usuario actúa on-chain.
+`resolveDuel` **no** está dentro de la saga: lo firma el path de VRF (`vrf/`, `duels/duel-operator*.ts`) cuando llega el seed, y `duel-reaper.ts` cubre el duelo que nunca se resolvió.
+
+**Flujos observados no son sagas** en sentido estricto: no hay estado de saga en Redis, no hay compensación. Son handlers post-facto que registran el movimiento y emiten `BalanceChanged` cuando el usuario actúa on-chain.
 
 ---
 
 ## 2. NEVER-PAUSE Rule (crítica)
 
-> El worker **nunca firma transacciones en nombre del usuario** para withdraw ni cancelDuel. El usuario llama estos métodos directamente on-chain. El worker solo escucha el evento y actualiza estado.
+> El worker **nunca firma transacciones en nombre del usuario** para withdraw ni cancelDuel. El usuario llama estos métodos directamente on-chain. El worker solo escucha el evento y reacciona.
 
 **Flujos con NEVER-PAUSE:**
 
 | Flujo | Motivo | Qué hace el worker |
 |-------|--------|-------------------|
-| Withdraw | Usuario llama `withdraw()` on-chain | Escucha `Withdrawn` event → ajusta Redis → notifica WS |
-| Cancel duel (stuck VRF) | Usuario llama `cancelDuel()` on-chain | Escucha `DuelCancelled` event → ajusta Redis → notifica WS |
+| Withdraw | Usuario llama `withdraw()` on-chain | `handleWithdrawnEvent` → log estructurado → `BalanceChanged` por el bus |
+| Cancel duel (stuck VRF) | Usuario llama `cancelDuel()` on-chain | `handleDuelCancelled` (`events/commands/cancelled.ts`) → estado del duelo → `notifyDuelCancelled` |
 
 **Por qué nunca pausar:**
 - No hay estado de saga → no hay nada que reanudar
 - La acción on-chain ya ocurrió; el worker es un observador puro
-- Intentar firmar en nombre del usuario requeriría su clave privada (imposible y no deseable)
-- Si el worker cae, al reiniciar: `SCAN saga:*` no encuentra nada para estos flujos; basta con re-sincronizar balances desde el contrato
+- Firmar en nombre del usuario requeriría su clave privada (imposible y no deseable)
+- Si el worker cae, al reiniciar no hay saga que recoger para estos flujos; basta con re-sincronizar desde la cadena
 
-**Patrón de implementación para observer flows:**
+**Patrón de implementación para observer flows** (`apps/worker/src/events/balance-handlers.ts`):
 
 ```typescript
-// Observer flow: sin saga state, sin compensación
-vaultContract.watchEvent.Withdrawn({}, async ({ args, transactionHash, logIndex }) => {
-  const eventKey = `${transactionHash}:${logIndex}`;
-  if (await redis.sismember('processed:events', eventKey)) return; // idempotente
-
-  await redis.decrby(`balance:${args.player}`, args.amount.toString());
-  await redis.sadd('processed:events', eventKey);
-  wsNotify(args.player, { type: 'withdraw:confirmed', amount: args.amount });
-
-  structuredLog({ action: 'withdraw_observed', playerId: args.player, amount: args.amount, txHash: transactionHash });
-});
+// Post-fact: los fondos YA se movieron on-chain. Sin estado de saga, sin compensación,
+// sin mutación de un balance en Redis (el ledger vive en el Vault).
+export function handleWithdrawnEvent(args: WithdrawnArgs, log: Log, deps: BalanceDeps): void {
+  const player = args.player.toLowerCase() as `0x${string}`;
+  logger.info('event:withdrawn', {
+    action: FundAction.withdrawal,
+    playerId: player,
+    amount: args.amount.toString(),   // base units como string, nunca BigInt por JSON
+    txHash: log.transactionHash,
+    timestamp: new Date().toISOString(),
+  });
+  deps.bus?.emit('BalanceChanged', {
+    address: player,
+    type: 'withdrawal',
+    amount: args.amount.toString(),
+    txHash: log.transactionHash ?? '',
+  });
+}
 ```
+
+La deduplicación **no** vive en el handler: la hace el boundary de eventos (`events/processed-events.ts::ProcessedEvents.claim`, clave `txHash:logIndex:removed`) antes de despachar. Ver §6.
 
 ---
 
 ## 3. Tablas de compensación por saga
 
-### 3a. Saga Deposit
+### 3a. Deposit — OBSERVER FLOW (no es una saga)
+
+El depósito lo inicia el usuario desde `apps/web` (`approve` exacta + `deposit`, ver skill `usdc-erc20-approval-flows`). El worker no firma `transferFrom` ni mantiene el balance en Redis:
+
+| Paso | Quién | Efecto en el worker |
+|------|-------|---------------------|
+| `approve` + `deposit` | Usuario on-chain | Nada |
+| `Deposited` event | Cadena | `handleDepositedEvent` → log `event:deposited` (`action: deposit`) + `BalanceChanged` |
+
+No hay compensación posible ni necesaria: los fondos están en el Vault y el evento es prueba de ello. Si la UI muestra un balance viejo, se resincroniza leyendo el contrato; no se "corrige" un contador de Redis porque no existe.
+
+### 3b. Withdraw — OBSERVER FLOW (no hay estado de saga)
+
+El usuario llama `withdraw()` on-chain directamente. El worker escucha `Withdrawn` y reacciona. Ver sección 2.
+
+### 3c. Duel create + match — LA saga (5 pasos reales)
+
+Pasos en `apps/worker/src/ws/saga/create-duel-saga-steps.ts`; el orden de `steps[]` lo fija `create-duel-saga.ts`.
 
 | # | Step | Execute | Compensate |
 |---|------|---------|------------|
-| 1 | `approveCheck` | Verificar allowance USDC suficiente | — (solo lectura) |
-| 2 | `transferFrom` | Operator llama `transferFrom` on-chain | Operator llama `transfer` devolviendo USDC al jugador |
-| 3 | `waitDeposited` | Escuchar `Deposited` event on-chain | Si timeout: verificar balance en contrato; alertar si drifted |
-| 4 | `updateBalance` | Incrementar balance Redis del jugador | Revertir incremento Redis |
-| 5 | `notifyClient` | WS push `deposit:confirmed` | — (best-effort, no compensación) |
-
-### 3b. Saga Withdraw — OBSERVER FLOW (no hay estado de saga)
-
-El usuario llama `withdraw()` on-chain directamente. El worker escucha `Withdrawn` y ajusta Redis. Ver sección 2.
-
-### 3c. Saga Duel create + match
-
-| # | Step | Execute | Compensate |
-|---|------|---------|------------|
-| 1 | `lockPlayers` | Adquirir mutex para ambos jugadores | Liberar mutex de ambos jugadores |
-| 2 | `createDuel` | Operator firma `createDuel` on-chain | Operator firma `cancelDuel` on-chain |
-| 3 | `waitVRF` | Suscribir a `RandomnessFulfilled` event | Timeout → operator firma `cancelDuel` on-chain |
-| 4 | `resolveDuel` | Calcular ganador del VRF seed; operator firma `resolveDuel` | Intervención manual (no debería fallar) |
-| 5 | `waitResolved` | Escuchar `DuelResolved` event | — (idempotency check: si ya resolved, skip) |
-| 6 | `adjustBalances` | Actualizar balances Redis ganador/perdedor | Revertir Redis (antes de notify) |
-| 7 | `notifyPlayers` | WS push resultado a ambos clientes | — (best-effort) |
-| 8 | `unlockPlayers` | Liberar mutex de ambos jugadores | — (siempre se ejecuta) |
+| 1 | `notifyPlayers:match:pending` | WS `match:pending` best-effort (un throw se loguea y sigue) | — (`canRollback: false`) |
+| 2 | `checkOnChainInDuel` | Lee `vault.inDuel` de ambos **si está cableado** (opcional; ningún path de producción lo cablea — la autoridad es el revert del contrato) | — |
+| 3 | `acquireFencingToken` | `fencingToken.next('duel:p1:p2')` si hay token inyectado | — |
+| 4 | `submitCreateDuel` | Operator firma `createDuel` bajo circuit breaker (`threshold 3`, `cooldown 30s`) + `withAbortTimeout(VRF_TIMEOUT_MS)` | Receipt-check → `clearDuelWithRetry` ambos → re-encolar → `duel:cancelled` → wideLog |
+| 5 | `onReceiptSuccess` | Materializa el duelo desde el receipt (`materialize-duel-from-receipt.ts`) | **Nunca**: el duelo está vivo; `EventProcessor` es la autoridad |
 
 **Compensation order on failure at step N:** por orden de **dependencia**, no por inverso ciego. Con varios pasos que adquieren recursos, se deshace del último al primero (N−1 → … → 1); con un solo paso transaccional se restaura el estado previo en el orden en que queda consistente. En CryptoDuels la norma es `docs/constitutions/WS-SAGA-CONSTITUTION.md` (INV-Compensation): la saga implementada tiene **un** paso transaccional (`createDuel`) y su compensación es `clear inDuel → re-encolar → notificar → log`, porque invertirla rompería INV-NotifyOrdering. La garantía la pina `create-duel-saga.property.test.ts::INV-Compensation`, no un grep.
 
+**REGLA:** la compensación solo corre si el receipt **no** confirma un duelo vivo (`checkReceiptBeforeCompensate` → `receiptConfirmsNoCompensation`). Si el RPC no responde, **no se compensa**: se escala y la reconciliación resuelve. Compensar por encima de un `createDuel` exitoso dejaría dos potes escrowed para un solo duelo.
+
+El engine soporta `irreversibleBoundaryIndex` (frontera post-`resolveDuel`), pero **hoy ningún step lo declara** y `createDuelSaga` no consume `ctx._pastIrreversibleBoundary`; el handler y sus tests están en `create-duel-saga-irreversible.ts` esperando el primer step post-resolución real.
+
 ### 3d. Cancel duel (VRF stuck) — OBSERVER FLOW (no hay estado de saga)
 
-Tras timeout, el usuario llama `cancelDuel()` on-chain. El worker escucha `DuelCancelled` event y ajusta Redis. Ver sección 2.
+Tras timeout, el usuario llama `cancelDuel()` on-chain. El worker escucha `DuelCancelled` (`handleDuelCancelled`): actualiza el estado del duelo y notifica, **sin** estado de saga. Ver sección 2.
 
-> **Nota:** el timeout VRF dentro de la saga `createDuel+match` (step 3) sí tiene compensación porque el worker inició el flujo. Es distinto del cancel del usuario.
+> **Nota:** la saga `createDuel+match` **no** espera VRF ni llama `cancelDuel`: la espera del seed vive en `vrf/vrf-request-machine.ts` y la cancelación de un duelo atascado la decide `duel-reaper.ts` (o el usuario). El `cancelDuel?()` que aparece en `SagaDeps` está declarado y no se invoca en ningún path de la saga.
 
 ---
 
 ## 4. Orchestrator vs Choreography
 
-CryptoDuels usa **orchestrator** (coordinador central).
+CryptoDuels usa **orchestrator** (coordinador central) para el alta del duelo.
 
 | Factor | Orchestration (elegido) | Choreography |
 |--------|------------------------|-------------|
 | Control flow | Centralizado | Distribuido en event handlers |
 | Debuggability | Fácil — un solo lugar | Difícil — trazar cadenas de eventos |
 | Timeout handling | Orchestrator controla | Cada servicio gestiona el suyo |
-| Crash recovery | Un Redis store a escanear | Estado disperso |
-| Mejor para | Single-process, orden estricto | Microservicios, high throughput |
+| Crash recovery | Una clave Redis por saga | Estado disperso |
+| Mejor para | Orden estricto entre pasos | Desacoplar servicios |
 
-**Por qué orchestrator:** worker single-process, orden estricto (VRF after on-chain create), un único store Redis en arranque.
+**Por qué orchestrator:** el orden importa (el WS `match:pending` precede al `createDuel`, INV-NotifyOrdering) y la compensación necesita ver ambos jugadores a la vez. El worker corre **varias instancias**: lo que coordina entre ellas no es el orquestador sino el lock por duelo (`duels/duel-lock.ts`) y el pub/sub de Redis. El estado persistido de la saga es **auditoría**, no un plan de reanudación automática (§10).
 
 ---
 
 ## 5. Saga Step Interface
 
+`apps/worker/src/ws/saga/saga-step.ts`:
+
 ```typescript
-interface SagaStep<TContext> {
-  name: string;
+export interface SagaStep<TContext> {
+  readonly name: string;
   execute(ctx: TContext): Promise<void>;
-  compensate(ctx: TContext): Promise<void>;
+  compensate?(ctx: TContext): Promise<void>;   // opcional: no todo se deshace
+  readonly canRollback: boolean;
+  readonly irreversibleBoundaryIndex?: number; // frontera post-resolveDuel
 }
 ```
+
+Dos motores, mismo interface:
+
+| Engine | Persistencia | Uso |
+|--------|--------------|-----|
+| `createSagaEngine(steps, ctx)` | ninguna | tests / sin Redis |
+| `createRedisSagaEngine(steps, ctx, redis, prefix)` | `HSET` + `EXPIRE 86400` por paso, en un pipeline | producción |
+
+El engine corre hacia adelante y **relanza** el error: la compensación la decide el caller (`createDuelSaga`), no el engine. Un fallo de persistencia se loguea y **nunca** aborta la saga — la auditoría no puede romper el flujo de fondos.
 
 Ambos `execute` y `compensate` deben ser **idempotentes**. Verificar estado on-chain antes de ejecutar (un crash previo puede haber completado el step).
 
@@ -163,25 +205,39 @@ Full implementation: `references/saga-examples.md`
 
 ---
 
-## 6. Idempotencia por eventKey
+## 6. Idempotencia — tres fronteras distintas
 
-Cada evento on-chain tiene una clave única: `eventKey = ${txHash}:${logIndex}`.
+No hay un solo mecanismo; confundirlos es cómo se duplica un duelo.
+
+| Frontera | Quién | Clave | Ventana |
+|----------|-------|-------|---------|
+| Entrega de evento on-chain | `events/processed-events.ts` (Set en proceso) | `txHash:logIndex:removed` | 10 000 entradas, evicción de la mitad más vieja |
+| Alta de saga | `create-duel-saga-idempotency.ts::claimProcessed` | evento, o `match:{p1}:{p2}:{game}:{tier}:{n}` con contador monótono, en el Set `saga:processed-events` | `EXPIRE 604800` con jitter, renovado en cada claim |
+| Encolado de notificación | `Notifications/outbox.ts` | `ws:processed:{txHash}:{logIndex}` | `SET NX EX 86400` |
+
+**El claim es el `SADD`, no un `SISMEMBER` previo.** Un check-then-act deja que dos callers concurrentes vean "no procesado" y creen **dos** duelos (dos txs del operator, dos potes escrowed) para un solo evento. Redis responde `1` solo a quien insertó el miembro; ese reply es el lock.
 
 ```typescript
-const eventKey = `${transactionHash}:${logIndex}`;
-if (await redis.sismember('processed:events', eventKey)) return;
-// ... procesar ...
-await redis.sadd('processed:events', eventKey);
-await redis.expire('processed:events', 7 * 24 * 3600); // TTL 7 días
+// create-duel-saga-idempotency.ts — SADD + EXPIRE en un pipeline
+const pipeline = redis.pipeline();
+pipeline.sadd(PROCESSED_EVENTS_KEY, eventKey);   // 'saga:processed-events'
+pipeline.expire(PROCESSED_EVENTS_KEY, withJitter(604_800));
+const results = await pipeline.exec();
+if (!results?.length) throw new Error('saga:dedup: pipeline returned no reply');
+const cmdErr = results.find(([err]) => err)?.[0];
+if (cmdErr) throw cmdErr;                          // un error NO es "ya reclamado"
+return results[0][1] === 1 ? 'claimed' : 'already-claimed';
 ```
 
-**Reglas por step:**
-- `createDuel`: query on-chain si `duelId` ya existe → skip tx, marcar step done
-- `cancelDuel` (compensación): query duel status on-chain; si `CANCELLED`, skip
-- `resolveDuel`: check duel status antes de resolver; si `COMPLETED`, skip
-- Observer flows: `SISMEMBER` en Redis con `eventKey` antes de cualquier write
+Sin Redis (o si Redis falla) cae a un Set en memoria de 10 000 claves que evicta la mitad más vieja: ventana rodante, no ledger — la cadena es la autoridad. Un claim hecho con Redis caído **no** está en el Set, por eso el Set en memoria se consulta primero.
 
-Cross-ref: `idempotency-patterns` para checklist completo y estrategias de deduplicación.
+**Reglas por step:**
+- `createDuel`: si ya existe `txHash`, receipt-check antes de compensar (§3c)
+- `onReceiptSuccess`: el duelo se materializa por `duelId`; reprocesar es inocuo
+- `resolveDuel` (fuera de la saga): `duel-lock.ts` toma el lock por duelo y el contrato revierte un segundo resolve
+- Reintento tras crash: el `eventKey` se libera con `removeProcessedSafe` **solo** en el path de fallo de la saga, para que el reintento pueda volver a entrar
+
+Cross-ref: `idempotency-patterns` y `event-driven-architecture` (misma semántica de dedup: la cadena manda, el Set es una ventana).
 
 ---
 
@@ -190,149 +246,152 @@ Cross-ref: `idempotency-patterns` para checklist completo y estrategias de dedup
 > Regla AGENTS.md: log JSON estructurado para **toda operación que mueva fondos**: `action`, `playerId`, `amount`, `txHash`, `timestamp`.
 
 ```typescript
-// Forma mínima obligatoria para steps que mueven fondos
-function structuredLog(entry: {
-  action: string;       // 'deposit_transfer' | 'duel_created' | 'duel_resolved' | 'withdraw_observed' | ...
-  playerId: string;
-  amount: string;       // en USDC base units (string, no BigInt — seguro para JSON)
-  txHash: string;
-  timestamp: string;    // ISO 8601
-  sagaId?: string;      // incluir en flows orquestados
-  extra?: Record<string, unknown>;
-}) {
-  console.log(JSON.stringify(entry));
-}
+// events/balance-handlers.ts — el `action` sale del enum, nunca de un string suelto
+logger.info('event:deposited', {
+  action: FundAction.deposit,          // deposit | withdrawal | duel_creation | fee_collect | operator_tx
+  playerId: player,                    // address lowercased
+  amount: args.amount.toString(),      // base units USDC como string; BigInt nunca cruza JSON
+  txHash: log.transactionHash,
+  timestamp: new Date().toISOString(),
+});
 ```
+
+En los paths con tx del operator el log canónico es `wideLogger.operatorTx({ txId, action, nonce, durationMs, success, error })` (una línea por operación). La saga emite además `WideEvent('saga:duel:create')` con `outcome`, `errorCode` y `latencyMs` — esa línea es la que se alerta.
 
 **Steps que DEBEN loguear:**
 
-| Step | `action` |
-|------|----------|
-| Deposit `transferFrom` ejecutado | `deposit_transfer` |
-| Deposit balance Redis actualizado | `deposit_balance_updated` |
-| Duel `createDuel` tx confirmada | `duel_created` |
-| Duel `resolveDuel` tx confirmada | `duel_resolved` |
-| Duel balances Redis ajustados | `duel_balances_adjusted` |
-| Withdraw observado (`Withdrawn` event) | `withdraw_observed` |
-| Compensación `cancelDuel` ejecutada | `duel_cancelled_compensation` |
+| Step / path | Log |
+|------|------|
+| `Deposited` observado | `event:deposited` (`action: deposit`) |
+| `Withdrawn` observado | `event:withdrawn` (`action: withdrawal`) |
+| `submitCreateDuel` | `saga:duel:tx_submitted` (txHash, fenceToken) |
+| `createDuel` confirmado | receipt-check + `saga:duel:receipt_success` |
+| Compensación ejecutada | `saga:compensated` + `wideLogger.operatorTx` |
+| Compensación fallida | `saga:clearDuel:exhausted` / `saga:compensate:partial_failure` + DLQ |
 
 ---
 
-## 8. Outbox pattern — Redis balance + WS notify
+## 8. Outbox — productor `SET NX` + `XADD` (no atómico)
 
-El par **"actualizar Redis balance + enviar WS notification"** debe ser atómico desde la perspectiva del cliente. Solución: patrón outbox ligero sobre Redis.
+El par **"actualizar estado + enviar WS"** no puede ser transaccional en Redis sin Lua. Lo que hay hoy en `apps/worker/src/Notifications/outbox.ts` es un **productor**:
 
 ```
-[step execute] → MULTI/EXEC: { balance update + outbox:push(event) }
-                                         ↓
-                               [publisher loop] → WS notify + outbox:ack
+[handler] → SET ws:processed:{txHash}:{logIndex} NX EX 86400   (round-trip 1)
+         → XADD ws:outbox * dedupKey=... eventType=... duelId=...   (round-trip 2)
 ```
 
-**Implementación con Redis Streams:**
-- `XADD outbox:ws {type, playerId, payload}` dentro del mismo pipeline que el balance update
-- Publisher lee `XREAD` y envía WS; usa `XACK` para confirmar
-- Si el worker cae entre write y WS notify: al reiniciar, `XREAD` entrega eventos no ACK
+- Stream: **`ws:outbox`** (no `outbox:ws`).
+- Dedup: la propia clave `ws:processed:` con TTL 24h.
+- **Hay un gap real entre el claim y el append**: si el proceso muere entre los dos comandos, el evento queda marcado como entregado y **no** llega al stream. No es atómico y no se debe documentar como si lo fuera. Si el gap importa, la única salida sin cambiar de primitiva es un `EVAL` que haga `SET NX` + `XADD` en una sola llamada (`EVAL`/`EVALSHA` siguen soportados, [release 8.10](https://github.com/redis/redis/releases/tag/8.10.0)).
+- **No hay consumidor `XREAD` todavía**: el stream se escribe y nadie lo drena. Hoy la entrega real al cliente la hace `ws/delivery-manager.ts` (ACK por `correlationId`, 5s de timeout, 3 reintentos) y, si no hay ACK, se pierde. No asumir que el outbox entrega.
+- Drenar sin comerse la memoria: `XREAD`/`XREADGROUP` con `MAXCOUNT`/`MAXSIZE` (Redis 8.10+) acotan el reply acumulado; el desplegado (8.2.11) todavía no los tiene ([release 8.10.0](https://github.com/redis/redis/releases/tag/8.10.0)).
 
-**Cuándo aplica en CryptoDuels:**
-- `updateBalance` (deposit saga) + `notifyClient`
-- `adjustBalances` (duel saga) + `notifyPlayers`
-- Observer flows withdraw/cancel
+**Cuándo aplica en CryptoDuels:** eventos críticos del duelo (`DuelCreated`, `DuelResolved`, `DuelCancelled` — los tres tipos que `buildFields` sabe serializar).
 
-Esto garantiza que un crash entre "balance updated" y "WS sent" no deja al cliente sin notificación.
+**Por qué aguanta miles de concurrentes:** el claim es `SET NX` por evento, así que N instancias del worker no encolan el mismo evento dos veces; y un replay >24h después vuelve a encolar (el TTL acota memoria, no garantiza idempotencia — ver §6 y `event-driven-architecture`).
 
 ---
 
-## 9. Timeout Handling (VRF)
+## 9. Timeout Handling
+
+Dos relojes distintos, y solo uno está en la saga:
+
+| Espera | Dónde | Default | Al expirar |
+|--------|-------|---------|------------|
+| `createDuel` on-chain | `submitCreateDuel` → `withAbortTimeout(VRF_TIMEOUT_MS)` | `VRF_TIMEOUT_MS=300000` (`config/env-schema.ts`), override por `deps.config.vrfTimeoutMs` | Aborta el controller → throw → compensación (con receipt-check previo) |
+| VRF callback | `vrf-request-machine.ts` | `30_000` (`vrfTimeoutMs`) | `callbackTimedOut` → reaper / cancel |
 
 ```typescript
-// Inside waitVRF.execute()
-const result = await Promise.race([
-  vrfCallbackPromise(ctx.vrfRequestId),
-  sleep(VRF_TIMEOUT_MS).then(() => { throw new VrfTimeoutError(); }),
-]);
+// create-duel-saga-steps.ts — el timeout aborta el controller; NO confía en un race
+const txHash = await Effect.runPromise(
+  duelCircuitBreaker.run(
+    Effect.tryPromise({
+      try: () => withAbortTimeout(deps.duelCreator.createDuel(...), VRF_TIMEOUT_MS),
+      catch: (e) => e,
+    }),
+  ),
+);
 ```
 
-**Timeout recomendado:** 120s (VRF Ronin típicamente <30s en práctica).
+Con el pin `effect 4.1.2` esto importa: `Effect.race`/`timeout` solo liquidan al perdedor desde `4.1.3` ([#10367](https://github.com/Effect-TS/effect/pull/10367)), así que el `withAbortTimeout` es lo que impide que el intento siga vivo después de que la saga ya compensó.
 
 | Error type | Acción |
 |-----------|--------|
-| `VrfTimeoutError` | Compensar (cancelDuel on-chain) |
-| `TxRevertError` | Compensar (step falló) |
-| Network/RPC timeout | Retry con backoff (transitorio) |
-| `NonceTooLow` | Retry con nonce bumped |
+| `CircuitOpenFailure` (breaker abierto, 3 fallos / 30s) | Falla rápido → compensación; no hay tx enviada |
+| Timeout del `createDuel` | Receipt-check → si hay duelo vivo, **no** compensar; si no, compensar |
+| `TxRevertError` / receipt `failure` | Compensar (no hay nada on-chain que cancelar) |
+| Network/RPC timeout | Retry con backoff antes de compensar (transitorio) |
+| `NonceTooLow` | Retry desde la nonce queue del operator |
 
 ---
 
 ## 10. Saga State Persistence (Redis)
 
-**Key:** `saga:duel:{duelId}` (solo flujos orquestados; observer flows no tienen saga state)
-**Value (Redis Hash):**
+**Key real:** `cryptoduels:saga:create-duel:{sagaId}` — prefijo fijo del caller (`createRedisSagaEngine(..., 'cryptoduels:saga:create-duel')`) + `sagaId` que es un **ULID** (`generateUlidBranded()`), no el `duelId` (el duelo aún no existe cuando arranca la saga). El namespace `cryptoduels:` es lo que hace que `SCAN cryptoduels:*` pueda auditar la clave.
+
+**Value (Redis Hash), exactamente 3 campos:**
 
 ```
-status      running | compensating | completed | compensated | failed | failed-needs-manual
-currentStep 0..N
-startedAt   ISO timestamp
-sagaId      uuid
-context     JSON (duelId, player1, player2, entryAmount, vrfRequestId)
+status       running | completed  (el engine solo escribe estos dos; 'compensating'/'failed-needs-manual' existen en el tipo y solo lo segundo se escribe, desde el handler irreversible)
+currentStep  0..N (string)
+error        mensaje o ''
 ```
 
-**Lifecycle:**
-1. Saga start → `SET` con TTL 24h
-2. Tras cada `execute` exitoso → update `currentStep`
-3. Compensación start → `status: 'compensating'`
-4. Completado → `status: 'completed'` (TTL reduce a 1h)
-5. Worker restart → `SCAN saga:*` para `running | compensating` → resume o compensar
+**Lifecycle real:**
+
+| Momento | Escritura |
+|---------|-----------|
+| Antes de cada step | `HSET` + `EXPIRE 86400`, en un pipeline (un round-trip) |
+| Fin exitoso | `HSET status=completed` + `EXPIRE 86400` |
+| Fallo | no hay escritura de `compensating`: el último `HSET` deja `status: running` con el `currentStep` que falló |
+| Frontera irreversible | `ctx.status = 'failed-needs-manual'` en el handler, que hoy no se invoca (§3c) |
+
+No hay TTL reducido para terminales: **todo** expira en 24h. Un fallo de `HSET` se loguea y la saga **sigue** — la persistencia es auditoría, nunca el camino crítico de fondos.
+
+**Lo que NO hay (y es importante):** no existe un reader que haga `SCAN cryptoduels:saga:*` al arrancar y reanude. Hoy el registro sirve para diagnóstico y para que un humano (o un runbook) sepa dónde quedó. La recuperación real tras reinicio la hacen el `EventProcessor` (reconciliación desde la cadena + checkpoint), `duel-reaper.ts` y `orphan-duel-keeper.ts` — ver skill `duel-state-recovery`. Prometer "resume automático" sin ese reader es la mentira que produce jugadores en `inDuel` sin duelo.
 
 ### 10a. Redis 8.10+ — Compact Hashes
 
 > Source: [Redis 8.10.0 release](https://github.com/redis/redis/releases/tag/8.10.0)
 
-Redis 8.10 introduce **compact hashes**: una nueva encoding para hashes que almacena los field names una sola vez para keys con schema compartido, reduciendo el memory usage ~30% en keys con schema compartido.
+Redis 8.10 introduce **compact hashes**: encoding que guarda el nombre de cada field una sola vez para keys que comparten schema, más `HIMPORT` para inserción masiva. La release no publica un porcentaje de ahorro: no lo cifres en un runbook.
 
-**Aplicación a CryptoDuels:** Las saga keys `saga:duel:{duelId}` comparten un schema fijo (`status`, `currentStep`, `startedAt`, `sagaId`, `context`). Cuando Railway actualice el Redis provisioned a 8.10+, ioredis automáticamente usará la encoding compact para este patrón de hash — no se requiere código ni configuración adicional.
+> Nota de familia: `redis-patterns` atribuye compact hashes a 8.8. La release de 8.10.0 los lista como cambio mayor **respecto a 8.8**, así que la fuente manda y aquí se datan en 8.10.
 
-**Impacto en memoria:** Para ~100 sagas concurrentes con schemas idénticos, el ahorro es ~30% vs hash encoding clásica. No afecta latencia ni compatibilidad (ioredis envía HSET como antes; la optimization es server-side).
+**Aplicación a CryptoDuels:** las claves `cryptoduels:saga:create-duel:{sagaId}` comparten schema fijo (`status`, `currentStep`, `error`), y es exactamente el caso que la encoding aprovecha. La encoding la elige **el servidor**; ioredis sigue mandando `HSET`/`HGET` igual y no hay nada que configurar. Con el Redis desplegado (8.2.11) simplemente no aplica todavía.
 
-```
-// ioredis no requiere cambio — usa HSET/HGET como antes.
-// Redis 8.10+ detecta schema compartido y aplica compact encoding automáticamente.
-// Verificar con: HINFO saga:duel:0x123...
-//   → encoding: "compact" si Redis 8.10+ aplica
-//   → encoding: "quicklist" si Redis 7.x o anterior
-```
+> La versión anterior de esta skill daba un comando `HINFO` y un `encoding: "quicklist"` para verificarlo: `HINFO` no aparece en las release notes de 8.10 y `quicklist` es la encoding de listas. No hay comando documentado aquí para inspeccionarlo; no lo inventes en un runbook.
 
-### 10b. Redis 8.10.1 — Security Patch
+### 10b. Versión de Redis: desplegado vs upstream
 
-> Source: [Redis 8.10.1 release](https://github.com/redis/redis/releases/tag/8.10.1)
+> Sources: [8.12.0 release](https://github.com/redis/redis/releases/tag/8.12.0) · [8.10.3 release](https://github.com/redis/redis/releases/tag/8.10.3) · [8.10.0 release](https://github.com/redis/redis/releases/tag/8.10.0)
 
-Redis 8.10.1 (2026-08-17) incluye 10+ CVEs criticos incluyendo RCE via RDB payload malicioso y TLS auth bypass. Railway actualiza provisioned instances automaticamente pero se debe verificar con `INFO server` post-deploy para confirmar version:
+| Dato | Valor |
+|------|-------|
+| Upstream estable | **8.12.0** (2026-11-22): expiration por miembro de Set (`SADDEX`/`SEXPIRE`/`STTL`…) y `ZMOVE`/`BZMOVE`. No aplica al pattern actual: la dedup de §6 usa TTL de toda la clave, no por miembro |
+| Desplegado en este repo | **8.2.11** |
+| Consecuencia | sin compact hashes y sin `XREAD MAXCOUNT`/`MAXSIZE` hasta que se suba de versión |
+
+Verificar la versión real (no asumir que el proveedor actualiza solo):
 
 ```typescript
-// Post-deploy check en Railway
-await redis.info('server');
-// Verificar que redis_version >= 8.10.1 y no hay CVEs abiertos
+const info = await redis.info('server');   // 'redis_version:8.x.y'
 ```
 
-### 10c. Effect 4.0.x STABLE — Breaking Changes RC→STABLE (resueltos)
+`EVAL`/`EVALSHA` **no** están deprecados: los scripts Lua siguen siendo el camino soportado para atomicidad multi-clave, y es la vía si el gap del outbox (§8) o un check-then-act nuevo necesitan cerrarse.
 
-> Source: [Effect 4.0.0 STABLE announcement](https://effect.website/blog/effect-v4-rc-august-recap) · [GitHub releases](https://github.com/Effect-TS/effect/releases) · [Effect v4 RC August Recap](https://effect.website/blog/effect-v4-rc-august-recap)
+### 10c. Effect 4.1.x — lo que sí toca a la saga
 
-Effect 4.0.0 STABLE fue shippeado ~2026-10-01 (4.0.0 → 4.0.1 → 4.0.2 → 4.0.3). Los breaking changes que se documentaron durante el ciclo RC fueron **resueltos** en STABLE — no son pending, son resolved.
+> Sources: [CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md) · [#10367](https://github.com/Effect-TS/effect/pull/10367) · [#10316](https://github.com/Effect-TS/effect/pull/10316) · [#10142](https://github.com/Effect-TS/effect/pull/10142) · [#10169](https://github.com/Effect-TS/effect/pull/10169)
 
-| Breaking change RC | Status en STABLE | Impacto en CryptoDuels |
-|-------------------|-----------------|------------------------|
-| MessagePack/RPC serialization eliminado | Resuelto (usar `effect/unstable/encoding/SchemaBinary`) | Ninguno — no usamos MessagePack |
-| `Config.MapOrFail` → `Config.mapEffect` (PascalCase) | Resuelto (nomes actualizados) | Planificar al bump pin `rc.115` → `4.0.x` |
-| `fast-check` ya no re-exportado | Resuelto (import directo de `fast-check`) | Ninguno — no usamos fast-check en sagas |
-| Socket API: reader/writer pull-based | Resuelto (methods `reader()`/`writer()`) | Ninguno — no usamos Sockets de Effect |
+| Cambio (4.1.x) | Impacto en la saga |
+|----------------|--------------------|
+| `race`/`raceFirst`/`raceAll`/`raceAllFirst`/`timeoutOption` interrumpen al loser (4.1.3, #10367) | El pin es **4.1.2** → el paso aborta su controller explícitamente (§9) |
+| `CircuitBreaker.execute({ onRejection: "allow" })` (4.1.1, #10142) | No aplica: el breaker de la saga (`infra/effect-circuit-breaker.ts`) es propio, sin capa `CircuitBreaker` de Effect |
+| `classify` recibe `{ probe: true }` (4.1.1, #10169) | Tampoco aplica por la misma razón |
+| `Workflow`, `DurableQueue`, `PersistedQueue` (`deduplicate: "untilExecuted"`, #10316), `ClusterWorkflowEngine` | **Evaluados, no adoptados**: requerirían mover el estado de saga fuera de Redis (ADR-0009) |
 
-**PRs fixes RC→STABLE:**
-- [#8607 race condition](https://github.com/Effect-TS/effect/pull/8607) — race en Schedule/Fiber
-- [#8719 cached/RcRef](https://github.com/Effect-TS/effect/pull/8719) — cached reference fix
-- [#8619 Queue.takeN/State.takers](https://github.com/Effect-TS/effect/pull/8619) — Queue API adjustment
-- [#8580 Schema.brand](https://github.com/Effect-TS/effect/pull/8580) — Schema branding fix
-
-**Veredicto:** Effect 4.0.x es STABLE. Los RC breaking changes ya no son pending — están aplicados. Pin del repo actual `4.0.0-rc.115` (acción pendiente: bump a `4.0.x`). El worker usa Effect para `Schedule`, `Fiber`, `CircuitBreaker` — sin impact por los RC breaks (MessagePack, Config PascalCase, fast-check, Socket no se usan).
+Sin breaking entre 4.0 y 4.1.4 en lo que el worker usa (`Effect.tryPromise`, `Ref`, `Schedule`, `Data.TaggedError`).
 
 ---
 
@@ -340,50 +399,52 @@ Effect 4.0.0 STABLE fue shippeado ~2026-10-01 (4.0.0 → 4.0.1 → 4.0.2 → 4.0
 
 La compensación puede fallar. Tratar compensation failures como **ciudadanos de primera clase**.
 
-**Estado `failed-needs-manual`:**
-- Si la operación movió USDC al ganador (post-`resolveDuel`) y falla algo posterior: NO compensar automáticamente. Marcar `status: failed-needs-manual` y emitir alerta.
+**Módulo real:** `apps/worker/src/ws/saga/dlq.ts` — `enqueueDLQ(store, sagaId, reason, failedStep, context, irreversible)`, `checkDlqDepth`, `startDlqMonitor`.
+
+**Estado `failed-needs-manual`** (`create-duel-saga-irreversible.ts`):
+- Si el fallo ocurre **después** de que los fondos ya están on-chain: NO compensar. Marcar `failed-needs-manual`, emitir el `WideEvent` **antes** de tocar Redis (el monitoreo no puede depender de que Redis esté arriba) y encolar en el DLQ.
 - Una compensación errónea de USDC ya pagado produce corrupción contable.
 
-**Dead-letter queue en Redis:**
+**Dead-letter queue en Redis** (clave `dlq:sagas`, LIST):
 
 ```typescript
-// En compensate() que falla
-await redis.lpush('dlq:sagas', JSON.stringify({
-  sagaId,
-  failedStep: step.name,
-  error: err.message,
-  context,
-  timestamp: new Date().toISOString(),
-}));
-await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.name, ... });
-// Alertar vía error tracking / monitoring
+await enqueueDLQ(store, sagaId, reason, failedStep, {
+  player1, player2, gameType, tierId, txHash,
+}, /* irreversible */ true);
+// LPUSH dlq:sagas '<json {sagaId, failedStep, error, context, timestamp, irreversible}>'
+logger.error('saga:dlq:enqueued', { sagaId, failedStep, irreversible });
 ```
 
-**Monitorizar `dlq:sagas`:** profundidad > 0 = inconsistencia acumulándose. Alertar en error tracking y revisar manualmente.
+**Monitor (`startDlqMonitor`, cada 60s)** — umbrales reales:
 
-**Regla:** compensación fallida → DLQ + alerta + `status: failed-needs-manual`. Nunca silenciar.
+| Profundidad | Nivel |
+|-------------|-------|
+| `> 0` | `warn` — hay entradas, vigilar crecimiento |
+| `> 3` | `error` — revisar |
+| `> 10` | `error` (`saga:dlq:critical_depth`) — intervención manual inmediata |
+
+**Regla:** una compensación fallida **no** encola hoy en el DLQ (solo `compensate()` → `saga:compensate:partial_failure` + `CompensationEscalation`); el único productor de `dlq:sagas` es el handler irreversible. Lo que sí corre es el monitor (`startDlqMonitor` en `infra/bootstrap-runtime.ts`, cada 60s). Nunca silenciar un fallo de compensación: o llega al DLQ, o llega a la alerta — idealmente ambos, y ese cableado es deuda abierta.
 
 ---
 
 ## 12. Compensation Semantics — Business-Aware Undo
 
-> Verificado: 2026-07-11. Consenso industry: compensation NO es rollback técnico — es operación de negocio que ejecuta en un mundo que ya cambió.
+> Compensation NO es rollback técnico: es una operación de negocio que ejecuta en un mundo que ya cambió.
 
 | Concepto | Rollback (DB) | Compensation (saga) |
 |----------|--------------|---------------------|
-| Modelo | Snapshot/undo atómico | Operación de negocio nueva con efectos reales |
+| Modelo | Snapshot/undo atómico | Operación nueva con efectos reales |
 | Visibilidad intermedia | Otros no ven estado parcial | Otros pueden haber leído estado parcial |
 | Reversibilidad | Total | Parcial — el efecto queda en logs/eventos |
-| En CryptoDuels | (no aplica off-chain) | `cancelDuel` tx + `EscrowReturned` event on-chain |
+| En CryptoDuels | (no aplica off-chain) | off-chain: `clearDuel` + requeue + `duel:cancelled`; on-chain solo lo decide el reaper o el usuario |
 
 **Acciones irreversibles — semantic compensation:**
 
 | Acción irreversible | Semantic compensation |
 |--------------------|----------------------|
-| USDC ya transferido a ganador | `failed-needs-manual` + alerta ops |
-| WS notification enviada | Enviar mensaje correctivo nuevo |
-| Subgraph entity ya indexada | Emitir evento de corrección |
-| VRF seed ya consumida | Usar seed determinísticamente |
+| USDC ya escrowed / ya pagado al ganador | `failed-needs-manual` + DLQ + alerta ops |
+| WS notification enviada | Mensaje correctivo nuevo (el cliente ya vio el anterior) |
+| VRF seed ya consumida | Usar la seed determinísticamente; no re-sortear |
 
 ---
 
@@ -391,35 +452,34 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 
 **Ventana típica en CryptoDuels:**
 - Step normal: <500ms entre execute y posible compensate
-- VRF timeout path: hasta 120s + tiempo `cancelDuel` tx (~3-5s en Ronin)
+- `createDuel` atascado: hasta `VRF_TIMEOUT_MS` (300s) + el `addPlayer` del requeue
+- Cancel decidido por el usuario: depende de la propagación del evento on-chain al listener
 
 **Mitigaciones:**
-1. Frontend usa `useWatchEvent` para `DuelCancelled` — invalida cache automáticamente
-2. WS protocol incluye `correlationId` por saga — clientes correlacionan `duel:created` con `duel:cancelled`
-3. Subgraph emite `DuelLifecycle` agregado que indexa estado final, no intermedios
+1. El protocolo WS manda `correlationId` por mensaje crítico; el cliente ACKea y `ws/delivery-manager.ts` reintenta (5s, 3 intentos) — sin ACK no hay garantía de entrega (§8)
+2. La compensación emite `duel:cancelled` con `correlationId` propio, de modo que el cliente correlaciona `match:pending` con su cancelación (INV-NotifyOrdering)
+3. El estado final lo manda la cadena: el cliente puede releer `duelId`/status del contrato en vez de confiar en el orden de los mensajes
 
 ---
 
 ## 14. Durable Execution — Decisión arquitectónica
 
-> Verificado: 2026-07-11. Temporal y Restate son "enterprise default" en 2026. Netflix, Stripe, Coinbase usan Temporal.
-
 | Approach | Pros | Contras para CryptoDuels |
 |----------|------|--------------------------|
-| **Custom + Redis** (elegido) | Sin infra extra, control total, ~400 líneas | Recovery manual, no replay, debug menos visual |
-| **Temporal** | Event history, replay automático, retries declarativos, UI inspector | +Temporal Server, +cluster mgmt, $200-900/mes self-hosted |
-| **Restate** | Más ligero que Temporal | Menos maduro (2026), comunidad pequeña |
+| **Custom + Redis** (elegido) | Sin infra extra, control total, ~1 700 líneas en `ws/saga/` | Recovery manual (sin reader automático), no replay, debug menos visual |
+| **Temporal** | Event history, replay automático, retries declarativos, UI inspector | +Temporal Server, +cluster mgmt, coste operacional |
+| **Restate** | Más ligero que Temporal | Comunidad más pequeña |
+| **Effect `Workflow`/`DurableQueue`/`ClusterWorkflowEngine`** (4.1.x) | Mismo runtime que ya se usa (Effect 4.1.2), sin servidor extra, durable defers nativos ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)) | Obliga a mover el alto del duelo a la API de workflows y a un storage persistente (ADR-0009 dice Redis) |
 
-**Decisión CryptoDuels (2026-04):** custom + Redis. Razones:
-- Worker single-process (no coordinación distribuida)
-- Volumen (~100s sagas/día Saigon) cabe en Redis
-- Steps on-chain dominan latencia (~3-5s) — overhead Temporal no justificado
-- Equipo 1 dev — Temporal añade superficie operacional significativa
+**Decisión CryptoDuels (2026-04, sigue vigente):** custom + Redis, estado por saga con TTL 24h. Razones:
+- El flujo es corto (5 pasos, una tx) y su recuperación real ya la hacen `EventProcessor` + `duel-reaper` + `orphan-duel-keeper`: al replay le sobra superficie
+- Los steps on-chain dominan la latencia (~3-5s) — el overhead de un motor durable no se paga
+- Equipo pequeño: cada servicio extra es una superficie operacional más
 
-**Trigger para reconsiderar Temporal:**
-- Workflows multi-día (torneos con stakes vencidos)
-- Múltiples workers con coordinación (post-MVP)
-- Compliance exige event history queryable
+**Trigger para reconsiderar** (en este orden de probabilidad):
+- Workflows multi-día (torneos con stakes vencidos) → Temporal o `ClusterWorkflowEngine`
+- Necesidad de replay determinista auditable (compliance) → Temporal
+- Si se adopta `Workflow` de Effect, migrar el estado de saga **entero**, no en paralelo: dos fuentes de verdad para el mismo duelo es peor que cualquiera de las dos sola.
 
 ---
 
@@ -429,7 +489,7 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 |-------------|---------|
 | No compensation definida para un step | Saga no puede hacer rollback — estado parcial en fallo |
 | Compensar una acción irreversible automáticamente | USDC ya pagado → corrupción contable |
-| Saga sin timeout en esperas async | VRF nunca llega → saga colgada forever, fondos bloqueados |
+| Saga sin timeout en esperas async | `createDuel` nunca confirma → paso colgado y jugadores en `inDuel` |
 | Sin state persistence | Worker crash → sagas in-flight perdidas, fondos bloqueados on-chain |
 | Compensar en orden incorrecto | Step 2 comp depende de que step 1 esté intacto |
 | Compensation que falla silenciosamente | Fondos atascados, sin alerta |
@@ -442,6 +502,11 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 | Tratar compensation como DB rollback | Olvidar eventos ya emitidos / lecturas externas inconsistentes |
 | DLQ ignorada | `dlq:sagas` depth > 0 = inconsistencia acumulándose silenciosamente |
 | Observer flows implementados como sagas | Withdraw/Cancel son NEVER-PAUSE; añadir saga state es un error de diseño |
+| Presentar `SET NX` + `XADD` como atómico | El gap entre los dos round-trips deja el evento marcado y sin encolar (§8) |
+| Asumir que el estado de saga se reanuda solo | No hay reader de `cryptoduels:saga:*`; la recuperación es `EventProcessor` + reaper (§10) |
+| Confiar en `Effect.race`/`timeout` con el pin 4.1.2 | El loser sigue vivo hasta que liquide; hace falta abortar el controller (§9) |
+| Compensar sin mirar el receipt | Un `createDuel` exitoso con la saga en error → compensar crea dos potes escrowed (§3c) |
+| Medir la profundidad del DLQ y no mirarla | `dlq:sagas > 0` ya es inconsistencia; `> 10` es intervención manual |
 
 ---
 
@@ -449,51 +514,45 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 
 | Skill / Pattern | Relación con Saga |
 |----------------|------------------|
-| `state-machine-patterns` | Duel status transitions mapean a saga steps |
-| `idempotency-patterns` | Cada step debe ser idempotente; eventKey protocol |
-| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.56.9) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations; viem latest 2.57.5 — no changes relevant to gas estimation |
-| `concurrency-patterns` | Player mutex (lockPlayers step) |
-| `resilience-patterns` | Retry con backoff para errores transitorios antes de compensar |
-| `event-driven-architecture` | Typed event bus; observer flows usan este bus |
-| `data-validation-patterns` | Zod schemas para sagas — `.extend()` reemplaza `.merge()`; validar payloads de saga steps y contextos |
-| `redis-patterns` | Redis data structures — sorted sets para leaderboards, streams para outbox, SETNX para mutex |
+| `state-machine-patterns` | Duel status transitions; `vrf-request-machine.ts` para la espera del seed |
+| `idempotency-patterns` | Cada step debe ser idempotente; el claim es el `SADD`, no un `SISMEMBER` previo (§6) |
+| `operator-wallet-management` | `createDuel` sale por la nonce queue y el path de gas del operator (floor de prioridad 20 gwei, `enforceOperatorGasCaps`); la compensación **no** manda tx (solo `clearDuel` local), así que no consume nonce |
+| `concurrency-patterns` | Mutex por jugador en el join de matchmaking y `FencingToken` en el step 3; el lock por duelo (`duel-lock.ts`) vive en el path de resolución |
+| `resilience-patterns` | Breaker propio (`infra/effect-circuit-breaker.ts`, 3 fallos / 30s) y drain del shutdown; mismo pin `effect 4.1.2` y mismo piso 4.1.3 |
+| `event-driven-architecture` | Bus tipado; observer flows y el productor del outbox (misma semántica de dedup) |
+| `duel-state-recovery` | Reconciliación tras reinicio: checkpoint + `EventProcessor`, no el estado de saga |
+| `data-validation-patterns` | Zod en el borde del mensaje WS; `.extend()` para contextos de saga (§17) |
+| `redis-patterns` | Streams para el outbox, `SET NX` para claims, sorted sets para colas |
 
 Full code examples: `references/saga-examples.md`
 
 ---
 
-## 17. Zod 4.4 Breaking Changes (aplica a saga schemas)
+## 17. Zod 4.6.7 — lo que aplica a saga schemas
 
-> Source: Zod 4.4.0 changelog — [github.com/colinhacks/zod](https://github.com/colinhacks/zod)
+> Sources: [zod.dev API](https://zod.dev/api) · [zod v4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7)
 
-Dos breaking changes que afectan schemas en worker saga:
+El pin del worker (`^4.6.7`) coincide con la última estable. En `apps/worker/src/ws/saga/**` **no hay ningún `.merge()`** — grep vacío a 2026-11-17 — así que no hay migración pendiente ahí.
 
-### 17a. `.merge()` deprecado — usar `.extend()`
+**Reglas para schemas de saga nuevos:**
 
-`.merge()` lanza si el receptor tiene `.refine()`. En saga context schemas (ej. `DuelContext` extendido con VRF data), reemplazar con `.extend()`:
+| Necesidad | API |
+|-----------|-----|
+| Extender un schema base | `.extend({ ...base.shape, extra })` |
+| Extender preservando refinements | `.safeExtend(...)` (aparece en la API actual, [zod.dev](https://zod.dev/api)) |
+| Campo opcional en el contexto | `z.string().optional()` — no `z.union([z.string(), z.undefined()])` |
+| Validar en el borde WS (hot path) | `z.validate()` / `z.compile()`, no `safeParse` por mensaje |
 
-```typescript
-// ANTES (depreca en Zod 4.4+)
-const extendedSchema = baseSchema.merge(refinedSchema);
-
-// DESPUES (Zod 4.4+)
-const extendedSchema = baseSchema.extend(refinedSchema.shape);
-// o con refinement preservada:
-const extendedSchema = baseSchema.safeExtend(refinedSchema.shape);
-```
-
-### 17b. `z.undefined()` hace propiedad OBLIGATORIA
-
-`z.undefined()` ahora marca la propiedad como `required` en el schema. Para campos opcionales de saga state como `error?: string` o `vrfRequestId?: string`, usar `z.string().optional()` en vez de `z.string().or(z.undefined())` o `.merge()` con `z.undefined()`.
-
-### 17c. Fix catch handling (regresion 4.4.3)
-
-Correccion para `catch()` handling de keys ausentes en objetos. Si se usan `.catch()` en schemas de saga step inputs, verificar que valores por defecto no enmascaren errores de validacion reales.
-
-**Action required:** Revisar todos los schemas Zod en `apps/worker/src/saga/` y reemplazar `.merge()` por `.extend()`/`.safeExtend()`. Verificar `z.undefined()` usage en saga state schemas.
+**Regla del repo:** el schema valida en el borde (§7 de `data-validation-patterns`), no dentro de cada step. Un step que revalida su propio contexto está duplicando trabajo en el path de fondos.
 
 ---
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/18-viem-2-56-x-patches-defensivos-critic.md`](references/18-viem-2-56-x-patches-defensivos-critic.md): 18. viem 2.56.x — Patches defensivos (CRITICAL para decode de eventos), 19. ioredis v6 — pub/sub behavior update.
+El contenido de profundidad vive en `references/`:
+
+| Archivo | Contenido |
+|---------|-----------|
+| `references/saga-examples.md` | Ejemplos copiados del código real (engine, persistencia, dedup, compensación, outbox, DLQ) y lista de lo que NO existe |
+| `references/18-viem-2-56-x-patches-defensivos-critic.md` | Patches defensivos de viem que tocan decode de eventos y nonces |
+| `references/rules.yaml` | Reglas machine-checkable (las consume `verify-skills`) |

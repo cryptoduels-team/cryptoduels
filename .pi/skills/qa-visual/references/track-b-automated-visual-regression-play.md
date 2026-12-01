@@ -7,16 +7,16 @@ Use for CI gates and baseline-tracked regression. Playwright `toHaveScreenshot` 
 ### Setup
 
 ```ts
-// playwright.config.ts
+// playwright.config.ts (asi lo tiene hoy apps/web/playwright.config.ts, sin thresholds extra)
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './tests/visual',
+  testDir: './e2e',
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3000',
   },
   expect: {
-    // Conservative threshold — tolerates font rendering differences CI vs local
+    // Tolerates font rendering differences CI vs local
     toHaveScreenshot: {
       maxDiffPixelRatio: 0.01,  // 1% pixel tolerance
       animations: 'disabled',   // Disable CSS animations for stable capture
@@ -27,6 +27,10 @@ export default defineConfig({
   // retryStrategy: 'isolated',
 });
 ```
+
+Un threshold por config no decide el presupuesto de un test concreto: hoy el unico snapshot del repo
+(`apps/web/e2e/landing-screenshot.spec.ts`) pasa `maxDiffPixels: 300` en la propia asercion. Ambas
+opciones son validas; lo que no vale es no tener ninguna y culpar al CI.
 
 ### Reduced motion — stable screenshot capture
 
@@ -49,6 +53,10 @@ await expect(page.locator('#duel-screen')).toHaveScreenshot('duel-idle.webp');
 
 These are the screens that MUST have visual regression coverage:
 
+> Realidad hoy (2026-11-17): solo existe `landing-desktop.png` (`maxDiffPixels: 300`), generado por el
+> job `visual-baselines` en CI. La tabla es el objetivo, no el estado. Un `.webp` nuevo entra cuando el
+> baseline anterior demuestre que el PNG no basta o pese de mas en git.
+
 | Test | Component | Viewports |
 |------|-----------|-----------|
 | `hero-landing` | Landing hero section | mobile, tablet, desktop | `.webp` (lossless) |
@@ -67,43 +75,40 @@ CryptoDuels usa Next.js 16 con PPR (Progressive Static Generation) y `use cache`
 
 **Problema**: PPR renderiza en fases. Las partes con `use cache` pueden tener un estado "partial render" visible brevemente mientras se resuelven datos de red. Capturar en ese estado produce snapshots inconsistentes.
 
-**Solución**: Esperar hidratación completa antes de capturar:
+**Solucion**: esperar una condicion que el DOM exponga de verdad. No inventar atributos de framework
+(`data-ppr-complete` no existe en Next): o la pagina ya tiene un marcador de estado propio, o el test
+espera el contenido real que va a capturar.
 
 ```ts
-// Esperar que todos los Suspense boundaries estén resueltos
-await page.waitForSelector('[data-ppr-complete="true"]');
+// Esperar el contenido que define el estado, no un atributo magico
+await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 10_000 });
+await expect(page.getByRole('radiogroup', { name: /selecciona tu tarifa/i })).toBeVisible();
 
-// O más genérico: esperar a que no haya pending boundaries
-await expect(page.locator('details[open]')).not.toBeVisible(); // No loading indicators
-await expect(page.locator('[data-testid="loading-skeleton"]')).not.toBeVisible({ timeout: 5000 });
-
-// Capturar solo después
-await expect(page.locator('#hero')).toHaveScreenshot('hero-ppr.webp', {
+// Capturar despues, enmascarando lo que cambia por diseno
+await expect(page.locator('[data-testid="duel-card"]')).toHaveScreenshot('duel-card.webp', {
   animations: 'disabled',
+  mask: [page.locator('[data-testid="active-duel-count"]')],
 });
 ```
 
-**Regla**: Nunca capturar en el primer `page.goto()` sin espera adicional. PPR puede tener delays de hasta 2s para datos cache-variables.
+Si el contenido de un boundary es dinamico de verdad (contador de jugadores, bote acumulado,
+timestamp), no se captura: se enmascara o se asserta el texto. Un snapshot sobre contenido que cambia
+por diseno es un flaky programado.
 
-**Baselines PPR**: Si un componente tiene `use cache` con datos dinámicos (tiempo de resolve variable), generar múltiples baselines:
+**Baselines PPR**: no generes una baseline por velocidad de red. Multiplicar baselines por condicion
+simula variacion que no controlas y duplica el mantenimiento: si el contenido cambia con el timing de
+red, la respuesta es enmascararlo o no capturarlo.
 
 ```ts
-// tests/visual/ppr-baselines.ts — diferentes condiciones de red
-for (const speed of ['fast', 'slow'] as const) {
-  test(`${component}-ppr-${speed}`, async ({ page }) => {
-    // Network throttle simulates cache resolution time variance
-    if (speed === 'slow') {
-      await page.setOffline(false);
-      await page.route('**/api/**', route => {
-        setTimeout(() => route.continue(), 2000); // Simulate slow cache resolve
-      });
-    }
-    await page.goto('/lobby');
-    await expect(page.locator('#lobby-list')).toHaveScreenshot(
-      `lobby-list-ppr-${speed}.webp`, { animations: 'disabled' }
-    );
+// apps/web/e2e/lobby-visual.spec.ts — una sola baseline, con el dinamico enmascarado
+test('lobby list renders', async ({ page }) => {
+  await page.goto('/lobby');
+  await expect(page.getByRole('radiogroup', { name: /selecciona tu tarifa/i })).toBeVisible();
+  await expect(page.locator('[data-testid="duel-list"]')).toHaveScreenshot('lobby-list.webp', {
+    animations: 'disabled',
+    mask: [page.locator('[data-testid="active-duel-count"]')],
   });
-}
+});
 ```
 
 **CacheTag stability**: Los componentes con `cacheTag` estable son más seguros para visual regression porque su contenido no cambia entre builds. Componentes sin `cacheTag` o con `cacheTag` variable deben tener `animations: 'disabled'` y `reducedMotion: 'reduce'` simultáneamente.
@@ -111,7 +116,7 @@ for (const speed of ['fast', 'slow'] as const) {
 ### Mobile viewports
 
 ```ts
-// tests/visual/viewports.ts
+// apps/web/e2e/fixtures/viewports.ts
 export const VIEWPORTS = {
   mobile: { width: 390, height: 844 },   // iPhone 14 Pro
   tablet: { width: 768, height: 1024 },  // iPad
@@ -212,19 +217,22 @@ clearTimeout(timeout);
 
 ### Test locks — shared resource protection (v1.63+)
 
-Named locks prevent concurrent access to shared resources across workers. Critical for CryptoDuels tests that depend on global state (matchmaking queue, operator wallet balance, USDC allowance):
+Named locks prevent concurrent access to shared resources across workers. Critical for CryptoDuels tests that depend on global state (matchmaking queue, operator wallet balance, USDC allowance). The lock is declared on the test itself:
 
 ```ts
-test('lobby duels render after match', async ({ page }, testInfo) => {
-  const lock = testInfo.projects[0].use.testLock; // named lock
-  await lock.acquire('matchmaking-queue');
-
+// Toma el lock mientras corre; otro test que pida el mismo nombre espera.
+test('lobby renders after match', { lock: 'matchmaking-queue' }, async ({ page }) => {
   await page.goto('/lobby');
   await expect(page.locator('[data-testid="duel-card"]')).toHaveCount(1);
+});
 
-  lock.release();
+// 1.65+: lock integrado que corre solo cuando ningun otro test esta en vuelo.
+test('reinicia el servidor', { lock: '-exclusive-' }, async () => {
+  // ...
 });
 ```
+
+Docs: https://playwright.dev/docs/test-parallel#test-locks · https://github.com/microsoft/playwright/releases/tag/v1.65.0
 
 **When to use**: tests that share mutable state (matchmaking queue, operator nonce, Redis keys). Most visual regression tests do NOT need locks — only those touching live game state.
 
@@ -353,11 +361,11 @@ Font rendering is OS-level, not specced — the same font renders differently on
 
 1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift.
     ```bash
-    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.64.1-jammy \
+    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.65.1-jammy \
       npx playwright test --update-snapshots
     ```
 
-2. **`playwright install --with-deps`** — installs system fonts on CI. Reduces drift but does not eliminate it (OS still differs).
+2. **`playwright install --with-deps`** — installs system fonts on CI. Reduces drift but does not eliminate it (OS still differs). **Es lo que usa este repo**: el job `visual-baselines` de `.github/workflows/e2e.yml` corre en `ubuntu-latest` con `pnpm exec playwright install --with-deps chromium`, y solo en `schedule`. Si aparece drift de fuentes, el siguiente paso es Docker, no subir el threshold.
    ```yaml
    # .github/workflows/visual.yml
    - run: npx playwright install --with-deps chromium
@@ -377,20 +385,28 @@ npx playwright test --update-snapshots
 npx playwright test
 
 # Update a specific test's baseline
-npx playwright test tests/visual/duel-screen.spec.ts --update-snapshots
+npx playwright test apps/web/e2e/landing-screenshot.spec.ts --update-snapshots
 ```
 
-Baselines live in `tests/visual/__snapshots__/` and are committed to git. Review them in PRs — a baseline change IS a UI change.
+Baselines viven junto al spec (por defecto `<spec>-snapshots/`, o `__screenshots__/` si se fija
+`snapshotPathTemplate`) y se commitean a git. En este repo el job `visual-baselines` las deja en
+`apps/web/e2e/__screenshots__/`. Revisarlas en el PR: un cambio de baseline ES un cambio de UI.
+
+**Solo en CI**: generar baselines en Windows y commitearlas garantiza que el primer run Linux falle por
+fuentes, no por tu cambio.
 
 ### Tool comparison (2026)
 
-| Tool | Cost | Requires | Best for |
-|------|------|----------|----------|
-| **Playwright built-in** | Free | Nothing extra | CryptoDuels default — baselines in git |
-| **Argos CI** | Free OSS + paid cloud | Playwright SDK | Teams needing diff review UI |
-| **LostPixel** | Free OSS + paid | Playwright / Storybook | Storybook-centric teams, self-hosted |
-| **Chromatic** | Free 5k/mo, $149/mo Pro | Storybook | Component library teams |
-| **Percy (BrowserStack)** | Free 5k/mo, paid | SDK | AI-powered diff, cross-browser |
+| Tool | Requires | Best for |
+|------|----------|----------|
+| **Playwright built-in** | Nothing extra | CryptoDuels default — baselines in git |
+| **Argos CI** | Playwright SDK | Teams needing async diff review UI |
+| **LostPixel** | Playwright / Storybook | Storybook-centric teams, self-hosted |
+| **Chromatic** | Storybook | Component library teams |
+| **Percy (BrowserStack)** | SDK | Cross-browser diff |
+
+Pricing tiers change without notice — verifica en la web del proveedor antes de decidir por coste; este
+repo no depende de ninguno de ellos.
 
 **CryptoDuels decision**: Playwright built-in is the correct choice. No Storybook, no external service cost, baselines committed to git alongside tests. Upgrade to Argos CI if the team grows and needs async diff review workflows.
 
@@ -488,7 +504,7 @@ Issues: {count} ({count} auto-fixed)
 
 ### Gotchas 2026
 
-- **Chrome CDP `Page.captureScreenshot`**: flag `captureBeyondViewport` must NOT be hardcoded to `true` — without this, viewport-only screenshots capture the entire page. agent-browser >= 0.26.0 handles it correctly, but if using raw CDP, adjust based on `fullPage` flag (known issue January 2026).
+- **Chrome CDP `Page.captureScreenshot`**: el flag `captureBeyondViewport` NO debe hardcodearse a `true` — sin el, una captura solo-viewport termina capturando la pagina entera. Si usas CDP crudo, decide el flag segun `fullPage`; con `agent-browser screenshot` no lo tocas.
 - **Annotated screenshots cache refs**: `@eN` refs are only valid until the next snapshot/screenshot. If the page changes (HMR, navigate, click), refresh before interacting.
 - **Font rendering on CI**: OS-level, not specced. Linux CI vs Windows/macOS local WILL produce pixel differences. Docker is the only reliable fix; `maxDiffPixelRatio: 0.01` is the fallback.
 - **`animations: 'disabled'` vs `reducedMotion: 'reduce'`**: the first disables CSS transitions only; the second also signals JS libs (Framer Motion 12, GSAP). Use both for full coverage.
@@ -507,7 +523,9 @@ Issues: {count} ({count} auto-fixed)
 - **VP9 codec default** (v1.64+): video recording uses VP9 instead of VP8 for ~30% better compression. Videos still use MP4 container with `.webm` extension. No code change required — VP9 is automatic.
 - **WebMCP** (v1.64+): programmatic browser interaction via MCP protocol. Opt-out with `--no-webmcp`. Action points persist across navigations within the same test. Use `page.webmcp().call()` or CLI `npx playwright webmcp-list/webmcp-call`.
 - **`testProject.default`** (v1.64+): defines a default project for `npx playwright test` without `--project`. Useful for desktop-vs-mobile visual test separation.
-- **Playwright 1.65** (alpha, experimental): ver [releases](https://github.com/microsoft/playwright/releases). NO usar en produccion ni tests de produccion. Para CryptoDuels mantener v1.64.x (latest stable 1.64.1).
+- **Playwright 1.65.0** (stable, 2026-11-05; pin del repo): NO cambia `toHaveScreenshot`, pero si afecta al QA visual — acciones esperan `not inert`, el texto no renderizado sale de nombres accesibles y `ariaSnapshot()`, `test.skip/fixme/fail/slow` solo aceptan descripcion, `inert`/cookies RFC 6265/sharded run sin tests cambian comportamientos. Deja de testear Node.js 20 (usar 22, 24 o 26 — el repo ya corre Node 24) y las imagenes Docker pasan a Node 26. Ultima estable: **1.65.1** (2026-11-13), solo bugfixes → https://github.com/microsoft/playwright/releases/tag/v1.65.0 y https://github.com/microsoft/playwright/releases/tag/v1.65.1
+- **axe-core 4.14.x**: `label-content-name-mismatch` activa por defecto, `target-size` con tags EN 301 549 v4, y en 4.14.1 el apilado de `absolute`/`fixed` arreglado (mueve `color-contrast`/`target-size` en ambas direcciones) → https://github.com/dequelabs/axe-core/releases/tag/v4.14.0, https://github.com/dequelabs/axe-core/releases/tag/v4.14.1. Un ascenso de motor axe cambia el conteo de violaciones sin tocar la UI: compara contra el run anterior antes de atribuirlo a tu cambio.
+- **`target-size` y el filtro de tags**: la regla lleva `wcag22aa`/`wcag258`/`EN-301-549v4`, no `wcag2aa`/`wcag21aa`. Un `withTags(['wcag2aa','wcag21aa'])` no la ejecuta → https://github.com/dequelabs/axe-core/blob/develop/doc/rule-descriptions.md y criterio normativo https://www.w3.org/TR/WCAG22/
 
 ---
 

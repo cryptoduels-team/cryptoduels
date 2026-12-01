@@ -5,13 +5,14 @@ description: >-
   Backend verification with viem/siwe, nonce management with Redis (GETDEL,
   TTL, replay protection), session lifecycle (JWT + refresh tokens),
   WebSocket authentication (post-connect first-message pattern), Ronin
-  wallet signing (personal_sign via tanto-widget), Waypoint/Ronin Stash JWT
-  validation (JWKS endpoint, key rotation), and EIP-1271 smart contract
-  wallet support.
-  CRITICAL: Ronin Waypoint deprecated → Ronin Stash (Privy) by 2026-09-30
-  (extended from Sep 16).
-  Triggers on SIWE, EIP-4361, sign-in, authentication, nonce, personal_sign,
-  verify signature, JWT, session, Waypoint, Stash, JWKS, login, auth, privy.
+  wallet signing (personal_sign via tanto-widget), Privy/Stash access-token
+  JWT (ES256) validation, and EIP-1271/ERC-6492 smart contract wallet
+  support (EIP-4361 = ERC-4361, spec movida a ethereum/ercs).
+  CRITICAL: Ronin Waypoint migration deadline 2026-09-30 YA VENCIDO → Ronin
+  Stash (Privy) es la unica via keyless; el camino EIP-1271 no es opcional.
+  Triggers on SIWE, EIP-4361, ERC-4361, sign-in, authentication, nonce,
+  personal_sign, verify signature, JWT, session, Waypoint, Stash, JWKS,
+  login, auth, privy.
 trigger: "cuando se implementa autenticación SIWE o sesiones de usuario"
 scope: backend
 auto_invoke:
@@ -36,144 +37,109 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-11-10 (update) — viem latest 2.57.17; patch #5132 `parseSiweMessage`; jose 6.2.17 (6.2.13 rename `PEMImportOptions` → `KeyImportOptions`, targets ES2022; 6.2.16–6.2.17 reject negative `maxTokenAge`/`cacheDuration`/`clockTolerance`); ws 8.22.1 (IPC URL path truncation fix, `http.websocketMask()`/`websocketUnmask()`); SIWE standalone migration: `spruceid/siwe` → `signinwithethereum/siwe` (+ parser) npm `@signinwithethereum/siwe@4.2.1`; CryptoDuels usa `viem/siwe`, no migra; tanto-widget 0.0.5; EIP-4361/1271/6492/1898; EIP-7702 not on Ronin; Waypoint→Stash CRITICAL **2026-09-30**; @safe-global/siwe removed; Privy gated; Wagmi 3.7.7 (repo: `^2`)
+> Verificado: 2026-11-24. Pins del repo: `viem 2.57.16`, `jose 6.2.15`, `ws ^8.23.0` (apps/worker; 8.22.2 en contracts), `ioredis ^6`. Fuentes primarias, PRs y deltas upstream: `references/version-evidence.md`.
 
 ## Context Economy
 
-> **Lazy-load**: NO leer sub-files upfront. Load `references/implementation-examples.md` para código concreto. Load `references/advanced-standards.md` para EIP-7702/ERC-7715, smart wallet audit, o decisión JWT vs PASETO.
+> **Lazy-load**: NO leer sub-files upfront. `references/version-evidence.md` = pins y hardening. `references/auth-runtime-state.md` = estado runtime real, diseno HTTP+JWT, tablas de sesion y de amenazas. `references/implementation-examples.md` = codigo. `references/advanced-standards.md` = ERC-1271/6492/7702, JWT vs PASETO. `references/9-waypoint-jwt-validation-alternative-au.md` = legacy Waypoint JWKS + security checklist.
 
 # SIWE Authentication — CryptoDuels
 
-## 1. Auth Architecture
+## 1. Que existe hoy (SIWE nativo sobre WS)
 
-| Step | Client → Server | Server response | Side effects |
-|------|-----------------|-----------------|--------------|
-| 1 | `GET /auth/nonce` | `{ nonce, sessionId }` | Redis SET nonce, TTL 300s |
-| 2 | (user firma SIWE message offline) | — | — |
-| 3 | `POST /auth/verify` con message + signature | `{ accessToken, exp }` + `Set-Cookie: refreshToken` (HttpOnly) | Parse + verify, GETDEL nonce, emit JWT 15m + refresh 7d |
-| 4 | WS connect (sin credentials en URL) | — | Server arranca timer 5s |
-| 5 | WS first msg `{ type:"auth", token }` | `{ type:"auth_ok" }` | Verify JWT, register session, clear timer |
-| 6 | (play duels vía WebSocket) | — | — |
-| 7 | `POST /auth/refresh` | `{ accessToken, exp }` + nuevo cookie | Rotate refresh token (GETDEL old) |
+- Server genera el nonce al conectar → `{ type:"nonce", nonce }`.
+- Cliente → `{ type:"auth:siwe", v, payload:{ message, signature } }`, o `{ type:"auth:resume", v, payload:{ token }, lastSeq? }` con token de reanudacion.
+- Server verifica contra Redis + `verifySiweMessage`, **sin capa JWT intermedia** → `{ type:"auth:success", correlationId, payload:{ address, resumeToken? } }`.
+- Auth timer 10 s (`AUTH_TIMEOUT_MS`); sesion re-validada a los 30 min (`AUTH_SESSION_LIFETIME_MS`).
+- Resume token: `sha256(token)` en `ws:resume:{hash}`, TTL 900 s, single-use por GETDEL, rotado en cada auth. Sin Redis no se emite (fail closed → el cliente cae a SIWE completo). Evita una firma de wallet (popup + round-trip humano) y un `eth_call` por reconexion: el verify completo corre una vez por conexion.
 
-> **Estado implementado hoy (WS-native SIWE):** en el worker, los pasos 1–5 convergen en la propia conexion WS — el server genera el nonce al conectar y lo envia como `{ type:"nonce", nonce }`, el cliente responde como primer mensaje con `{ type:"auth:siwe", v, payload:{ message, signature } }`, y el worker verifica directo contra Redis + `verifySiweMessage` (sin capa JWT intermedia). Timer de auth real: **10 s** (`AUTH_TIMEOUT_MS = 10_000`), no 5 s. La tabla describe la capa de sesion HTTP+JWT disenada — aun no implementada en `apps/web/src/auth/`. Fuentes: `apps/worker/src/ws/server.ts`, `apps/worker/src/ws/handlers.ts`, `packages/shared/src/schemas/ws-messages.ts` (`AuthMessageSchema`).
+`apps/web/src/auth/` esta vacio: no hay `/auth/*` HTTP; el diseno HTTP+JWT de 7 pasos vive en `references/auth-runtime-state.md`. Fuentes: `apps/worker/src/ws/{auth-handlers,resume-tokens,handlers,server}.ts`, `apps/worker/src/auth/{siwe,nonce}.ts`, `apps/web/src/ws/lib/ws-siwe-auth.ts`, `packages/shared/src/schemas/ws-messages.ts`.
 
 ---
 
-## 2. Library Choice
+## 2. Librerias (pins)
 
 | Lib | Uso | Version |
 |-----|-----|---------|
-| viem/siwe | Verificacion de mensajes SIWE (backend) | ^2.56.7 |
-| jose | JWT signing/verification (session) | ^6.2.12 |
-| ws | WebSocket server (WS auth flow) | ^8.21.3 |
+| viem/siwe | Verificacion de mensajes SIWE (backend) | `2.57.16` (pin exacto) |
+| jose | JWT signing/verification (session) | `6.2.15` (pin exacto) |
+| ws | WebSocket server (WS auth flow) | `^8.23.0` en apps/worker (pin `8.22.2` en contracts) |
+| ioredis | Nonce store + resume tokens | `^6.0.0` (RESP3 por defecto) |
 | @safe-global/siwe | DEPRECATED — usar viem/siwe | N/A |
 
-> **⚠️ Ecosistema del paquete standalone `spruceid/siwe`: migración confirmada**
->
-> El paquete standalone `siwe` (npm, latest 3.0.0, mantenedor `skgbafa`/`w4ll3`, ultimo publish 2025-01-21) corresponde al repositorio `spruceid/siwe` (archived? no, pero sin pushes desde 2025-05-30, 1122 ★).
->
-> La comunidad SIWE migró el repositorio a una nueva organización:
->
-> | Repo | Estado |
-> |------|--------|
-> | `spruceid/siwe` | Estancado — ultimo push 2025-05-30, sin maintainer activo |
-> | `signinwithethereum/siwe` | Activo — push 2026-09-01, homepage `siwe.xyz`, 11 ★ |
->
-> npm: `@signinwithethereum/siwe` latest 4.2.1 (pub 2026-09-01), depende de `@signinwithethereum/siwe-parser` 4.2.1. Autor: **Ethereum Identity Foundation**. License: Apache-2.0. Peer deps: viem `^2.7.0` / ethers `^5.7.0 || ^6.13.0`.
->
-> Nueva API (confirmada via README): `configure(await createConfig(rpcUrl))` + `SiweMessage.verify(params, opts)` → `{ success, data, error }`. README: <https://github.com/signinwithethereum/siwe/blob/main/packages/siwe/README.md>
->
-> **CryptoDuels no depende de este paquete.** Usamos `viem/siwe` directamente (`verifySiweMessage`, `parseSiweMessage`), sin importación del standalone. La migracion del standalone no afecta a CryptoDuels.
+`viem/siwe` es la unica lib de SIWE que usamos: cubre EIP-4361 (message), EIP-1271 (smart wallet), EIP-6492 (wallets contrapactuales) y EIP-1898 (blockHash pinning).
 
-**viem/siwe** es la unica lib que usamos para SIWE. Soporta EIP-4361 (message), EIP-1271 (smart wallet), EIP-6492 (pre-deployed wallets), EIP-1898 (blockHash pinning).
+> **⚠️ viem fija `2.57.16` exacto: el hardening de libreria llega en 2.57.18 y el SIWE de 2.58.1–3; la validacion de version es explicita en codigo.**
+>
+> El pin sin caret es deliberado (un solo viem en el grafo, ABI en paridad); subirlo es PR propio. 2.57.18 rechaza nonce de menos de 8 alfanumericos y `version != 1` ([#5440](https://github.com/wevm/viem/pull/5440)), y devuelve `false` para zero address y firmas con recuperacion ECDSA fallida ([#5468](https://github.com/wevm/viem/pull/5468)). El pin **no** los tiene:
+>
+> - **`version`: gap real.** El gate `wellFormed` comprueba presencia, no valor: un `Version: 2` firmado por la wallet pasa con 2.57.16. Anade `fields.version === '1'` en `apps/worker/src/auth/siwe.ts` o sube a `>= 2.57.18`. No es explotable (nonce single-use + domain/URI/chainId/expiration atados) pero es gratis de cerrar.
+> - **Zero address: ya cubierto** por `address.toLowerCase() !== ZERO_ADDRESS` (`INV-NoBypass`, `siwe.property.test.ts`). El bump lo mueve a la libreria — defense in depth.
+> - **`nonce`: irrelevante.** Lo genera el server (`randomBytes(16).toString('hex')`, 32 hex) y se compara con `safeCompare`.
+> - **Nunca `generateSiweNonce`**: hasta 2.58.0 generaba consecutivos que compartian 95 de 96 caracteres ([#5543](https://github.com/wevm/viem/pull/5543)). Usa `randomBytes(16)`, como `apps/worker/src/auth/nonce.ts`.
+>
+> **Hardening SIWE nuevo en 2.58.1–2.58.3 (latest 2.58.4, 2026-11-21) que el pin tampoco tiene** — razon honesta para bump `>= 2.58.3`:
+>
+> - **2.58.1 [#5580](https://github.com/wevm/viem/pull/5580)**: `createSiweMessage` ya no acepta `requestId` con salto de linea (antes permitia inyectar campos como `Resources` en el mensaje firmado); ahora lanza `SiweInvalidMessageFieldError`. En CryptoDuels el `requestId` lo controla el repo (no explotable hoy), y la hardening cierra la clase de bug en la libreria.
+> - **2.58.2 [#5609](https://github.com/wevm/viem/pull/5609)**: `parseSiweMessage`/`createSiweMessage` rechazan CR/LF/U+2028/U+2029 en statements y anclan el sufijo al inicio de linea — elimina un DoS de tiempo cuadratico por input largo. **Este si toca el hot path del worker** (parse de mensajes recibidos) hasta el bump.
+> - **2.58.3 [#5621](https://github.com/wevm/viem/pull/5621)**: `validateSiweMessage` asume `https` cuando el mensaje omite el scheme, como exige la ABNF de ERC-4361 (ahora opcional). Sin impacto hoy: la allowlist de `uri` en el worker hace match exacto. Detalle: `references/version-evidence.md`.
 
-> **⚠️ viem 2.57.x — next bump (DENTRO del rango `^2.56.7`; el lockfile es lo que hoy fija 2.56.7)**
-> Latest: 2.57.17. Source: <https://github.com/wevm/viem/releases>
->
-> **Breaking changes (do not affect `viem/siwe` directly):**
-> - Modular entrypoints removed: `viem/abi`, `viem/contract`, `viem/public`, `viem/test`, `viem/wallet` → import from `viem` root. <https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx>
-> - Chain types renamed, `bytesToBigint` → `bytesToBigInt`, `isAddress` checksum strict by default, `maxAge` → `cacheTime` on `getBlockNumber`.
-> - `getContract` API: `publicClient`/`walletClient` → `client: { public, wallet }`.
->
-> **SIWE-relevant patch:** #5132 — `parseSiweMessage` no longer loses/truncates `resources` when `Resources:` appears in statement, URI, Request ID, or resource. <https://github.com/wevm/viem/pull/5132>
->
-> **Plan:** bump to `^2.57.0` in a separate PR after verifying no removed entrypoints (`viem/abi`, `viem/contract`, etc.) are used in the codebase.
+**ws `^8.23.0`** (apps/worker): 8.23.0 (2026-11-12) fija un **memory-exhaustion DoS remoto** — un peer malicioso inunda con Ping frames mientras pausa la lectura y fuerza a bufferizar los Pong automaticos hasta OOM — y anade la opcion `maxPendingAutoPongs` (<https://github.com/websockets/ws/releases/tag/8.23.0>). Es exigible: el worker corre WS publico. Los fixes de permessage-deflate de 8.22.x siguen aplicando: si se activa `permessage-deflate`, configurar `clientMaxWindowBits` explicitamente.
 
-> **ws 8.22.1** (within `^8.21.3`): new `protocols` option; fix — `websocket.close()` with invalid args no longer transitions to CLOSING (#2337); fixed IPC URL path truncation; switched to `http.websocketMask()`/`websocketUnmask()`. Subsequent patch 8.22.2 fixed userinfo percent-decoding and http URL mutation — all Node server-side constructor changes, relevant to `apps/worker` but not to the auth protocol itself. No breaking. <https://github.com/websockets/ws/releases/tag/8.22.1>
+**jose `6.2.15`** (pin exacto, latest 6.2.17) para JWT: AES-GCM perf + dedup de imports JWKS, sin breaking para nuestra config (no usamos valores negativos).
 
-**jose** para JWT: version `^6.2.12` (resuelve a 6.2.15; latest 6.2.17). AES-GCM perf + JWKS dedup.
-
-> **⚠️ jose breaking changes (relevantes a JWKS config del worker):**
->
-> - **6.2.13**: renombró `PEMImportOptions` → `KeyImportOptions`, ahora target ES2022. Afecta código que importa `PEMImportOptions` para carga de claves JWKS. No afecta configs positivas.
-> - **6.2.16–6.2.17**: ahora rechazan valores negativos en `maxTokenAge`, `cacheDuration` y `clockTolerance` (antes los aceptaban silenciosamente). Afecta JWKS config si se usan valores negativos.
->
-> **CryptoDuels no usa valores negativos** en JWKS config → **sin break para la codebase actual**. Fuente: <https://github.com/panva/jose/blob/main/CHANGELOG.md>
+---
 
 ## 3. EIP-4361 Message Format
+
+> La spec normativa es hoy **ERC-4361** (Final, <https://github.com/ethereum/ercs/blob/master/ERCS/erc-4361.md>; el stub de EIPS marca "Moved"). La ABNF hace el `scheme` OPCIONAL — "si no se especifica, se asume HTTPS" — lo que implementa viem 2.58.3. El termino "EIP-4361" sigue siendo semanticamente valido.
 
 | Field | CryptoDuels Value |
 |-------|-------------------|
 | `domain` | `cryptoduels.gg` |
 | `address` | EIP-55 checksummed wallet address |
-| `statement` | `"Inicia sesión en CryptoDuels"` (ES — el texto se muestra en la ventana de firma de la wallet, por lo que es un campo visible para el usuario; la política del repositorio exige español en todo texto de UI) |
+| `statement` | `"Inicia sesión en CryptoDuels"` (ES — visible en la ventana de firma; la politica del repo exige español en UI) |
 | `uri` | `"https://cryptoduels.gg"` (HTTP API) |
 | `version` | `"1"` |
 | `chainId` | `2020` (mainnet) / `202601` (Saigon) |
 | `nonce` | Server-generated, 32-char hex, single-use |
 | `issuedAt` | ISO 8601, set by server |
 | `expirationTime` | `issuedAt + 300s` |
-| `notBefore` | Optional — el verifier del worker rechaza mensajes con `notBefore` en el futuro (`apps/worker/src/auth/siwe.ts`, gate `timeValid`) |
-| `requestId` | Optional — unique request correlation ID (useful for audit logging) |
+| `notBefore` | Optional — el verifier rechaza `notBefore` en el futuro (gate `timeValid`) |
+| `requestId` | Optional — unique request correlation ID (audit logging) |
 
-Example message text:
-
-```
-cryptoduels.gg wants you to sign in with your Ethereum account:
-0xABCD...1234
-
-Inicia sesión en CryptoDuels
-
-URI: https://cryptoduels.gg
-Version: 1
-Chain ID: 2020
-Nonce: a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6
-Issued At: 2026-03-19T10:00:00.000Z
-Expiration Time: 2026-03-19T10:05:00.000Z
-```
+Mensaje de ejemplo completo: `references/auth-runtime-state.md` §2.
 
 ---
 
-## 4. Backend Flow
+## 4. Verify gate — que se comprueba
 
-### Pasos del flujo
+1. **Server genera nonce**: `randomBytes(16).toString("hex")` + `redis.set("siwe:nonce:{nonce}", "1", "EX", 300)` — **el valor del nonce es la propia clave** (`apps/worker/src/auth/nonce.ts`). En el worker se entrega por WS, no por HTTP.
+2. **Cliente firma**: `createSiweMessage({ domain, address, nonce, chainId, ... })` + `walletClient.signMessage({ message })` (tanto-widget).
+3. **Server verifica** (`apps/worker/src/auth/siwe.ts`, `SiweVerifier.verify`), en este orden y **sin short-circuit**:
+   - `parseSiweMessage(messageStr)` — **gate de bien-formado primero**: el nonce SOLO se consume si todos los campos EIP-4361 estan presentes; un mensaje basura no debe quemar el nonce de la victima (DoS).
+   - `safeCompare(parsed.nonce, expectedNonce)` + `redis.getdel("siwe:nonce:{expectedNonce}")` (atomic anti-replay).
+   - `chainId`, domain allowlist y **URI allowlist** (`parsed.uri` ∈ `allowedOrigins`, previene replay cross-site); `expirationTime` presente y futura; `notBefore` no futura.
+   - `verifySiweMessage(publicClient, { message, signature })` — EOA vs smart contract account via `verifyHash` (ERC-1271 si el contrato esta desplegado, ERC-6492 si es counterfactual); export publico `viem/siwe` sin cambios.
+   - Fallo uniforme (`{ success: false }`) y mismo close: no filtrar que chequeo fallo, ni por timing ni por logs en produccion.
+4. **Sesion**: en el worker se registra la direccion en el session map tras el verify. La capa JWT+refresh de §6 es diseno, no codigo.
 
-1. **Server genera nonce**: `randomBytes(16).toString("hex")`, `redis.set("siwe:nonce:{nonce}", "1", "EX", 300)` — **el valor del nonce es la propia clave** (implementado en `apps/worker/src/auth/nonce.ts`, `NonceManager`). En el worker el nonce se entrega al cliente por WS (`{ type:"nonce", nonce }`) en lugar de un endpoint HTTP.
-2. **Client firma**: `createSiweMessage({ domain, address, nonce, chainId, ... })` + `walletClient.signMessage({ message })` (vía tanto-widget).
-3. **Server verifica** (`apps/worker/src/auth/siwe.ts`, `SiweVerifier.verify(message, signature, expectedNonce)`):
-   - `parsed = parseSiweMessage(messageStr)` — **gate de bien-formado primero**: el nonce SOLO se consume si todos los campos requeridos de EIP-4361 estan presentes; un mensaje basura de un atacante no debe quemar el nonce de la victima (vector DoS)
-   - `safeCompare(parsed.nonce, expectedNonce)` (comparacion timing-safe) + `redis.getdel("siwe:nonce:{expectedNonce}")` (atomic anti-replay)
-   - Validar `chainId`, domain allowlist, **URI allowlist** (`parsed.uri` ∈ `allowedOrigins` — previene replay cross-site), `expirationTime` presente y futura, `notBefore` no futura
-   - `verifySiweMessage(publicClient, { message, signature })` — auto-detecta EOA vs EIP-1271
-   - Todas las puertas se ejecutan sin short-circuit y el fallo es uniforme (`{ success: false }`) para no filtrar que chequeo fallo via timing ni logs en produccion
-4. **Server emite JWT**: `jose.SignJWT({ sub: parsed.address, chainId })` con HS256, expiry 15m. Refresh token opaque en HttpOnly cookie (§6). *(Diseno de la capa de sesion — el worker hoy registra la direccion directamente en el session map tras el verify.)*
-
-Implementación completa con tipos y error handling: `references/implementation-examples.md` → `siwe-verifier.ts`, `nonce-handler.ts`, `jwt-manager.ts`.
+Codigo completo con tipos y error handling: `references/implementation-examples.md` → `siwe-verifier.ts`, `nonce-handler.ts`.
 
 ---
 
 ## 5. Nonce Management
 
-Redis SETNX+TTL para nonce unico. GETDEL para lectura+deletion atomicas.
-
 ```typescript
+import { randomBytes } from 'node:crypto';
 import { createClient } from 'ioredis';
 const redis = createClient(process.env.REDIS_URL);
 
 async function createNonce(): Promise<string> {
-  const nonce = crypto.randomUUID();
-  await redis.setex(`siwe:nonce:${nonce}`, 300, '1'); // 5 min TTL
+  // 16 bytes → 32 hex: cumple el minimo de 8 alfanumericos de EIP-4361 con holgura.
+  // Nunca viem.generateSiweNonce (nonces casi identicos hasta 2.58.0, §2).
+  const nonce = randomBytes(16).toString('hex');
+  await redis.set(`siwe:nonce:${nonce}`, '1', 'EX', 300); // 5 min TTL
   return nonce;
 }
 
@@ -183,145 +149,58 @@ async function validateNonce(nonce: string): Promise<boolean> {
 }
 ```
 
-## 6. Session Management Post-SIWE
+**Atomicidad no negociable:** `GETDEL` es una sola operacion (Redis ≥ 6.2) y es lo que hace el nonce single-use con dos conexiones concurrentes; `SET`+`GET`+`DEL` deja una ventana de replay. `NonceManager.consume()` es **fail-closed**: sin Redis no autentica (`nonce-fail-closed.test.ts`). Coste por auth: 2 ops O(1) (SET al conectar, GETDEL al verificar), sin barridos ni timers.
 
-After SIWE verification (or Waypoint JWT validation) succeeds, the server issues a session token pair.
+**ioredis v6:** RESP3 por defecto (breaking v5→v6: exige Node 20+); `protocol: 2` solo si un proxy/Redis antiguo no negocia RESP3. <https://github.com/redis/ioredis/releases/tag/v6.0.0>
 
-### Token Pair
+---
+
+## 6. Session Post-SIWE (diseno, aun sin codigo)
 
 | Token | Type | Lifetime | Storage |
 |-------|------|----------|---------|
 | Access token | JWT (HS256), payload: `{ sub: address, chainId, iat, exp }` | 15 min | Memory (React state) — never `localStorage` |
 | Refresh token | Opaque (random 32-byte hex) | 7 days | `HttpOnly; Secure; SameSite=Strict` cookie |
 
-Access token is stateless (verified by signature). Refresh token is stateful (validated against Redis).
+Reglas duras:
 
-> **¿JWT o PASETO?** CryptoDuels mantiene JWT (HS256 con `jose`) por compatibilidad con Waypoint id_token (también JWT) y porque el refresh token es opaque random — no se beneficia de PASETO. Mitigaciones obligatorias: algorithm pinning explícito (`algorithms: ["HS256"]`), nunca usar `jsonwebtoken` (acepta `alg: none` por default), HttpOnly cookie + rotation. Detalle de la decisión y comparativa: `references/advanced-standards.md` § 5.
+- Refresh **siempre rota** (`GETDEL` del viejo) — un token robado no se reusa.
+- `algorithms: ["HS256"]` explicito; nunca `jsonwebtoken` (acepta `alg: none`).
+- `accountsChanged` → limpiar access token, revocar refresh, SIWE nuevo. **Nunca** migrar una sesion a otra address.
+- Toda sesion en Redis con TTL (7d) y blocklist `session:revoked:{jti}` (900 s) comprobada antes de confiar en el JWT.
 
-### Refresh Flow
-
-```
-Client detects 401 or near-expiry → POST /auth/refresh (cookie: refreshToken=<old>)
-
-Server:
-  1. Read refresh token from cookie
-  2. Redis GETDEL session:refresh:{tokenId} → { address, chainId, deviceId }
-  3. If missing → 401 (expired/revoked) → force re-SIWE
-  4. Issue NEW access token (15m) + NEW refresh token (7d)
-  5. Store new refresh in Redis (TTL 7d), set new cookie, return access token
-```
-
-Old refresh token invalidated atomically via `GETDEL` — prevents reuse even if intercepted.
-
-### Concurrent Sessions (Multi-Device)
-
-Each device gets its own refresh token. Redis keys:
-
-```
-session:player:{address}:devices  →  SET { deviceId1, deviceId2, ... }  TTL 7d
-session:refresh:{tokenId}         →  { address, chainId, deviceId }     TTL 7d
-```
-
-- **Allow**: multiple devices, each with independent refresh cycle
-- **Revoke all**: `POST /auth/disconnect-all` — iterate device set, delete all refresh tokens, blocklist active `jti` values
-- **Password change**: N/A for Web3 (no passwords). "Disconnect all" serves the same purpose
-
-### Session Expiry & Reconnection
-
-| Event | Behavior |
-|-------|----------|
-| WS disconnects (network blip) | Session stays valid — reconnect with same access token |
-| Access token expires during WS | WS stays open (already authed). Next HTTP call triggers refresh |
-| Refresh token expires | Force re-SIWE. WS closed with `4003` if no valid token |
-| Player idle > 7 days | All tokens expired. Full re-SIWE required |
-
-### Redis Session Store
-
-Key layout (TTLs en segundos):
-
-| Key | Value | TTL |
-|-----|-------|-----|
-| `session:refresh:{tokenId}` | JSON `{ address, chainId, deviceId }` | 604800 (7d) |
-| `session:player:{address}:devices` | SET de `deviceId` | 604800 |
-| `session:revoked:{jti}` | `"1"` (blocklist) | 900 (15m, = access token lifetime) |
-
-`deviceId = deriveDeviceId(req)` (fingerprint User-Agent + IP prefix). `tokenId = randomBytes(16).toString("hex")`. En cada JWT verify: check blocklist `session:revoked:{jti}` ANTES de confiar en el token. Force logout = `redis.set("session:revoked:{jti}", "1", "EX", 900)`.
-
-Implementación completa: `references/implementation-examples.md` → `jwt-manager.ts`
-
-### Wallet Change Detection
-
-If the player switches wallet in the Ronin Wallet extension (triggers `accountsChanged`):
-
-1. Frontend detects `accountsChanged` from Wagmi/tanto-widget
-2. Clears access token from memory
-3. Calls `POST /auth/logout` to revoke refresh token server-side
-4. Initiates fresh SIWE flow with the new address
-
-**Never** silently migrate a session to a different address — each address is a distinct player identity.
-
-### Session Anti-Patterns
-
-| Anti-Pattern | Risk | Correct Approach |
-|--------------|------|------------------|
-| Never-expiring tokens | Token theft = permanent access | 15m access + 7d refresh with rotation |
-| Session in `localStorage` only | XSS can steal tokens | Access in memory, refresh in `HttpOnly` cookie |
-| Single refresh token for all devices | Revoking one logs out all | Per-device refresh tokens |
-| Ignoring `accountsChanged` | Player acts as wrong identity | Invalidate session, force re-SIWE |
-| Refresh without rotation | Stolen token reusable forever | New token on every `/auth/refresh` |
-| No Redis TTL on sessions | Orphaned sessions accumulate | TTL = refresh token lifetime (7d) |
+**¿JWT o PASETO?** Se mantiene JWT (compatibilidad con el id_token de Waypoint; el refresh es opaque random, no se beneficia de PASETO). Comparativa y mitigaciones: `references/advanced-standards.md` §5. Refresh flow, multi-device, expiracion por evento, layout Redis y tabla de amenazas: `references/auth-runtime-state.md` §3–4.
 
 ---
 
 ## 7. WebSocket Authentication
 
-> **WS transport layer:** For WS server setup, close codes, heartbeat, session map, and the full SIWE handshake in the WS context, see [`ws-protocol`](../ws-protocol/SKILL.md). This section covers the auth pattern principles that apply regardless of transport.
+> **WS transport layer:** setup del server, close codes, heartbeat, session map: [`ws-protocol`](../ws-protocol/SKILL.md). Aqui solo las reglas de auth.
 
-**Pattern: post-connect first-message** (not query param — avoids log leakage).
+Patron **post-connect first-message** (nunca query param: se filtra en logs). Flujo exacto con close codes: `references/auth-runtime-state.md` §5.
 
-```
-[Implementado en el worker — SIWE directo sobre WS]
-Client connects (no credentials in URL)
-  └─> Server starts 10s auth timer (AUTH_TIMEOUT_MS = 10_000)
-      Server sends: { "type": "nonce", "nonce": "<server-generated>" }
-      Client signs SIWE and sends: { "type": "auth:siwe", "v", "payload": { message, signature } }
-      Server verifies (SiweVerifier) → registers session → clears timer
-        → releases pre-auth IP-cap slot (users behind NAT share upgrade path)
-      Server sends: { "type": "auth:success", correlationId, payload: { address } }
-      [Normal message flow begins]
+- Rechazar cualquier mensaje que no sea `auth:siwe` / `auth:resume` en una conexion no autenticada.
+- Registrar la address en el session map solo tras verificar.
+- Una sesion por address: la conexion vieja se cierra con `4002 SESSION_REPLACED`.
+- Timer de auth vencido o verify fallido → `4001 AUTH_FAILED` (respuesta uniforme); sesion > 30 min → `4010 AUTH_EXPIRED`. Close codes en `apps/worker/src/ws/close-codes.ts`.
+- Loggear la address, nunca el token ni la firma. Rate-limit pre-auth por IP; el wallet verificado libera el slot anonimo (`handlers.ts`).
 
-If timer expires OR verification fails → server closes: 4001 AUTH_FAILED (respuesta uniforme, no distingue)
-New connection same address → old socket closes: 4002 SESSION_REPLACED
-SIWE session older than 30 min → 4010 AUTH_EXPIRED (revalidation timer)
-
-[Diseno de capa JWT (HTTP login) — first message { type:"auth", token:<accessToken> }, mismo principio post-connect]
-```
-
-Key rules (close codes de `apps/worker/src/ws/close-codes.ts`):
-- Reject any non-`auth:siwe` message from unauthenticated connection
-- Register address in session map only after verification succeeds
-- One session per address — evict old connection with `4002 SESSION_REPLACED` on new auth
-- Log address (not token/signature) after successful auth
-- Rate-limiting pre-auth por IP existe en el server; un wallet verificado libera el slot del cap anonimo (`handlers.ts`)
-
-Full implementation with eviction + cleanup: `references/implementation-examples.md` → `ws-auth.ts`
-
-### WS Server — Security Update (ws 8.22.0)
-
-ws 8.22.0 incluye security fixes relevantes para SIWE/WSS (8.21.3 → 8.22.0: #2337 close() fix).
-
-- **permessage-deflate fix:** Server now rejects offers where `client_max_window_bits < configured`. Previene race condition de fragment counter que podría causar DoS. Reference: <https://github.com/websockets/ws/commit/e97a20eaa6f2ad7969419eed732a506453251eb9>
-- **Fragment counter race condition fixed** (8.21.2/8.21.3): <https://github.com/websockets/ws/commit/18bcb11afa5ecebb7b1e33fc359acd5b7c7fcc9b>
-
-**Recomendación:** Asegurar `ws` ≥ 8.22.0 en `apps/worker/package.json` (actualmente `^8.21.3` ya incluye 8.22.0) y configurar `clientMaxWindowBits` explícitamente si se usa permessage-deflate.
+Implementacion con eviction + cleanup: `references/implementation-examples.md` → `ws-auth.ts`
 
 ---
 
-## 8. Ronin-Specific Signing
+## 8. Ronin-Specific Signing — ERC-1271 no es opcional
 
-- **Ronin Wallet:** Usa `personal_sign` (EIP-191) — no EIP-712 para SIWE
-- **Waypoint/Stash:** Token JWT del SDK — no necesita `personal_sign` directo
-- **Smart Wallets:** EIP-1271 soportado por viem/siwe ( `verifySiweMessage` detecta automaticamente)
+| Wallet | Firma | Verificacion en el worker |
+|--------|-------|---------------------------|
+| Ronin Wallet (extension) | `personal_sign` (EIP-191) — nunca EIP-712 para SIWE | ECDSA via `verifySiweMessage` |
+| Ronin Stash (Privy) | firma de smart wallet → **ERC-1271** | smart contract account via `verifySiweMessage` (`eth_call` a `isValidSignature` internamente, via `verifyHash`) |
+| Safe{Wallet} multisig | ERC-1271 | idem |
 
----
+**Ronin Stash (Privy) es la unica via keyless.** El deadline Waypoint→Stash (**2026-09-30**) esta vencido; los docs abren con «Ronin Waypoint is now Ronin Stash, which utilizes Privy»: <https://docs.skymavis.com/mavis/ronin-waypoint/overview>. Anuncio con la fecha: <https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash> («migrate your tokens and NFTs before September 30th»).
 
+**El camino EIP-1271 no es opcional:** Privy expone el modo de firma `signatureOptions: {type:'erc1271'}` y lista "SIWE with smart contract wallets" como caso de uso — necesario cuando el wallet esta delegado por EIP-7702 o gas-sponsorship y el verificador off-chain llama `isValidSignature` (<https://docs.privy.io/recipes/evm/erc-1271-signatures>). Cortocircuitar el branch de contrato de `verifySiweMessage`, o sustituirlo por `recoverMessageAddress` (solo ve EOA), rompe el login de Stash. No reimplementes `isValidSignature` a mano en el worker: el ruteo EOA/contract/6492 lo hace `verifySiweMessage` → `verifyHash`.
+
+**Estandares:** ERC-1271 es **Final** — `isValidSignature(bytes32,bytes)` debe devolver `0x1626ba7e` (<https://eips.ethereum.org/EIPS/eip-1271>). **ERC-6492** es **Final, Standards Track: ERC, y `Requires: EIP-1271`** (<https://eips.ethereum.org/EIPS/eip-6492>): no hay flag que activar, viem ya envuelve/desenvuelve 6492 dentro de `verifySiweMessage`.
+
+Legacy: la validacion de `id_token` JWKS de Waypoint queda como referencia historica en `references/9-waypoint-jwt-validation-alternative-au.md`. No escribir codigo nuevo contra esos endpoints: **el esquema JWKS/issuer + rotacion de 6 semanas es solo de Waypoint** — Ronin Stash (Privy) valida por access token propio (JWT ES256, claims `sid/sub/iss/aud/iat/exp` + `app_client_id`; la cookie HTTP-only `privy-token` es alternativa), no por JWKS publico documentado: <https://docs.privy.io/authentication/user-authentication/access-tokens.md>

@@ -53,45 +53,52 @@ export async function checkInvariant(
 ### Coverage
 
 ```bash
-npx hardhat test --coverage          # HH3 built-in (Solidity + TS tests)
-npx hardhat coverage                  # HH2 plugin solidity-coverage (DEPRECATED HH3)
+pnpm --filter contracts test:coverage   # forge coverage --report lcov --ir-minimum
 ```
 
-**HH3**: `coverage/html/index.html` + `coverage/lcov.info`. Fija `allowUnlimitedContractSize: true` auto. **Target**: > 95% Vault, > 90% Resolver. Caveat: instrumentación cambia gas — ejecutar suite normal por separado. HH2→HH3: eliminar `require("solidity-coverage")` y usar `--coverage` (plugin standalone v0.8.x no soporta HH3).
+Es **forge**, no Hardhat: la config de Hardhat de este repo no instrumenta, y la suite TS no se mide.
+`--ir-minimum` no es opcional (sin él la instrumentación no compila el vault) y el build de coverage usa
+optimización mínima, así que los números son tendencia. **Target**: líneas ≥ 95 % Vault, ramas ≥ 90 %
+Resolver, comentados en `foundry.toml`. **No hay gate**: ni workflow ni `--fail-under` en forge 1.8.3.
 
 ### Gas Reporting
 
-**HH3 built-in** (reemplaza `hardhat-gas-reporter` para proyectos HH3):
-
 ```bash
-npx hardhat test --gas-stats                    # tabla min/avg/median/max por función
-npx hardhat test --gas-stats-json gas.json      # JSON para CI budgets
-npx hardhat test --snapshot                     # escribe snapshots por función
-npx hardhat test --snapshot-check               # ⚠️ READ-ONLY en HH ≥3.9.1 — no actualiza snapshots
+pnpm --filter contracts test:gas                # forge test --gas-report
+cd contracts && forge test --gas-report --match-test test_Deposit
 ```
 
-> **HH 3.9.1 Breaking** (`--snapshot-check` → READ-ONLY): `--snapshot-check` ahora NUNCA actualiza snapshots; solo detecta drift. CI debe correr `--snapshot --write` en push a main, y `--snapshot-check --write` NO existe. Para CI blocking: `--snapshot-check` solo (read-only → falla en drift). [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
-> **HH2 legacy** (`hardhat-gas-reporter` v2.3+): usa `etherscan` key (reemplaza `L1Etherscan`/`L2Etherscan` deprecated). **NO instalar en proyectos HH3** — usar built-in.
+HH3 tiene además `--gas-stats` / `--snapshot` (BigInt desde HH 3.14, `--snapshot-check` READ-ONLY desde
+3.9.1, tolerancia con `--tolerance` en 3.13+). Este repo **no commitea baseline de gas** ni lo verifica
+en CI: es una métrica de revisión, no un gate. Cuidado con el fix de HH 3.22.0: `--snapshot-check` fallaba
+con HHE803 si el `.gas-snapshot` tenía line endings CRLF (checkouts Windows).
+
+> **HH2 legacy** (`hardhat-gas-reporter` v2.3+): no instalar en HH3.
 
 ### Gas Budgets
 
-| Operación | Budget | Notas |
-|-----------|--------|-------|
-| `deposit` | < 80,000 | Simple transfer + storage write |
-| `withdraw` | < 100,000 | Transfer + storage update |
-| `createDuel` | < 200,000 | Escrow + VRF request |
-| VRF callback | < 300,000 | Resolve + fee split + transfers |
-| `cancelDuel` | < 150,000 | Refund 2 players |
+| Operación | Budget orientativo | Notas |
+|-----------|--------------------|-------|
+| `deposit` | < 80 000 | transfer + storage write |
+| `withdraw` | < 100 000 | transfer + storage update |
+| `createDuel` | < 200 000 | escrow + request VRF |
+| callback VRF | < 300 000 | resolve + fee split + transfers |
+| `cancelDuel` | < 150 000 | refund a dos jugadores |
 
-Monitorear en CI con `--snapshot-check` — regression de gas = fallo de pipeline.
+Son presupuestos de revisión, no assertions de test: un cambio de gas no rompe el build.
 
 ## CI Integration para Tests
 
-GitHub Actions: compile → test → coverage → gas report. Workflow: [references/test-organization.md](references/test-organization.md). Seguridad (Slither, Echidna): `defi-security/SKILL.md`.
+Un workflow, `contracts-tests.yml`: install → `hardhat test` (vía turbo) → ABI parity → `storage:check` →
+`forge test` → type-check. **No hay** step de coverage ni de gas report. Detalle y lecciones:
+[references/test-organization.md](references/test-organization.md). Seguridad (Slither, Aderyn): `defi-security`.
 
 ## Hardhat 3: Solidity Tests & Fuzz Nativo
 
-HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` prefix. Ejecución: `npx hardhat test solidity`. Config: `fuzz.runs`, `fuzz.seed`, `fuzz.dictionaryWeight` en `hardhat.config.ts` bajo `test.solidity`.
+HH3 soporta `.t.sol` con fuzz nativo (prefijo `testFuzz_`). En este repo los `.t.sol` se ejecutan con
+**`forge test`** (Foundry 1.8.3), no con `hardhat test`: hay una sola suite Solidity y vive en
+`contracts/foundry/`. Los `.t.sol` que HH3 ejecuta se configuran bajo `test.solidity` en
+`hardhat.config.ts`, bloque que aquí no existe.
 
 ### HH 3.10.0+: New Fuzz/Test Config
 
@@ -114,7 +121,7 @@ HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` pr
 |---------|-------------|------------|--------|
 | **Isolate default** (v1.8.0) | `--no-isolate` para desactivar | Cada call aislado — más correcto pero gas snapshots diferentes | [PR #15226](https://github.com/foundry-rs/foundry/pull/15226) |
 | **Symbolic testing** (v1.8.0) | `forge test --symbolic` | Validación exhaustiva de `GameResolver.resolve()` sin fuzz | [PR #14796](https://github.com/foundry-rs/foundry/pull/14796) |
-| **Mutation testing** (v1.8.0) | `forge test --mutate` | Quick feedback antes de full Stryker run | [PR #13091](https://github.com/foundry-rs/foundry/pull/13091) |
+| **Mutation testing** (v1.8.0) | `forge test --mutate` | Feedback rápido antes de la corrida completa con Gambit | [PR #13091](https://github.com/foundry-rs/foundry/pull/13091) |
 | **Brutalize** (v1.8.0) | `forge test --brutalize` | Detecta code que depende de estado EVM no garantizado | [PR #13342](https://github.com/foundry-rs/foundry/pull/13342) |
 | **Forge fuzz CLI** (v1.8.0) | `forge fuzz run/replay/inspect/minimize` | Persist y minimización de fuzz cases para debug | [PR #14522](https://github.com/foundry-rs/foundry/pull/14522) |
 | **Improved fuzzer** (v1.8.0) | automático | ~18-19% más rápido, corpus seeding, constant folding | [PR #15220](https://github.com/foundry-rs/foundry/pull/15220) |
@@ -130,7 +137,9 @@ Time-based fuzz: `max_time_delay = 86400`, `max_block_delay = 7200` — útil pa
 
 ## OpenZeppelin Contracts 5.7.0 — Breaking Changes para Testing
 
-> Verificado: 2026-08-11 — OZ 5.7.0 es latest (released 2026-07+). CryptoDuels usa OZ 5.6.1 → verificar compatibilidad.
+> Verificado: 2026-11-17 — OZ **5.7.0** es la última estable (2026-07-29,
+> [release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)) y es la que instala
+> `contracts/package.json` (`^5.7.0`).
 
 ### Breaking: Proxy initialization during construction
 
@@ -168,31 +177,42 @@ assert.ok(name.length <= 31, `EIP712 name too long: ${name.length} chars`);
 | `BlockHeader` | Access block header fields | Test block hash/time functions |
 | `SafeERC20.tryGetDecimals` | Safe decimals check | Verificar USDC decimals en tests |
 
-## Echidna v2.3.x — Testing Invariant
+## Echidna 2.4.0 — Testing Invariant
 
-> Verificado: 2026-08-11 — Echidna v2.3.3. Breaking: etheno/gas estimation/symExec removidos (v2.3.0).
+> Verificado: 2026-11-17 — Echidna **2.4.0** es la última (2026-11-04,
+> [release](https://github.com/crytic/echidna/releases/tag/v2.4.0)). **No hay config de Echidna en
+> `contracts/`**: la campaña de invariantes del repo es `forge invariant`
+> (`contracts/foundry/invariant/`, `[invariant]` en `foundry.toml`). Si se adopta Echidna, usar Medusa
+> como alternativa moderna — ver `contract-invariant-testing`.
 
-| Feature (v2.3.x) | Descripción | Relevancia CryptoDuels |
+Cambios de 2.4.0 que afectan a una config existente: `seed` y `timeout` **ya no se pueden combinar**,
+`--server` pasa de SSE a **MCP** (experimental), aritmética simbólica y `symExecSolverMemory` (16 GiB).
+
+| Feature | Descripción | Relevancia CryptoDuels |
 |---------|-------------|------------|
-| Etheno/gas/symExec removidos | Fuzzing clásico solamente | Suficiente para CryptoDuels invariants |
-| Foundry reproducers | Genera Foundry test para reproducir failures | Debug vault invariants → test reprodicible |
-| RPC retries | Exponential backoff errores transient | On-chain fuzzing estable con SAigon |
-| console.log support | Calls al `console` decodificados | Debugging con logs |
+| Etheno/gas/symExec removidos (2.3.0) | Fuzzing clásico solamente | Suficiente para las invariantes del vault |
+| Foundry reproducers | Genera Foundry test para reproducir failures | Debug de invariantes → test reproducible |
+| RPC retries | Exponential backoff en errores transitorios | Fuzzing contra Saigon |
+| console.log support | `console` decodificado | Debugging con logs |
 | Dynamic args | Bytes/string/arrays no skipped | Inputs dinámicos incluidos |
 
 ```yaml
-# echidna.yaml — CryptoDuels Vault invariants
+# echidna.yaml — si algún día se adopta (hoy no existe en el repo)
 contract: CryptoDuelsVaultEchidnaTest
 test_limit: 100000
-timeout: 3600
+timeout: 3600          # no combinar con seed en 2.4.0+
 rpc: { retry: 3, backoff: 2 }
 ```
 
 > [PR #1550](https://github.com/crytic/echidna/pull/1550) / [PR #1575](https://github.com/crytic/echidna/pull/1575)
 
-## Foundry v1.8.x — Features Nuevas para CryptoDuels
+## Foundry 1.9.0 (instalado: 1.8.3) — Features para CryptoDuels
 
-> Verificado: 2026-09-22 — Foundry v1.8.3 (latest estable). v1.8.3: Glamsterdam support, nested broadcast nonce fix, dynamic test linking fix, `forge reinit`. v1.8.0: isolate default, symbolic testing, mutation testing, brutalize, forge fuzz CLI, improved fuzzer. ⚠️ v1.8.2 was skipped (RUSTSEC-2026-0285 rustls).
+> Verificado: 2026-11-17 — **instalado y pinneado en CI: 1.8.3** (`forge --version`;
+> `contracts-tests.yml` → `version: v1.8.3`). Última estable: **1.10.0** (2026-11-19; 1.9.0 también stable, 2026-11-02).
+> v1.8.3: Glamsterdam, nested broadcast nonce fix, dynamic test linking, `forge reinit`; v1.8.2 no se
+> publicó (RUSTSEC-2026-0285). v1.9.0: SolDB, `gasTotalUsed` isolate, `getRecordedLogs` sin logs revertidos,
+> fork reuse 26×, invariant shrinking 35×. Delta completo y cheatcodes: skill `foundry-fuzz-testing`.
 
 ### Breaking Changes Foundry v1.0.0 (referencia)
 
@@ -255,57 +275,4 @@ describe('GameResolver properties', () => {
 - **0.11.6**: Soporte Solc 0.8.35 `ERC7201` comptime builtin. [Source](https://github.com/crytic/slither/pull/3015)
 - **0.11.x**: UUPS proxy + OZ v5 genera false positives — verificar con `--exclude-contract-name` si aplica.
 
-## Anti-Patterns
-
-| Anti-Pattern | Correcto |
-|-------------|----------|
-| `beforeEach` con deploy | `loadFixture(deployFixture)` |
-| `loadFixture(async () => {...})` | `loadFixture(namedFunction)` |
-| Tests que dependen del orden | Cada test auto-contenido via fixture |
-| Hardcodear addresses | Usar `signers[N]` de ethers |
-| `.to.be.reverted` genérico | `.to.be.revertedWithCustomError(c, "ErrorName")` |
-| Test sin assertions | Siempre `expect(...)` explícito |
-| Ignorar gas | `REPORT_GAS=true` + gas budgets |
-| Deploy en mainnet sin test Saigon | Test → Saigon deploy → mainnet |
-| Require strings en contratos | Custom errors (ahorra gas) |
-| Test solo happy path | Incluir edge cases, reverts, boundary values |
-| Magic indices a structs (`duel[6]`, `duel[7]`) | Constante exportada en `helpers/constants.ts` |
-| Helpers de assertion duplicados | Si se repite en 2+ files, extraer a `helpers/assertions.ts` |
-| `message.includes(errorName)` para custom errors | Usar `err.cause.data.errorName` (viem) o regex `\bErrorName\b` — ver `matchesCustomError` en `resolver.property.test.ts` |
-| `fc.integer` con `numRuns` < dominio | Para dominios <100 valores, usar `for` literal — fast-check NO garantiza unicidad. Ver `runExhaustiveTiebreakerTest` |
-| Property tests fixture-per-run en contratos `pure` | Deploy ONCE en `before()`, subir `numRuns` 100-1000×. Heurística: ¿tiene state mutable? Sí → fixture-per-run. No → deploy-once |
-
-## Reference Map
-
-| Referencia | Contenido |
-|------------|-----------|
-| [references/hardhat-helpers.md](references/hardhat-helpers.md) | API network helpers: time, mine, snapshots, impersonate |
-| [references/upgrade-testing.md](references/upgrade-testing.md) | UUPS test patterns, storage validation |
-| [references/test-organization.md](references/test-organization.md) | File structure, CI config, coverage |
-| [references/solidity-fuzz-testing.md](references/solidity-fuzz-testing.md) | HH3 Solidity tests, fuzz config |
-| [references/runner-stack.md](references/runner-stack.md) | node:test vs Mocha, init, ESM config |
-| [references/hardhat-changelog.md](references/hardhat-changelog.md) | Changelog HH 3.9→3.16 |
-| `solidity-ronin/references/testing-patterns.md` | Fixture completo, MockVRF |
-| `defi-security/SKILL.md` | Echidna, Foundry fuzz, CI seguridad |
-
-## Gotchas — Errores Comunes en Testing
-
-| # | Gotcha | Consecuencia | Fix |
-|---|--------|-------------|-----|
-| 1 | `hardhat_mine` sin ajustar timestamp | Block sube pero timestamp no | Usar `time.increase()` + `mine()` juntos |
-| 2 | `beforeEach` con deploy en vez de `loadFixture` | Tests lentos, estado compartido | ALWAYS `loadFixture` |
-| 3 | Solo happy path de VRF callback | Late/doble callback no cubiertos | Test callback con duel cancelado/resuelto |
-| 4 | Hardcodear gas prices | Ronin EIP-1559 cambia basefee | Assertions sobre lógica, no gas exacto |
-| 5 | No testear overflow en fee calc con tiers altos | `feeBps × amount` puede overflow | Fuzz con tier amounts cercanos a `uint256` max |
-| 6 | `--snapshot-check` en HH ≥3.9.1 | READ-ONLY: no actualiza snapshots | CI: `--snapshot --write` en push main + `--snapshot-check` en PR |
-| 7 | OZ hardhat-upgrades 4.0.x con HH3 + viem | ethers aún requerido para upgrade tests | Mantener ethers solo para OZ upgrades |
-| 9 | HH 3.10.0+ EIP-712 stricter name | Nombres ambiguos fallan | Verificar name match exacto |
-| 10 | `--grep-exclude` desde HH 3.12.0 | HH < 3.12 no reconoce el flag | Actualizar a HH 3.12+ |
-| 11 | Stack traces vacíos en `-vvv` (HH < 3.12) | Debug sin info útil | Actualizar a HH 3.12+ ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)) |
-| 17 | Foundry v1.7.x+: fuzz seed random | CI no reproducible | `seed` en `foundry.toml` ([PR #13309](https://github.com/foundry-rs/foundry/pull/13309)) |
-| 18 | Foundry v1.7.x+: `evm_version = "cancun"` | Features de Osaka fallan | Usar `evm_version = "osaka"` ([PR #13112](https://github.com/foundry-rs/foundry/pull/13112)) |
-| 19 | Foundry v1.7.x: `copyStorage` warnings | Warnings en compile | Reemplazar con `store`/`sstore` por slot ([PR #13882](https://github.com/foundry-rs/foundry/pull/13882)) |
-| 20 | OZ 5.7.0: proxy sin `initialize()` | State no inicializado | Agregar `initialize()` en fixture ([PR #5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906), [PR #6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)) |
-| 21 | Foundry v1.8.0: `--isolate` DEFAULT | Gas snapshots más altos | Actualizar baselines o `--no-isolate` ([PR #15226](https://github.com/foundry-rs/foundry/pull/15226)) |
-| 22 | Foundry v1.8.0: `forge lint` todas severidades | Output ruidoso | `[lint] severity = ["high", "medium", "low"]` ([PR #15331](https://github.com/foundry-rs/foundry/pull/15331)) |
-| 23 | Foundry v1.8.0: `forge generate` REMOVIDO | Scripts CI fallan | Migrar a `forge fuzz` ([PR #16242](https://github.com/foundry-rs/foundry/pull/16242)) |
+> Anti-patrones, mapa de referencias y gotchas comunes → [`anti-patterns-and-gotchas.md`](anti-patterns-and-gotchas.md)

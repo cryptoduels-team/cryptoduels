@@ -158,8 +158,6 @@ gitleaks.sarif
 contracts/slither-results.json
 # Written by crytic-compile on every Slither run
 crytic-export/
-# Written by the Aderyn workflow
-contracts/aderyn-results.json
 
 .vercel
 
@@ -201,3 +199,6 @@ design/**/*.svg
 
 # test artefact from scripts/hooks collect tests, committed by accident 2026-11-11
 scripts/hooks/.tmp-*/
+.gga
+odd/tmp/
+odd/design-slop-fixes-screens/

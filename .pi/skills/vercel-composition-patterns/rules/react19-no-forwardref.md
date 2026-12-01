@@ -36,21 +36,21 @@ function ComposerInput({ ref, ...props }: Props & { ref?: React.Ref<TextInput> }
 
 ---
 
-### 2. use() en lugar de useContext() — con lectura condicional
+### 2. Contexto: useContext() incondicional, use() condicional
 
-**Incorrecto (useContext en React 19):**
+La lectura **incondicional** de contexto usa `useContext()` (canónico en este repo,
+ver `wallet/context/WalletContext.ts`). `use()` se reserva para lecturas
+**condicionales**. React 19.3 añade un warning en DEV cuando `use` se usa mal
+dentro de un condicional (`#37104`): el uso condicional es legal, el warning marca
+el error.
+
+**Correcto (lectura incondicional):**
 
 ```tsx
-const value = useContext(MyContext)
+const wallet = useContext(WalletContext)
 ```
 
-**Correcto (use() en lugar de useContext()):**
-
-```tsx
-const value = use(MyContext)
-```
-
-**Ventaja clave: `use()` puede llamarse condicionalmente**, algo imposible con `useContext()`:
+**Correcto (lectura condicional, imposible con useContext()):**
 
 ```tsx
 function DuelCard({ duel }: { duel: Duel }) {
@@ -96,6 +96,6 @@ Ambas formas funcionan en React 19, pero la forma directa es la preferida. En Ne
 | API | React 18 | React 19+ |
 |-----|----------|-----------|
 | Ref forwarding | `forwardRef(...)` | `{ ref, ...props }` como prop |
-| Leer contexto | `useContext(Ctx)` | `use(Ctx)` |
+| Leer contexto (incondicional) | `useContext(Ctx)` | `useContext(Ctx)` |
 | Lectura condicional | ❌ no permitido | ✅ `use()` dentro de `if`/loops |
 | Proveedor de contexto | `<Ctx.Provider value>` | `<Ctx value>` |

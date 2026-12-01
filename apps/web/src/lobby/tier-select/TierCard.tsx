@@ -62,13 +62,13 @@ export function TierCard({ tier, isSelected, onClick, disabled = false }: TierCa
       </div>
 
       {/* Fee */}
-      <div className="mt-0.5 font-mono text-[10px] font-normal text-text-dimmed">
+      <div className="mt-0.5 font-mono text-[11px] font-normal text-text-dimmed">
         {tier.feeLabel}
       </div>
 
       {/* Unavailability indicator */}
       {disabled && (
-        <div className="mt-1 font-mono text-[10px] font-normal text-text-dimmed">No disponible</div>
+        <div className="mt-1 font-mono text-[11px] font-normal text-text-dimmed">No disponible</div>
       )}
     </m.button>
   );

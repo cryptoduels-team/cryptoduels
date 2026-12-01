@@ -35,7 +35,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-11-10** — protocol-kit `8.0.11` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/protocol-kit); 8.0.9 añadió GenLayer, 8.0.10 republicó workspace deps) / api-kit `5.0.4` (latest, sin cambios) / types-kit `4.0.1` (latest) / relay-kit `6.1.5` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/relay-kit); 6.1.3 GenLayer + bump de deployments) / safe-deployments `1.37.67` (2026-11-05) / testing-kit `0.4.1` / sdk-starter-kit `4.1.1` (sin changelog público documentado). Safe v1.5.0 released (Module Guards, repo rename a `safe-fndn/safe-smart-account`); v1.4.0 deprecated en favor de v1.4.1. Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` MANDATORY. Ver: [v1.5.0 contracts](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0), [safe-deployments `1.37.67`](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.67), [testing-kit 0.4.1](https://registry.npmjs.org/@safe-global/testing-kit), [sdk-starter-kit 4.1.1](https://registry.npmjs.org/@safe-global/sdk-starter-kit).
+> **Verificado: 2026-11-17** — protocol-kit `8.0.11` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/protocol-kit); 8.0.9 añadió GenLayer, 8.0.10 republicó workspace deps) / api-kit `5.0.4` (latest, sin cambios) / types-kit `4.0.1` (latest) / relay-kit `6.1.5` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/relay-kit); 6.1.3 GenLayer + bump de deployments) / safe-deployments `1.37.67` (2026-11-05) / testing-kit `0.4.1` / sdk-starter-kit `4.1.1` (sin changelog público documentado). Safe v1.5.0 released (Module Guards, repo rename a `safe-fndn/safe-smart-account`); v1.4.0 deprecated en favor de v1.4.1. Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` MANDATORY. Ver: [v1.5.0 contracts](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0), [safe-deployments `1.37.67`](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.67), [testing-kit 0.4.1](https://registry.npmjs.org/@safe-global/testing-kit), [sdk-starter-kit 4.1.1](https://registry.npmjs.org/@safe-global/sdk-starter-kit).
 > **Ronin Guardian role migration (Jun 2026):** Guardian role moved from Conduit Multisig 1 to RoninConduitOwner eth:0xE9Ad97… (5-of-6 joint Ronin/Conduit Safe: 4 Ronin + 2 Conduit signers). ProxyAdminOwner rotated 2026-05-21. Full L2BEAT Stage 0 audit trail: https://disco.l2beat.com/ui/p/roninnetwork.
 > **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
 > **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
@@ -84,6 +84,36 @@ Safe acts as the `owner` of UUPS proxies. All privileged calls
 ---
 
 ## 3. SDK Setup
+
+### Starter Kit (punto de entrada oficial)
+
+La documentación oficial de Safe presenta ahora **Starter Kit** (`@safe-global/sdk-starter-kit`,
+`createSafeClient()`) como el punto de entrada de nivel superior que abstrae los kits inferiores
+para deploy/sign/confirm/execute y off-chain messages.
+
+> **Fuente:** [Safe SDK Starter Kit docs](https://docs.safe.global/sdk/starter-kit),
+> [Send transactions guide](https://docs.safe.global/sdk/starter-kit/guides/send-transactions)
+
+**Evaluación para CryptoDuels en Ronin:** Starter Kit no se considera estable ni recomendado
+para el caso de uso principal de CryptoDuels — un Safe v1.3.0 ya desplegado en una chain custom
+(Ronin) donde solo se proponen, confirman y ejecutan upgrades UUPS. Starter Kit requiere
+configuración de chain Network que, en Ronin, igual termina delegando a `contractNetworks`
+de protocol-kit. El overhead de abstracción no justifica la capa extra cuando el team necesita
+control explícito sobre `contractNetworks`, `safeVersion`, y la lógica de transacción individual.
+
+**Conclusión:** Starter Kit se documenta aquí como alternativa evaluada, pero **protocol-kit
+sigue siendo el camino principal** en esta skill por los tres motivos:
+
+1. Ronin requiere `contractNetworks` explícito — Starter Kit igual lo necesita para chains
+   que Safe no conoce.
+2. La skill cubre flujo completo (deploy, propose, confirm, execute, upgrade) —
+   protocol-kit expone cada paso; Starter Kit lo abstrae a un `createSafeClient()`
+   que oculta la lógica de transacción individual.
+3. CryptoDuels ya tiene `RONIN_CONTRACT_NETWORKS` definido en
+   `packages/shared/src/constants/addresses.ts`; usar protocol-kit directamente
+   evita duplicar la configuración en dos capas.
+
+### Protocol-Kit (camino principal para Ronin)
 
 ```bash
 pnpm add @safe-global/protocol-kit@^8.0.11 \

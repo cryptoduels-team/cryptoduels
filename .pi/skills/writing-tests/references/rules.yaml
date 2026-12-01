@@ -57,6 +57,34 @@ rules:
     description: "ioredis-mock está deprecado upstream y diverge del protocolo wire; este repo ya tiene el tier de Redis real (*.wire.test.ts) como sustituto."
     severity: error
 
+  - id: writing-tests/pattern/skip-todo-gate
+    type: pattern
+    target: scripts/check-skip-todo-markers.mjs
+    expect: "it.only"
+    description: "`.only` y los `skip`/`todo` sin marcador los bloquea este script, invocado desde scripts/hooks/pre-commit.sh. NO los bloquea Biome: biome.json declara solo los dominios next/react/playwright/project (biome.json:63-68), sin bloque linter.nursery, así que las reglas del dominio `test` de Biome no corren. Las reglas promovidas en Biome 2.6.2 son seis y las de grupo `style` entran con severidad information, no error."
+    severity: error
+
+  - id: writing-tests/pattern/mutation-gate
+    type: pattern
+    target: package.json
+    expect: "test:mutation:worker"
+    description: "La mutación se ejecuta por paquete con Stryker (test:mutation:worker / test:mutation:web, stryker run en apps/worker y apps/web). El pin es ^10.1.1: 10.1.0 corrigió que los fallos de recolección se reportaran como mutantes supervivientes — un score calculado con runner anterior está inflado y no sirve como baseline de gate."
+    severity: error
+
+  - id: writing-tests/pattern/mutation-threshold
+    type: pattern
+    target: rules/testing.md
+    expect: "≥75% on critical financial logic"
+    description: "REQUIRE de GGA: mutación ≥75% en la lógica financiera crítica (Vault, GameResolver) como gate de CI, no de pre-commit. La prueba barata por test nuevo sigue siendo T9 (una edición manual), Stryker extiende esa prueba al diff."
+    severity: error
+
+  - id: writing-tests/pattern/test-size-thresholds
+    type: pattern
+    target: scripts/check-test-hygiene.mjs
+    expect: "MAX_TEST_LINES = 45"
+    description: "Los umbrales de T3 tienen una única fuente determinista: MAX_TEST_LINES = 45 (warn) y CRITICAL_TEST_LINES = 80 (error). La skill usa 30-45 como objetivo de cuerpo; si estos constantes cambian, la skill y docs/testing/TESTING-GUIDELINES.md cambian en el mismo commit."
+    severity: error
+
   - id: writing-tests/convention/test-body-size
     type: convention
     target: "**/*.test.ts"
@@ -72,5 +100,5 @@ rules:
   - id: writing-tests/convention/equivalence-classes
     type: convention
     target: "**/*.test.ts"
-    description: "Un test por clase de equivalencia, no por valor (T7). Particionar el universo de inputs donde el sistema se comporta igual; cada caso del artículo de Primo (vacío, límite, formato inválido, overflow) es una clase, no un valor."
+    description: "Un test por clase de equivalencia, no por valor (T7). Particionar el universo de inputs donde el sistema se comporta igual; cada caso del artículo de Primo (vacío, límite, formato inválido, overflow) es una clase, no un valor. Clases obligatorias de dinero (USDC 6 decimales): cero, sub-unidad (1n), wager normal (10_000_000n), máximo de uint256, uno por encima de uint256, fracción que redondea hacia abajo; para feeBps: 0, 1, 250, 9999, 10000 y >10000."
     severity: warn

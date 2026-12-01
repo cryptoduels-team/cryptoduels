@@ -1,12 +1,14 @@
 # saga-orchestration — material de referencia
 
-## 18. viem 2.56.x — Patches defensivos (CRITICAL para decode de eventos)
+## 18. viem — patches defensivos que tocan la saga (todos dentro del pin 2.57.16)
 
-> Source: [viem releases](https://github.com/wevm/viem/releases)
+> Source: [viem releases](https://github.com/wevm/viem/releases) · pin del worker `2.57.16`, latest `2.58.4` (2026-11-21)
+>
+> Esta sección nació con el pin en `2.56.x`. Los cuatro fixes de abajo ya están incluidos en el pin actual; se mantienen porque explican **por qué** el código no necesita defensas propias en esos puntos.
 
 ### 18a. hexToBigInt/hexToNumber odd-length fix (viem 2.56.2)
 
-**Impacto en saga:** Los eventos on-chain (DuelResolved, Deposited, Withdrawn) contienen valores hex que pueden tener odd-length en edge cases. El fix evita que `hexToBigInt`/`hexToNumber` lancen en estos casos — defensivo para `parseEventLogs` en los step `waitResolved`/`waitDeposited`.
+**Impacto en saga:** Los eventos on-chain (DuelResolved, Deposited, Withdrawn) contienen valores hex que pueden tener odd-length en edge cases. El fix evita que `hexToBigInt`/`hexToNumber` lancen — defensivo para `parseEventLogs` en el path de resolución.
 
 - PR: https://github.com/wevm/viem/pull/4913
 
@@ -20,7 +22,7 @@ Correccion en `isHash` que aceptaba strings no-hex como hashes. No afecta direct
 
 `withRetry` ya no se cuelga cuando la callback de `shouldRetry` o `retry delay` lanza una excepcion.
 
-**Impacto en saga:** Las compensaciones con retry logic (ej. retry de `cancelDuel` tras RPC timeout) ya no pueden colgarse infinitamente si la callback de retry lanza. Esto es CRITICAL para la saga compensation path — el timeout → retry → cancelDuel flow ahora es robusto a exceptions en las callbacks.
+**Impacto en saga:** La compensación **no** firma `cancelDuel` ni ninguna otra tx (solo `clearDuel` local + requeue, ver SKILL §3c), así que un `withRetry` colgado en ese path solo puede darse en los `receiptCheck`/RPC reads. Igual importa: una compensación no puede quedarse esperando para siempre con el jugador en `inDuel`.
 
 ```typescript
 // ANTES: conRetry podia colgarse si shouldRetry throw
@@ -41,52 +43,43 @@ const result = await withRetry({
 
 Los nonces expirantes ya no consumen slots secuenciales en la nonce queue.
 
-**Impacto en saga:** La saga nonce management (nonce queue para operator wallet) puede tener gaps si un nonce expira. Antes, cada nonce expirante consumia un slot, causando que los nonces posteriores se retrasaran innecesariamente. Ahora, los nonces expirados se skippean sin consumir slots.
+**Impacto en saga:** el `createDuel` de la saga sale por la nonce queue del operator (`operator/nonce-queue.ts`). Si un nonce expira sin usarse, la cola puede tener gaps; asumir consumo estrictamente secuencial hace que un paso espere una nonce que ya no va a llegar.
 
-**Action required:** Verificar que la saga nonce queue no asume que los nonces se consumen secuencialmente sin gaps. Si se usa `nonceManager` con expiracion, los gaps son ahora normales.
+**Action required:** No asumir secuencialidad sin gaps en la nonce queue; `nonce` y `nonce + 1` pueden no ser consecutivos.
 
 - PR: https://github.com/wevm/viem/pull/4967
 
 ---
 
-## 19. ioredis v6 — pub/sub behavior update
+## 19. ioredis v6 — comportamiento de pub/sub
 
-> Source: [ioredis v6 release notes](https://github.com/redis/ioredis/releases)
+> Source: [ioredis v6.0.0](https://github.com/redis/ioredis/releases/tag/v6.0.0) · [PR #2127 "Add RESP3"](https://github.com/redis/ioredis/pull/2127) (merged 2026-07-20)
 
-### 19a. RESP3 default + commands while subscribed
+### 19a. RESP3 por defecto (`HELLO 3`)
 
-ioredis v6 usa RESP3 como protocolo por defecto. Una consecuencia clave: **pub/sub permite enviar comandos mientras se esta subscribed** a un canal.
+v6 conecta con RESP3 por defecto, cae a RESP2 si el servidor no negocia, y expone `protocol` + `replyMapping` (`"legacy"` es el default y mantiene las formas de reply de v5; `"resp3"` cambia tipos). El servidor desplegado es **8.2.11**, que negocia RESP3 sin problema.
 
-**Impacto en saga Redis persistence:** Los saga steps que escriben a Redis (state persistence, outbox pattern, DLQ) mientras pueden estar escuchando eventos on-chain via pub/sub — en ioredis v5, estos operations eran secuenciales (no se podia enviar comandos durante subscribe). En v6, son concurrentes.
+**Impacto en la persistencia de saga:** con RESP3 una conexión suscrita puede emitir comandos, así que los `HSET`/`SADD`/`LPUSH` de la saga no quedan serializados detrás del subscriber. Este repo mantiene clientes separados publisher/subscriber (ver `event-driven-architecture`), así que hoy no hay nada que ganar mezclándolos.
 
-**Action required:**
-- Verificar que los saga event listeners que hacen `XADD`/`SADD`/`LPUSH` no asumen que el Redis connection esta bloqueado por el pub/sub listener
-- Si se usa `redis.subscribe()` con handlers que hacen writes: los writes ahora son concurrentes, no secuenciales — verificar race conditions
-- El `MULTI/EXEC` pipeline pattern del outbox (seccion 8) sigue siendo seguro — Redis ejecuta los comandos atomicamente independientemente del protocolo
+**Nota de coherencia:** el outbox (§8 del SKILL) **no** usa `MULTI/EXEC`; son `SET NX` + `XADD` en dos round-trips. Ninguna garantía de atomicidad debe atribuirse al protocolo.
 
-### 19b. stringNumbers — BigInt scores (USDC base units)
+### 19b. ioredis 6.1.0 (2026-11-23) — lo que toca a la saga
 
-> Source: [ioredis v6.0.0 release](https://github.com/redis/ioredis/releases/tag/v6.0.0)
+> Source: [ioredis v6.1.0](https://github.com/redis/ioredis/releases/tag/v6.1.0) · sin breaking; el pin `^6.0.0` del worker resuelve a 6.1.0 en el próximo install.
 
-ioredis v6.0.0 serializa large integers en notacion decimal en vez de hex. Con `stringNumbers: true` (default en RESP3), los resultados de `ZSCORE` con large integers (USDC base units como `10000000` para $10 USDC) se devuelven como strings `"10000000"` en vez de `10000000` (number) o `"0x989680"` (hex).
+Solo tres cosas importan aquí:
 
-**Impacto en saga:** Si se usan sorted sets para leaderboards de duelos por tier (score = entry amount en USDC base units), los scores se reciben como strings. Convertir a BigInt antes de operaciones aritmeticas:
+- **Reconexión:** los comandos descartados al reconectar ahora **rejectan** en vez de colgarse ([#2194](https://github.com/redis/ioredis/pull/2194)). Para la saga (`HSET`/`SADD`/`LPUSH` de estado, outbox y DLQ) un Redis que reconecta deja de dejar pendientes silentes: el fallo salta al path de error que ya existe (un fallo de persistencia se loguea y **no** aborta la saga — §5 del SKILL).
+- **Handoffs por mantenimiento:** `maintNotifications` ([#2165](https://github.com/redis/ioredis/pull/2165)) escucha notificaciones de mantenimiento y afloja timeouts durante la ventana (Enterprise/Cloud). **Desactivado por defecto**: no cambia nada hasta activarlo, y el despliegue es Redis de Railway, no Enterprise/Cloud — hoy no hay motivo para activarlo.
+- **Sharded subscribers:** health check con `shardedSubscriberHealthCheckInterval` ([#2268](https://github.com/redis/ioredis/pull/2268)) — N/A: el repo usa pub/sub estándar con clientes separados (ver `event-driven-architecture`).
+- **Representación de montos:** los doubles RESP3 ahora decodifican a `Number` ([#2150](https://github.com/redis/ioredis/pull/2150)); refuerza §19a: los montos USDC se persisten como string decimal y **nunca** pasan por `number` ([money-decimal-handling](../../money-decimal-handling/SKILL.md)).
 
-```typescript
-const score = await redis.zscore('leaderboard:tier:1', playerId);
-if (score !== null) {
-  // stringNumbers: true → score es string, NO number
-  const amount = BigInt(score); // ✅ correcto
-  // const amount = Number(score); // ❌ puede perder precision para amounts grandes
-}
-```
+### 19b. Representación de montos
 
-No breaking change — el comportamiento previo (numeros plain) seguira funcionando pero las floats de precision pierden large integers. La conversion explicita a BigInt es la practica recomendada para USDC amounts.
+`replyMapping` cambia la forma de los replies (maps/doubles). Para USDC no hay representación intermedia que defender: el valor canónico es `uint256` on-chain, si se persiste en Redis va como string decimal, se convierte a `BigInt` al leer y **nunca** pasa a `number` ([money-decimal-handling](../../money-decimal-handling/SKILL.md)).
 
-### 19c. ioredis-mock deprecated
+### 19c. `ioredis-mock` no se usa
 
-> Source: [ioredis-mock repo (deleted)](https://github.com/SamVerschueren/ioredis-mock) — 404 since 2023
+> Source: el repo está eliminado — https://github.com/SamVerschueren/ioredis-mock devuelve **404**
 
-`ioredis-mock` esta sin mantenimiento activo desde 2023 y el repositorio fue eliminado. No usar en tests de saga.
-
-**Alternativa:** usar `vi.mock('ioredis')` con mocks manuales + testcontainers para integration tests de Redis. Ver skill `vitest-worker-testing` para patrones de mock ioredis.
+No usar en tests de saga. Los tests del worker mockean ioredis con factories `vi.fn()` o levantan Redis real (ver `vitest-worker-testing`).

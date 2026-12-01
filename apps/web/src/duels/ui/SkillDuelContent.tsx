@@ -2,6 +2,7 @@
 
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { useReducer, useRef } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { phaseVariants } from '@/duels/lib/phase-variants';
@@ -9,6 +10,7 @@ import { buildSkillDuelResult } from '@/duels/ui/build-skill-duel-result';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResultState } from '@/duels/ui/ResultState';
+import { SettleReportPanel } from '@/duels/ui/SettleReportPanel';
 import {
   initialSkillDuelState,
   type SkillPhase,
@@ -45,6 +47,8 @@ interface SkillDuelContentProps {
   /** Production-mode props from WS context */
   wsDuelId?: string;
   wsOpponent?: `0x${string}`;
+  /** Render seam for the T4 settle report panel (tests inject a stub; prod default). */
+  settlePanel?: (duelId: string) => ReactNode;
 }
 
 /**
@@ -62,6 +66,7 @@ export function SkillDuelContent({
   tierId,
   wsDuelId,
   wsOpponent,
+  settlePanel = (duelId: string) => <SettleReportPanel duelId={duelId} />,
 }: SkillDuelContentProps) {
   const { push } = useRouter();
   const { address, balance } = useWallet();
@@ -281,6 +286,13 @@ export function SkillDuelContent({
                 opponentAddress={opponentAddr}
                 onPlayAgain={handlePlayAgain}
               />
+              {/* T4 — Won/Lost/Dispute report UI: only for a production skill
+                  duel that is still unresolved on-chain (ACTIVE). The panel
+                  hides itself once `duel:resolved` or a non-dispute
+                  `duel:force_cancelled` arrives for this duel. */}
+              {!IS_MOCK_MODE && activeDuelId !== '' && ws.duelResult?.duelId !== activeDuelId && (
+                <div className="mt-8 flex w-full justify-center">{settlePanel(activeDuelId)}</div>
+              )}
             </m.div>
           )}
         </AnimatePresence>

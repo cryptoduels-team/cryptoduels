@@ -35,7 +35,7 @@ export type WsMessageListener = (msg: ServerMessage) => void;
 // `gameReducer`, `INITIAL_GAME_STATE`, `ERROR_DESCRIPTIONS`, `GameState`,
 // `ForceCancelledDuel`, `PendingGameStart`) live in `@/ws/state/game-state`
 // — tests and internal modules import them from there directly.
-export type { DuelResolvedPayload, MatchPhase } from '@/ws/state/game-state';
+export type { CommitRequired, DuelResolvedPayload, MatchPhase } from '@/ws/state/game-state';
 
 export interface WsContextValue {
   /** Current connection state */
@@ -78,6 +78,10 @@ export interface WsContextValue {
   pendingPongGameStart: PendingPongGameStart | null;
   /** Opponent disconnect grace window; null when not disconnected */
   pongOpponentDisconnect: PongOpponentDisconnect | null;
+  /** Commit required: paired by matchmaking, client must call createDuelFromQueue */
+  commitRequired: CommitRequired | null;
+  /** Live `queue:bot_offered` proposal (constitution #8) — null when none. */
+  botOffer: BotOffer | null;
   /** Clear the force-cancelled banner (user dismissed or auto-timeout) */
   clearForceCancelled: () => void;
   /** Dispatch actions to the game reducer (e.g., clear_pending_game_start) */
@@ -269,6 +273,8 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     </WsContext.Provider>
   );
 }
+
+import type { BotOffer, CommitRequired } from '@/ws/state/game-state';
 
 /**
  * Access WebSocket context. Must be used inside WebSocketProvider.

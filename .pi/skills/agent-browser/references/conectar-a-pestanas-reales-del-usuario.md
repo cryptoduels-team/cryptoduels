@@ -284,10 +284,26 @@ agent-browser a11y https://cryptoduels.gg --iframes
 agent-browser a11y https://cryptoduels.gg --json > a11y-report.json
 ```
 
-## Playwright como Alternativa (1.64.1) → https://playwright.dev/docs/getting-started-mcp
-→ https://github.com/microsoft/playwright/releases/tag/v1.64.1
+**Versión de axe-core embebida** — el output cambia entre parches, así que interpreta los conteos
+contra la versión correcta:
 
-Playwright 1.64.1 (latest stable, 2026-10-14) embute MCP server y `playwright-cli` como CLI nativa para coding agents. Project pin del repo: `1.63.0` (fuera de fecha, +2 minor releases).
+- **4.14.0** (2026-10-05): activa por defecto `label-content-name-mismatch` (un botón con texto
+  visible distinto de su nombre accesible pasa a fallar) y añade tags EN 301 549 v4 a `target-size`;
+  runs 20-40% más rápidos. → https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
+- **4.14.1** (2026-11-16): corrige el cálculo de `color-contrast` y `target-size` con elementos
+  `position: absolute`/`fixed`, y `meta-viewport-scale` reporta `user-scalable`/`maximum-scale`
+  inválidos. Afecta a CryptoDuels directamente: los overlays de modal del duelo y la barra inferior
+  fija usan posicionamiento absoluto/fijo, así que con 4.14.0 salían falsos positivos de contraste y
+  de tamaño de target. → https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
+
+El repo fija `@axe-core/playwright ^4.14.0` en `apps/web/package.json`; `agent-browser a11y` trae su
+propia copia, así que el conteo de un `a11y` nativo y el de un test `@axe-core/playwright` pueden
+diferir en un parche aunque la página sea la misma.
+
+## Playwright como Alternativa (1.65.1) → https://playwright.dev/docs/getting-started-mcp
+→ https://github.com/microsoft/playwright/releases/tag/v1.65.1
+
+Playwright 1.65.1 (latest stable, 2026-11-13) embute MCP server y `playwright-cli` como CLI nativa para coding agents. Project pin del repo: `@playwright/test 1.65.0` en `apps/web/package.json` (un patch por detrás). 1.65.1 es solo bugfixes: clase decorada con campo `static` bajo `useDefineForClassFields: false` y ubicación de tests con columna desfasada bajo Bun 1.4.4. 1.65.0 (2026-11-05) dejó de soportar Node 20 (solo 22/24/26) y sus imágenes Docker pasan a Node 26.
 
 ```bash
 # Playwright MCP (bundles con Playwright 1.62.0+)
@@ -368,6 +384,11 @@ playwright-cli install --skills           # instalar skills para Claude Code / C
 
 | Versión | Cambio clave |
 |---------|-------------|
+| 0.43.0+ | Snapshot hints (icono/testid/nombre/fila para controles con nombre vacío o compartido), skill `modern-web-guidance`, binarios nativos por plataforma, `Target closed` en vez de timeout sobre pestaña cerrada, recording con device scale emulado a densidad completa | https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0 |
+| 0.42.0+ | Saved flows experimentales (`open --capture flow`, `flow save`, `flow run`), Node 22 mínimo, la skill core pasa a preferir snapshot sobre screenshot | https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0 |
+| 0.41.2+ | `skills get <name> --ref <ref>` (referencias por partes), Chrome security warnings (`AGENT_BROWSER_NO_VERSION_CHECK=1`) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.2 |
+| 0.41.0+ | **BREAKING** MCP tool catalog en `@agent-browser/eve` (renombres), rechazo de global flags en tool args, `mcp call <tool> '<json>'`, `@agent-browser/sandbox/mcp-tools.json` | https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.0 |
+| 0.40.0+ | **BREAKING** `@agent-browser/eve` exige eve ≥ 0.84.0, `batch --omit-command`, un MCP server por Vercel Sandbox | https://github.com/vercel-labs/agent-browser/releases/tag/v0.40.0 |
 | 0.38.1+ | Recording cursor/mouse timing fix (#1869) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.1 |
 | 0.38.0+ | Conditional screenshots (`--if-changed`, `--threshold`), snapshot deltas (`--delta`), persistent snapshot refs, human-like pointer movement (`--input-mode`, `--human`), recording `--cursor` + `--contact-sheet`, stateful auth vault login (`--no-navigate`), WebMCP catalog updates in responses | https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.0 |
 | 0.37.1+ | Windows headless Chrome desktop artifacts fix via private desktop isolation (#1498) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.37.1 |

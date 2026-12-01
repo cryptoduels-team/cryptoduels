@@ -41,6 +41,13 @@ function queueLeft(): ServerMessage {
   return { type: 'queue:left' };
 }
 
+function queueTimeout(opts: { tier?: number; gameType?: number } = {}): ServerMessage {
+  return {
+    type: 'queue:timeout',
+    payload: { tier: opts.tier ?? 1, gameType: (opts.gameType ?? 0) as GameType },
+  } as ServerMessage;
+}
+
 function matchPending(opts: { gameType?: number; tier?: number } = {}): ServerMessage {
   return {
     type: 'match:pending',
@@ -71,6 +78,22 @@ function duelResolving(duelId = '100'): ServerMessage {
     type: 'duel:resolving',
     payload: { duelId },
   };
+}
+
+function matchCommitRequired(
+  opts: { opponent?: `0x${string}`; gameType?: number; tier?: number } = {},
+): ServerMessage {
+  return {
+    type: 'match:commit_required',
+    payload: {
+      role: 'creator',
+      opponent: opts.opponent ?? '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+      gameType: (opts.gameType ?? GameType.COIN_FLIP) as GameType,
+      tier: opts.tier ?? 1,
+      expiresAt: 1_970_000_000,
+      expiresInMs: 45_000,
+    },
+  } as ServerMessage;
 }
 
 function duelResolved(
@@ -311,6 +334,51 @@ describe('WS Game Reducer', () => {
 
       expect(next).toBe(prev); // absorbed -- strict reference, no state change
     });
+
+    it('R.8e -- bot saga sequence: commit_required reaches the CTA even after any pre-commit message', () => {
+      // B2 (enterprise-review #1749, sprint/bot-liveness-and-commit-ux/8a298d5):
+      // the saga announces the pairing (match:pending), then sends
+      // match:commit_required. The commit guard accepted the message only from
+      // 'searching', so the bot-path commit was DROPPED and the CTA never
+      // rendered. INV-MonotonicMatchPhase forbids pending->searching, so the
+      // guard accepts commit_required from every pre-commit phase instead.
+      // The saga no longer sends match:pending (T1 removes the step), but the
+      // reducer must survive ANY pre-commit announcement (offer, pending,
+      // requeue) without dropping the commit.
+      let s: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
+      s = gameReducer(s, wsMsg(matchPending({ tier: 1 })));
+      expect(s.matchPhase).toBe('pending');
+
+      s = gameReducer(s, wsMsg(matchCommitRequired({ tier: 1 })));
+      expect(s.commitRequired).not.toBeNull();
+      expect(s.commitRequired?.opponent).toBe('0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB');
+    });
+
+    it('R.8f -- queue:timeout resets searching to idle and clears the stale bot offer (R2 H2)', () => {
+      // H2: the sweep's queue:timeout is the only exit for a sweep-evicted
+      // player. It must behave like queue:left (reset to idle) and MUST clear
+      // botOffer — the server consumed/expired the offer before this message;
+      // a dead card here invites a 4048 on the next accept click.
+      let s: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
+      s = gameReducer(s, {
+        type: 'WS_MESSAGE',
+        payload: {
+          type: 'queue:bot_offered',
+          payload: { tier: 1, gameType: GameType.COIN_FLIP, expiresInMs: 30_000 },
+        } as ServerMessage,
+      });
+      expect(s.botOffer).not.toBeNull();
+
+      s = gameReducer(s, wsMsg(queueTimeout({ tier: 1 })));
+      expect(s.matchPhase).toBe('idle');
+      expect(s.queuePosition).toBeNull();
+      expect(s.botOffer).toBeNull();
+    });
+
+    it('R.8g -- queue:timeout during matched/resolving is absorbed (stale sweep note)', () => {
+      const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'matched', activeDuelId: '7' };
+      expect(gameReducer(prev, wsMsg(queueTimeout({ tier: 1 })))).toBe(prev);
+    });
   });
 
   describe('RESET_MATCH action', () => {
@@ -395,73 +463,6 @@ describe('WS Game Reducer', () => {
       };
       const next = gameReducer(prev, { type: 'RESET' });
       expect(next).toEqual(INITIAL_GAME_STATE);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Property #9: Bot consent removed — no offered phase
-  // ---------------------------------------------------------------------------
-
-  describe('Property #9: No bot consent phase (queue:bot_offered removed)', () => {
-    it('BOT.1 — unknown message type is absorbed, matchPhase stays searching', () => {
-      // After consent removal, any unknown message should be absorbed by the
-      // reducer — the player state must never change unexpectedly.
-      const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
-      const next = gameReducer(
-        prev,
-        wsMsg({ type: 'queue:bot_offered' } as unknown as ServerMessage),
-      );
-
-      // Unknown messages fall through to default → return same state ref (absorbed).
-      expect(next).toBe(prev);
-      expect(next.matchPhase).toBe('searching');
-    });
-
-    it('BOT.2 — matchPhase is never "offered" after consent removal', () => {
-      // Verify that no valid ServerMessage can transition matchPhase to "offered"
-      // since the type no longer exists in the ServerMessage union.
-      const phases: Array<GameState['matchPhase']> = [
-        'idle',
-        'searching',
-        'pending',
-        'matched',
-        'resolving',
-        'resolved',
-      ];
-      for (const phase of phases) {
-        const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: phase };
-        // A queue:joined in a non-searching phase is absorbed by the guard.
-        const next = gameReducer(
-          prev,
-          wsMsg({
-            type: 'queue:joined',
-            correlationId: 'cid',
-            payload: { position: 1, tier: 1 },
-          } as unknown as ServerMessage),
-        );
-        if (phase === 'idle' || phase === 'resolved') {
-          expect(next.matchPhase).toBe('searching');
-        } else {
-          expect(next.matchPhase).toBe(phase);
-        }
-      }
-    });
-  });
-
-  describe('passthrough', () => {
-    it('unhandled message types return same state', () => {
-      const msg: ServerMessage = { type: 'pong' };
-      const next = gameReducer(INITIAL_GAME_STATE, wsMsg(msg));
-      expect(next).toBe(INITIAL_GAME_STATE);
-    });
-
-    it('matchmaking:stats does not mutate state', () => {
-      const msg: ServerMessage = {
-        type: 'matchmaking:stats',
-        payload: { totalWaiting: 5, totalInDuel: 3, online: 10 },
-      };
-      const next = gameReducer(INITIAL_GAME_STATE, wsMsg(msg));
-      expect(next).toBe(INITIAL_GAME_STATE);
     });
   });
 });

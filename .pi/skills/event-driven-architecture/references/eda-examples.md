@@ -2,6 +2,8 @@
 
 Full reference implementations. Copy and adapt; do not use as-is without reviewing against the current codebase.
 
+> **Legacy shape**: the bridge and replay snippets below are written against `ethers` (`ethers.Log`, `queryFilter`, `ethers.Contract.on`). The worker has no `ethers` dependency — it uses viem 2.57.16 (`getLogs`, `decodeEventLog`, `watchContractEvent`, `Log`). Read these files for the *structure* (claim → decode → typed event → bus), not for the API; the current bridge lives in `apps/worker/src/events/processor.ts`.
+
 ---
 
 ## 1. `event-bus.ts`

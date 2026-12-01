@@ -1,91 +1,78 @@
-# Verify-skills — Grupo devops (2026-10-06)
+# Verify-skills — Grupo devops (2026-11-24)
 
-Run de update-skills --deep --group devops (run 4, rama
-`cryptoduels-team/auto-a-skills-devops-run-4-20261006T0500`).
-Verificación read-only inline (`--no-agents`) en 2 porciones de 6 skills.
+Verificación de las 14 skills del grupo devops tras el deep refresh (PR #1761).
+Método: `--no-agents` inline en 3 porciones (read-only, sin runner MCP).
+Reglas tipo `note` (informativas) excluidas del denominador de coverage.
 
 ## Resumen por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|----|------|-------|-------|-----|----------|--------|
-| deploy-ronin | 8 | 0 | 3 | 0 | 2 | 73% | Parcial |
-| deploy-to-vercel | 6 | 0 | 1 | 0 | 3 | 86% | Completo |
-| deployment-strategies | 6 | 0 | 2 | 0 | 3 | 75% | Parcial |
-| github-actions-templates | 10 | 0 | 0 | 0 | 1 | 100% | Completo |
-| github-pr | 7 | 0 | 0 | 0 | 1 | 100% | Completo |
-| incident-response | 5 | 0 | 0 | 0 | 1 | 100% | Completo |
-| monitoring-observability | 5 | 0 | 1 | 0 | 1 | 63% | Parcial |
-| observability-sli-slo | 3 | 0 | 3 | 0 | 0 | 43% | Parcial |
-| performance-load-testing | 4 | 0 | 2 | 0 | 3 | 57% | Parcial |
-| railway-general-knowledge | 9 | 0 | 2 | 0 | 0 | 75% | Parcial |
-| secrets-management | 6 | 0 | 1 | 0 | 1 | 67% | Parcial |
-| turborepo-monorepo | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
+|---|---|---|---|---|---|---|---|
+| agent-harness-construction | — | — | — | — | — | — | [SKIP] skill-no-rules |
+| deploy-ronin | 23 | 0 | 0 | 1 | 0 | 96% (23/24) | Completo |
+| deploy-to-vercel | 13 | 0 | 0 | 0 | 0 | 100% (13/13) | Completo |
+| deployment-strategies | 11 | 0 | 1 | 0 | 0 | 92% (11/12) | Completo |
+| github-actions-templates | 13 | 0 | 0 | 1 | 0 | 93% (13/14) | Completo |
+| github-pr | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
+| incident-response | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
+| monitoring-observability | 11 | 0 | 0 | 0 | 1 | 100% | Completo |
+| observability-sli-slo | 10 | 0 | 0 | 0 | 0 | 100% (10/10) | Completo |
+| performance-load-testing | 10 | 1 | 1 | 1 | 0 | 77% (10/13) | Violation (warn) |
+| railway-general-knowledge | 18 | 0 | 0 | 0 | 0 | 100% (18/18) | Completo |
+| secrets-management | 12 | 0 | 1 | 0 | 0 | 92% (12/13) | Completo |
+| tgrep-exploration | 2 | 0 | 0 | 0 | 0 | 100% (2/2) | Completo |
+| turborepo-monorepo | 19 | 0 | 0 | 0 | 0 | 100% (19/19) | Completo |
 
-**Unk** = reglas sin clasificar por falta de evidencia evaluable (detalle
-al final de este reporte).
+Exit code equivalente: 0 — ninguna VIOLATION de severity error.
+Totales: 55 reglas en porción 2 (51 OK), grupo ~167 reglas, 162 OK, 1 violations (warn), 3 NOT_IMPL, 2 drift, 1 unknown (opt-in).
 
-Totales: 55+ reglas evaluadas — 0 VIOLATION, 0 Drift. Las brechas son
-NOT_IMPL (documentado pero aún no implementado), esperadas en desarrollo
-activo. Correcciones de falsos positivos aplicadas por los verificadores:
-`anti-console-log` (monitoring) y `health-endpoint` (railway) son OK.
+## VIOLATIONS (1, severity warn)
 
-Nota sobre la columna `Unk`: cuenta reglas que los verificadores dejaron
-sin clasificar por falta de evidencia evaluable (target ausente, patrón
-no aplicable o acceso bloqueado). El único UNKNOWN con causa explícita es
-`secrets-management/config-example-env` (acceso a `.env.example` bloqueado
-por política de seguridad del verificador; el archivo existe).
+- [ ] `performance-load-testing/config-lighthouse-prod-server` (warn) — `apps/web/lighthouserc.cjs:18`: `startServerCommand: 'pnpm dev'` (Lighthouse mediría dev, no build de producción). Atenuante: el config está huérfano (`@lhci/cli` no instalado), el gate activo hoy es `k6 inspect` en `.github/workflows/performance.yml`. No enmendar en este run (config dormido, fuera del alcance de skills); decisión pendiente: o instalar `@lhci/cli` y apuntar a un build de producción, o retirar el config huérfano.
 
-## NOT_IMPL con evidencia (verificados contra código real, sin falsos positivos)
+## NOT_IMPL (3, todos info/warn, verificados contra código y confirmados genuinos)
 
-### deploy-ronin
-- [ ] `fee-addresses-immutable` — `contracts/contracts/CryptoDuelsVaultAdmin.sol:50-52`: feeReceiver usa state vars con semántica initialize-once (OZ Initializable), no keyword `immutable`. Diseño legítimo; la regla debería verificar el patrón initialize + setter-once en vez del keyword literal.
-- [ ] `deployments-committed` — `.gitignore` no contiene exclusión explícita de `deployments/`; verificar manualmente que `contracts/deployments/` se versiona.
-- [ ] `fork-run-no-reset` — `contracts/deploy/*.ts` importa rocketh sin guardrails `--is-fork` / `--reset` REJECTED.
+- [ ] `deployment-strategies/config-feature-flags` (info) — `@vercel/flags` ni GrowthBook en ningún package.json. Genuino: el proyecto usa flags home-grown (ADR-0018).
+- [ ] `performance-load-testing/config-lighthouse` (warn) — `apps/web/lighthouserc.cjs` sin aserción `largest-contentful-paint < 2.5s` (solo comentario). Mismo huérfano de arriba.
+- [ ] `secrets-management/config-oidc` (info) — sin `id-token` en workflows; migración a OIDC recomendada por la skill, no obligatoria.
 
-### deploy-to-vercel
-- [ ] `config-next-image-qualities` — `apps/web/next.config.mjs` sin sección `qualities` (nota de la propia regla: "pending decision").
+## DRIFT (2)
 
-### deployment-strategies
-- [x] `config-drain-seconds` — RESUELTO en este PR: la regla esperaba `"drainingSeconds"` con comillas (formato JSON) pero el IaC real es `.railway/railway.ts` (TS, sin comillas). Regla actualizada a `drainingSeconds` sin comillas.
-- [ ] `config-feature-flags` — `@vercel/flags` ausente de todos los package.json.
+- [x] `deploy-ronin/saigon-vrf-self-operated` — RESUELTO en el review de skills 2026-11-30: el `expect` de la regla y los 8 sitios de la skill ahora citan `0x68c8ff69…` (redeploy 2026-11-21) con puntero a la fuente única addresses.ts.
+- [ ] `github-actions-templates/config-dependabot-actions` (warn) — `dependabot.yml:67` usa `interval: "daily"` vs "weekly" esperado; más agresivo que la regla, semánticamente superado.
+- [ ] `performance-load-testing/version-lhci` (info) — drift documentado por la propia regla (LHCI huérfano desde 2026-11-18).
 
-### monitoring-observability
-- [ ] `config-game-analytics` — sin `trackEvent|track(` en `apps/web/src/**/*.tsx` (0 eventos de juego instrumentados).
-- [ ] `config-otlp` (opt_in) — sin exporter OTLP en `apps/worker/src` (`infra/metrics.ts:5` declara dependencia cero de Prometheus/OTel a propósito).
+Traspasado del run 2026-11-18 (pendiente de residir en la skill, no en el reporte):
 
-### observability-sli-slo
-- [ ] `config-metrics-naming` — `infra/metrics.ts` exporta métricas sin prefijo `cryptoduels_`.
-- [ ] `config-histogram-buckets` — no hay histogramas Prometheus (`buckets` en `ws/rate-limiter.ts` es TokenBucket de rate limiting, no histograma).
-- [ ] `config-error-budget-policy` — error budget documentado en la skill pero no implementado en código.
+- [x] (run anterior) `deploy-ronin/saigon-vrf-self-operated` — resuelto (ver arriba).
 
-### performance-load-testing
-- [ ] `config-lighthouse` — `apps/web/lighthouserc.cjs` usa `categories:performance` sin assertion individual de `largest-contentful-paint`.
-- [ ] `config-bundle-script` — `apps/web/scripts/check-bundle-size.mjs` define `TOTAL_INITIAL_GZIP_BUDGET_KB`/`PER_CHUNK_GZIP_BUDGET_KB`, no la constante `BUDGETS` que espera la regla (regex desfasada).
-- [ ] `config-k6-sleep` — no existe `tests/load/`; sin scripts k6 versionados aún.
+## UNKNOWN (1)
 
-### railway-general-knowledge
-- [ ] `config-port-env` — el port se resuelve en `config/env-schema.ts:83` (Zod), no directamente en `index.ts`; binding vía `healthServer.listen(config.port)`.
-- [ ] `config-bind-all` — `health/server.ts:73` llama `listen(port)` sin dirección explícita (default Node 0.0.0.0); sin `::` literal.
+- [ ] `monitoring-observability/config-invariant-check` — opt-in por diseño hasta que el gauge de invariantes ship; excluida del coverage.
 
-### secrets-management
-- [ ] `config-example-env` — UNKNOWN: acceso a `.env.example` bloqueado por política de seguridad del verificador (el archivo existe).
-- [ ] `config-sealed-variables` — `.railwayignore` no existe en el repo.
+## SKIP (1)
 
-## VIOLATION
+- [ ] `agent-harness-construction` — sin `references/rules.yaml` (skill de teoría; verify-skills solo verifica reglas machine-checkable).
 
-Ninguna. 0 violaciones en las 12 skills del grupo.
+## Falsos positivos descartados (verificados contra código real)
 
-## Drift
+- `deploy-ronin/deployments-committed` — deployments no está en .gitignore: OK.
+- `github-actions-templates/config-pnpm-version` — corepack + `packageManager: "pnpm@12.5.1"`: OK indirecto.
+- `deployment-strategies/anti-tvl-cap-zero` — los `amount == 0` son guards `revert`, no TVL cap: OK.
+- `github-pr/anti-ai-attribution` — 3 hits de `Co-Authored-By`, todos citas de la propia prohibición: OK.
+- `performance-load-testing/anti-onchain-loadtest` — hits son comentario de test BDD y ABIs generadas: OK.
+- `railway/config-bind-all` — únicos `127.0.0.1` en socket efímero de test harness: OK.
+- `railway/anti-permessage-deflate` — 9 hits, todos `perMessageDeflate: false`: OK. Sugerencia焊: anclar la regex a `perMessageDeflate: true` para evitar el false positivo mecánico.
+- `railway/iac-healthcheck-exists` — regex con quote final no matchea prefijo `/healthz`: OK en el archivo `.railway/railway.ts`.
 
-Ninguno. Los cambios de la actualización de hoy (commit 86642d7a) no
-introdujeron reglas con targets inexistentes dentro del grupo devops.
+## Uncertainties declaradas por los verificadores
 
-## Notas
+- 3 líneas `--no-frozen-lockfile` en `bdd.yml`/`e2e.yml` quedaron fuera del scope de la regla `config-frozen-lockfile` (solo exige presencia); si el autor las considera violación latente, decidir en un PR ajeno a este run.
+- `deploy-ronin` / `note`-rules (2): excluidas por diseño, contenido no verificado.
+- Verificación manual con read/grep, no el runner MCP de verify-skills; equivalencia de resultado asumida.
 
-- Fallo preexistente ajeno al grupo: `validate-skills.mjs` reporta
-  `FAIL target-exists :: next-upgrade/config-typegen: apps/web/next-env.d.ts`
-  (grupo frontend; el target es un archivo generado gitignored). Reproducido
-  también en HEAD sin los cambios de este run.
-- `github-actions-templates`: observación de los verificadores — 3 workflows
-  (bdd.yml:74, e2e.yml:109, e2e.yml:221) usan `--no-frozen-lockfile`; puede
-  requerir justificación documentada.
+## Seguimiento desde el run anterior (2026-11-18)
+
+- [x] `github-pr/anti-ai-attribution` — confirmado limpio (los hits eran citas de la prohibición).
+- [x] LHCI huérfano — persiste (config dormido en `apps/web/lighthouserc.cjs`), ocupado de nuevo en Violations arriba.
+- [x] OTel pins sin parche (GHSAs nov-2026) — documentado en monitoring-observability y observability-sli-slo; bump de deps sigue pendiente como trabajo de código (fuera del alcance de skills).

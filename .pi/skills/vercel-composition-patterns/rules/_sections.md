@@ -27,10 +27,10 @@ context providers.
 ## 4. APIs de React 19 (react19)
 
 **Impacto:** ALTO
-**Descripcion:** React 19+. No usar `forwardRef`; usar `use()` en vez de
-`useContext()`. ref como prop regular. Componer mutaciones con Actions
-(`<form action>`, `useActionState`, `useOptimistic`); Server Functions
-como props sin endpoints manuales.
+**Descripcion:** React 19+. No usar `forwardRef`; ref como prop regular. Context:
+`useContext()` para lectura incondicional y `use()` solo para lectura condicional.
+Componer mutaciones con Actions (`<form action>`, `useActionState`, `useOptimistic`);
+Server Functions como props sin endpoints manuales.
 
 ## 5. React Compiler (compiler)
 
@@ -42,6 +42,7 @@ memoriza automaticamente en build time.
 ## 6. Server/Client composition (nextjs)
 
 **Impacto:** ALTO
-**Descripcion:** Server Components por defecto en Next.js 16.2 App Router.
+**Descripcion:** Server Components por defecto en Next.js 16.4.x App Router.
 `'use client'` solo para interactividad. Composicion optima via children
-pattern para pasar Server Components dentro de Client Components.
+pattern para pasar Server Components dentro de Client Components. React 19.3
+permite renderizar `<Context value>` desde un Server Component sin wrapper Provider.

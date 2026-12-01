@@ -26,7 +26,7 @@ export function LanguageSwitcher() {
           type="button"
           onClick={() => setLang(language.code)}
           className={cn(
-            "relative rounded-full px-2 py-0.5 font-display text-[10px] font-semibold transition-colors before:absolute before:inset-[-8px] before:content-['']",
+            "relative rounded-full px-2 py-0.5 font-display text-[11px] font-semibold transition-colors before:absolute before:inset-[-8px] before:content-['']",
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
             lang === language.code
               ? 'bg-accent text-background'

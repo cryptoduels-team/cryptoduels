@@ -2,13 +2,56 @@
 
 > Companion reference for `contract-invariant-testing` SKILL.md.
 > Load when writing Foundry invariant test code or reviewing Foundry version changes.
-> See SKILL.md §11a for the changelog summary and §3a–3g for version-specific gotchas.
+> See SKILL.md §11a for the changelog summary and §3a–3h for version-specific gotchas.
 
 ---
 
-## 0. Hardhat 3.20.0 — Gas Tracking Breaking + EDR v0.23.0 (2026-10-15)
+## 0z. Foundry v1.10.0 — Latest Stable (2026-11-19)
 
-Current stable: **3.20.0** (released 2026-10-15). Source: [3.19.0...3.20.0](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0).
+Source: [v1.10.0 release](https://github.com/foundry-rs/foundry/releases) (2026-11-19). v1.9.0 y v1.10.0 son estables; el CI de CryptoDuels corre **v1.8.3** (2 releases de drift).
+
+Markado «action required» en el release. Cambios breaking:
+
+- **`evm2` sustituye a revm** — regenerar gas snapshots.
+- **`vm.setArbitraryStorage` deja los slots frios** (sin gas).
+- **Halting call bajo `vm.expectRevert` consume todo el gas forwarding** (salvo en isolate).
+- **Snapshot fuzzing ON por defecto en invariantes** — las campanas reanudan desde estados de runs anteriores; handlers/`afterInvariant` que asuman estado fresco pueden fallar (impacto directo en INV-Accounting / INV-VRFIdempotency de CryptoDuels).
+- **Test discovery solo en suites bajo `src|test|script`** — el repo usa `test = "foundry"` en `foundry.toml`; verificar discovery antes de subir el pin.
+
+Novedades: counterexamples minimizados en fuzz/invariant fallidos (#18195), `invariant.call_gas_limit`, `forge equivalence`. El libro de Foundry migró de `book.getfoundry.sh` a `www.getfoundry.sh/reference/` (redirecciones confirmadas).
+
+---
+
+## 0y. Foundry v1.9.0 — detalle (2026-11-02)
+
+Source: [v1.9.0 release](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0). Resumen compacto en SKILL.md §3f; aqui el detalle no critico:
+
+- **SolDB:** `--debug` abre SolDB (memoria ~27.6 GiB → 0.92 GiB); `--dump` escribe bundle SolDB en vez de JSON.
+- **`forge properties` / `forge exploit`:** herramientas complementarias de descubrimiento de bugs — no sustituyen los invariantes manuales.
+- **Fork reuse 26x**, invariant shrinking 35x, `fork_prefetch` (opt-in), transient storage cheatcodes (`vm.storeTransient`/`vm.loadTransient`), `forge coverage --report gaps` (JSON de items sin cubrir).
+- **Gas:** `dynamic_test_linking` cobra creation gas (regenerar snapshots, #17732); `gasTotalUsed` (isolate) separa `gasRefunded`; flamegraph/evm-profile excluyen refunds (#17728).
+- **Remappings relativos al project root cambian metadatos del bytecode** (#17507): verificar bytecode consistente con remappings absolutos.
+
+---
+
+## 0. Hardhat 3.22.0 — Amsterdam + EIP-7843 cheatcodes (2026-11-12)
+
+Current stable: **3.22.0** (2026-11-12, [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.22.0)); el repo instala **3.21.2** (lockfile) y el CI de Foundry corre **v1.8.3**.
+
+| Cambio | Accion en este repo |
+|---|---|
+| `rollSlot(uint64)` / `getSlotNumber()` (`block.slotnum`, EIP-7843) | **No usar.** Ambos revierten en EVM pre-Amsterdam y el repo compila `evm_version = "prague"` (ADR-0028). Es una advertencia, no una recomendacion. |
+| EIP-8038 state-access repricing (Amsterdam experimental) | Solo afecta si se activa `hardfork: "amsterdam"`; Ronin no lo usa. |
+| Dimensiones EIP-8037 en `debug_trace*` (`executionGasUsed`, `stateGasUsed`, `gasRefund`, `stateGasReservoir`) + `stateGasTracer` | Cero antes de Amsterdam: no aportan a este repo. |
+| `isIsolateMode()` | Verifica que `isolate = true` (una llamada del handler = una tx). |
+| `--coverage` con `--no-compile` sin instrumentar ahora es error | El repo usa `forge coverage --ir-minimum`, no Hardhat coverage. |
+| Fix `--snapshot-check` con CRLF en Windows (HHE803) | Relevante: este workspace es Windows. |
+
+---
+
+## 0b. Hardhat 3.20.0 — Gas Tracking Breaking + EDR v0.23.0 (2026-10-15)
+
+Released **3.20.0** (2026-10-15). Source: [3.20.0](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0).
 
 ### **BREAKING**: `lastCallGas` / `snapshotGasLastCall` → `lastFrameGas` / `snapshotGasLastFrame` (#8710)
 
@@ -102,7 +145,7 @@ Vm.Gas memory g = Vm.Gas({
 ### New Cheatcodes
 
 - `StdSecp256k1` — elliptic curve key derivation
-- `Vm::slotNumber()` — read block slot number (EIP-7843)
+- `Vm::slotNumber()` — read block slot number (EIP-7843). **Aviso:** requiere un hardfork >= Amsterdam; con `evm_version = "prague"` (el del repo) no existe `block.slotnum`. No usar aqui.
 - `eth_getProof` helper
 - JSON/FFI helpers for structured data parsing
 
@@ -112,7 +155,7 @@ Some chain configurations are now read-only. Useful for multi-chain invariant si
 
 ### Repo pin note
 
-CryptoDuels repo pins forge-std at SHA `bf647bd6` (pre-v1.17.0). To upgrade:
+CryptoDuels repo pins forge-std at SHA `bf647bd6` (= **v1.16.2**, 2026-06-30, [tags](https://github.com/foundry-rs/forge-std/tags)). To upgrade:
 ```bash
 npm pkg set forge-std='github:foundry-rs/forge-std#v1.17.0'
 cd contracts && forge reinit

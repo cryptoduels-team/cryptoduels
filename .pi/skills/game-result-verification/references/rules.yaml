@@ -7,16 +7,23 @@ rules:
   - id: game-result-verification/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.56.7"
-    description: "viem ^2.56.7 — getContractEvents typing requerido; 2.56.x seguro (breaking changes solo en viem/tempo). 2.57.0 SÍ incluido en ^2.56.7 (caret): logIndex/transactionIndex bigint→number; el proyecto fija 2.56.7 por lockfile + --frozen-lockfile"
+    expect: "viem@2.57.16"
+    description: "viem 2.57.16 EXACTO (sin caret) — latest de la linea 2.x es 2.58.4 (2026-11-21; sin breaking 2.57.16→2.58.4). El breaking de 2.57.0 (logIndex/transactionIndex bigint->number) ya esta aplicado. 2.58.0 trae rendimiento + caches acotadas; 2.58.1-4 son parches fuera de la ruta de verificacion (tempo/op-stack/celo/CCIP/ENS/SIWE)."
     severity: error
 
   - id: game-result-verification/wagmi-version
     type: version
     target: "apps/web/package.json"
-    expect: "wagmi@~2.x"
-    description: "wagmi ~2.x — useWatchContractEvent API"
+    expect: "wagmi@^2"
+    description: "wagmi ^2 — useWatchContractEvent API sin rename. v3 (3.7.11) renombra useAccount->useConnection pero tanto-widget 0.0.5 declara peerDependencies wagmi 2.x: bloqueado."
     severity: error
+
+  - id: game-result-verification/tanstack-query-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "@tanstack/react-query@^5"
+    description: "@tanstack/react-query ^5.107.1 (latest 5.108.0). v5 no tiene onSuccess/onError/onSettled en useQuery; fetchQuery/prefetchQuery/ensureQueryData estan deprecados a favor de queryClient.query()/infiniteQuery()."
+    severity: warn
 
   # --- Anti-patterns ---
   - id: game-result-verification/no-ws-seed
@@ -88,8 +95,21 @@ rules:
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "blockTag.*safe|blockTag.*finalized"
-    description: "Post-L2 usar blockTag: 'safe' para transicion VERIFIED -> FINALIZED"
+    description: "Post-L2 usar blockTag: 'safe' para transicion VERIFIED -> FINALIZED. Drift conocido: useDuelResultVerification.ts usa useBlockNumber({ watch: true }) sin blockTag, asi que compara contra 'latest' y no contra el safe head."
     severity: warn
+
+  - id: game-result-verification/no-query-callbacks
+    type: anti-pattern
+    target: "apps/web/**/*.{ts,tsx}"
+    expect: "useQuery\\([\\s\\S]{0,400}?onSuccess|useQuery\\([\\s\\S]{0,400}?onSettled"
+    description: "TanStack Query v5 elimino onSuccess/onError/onSettled de useQuery (solo viven en useMutation). La transicion verified->finalized y el alert de mismatch van en onLogs / useEffect, nunca en un callback de query."
+    severity: warn
+
+  - id: game-result-verification/history-blockrange
+    type: note
+    target: "apps/web/**/*.{ts,tsx}"
+    description: "Paginacion de getLogs con blockRange/iterateLogs (viem 2.57.18+) en vez de un bucle manual de 200 bloques. NO IMPLEMENTADO aun en apps/web/src (ningun hit de blockRange/iterateLogs); requiere bump a >=2.57.18 + PR de codigo, por eso es nota y no regla evaluable."
+    severity: info
 
   - id: game-result-verification/aria-live-result
     type: pattern

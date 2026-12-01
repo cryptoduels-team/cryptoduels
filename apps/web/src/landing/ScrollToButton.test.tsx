@@ -5,7 +5,8 @@
  * button asks for it and that a missing target does nothing.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScrollToButton } from '@/landing/ScrollToButton';
 
@@ -64,31 +65,31 @@ describe('ScrollToButton', () => {
     expect(btn).toHaveStyle({ color: 'rgb(255, 0, 0)' });
   });
 
-  it('STB.2 — scrolls smoothly to the target offset', () => {
+  it('STB.2 — scrolls smoothly to the target offset', async () => {
     cleanup.push(stubTarget('target-section', 500));
     stubReducedMotion(false);
 
     render(<ScrollToButton targetId="target-section">go</ScrollToButton>);
-    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+    await userEvent.click(screen.getByRole('button', { name: 'go' }));
 
     expect(scrollTo).toHaveBeenCalledWith({ top: 500, behavior: 'smooth' });
   });
 
-  it('STB.3 — jumps instead of travelling when the user asked for less motion', () => {
+  it('STB.3 — jumps instead of travelling when the user asked for less motion', async () => {
     cleanup.push(stubTarget('target-section', 500));
     stubReducedMotion(true);
 
     render(<ScrollToButton targetId="target-section">go</ScrollToButton>);
-    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+    await userEvent.click(screen.getByRole('button', { name: 'go' }));
 
     expect(scrollTo).toHaveBeenCalledWith({ top: 500, behavior: 'auto' });
   });
 
-  it('STB.4 — a missing target does nothing', () => {
+  it('STB.4 — a missing target does nothing', async () => {
     stubReducedMotion(false);
 
     render(<ScrollToButton targetId="does-not-exist">go</ScrollToButton>);
-    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+    await userEvent.click(screen.getByRole('button', { name: 'go' }));
 
     expect(scrollTo).not.toHaveBeenCalled();
   });

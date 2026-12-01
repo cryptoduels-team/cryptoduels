@@ -10,6 +10,7 @@ import type { PublicClient } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import type { DuelCreator } from './creator.js';
+import { makeNonceQueue } from './creator-test-helpers.js';
 import { DuelReaper } from './duel-reaper.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
@@ -66,6 +67,8 @@ const _makeReaper = (overrides?: {
       mockSessions,
       mockClient,
       config,
+      undefined,
+      makeNonceQueue() as never,
     ),
     mockDuelState,
     mockCreator,
@@ -87,15 +90,24 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
 
     expect(
       () =>
-        new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, {
-          reaperIntervalMs: 0,
-          reaperInstantTimeoutMs: 60_000,
-          reaperSkillTimeoutMs: 120_000,
-          reaperEmergencyTimeoutBlocks: 10,
-          duelExpirationBlocks: 300,
-          fallbackResolveAfterBlocks: 300,
-          vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
-        }),
+        new DuelReaper(
+          mockDuelState,
+          mockCreator,
+          mockMM,
+          mockSessions,
+          mockClient,
+          {
+            reaperIntervalMs: 0,
+            reaperInstantTimeoutMs: 60_000,
+            reaperSkillTimeoutMs: 120_000,
+            reaperEmergencyTimeoutBlocks: 10,
+            duelExpirationBlocks: 300,
+            fallbackResolveAfterBlocks: 300,
+            vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+          },
+          undefined,
+          makeNonceQueue() as never,
+        ),
     ).toThrow(/reaperIntervalMs must be positive/);
   });
 
@@ -108,15 +120,24 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
 
     expect(
       () =>
-        new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, {
-          reaperIntervalMs: 1000,
-          reaperInstantTimeoutMs: 0,
-          reaperSkillTimeoutMs: 120_000,
-          reaperEmergencyTimeoutBlocks: 10,
-          duelExpirationBlocks: 300,
-          fallbackResolveAfterBlocks: 300,
-          vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
-        }),
+        new DuelReaper(
+          mockDuelState,
+          mockCreator,
+          mockMM,
+          mockSessions,
+          mockClient,
+          {
+            reaperIntervalMs: 1000,
+            reaperInstantTimeoutMs: 0,
+            reaperSkillTimeoutMs: 120_000,
+            reaperEmergencyTimeoutBlocks: 10,
+            duelExpirationBlocks: 300,
+            fallbackResolveAfterBlocks: 300,
+            vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+          },
+          undefined,
+          makeNonceQueue() as never,
+        ),
     ).toThrow(/reaperInstantTimeoutMs must be positive/);
   });
 
@@ -129,15 +150,24 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
 
     expect(
       () =>
-        new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, {
-          reaperIntervalMs: 1000,
-          reaperInstantTimeoutMs: 60_000,
-          reaperSkillTimeoutMs: 120_000,
-          reaperEmergencyTimeoutBlocks: 0,
-          duelExpirationBlocks: 300,
-          fallbackResolveAfterBlocks: 300,
-          vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
-        }),
+        new DuelReaper(
+          mockDuelState,
+          mockCreator,
+          mockMM,
+          mockSessions,
+          mockClient,
+          {
+            reaperIntervalMs: 1000,
+            reaperInstantTimeoutMs: 60_000,
+            reaperSkillTimeoutMs: 120_000,
+            reaperEmergencyTimeoutBlocks: 0,
+            duelExpirationBlocks: 300,
+            fallbackResolveAfterBlocks: 300,
+            vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+          },
+          undefined,
+          makeNonceQueue() as never,
+        ),
     ).toThrow(/reaperEmergencyTimeoutBlocks must be positive/);
   });
 

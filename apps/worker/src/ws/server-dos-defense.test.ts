@@ -60,6 +60,7 @@ interface CapturedOptions {
   perMessageDeflate?: boolean;
   maxBufferedChunks?: number;
   maxFragments?: number;
+  maxPendingAutoPongs?: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -157,5 +158,31 @@ describe('WS server DoS defense options (WS.DF)', () => {
     expect(opts?.noServer).toBe(true);
     expect(opts?.maxPayload).toBe(4 * 1024);
     expect(opts?.perMessageDeflate).toBe(false);
+  });
+
+  it('DF.4 — WebSocketServer constructor receives maxPendingAutoPongs: 10 (ping-flood memory cap, ws >= 8.23.0)', () => {
+    const deps: WsServerDeps = {
+      config: {
+        allowedOrigins: { isAllowedOrigin: () => true },
+        trustProxy: true,
+        trustedProxyCidrs: [] as readonly string[],
+        maxConnectionsPerIp: 3,
+      },
+      nonceManager: {
+        generate: vi.fn(() => 'test-nonce'),
+        consume: vi.fn(),
+      },
+      sessions: new SessionManager(),
+      matchmaking: new MatchmakingQueue(),
+      siweVerifier: { verify: vi.fn() },
+      duelCreator: {},
+      duelState: {},
+      publicClient: {},
+    } as unknown as WsServerDeps;
+
+    new WsServer(httpServer, deps);
+    const opts = mockModule.captured[0] as CapturedOptions | undefined;
+    expect(opts).toBeDefined();
+    expect(opts?.maxPendingAutoPongs).toBe(10);
   });
 });

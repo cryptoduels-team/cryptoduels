@@ -21,7 +21,7 @@ scope: contracts
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
-> **Status (verified 2026-11-10):** Slither **0.11.6** (28 jul 2026) — última versión estable (confirmado en PyPI + GitHub releases, 2026-11-10). No releases posteriores. Cambios respecto a 0.11.5:
+> **Status (verified 2026-11-17):** Slither **0.11.6** (28 jul 2026) — última versión estable (confirmado en PyPI + GitHub releases, 2026-11-17). No releases posteriores. Cambios respecto a 0.11.5:
 > - Nuevo detector: **`msg-value-in-nonpayable`** (PR #2923) — detecta `msg.value` en contratos no payable
 > - **`unprotected-upgrade`** ahora acepta `onlyDelegateCall` como modifier protegido (PR #3014) — reduce FPs en delegatecall upgrade patterns
 > - **C3-linearization** printer para inheritance analysis (PR #2917)
@@ -393,18 +393,18 @@ SC10 = Proxy & Upgradeability (new in 2026). CryptoDuels uses UUPS.
 
 ---
 
-## Slither vs. Aderyn vs. Mythril
+## Slither vs. Foundry
 
-| Dimension | Slither | Aderyn | Mythril |
-|-----------|---------|--------|---------|
-| Approach | Static analysis (Python) | Static AST (Rust) | Symbolic execution (Python) |
-| Speed | Fast | Very fast | Slow |
-| False positives | Low-medium | Higher | Low |
-| Reentrancy | Excellent (6+ detectors) | Partial | Good |
-| UUPS / proxy | `slither-check-upgradeability` | Limited | Limited |
-| CryptoDuels fit | **Primary tool** | Supplementary | Pre-audit critical functions |
+| Dimension | Slither | Foundry |
+|-----------|---------|--------|
+| Approach | Static analysis (Python) | Fuzz + invariant (Rust) |
+| Speed | Fast | Fast |
+| False positives | Low-medium | N/A (property-based) |
+| Reentrancy | 6+ detectors | `invariant_reentrancy` |
+| UUPS / proxy | `slither-check-upgradeability` | Storage layout diffs |
+| CryptoDuels fit | **Primary static tool** | **Invariant + fuzz** |
 
-**Recommended stack:** 1) Slither on every PR, 2) Aderyn supplementary, 3) Mythril on `CryptoDuelsVault` + `GameResolver` before deploy.
+**Recommended stack:** 1) Slither on every PR, 2) Foundry for fuzz + invariant testing. [Slither releases](https://github.com/crytic/slither/releases) · [Foundry book](https://book.getfoundry.sh/).
 
 ---
 

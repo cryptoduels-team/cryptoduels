@@ -6,8 +6,8 @@ rules:
   - id: react-doctor/version-upstream
     type: version
     target: ".pi/skills/react-doctor/SKILL.md"
-    expect: "upstream:"
-    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.9.22) y version local (-cryptoduels.15)"
+    expect: "upstream: millionco/react-doctor@0.9.23"
+    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.9.23) y version local (1.2.0-cryptoduels.17)"
     severity: info
 
   - id: react-doctor/config-file
@@ -74,7 +74,7 @@ rules:
     severity: warn
 
   - id: react-doctor/pattern-use-action-state
-    type: pattern
+    type: llm-eval
     target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useActionState"
     description: "useActionState para form actions con estado pending/error/result"
@@ -118,7 +118,7 @@ rules:
   - id: react-doctor/delta-no-cascading-set-state
     type: discovery
     target: ".pi/skills/react-doctor/SKILL.md"
-    expect: "retires no-cascading-set-state"
+    expect: "no-cascading-set-state` removed"
     description: "0.7.7: regla no-cascading-set-state retirada (React batchea setState sincronicos de un efecto)"
     severity: info
 
@@ -146,7 +146,7 @@ rules:
   - id: react-doctor/delta-use-fp-fix-0.9.14
     type: discovery
     target: ".pi/skills/react-doctor/SKILL.md"
-    expect: ".use() method"
+    expect: "method FP fix"
     description: "0.9.14: deja de reportar .use() locales como hooks React — directo fix para Playwright use FP"
     severity: info
 
@@ -164,11 +164,74 @@ rules:
     description: "0.9.22: pin eslint-plugin-react-hooks a 7.1.1 para estabilizar diagnostics"
     severity: info
 
+  - id: react-doctor/delta-duplicate-jsx-budget-0.9.23
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "500 000 nodos"
+    description: "0.9.23 (#2439): duplicate-JSX con presupuesto global de 500k nodos — evita análisis incompleto en workspaces grandes"
+    severity: info
+
+  - id: react-doctor/delta-security-opt-in-0.9.23
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "Opt-in security rules honoured"
+    description: "0.9.23 (#2437): las security-scan rules opt-in se ejecutan y respetan severidad en todos los modos de scan"
+    severity: info
+
+  - id: react-doctor/delta-oxlint-suppressions-0.9.23
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "oxlint bulk suppressions"
+    description: "0.9.23 (#2438): las bulk suppressions de oxlint ya no tiran findings de react-doctor; y los rule IDs desconocidos en rules.* avisan"
+    severity: info
+
+  - id: react-doctor/delta-tanstack-table-v9-0.9.23
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "TanStack Table v9 respects React Compiler memoization"
+    description: "0.9.23 (#2436): useTable v9 + react-compiler sin 'use no memo' no reporta data/columns inestables; useReactTable v8 sigue reportándose"
+    severity: info
+
+  - id: react-doctor/delta-effect-needs-cleanup-async-0.9.23
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "timer creado **después de un `await`**"
+    description: "oxlint-plugin-react-doctor 0.9.23: effect-needs-cleanup detecta timers creados tras await en funciones async de useEffect sin guard de lifecycle"
+    severity: info
+
+  - id: react-doctor/delta-tailwind-transition-fp-0.9.23
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "transition: all"
+    description: "oxlint-plugin-react-doctor 0.9.23: deja de inferir transition: all desde utilidades custom de Tailwind con duration (menos FP con tokens @theme)"
+    severity: info
+
+  - id: react-doctor/flag-blocking
+    type: config
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "--blocking error --no-telemetry"
+    description: "El comando de gate usa --blocking (--fail-on está deprecado) y --no-telemetry (--offline ya no existe en 0.9.22+)"
+    severity: warn
+
+  - id: react-doctor/no-fork-published
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "No existe un fork publicado"
+    description: "1.x-cryptoduels.N es el contador del SKILL.md, no un paquete npm: lo que corre es siempre upstream via pnpm dlx"
+    severity: info
+
+  - id: react-doctor/eslint-config-exists
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "apps/web/eslint.config.mjs"
+    description: "CryptoDuels SÍ tiene ESLint (flat config core-web-vitals) — la skill no debe decir lo contrario"
+    severity: warn
+
   - id: react-doctor/delta-ts-query-5105-5107
     type: discovery
     target: ".pi/skills/react-doctor/SKILL.md"
-    expect: "5.105"
-    description: "TanStack Query 5.105.x static query orphan fix, 5.107.0 timestamp fix for infinite loops"
+    expect: "5.108.0"
+    description: "TanStack Query 5.108.0 es la última estable; 5.105.x static query orphan fix, 5.107.0 timestamp fix, 5.107.2 explicit exports"
     severity: info
 
   - id: react-doctor/delta-tw43-deprecations

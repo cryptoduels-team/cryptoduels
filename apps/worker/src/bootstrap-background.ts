@@ -22,8 +22,14 @@ import {
 } from './matchmaking/pending-sweeper.js';
 
 import { PLAYER_KEY_TTL_SECONDS } from './matchmaking/redis-queue-keys.js';
-import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
+import {
+  createMatchmakingTick,
+  TICK_INSTANT_SENTINEL,
+  type TickQueue,
+  type TickRedis,
+} from './matchmaking/tick.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
+import type { NonceQueue } from './operator/nonce-queue.js';
 import type { SessionManager } from './ws/sessions.js';
 
 export interface BackgroundServiceHandles {
@@ -42,6 +48,8 @@ export interface BackgroundServicesDeps {
   sessions: SessionManager;
   duelState: DuelStateManager;
   duelCreator: DuelCreator;
+  /** Serializes operator-EOA nonces for the orphan keeper's expireDuel sends. */
+  nonceQueue: NonceQueue;
   publicClient: ConstructorParameters<typeof DuelReaper>[4];
   operatorAddress: `0x${string}`;
   pauseController: MatchmakingPauseController;
@@ -55,8 +63,8 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
   let pendingSweepInterval: ReturnType<typeof setInterval> | null = null;
   if (deps.redis) {
     const allGames: number[] = [...INSTANT_GAME_TYPES, ...SKILL_GAME_TYPES];
-    const tickQueues: TickQueue[] = TIERS.flatMap((tier) =>
-      allGames.map((gameType) => ({
+    const tickQueues: TickQueue[] = TIERS.flatMap((tier) => [
+      ...allGames.map((gameType) => ({
         gameType,
         tierUsdc: tier.id,
         tryMatch: (gt: number, ti: number) => deps.matchmaking.tryMatch(ti, gt as GameType),
@@ -64,7 +72,17 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
           // no-op: queue stats are pushed by StatsBroadcaster (bootstrap) — the tick loop does not need per-tick stats
         },
       })),
-    );
+      // Senior-gate B1 fix (enterprise-review #1752): the instant bucket
+      // (gameType undefined, the instant queue suffix) was never ticked and
+      // never swept - a stranded human there had no exit. Sweep-only beat:
+      // tryMatch(undefined) evicts expired entries via the sweep notifier.
+      {
+        gameType: TICK_INSTANT_SENTINEL,
+        tierUsdc: tier.id,
+        tryMatch: (_gt: number, ti: number) => deps.matchmaking.tryMatch(ti, undefined),
+        updateStats: async () => undefined,
+      },
+    ]);
     matchmakingTick = createMatchmakingTick({
       queues: tickQueues,
       // ioredis zrange has unrelated overloads, so a direct cast does not typecheck.
@@ -97,6 +115,8 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
     deps.sessions,
     deps.publicClient,
     deps.config,
+    undefined,
+    deps.nonceQueue,
   );
   duelReaper.start();
 
@@ -121,6 +141,7 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
               matchmaking: deps.matchmaking,
               sessions: deps.sessions,
               vaultAddress: deps.config.vaultAddress,
+              nonceQueue: deps.nonceQueue,
             },
             duel,
             duel.duelId.toString(),

@@ -44,9 +44,13 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> **Refresh 2026-11-10** — viem latest es **2.57.17** (npm latest); el repo sigue resolviendo `2.56.7` vía pnpm-lock. Cinco releases de 2.57.x son **críticas para el replay de recovery**: `2.57.17` corrige `parseEventLogs`/`getLogs` con filtros enteros — args `number` de JS ahora casan correctamente con args decodificados como `bigint` (#5428); antes se perdían matches de logs ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.17)). `2.57.17` el transport `http` ya no descarta `fetchOptions.headers` pasados como instancia de `Headers` o como arrays de tuplas, y los batch HTTP ya no usan headers de auth de otro transport (#5404, #5389) ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.17)). `2.57.15` `watchBlocks`/`watchBlockNumber` ya no se saltan bloques sobre HTTP en cadenas rápidas, catch-up se limita a 100 bloques perdidos por defecto (#5380, #5381) — relevante para health-sweep post-recovery. `2.57.9` el transport `fallback` deja de descartar el `signal` de la petición y las peticiones abortadas ya no quedan pendientes — crítico para Effect.timeout + AbortSignal en RPC layer (#5258) ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.9)). `2.57.13` corrige un bug severo en el fallback `eth_getLogs` de `watchEvent`/`watchContractEvent` que podía colgarse cuando el bloque actual excede los límites del RPC (block range, log count, response size) y perder o repetir logs (#5279) ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.13)); `2.57.12` hace que `watchEvent` pase `strict: true` a su fallback `getLogs` para filtrar logs que no coinciden con el evento ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.12)); `2.57.11` corrige que watchers polling concurrentes sobre el mismo client compartieran el filtro y las opciones `strict` del primero (#5245) ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.11)); `2.57.10` añade el parámetro `replacement` a `waitForTransactionReceipt` para detectar txs reemplazadas por RBF que el nodo descartó antes de que el wait leyera el resultado, y corrige que `onReplaced` no se invocara con `confirmations > 1` (#5284) ([release](https://github.com/wevm/viem/releases/tag/viem@2.57.10)) — directamente aplicable al replay de callbacks VRF y al checkpoint. Redis 8.10 añade `XREAD`/`XREADGROUP` con `MAXCOUNT`/`MAXSIZE` para acotar el reply y `BACKUP` para backup/restore node-side ([what's new 8.10](https://redis.io/docs/latest/develop/whats-new/8-10/)); Redis 8.6 añadió idempotencia de streams `IDMP`/`IDMPAUTO` (at-most-once) ([what's new 8.6](https://redis.io/docs/latest/develop/whats-new/8-6/)) — ambos refuerzan el exactly-once del replay. ioredis `v6.0.0` estable (RESP3 default, Node 20+, fix de enteros grandes) ([release](https://github.com/redis/ioredis/releases/tag/v6.0.0)). Node `v24.22.1` (2026-10-21) security release con 10 CVEs — piso de runtime ([security release](https://github.com/nodejs/nodejs.org/blob/main/apps/site/pages/en/blog/vulnerability/october-2026-security-releases.md)). Effect `4.0.0` STABLE (2026-09-30) expone `Effect.tx` (STM) y módulos durables Workflow/DurableQueue, alternativa a la persistencia de saga en Redis ([blog](https://effect.website/blog/releases/effect/40)).
+> **Refresh 2026-11-17 (frontera cadena + resiliencia)** — Pins reales del worker: `viem 2.57.16`, `ws 8.22.2`, `effect 4.1.2` (`apps/worker/package.json`). Latest estable de viem: **2.58.4** (2026-11-21, [releases](https://github.com/wevm/viem/releases)) — **sin breaking changes** 2.57.16→2.58.4 (2.58.1–2.58.4 patch-only) y ninguna API del path de recovery se mueve; los fixes de transporte de 2.58.1 (socket cerrado al descartar client, `unsubscribe` sin cuelgue, `HttpRequestError` en respuesta HTTP vacía) son relevantes para el path de recovery — ver §20e. Lo que sí toca este skill: **2.57.18** añade el parámetro `blockRange` a `getLogs` y exporta `iterateLogs`, que lee el rango en páginas y divide las que el proveedor rechaza ([#5447](https://github.com/wevm/viem/pull/5447)); la [doc oficial de `getLogs`](https://viem.sh/docs/actions/public/getLogs) todavía no lo documenta, así que el sweep manual de §4 sigue siendo el camino del repo. El mismo release añade `signal` a `waitForTransactionReceipt` ([#5443](https://github.com/wevm/viem/pull/5443), aborta la espera con el motivo del signal) y limita `decodeAbiParameters` a 32× el tamaño de entrada lanzando `AbiDecodingSizeLimitExceededError` ([#5483](https://github.com/wevm/viem/pull/5483)) — anti-DoS al decodificar logs de origen no confiable. **2.58.0** ([#5543](https://github.com/wevm/viem/pull/5543)) acota las caches `withCache` y EIP-1559 de `prepareTransactionRequest` (antes crecían una entrada por client: fuga de memoria en procesos de larga vida), deja de pollear en `waitForTransactionReceipt` cuando el timeout disparó en la primera lectura, pide nonce del `nonceManager` y fees en paralelo, y mantiene la reconexión de clientes WS/IPC descartando el que agota sus intentos. viem no publica security advisories ([advisories](https://github.com/wevm/viem/security/advisories)).
 >
-> Verificado: 2026-11-10. viem 2.56.7 is the version resolved by pnpm-lock.yaml in this repo (2026-09-24, last of 2.56.x); npm dist-tag latest is 2.57.17 (2026-11-09); the skill previously documented 2.57.3 but 2.57.4–2.57.5 have since been released — see §20 for all documented changes. This repo resolves 2.56.7 via pnpm-lock.yaml. No breaking changes between 2.56.7 and 2.57.17 — all patch releases within 2.57.x. 2.57.5 — [#5200](https://github.com/wevm/viem/pull/5200): http transport timeout fix (timeout not applied while reading response body or with abortSignal — relevant for Effect.timeout/AbortSignal in worker RPC layer); [#5192](https://github.com/wevm/viem/pull/5192): waitForTransactionReceipt fix for RBF/replacement tx (RPC returning addresses in different case — relevant for operator wallet RBF flow); [#5201](https://github.com/wevm/viem/pull/5201): normalizeSignature fix for space-after-paren (minor, NULO para recovery); [#5214](https://github.com/wevm/viem/pull/5214): tempo plugin Relay.keyAuth (NULO); [#5220](https://github.com/wevm/viem/pull/5220): tempo KeyAuthorizationManager.from (NULO); QMS Testnet, Arc Testnet URL update, waitForCallsStatus concurrent fix (all NULO). No breaking changes for recovery path. 2.57.4 — [#5204](https://github.com/wevm/viem/pull/5204): ox updated to 0.14.54 (Tempo key-authorization limits — NULO); [#5190](https://github.com/wevm/viem/pull/5190): Tempo ZoneInbox ABI/selectors/predeploy for deposit outcomes (NULO — CryptoDuels no usa Tempo). No breaking changes. 2.57.3 — [#5152](https://github.com/wevm/viem/pull/5152): `getContractError` más robusto cuando el error cause no es un objeto (marginal: mejora robustez del decode de errores en replay/recovery); [#5151](https://github.com/wevm/viem/pull/5151): fix de `sendCalls` con experimental_fallback (NULO — CryptoDuels no usa AA). No breaking changes. 2.57.2 — [#5138](https://github.com/wevm/viem/pull/5138): chain additions (Berachain bArtio → bScout); [#5139](https://github.com/wevm/viem/pull/5139): token additions for multiple chains. Solo chain/token — sin impacto para recovery. No breaking changes. 2.56.9 — `getStorageValues` batch action (NULO — recovery no lee storage directo); `maxUsedGas` opcional en `simulateBlocks` (NULO — recovery no usa simulate). 2.56.8 — [#5100](https://github.com/wevm/viem/pull/5100): declaration inference fix for exported Tempo chains (NULO — CryptoDuels no usa Tempo). 2.56.4–2.56.7: patch releases únicamente (chain additions, linea estimateGas stateOverride fix) — sin breaking changes ni cambios relevantes para recovery. 2.56.2 — [#4913](https://github.com/wevm/viem/pull/4913): **CRÍTICO para recovery** — `hexToBigInt` / `hexToNumber` con hex firmado de longitud impar ahora convierte correctamente en vez de producir valores erróneos silenciosos. Impacto en CryptoDuels: durante replay de eventos via `getLogs`, los fields de log (blockNumber, logIndex, topics) son hex-encoded — un hex odd-length causaba decode corrupto silencioso en viem < 2.56.2, potencialmente generando args de evento con valores numericos incorrectos en `entryAmount`, `prizePool`, o `blockNumber`. [#5042](https://github.com/wevm/viem/pull/5042): `isHash` ya no retorna `true` para hex strings de 63 chars (false positive por redondeo de `size`). [#5029](https://github.com/wevm/viem/pull/5029): Tempo Multisig accounts (NULO). 2.56.0 — Breaking changes SOLO en Tempo Zone/Earn ([#5040](https://github.com/wevm/viem/pull/5040)) — CryptoDuels NO usa Tempo → sin impacto. 2.55.19 — [#5022](https://github.com/wevm/viem/pull/5022): updated multisig implementation (NULO — CryptoDuels usa UUPS, no Safe multisig); [#5018](https://github.com/wevm/viem/pull/5018): Morph Tachyon chains (NULO); [#5017](https://github.com/wevm/viem/pull/5017): YNX Testnet (NULO). 2.55.0 — `depositNonce` / `depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898. 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.7 — hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.11 — `withRetry` fix CRITICAL: ya no hanging cuando shouldRetry o retry delay callback throw (impacta recovery retry logic en §10). 2.55.13 — expiring nonces ya no consumen slots sequenciales (impacto en nonce recovery en §7). 2.55.15 — `#5002`: encrypted Zone deposits limitados al parent-chain portal caller. CryptoDuels no usa Tempo Zone → impacto NULO (§16c). 2.55.16 — `#4990`: SIWE (`verifySiweMessage`) ahora exige RFC 3339 date-time strings (`time` field) y rechaza invalidos. Impacto CRITICO en §6b: SIWE session re-validation post-crash debe formatear timestamp como RFC 3339 ISO 8601 (`YYYY-MM-DDTHH:mm:ssZ`). Viem lanza error si el formato no es RFC 3339 — recovery falla silenciosamente si no se actualiza (§16b). 2.55.17 — `#4290`: Operator Fee estimation cambia a usar `getOperatorFee()` del Gas Price Oracle en lugar de computar manualmente desde L1Block params (post-Isthmus upgrade). Impacto DIRECTO en operator wallet management: post-L2 Ronin (OP Stack Isthmus) las estimaciones de gas son incorrectas usando la formula antigua → operator tx fallan o sobre-pagan gas. Funcion nueva: `getOperatorFee(account, request)` de viem (`viem/op` module). Actualizar cualquier `estimateFeesPerGas` o gas cost manual para operator tx en recovery flow a usar `getOperatorFee()` (§16a). 2.55.18 — `#5016`: Tempo Earn `recoveryRecipient` renombrado a `tempoRefundRecipient` — breaking en `viem/tempo`. CryptoDuels no usa Tempo → impacto NULO (§16c). ioredis 6.0.0 — Node.js 20+ obligatorio, RESP3 por defecto (set `protocol: 2` para v5 wire compat), LMOVEM/BLMOVEM, Redis 8.10 set cardinality, stream MAXCOUNT/MAXSIZE. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Aug 2026: withRetry CRITICAL fix, expiring nonces, ioredis v6 migrated, ioredis-mock replacement, SIWE RFC 3339 (#4990), Operator Fee post-Isthmus (#4290), Tempo Zone deposit bounds (#5002, no-impact), Tempo renamed (#5016, no-impact) (§16). Oct 2026: viem 2.57.4–2.57.5 sin breaking changes para recovery; bot-recovery system added (8+ files, atomic Redis, Lua INCR), VRF XState state machine (vrf-request-machine.ts, REQUESTED→PENDING_CALLBACK→FULFILLED/TIMED_OUT), VRF coordinator alignment watch, health endpoints expanded to /healthz+/readyz+/metricsz+/sloz+/activityz, checkpoint key `worker:lastProcessedBlock` with atomic SET-if-greater Lua script, block tag `latest - 2` margin replaces `safe` for sweep target.
+> **Riesgos de la familia**: `ws 8.22.2` (pin actual) es vulnerable al DoS de agotamiento de memoria por flood de Ping con el peer pausado; `8.23.0` lo corrige con la opción `maxPendingAutoPongs` y afecta a `>=8.0.0 <8.23.0` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)). Importa en el peor momento del recovery: cada deploy suelta todos los sockets y el frontend reconecta en masa mientras el worker reconstruye estado (§19b). Effect: pin `4.1.2`, latest `4.1.4` (2026-11-11) sin breaking en `Schedule`/`timeout`/`Fiber`/`Layer`; `4.1.x` corrige que `Effect.race`/`raceFirst`/`raceAll` terminen el loser y no pierdan su resultado tardío ([#10367](https://github.com/Effect-TS/effect/pull/10367)) — es el primitivo que acota el arranque con timeout.
+>
+> **Block time**: la página oficial de red publica **~2s** para mainnet (chainId 2020) y Saigon (202601), con finality de ~12 min en L1 ([docs.roninchain.com/developers/network](https://docs.roninchain.com/developers/network/)). `RON_SECONDS_PER_BLOCK = 2` (`listener-recovery-strategy.ts:69`) coincide con esa fuente: **no lo bajes a 0.25**. Las cifras de 100-250 ms/bloque que arrastraban versiones anteriores de este archivo no tienen fuente primaria y quedan corregidas aquí, en §8 y en `references/`. **Retirado por falta de fuente primaria**: los rate limits de RPC de Ronin (10 req/s HTTP, 100 subs/día WS, 300-500 req/s por proveedor) — `docs.roninchain.com` no expone esa página hoy, así que no se afirman como dato.
+>
+> Verificado: 2026-11-24 (delta 2.58.1–2.58.4; el contenido anterior del 2026-11-17 sigue vigente). El histórico 2.55.x–2.57.17 sigue vigente y vive resumido en §4b–§4e, §12 y §20.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -75,11 +79,11 @@ The CryptoDuels worker runs on Railway and restarts on every deploy, OOM kill, o
 
 ---
 
-## 2. Startup Sequence (11 steps)
+## 2. Startup Sequence (12 steps)
 
 > **Lazy-load**: `references/startup-sequence-diagram.md` contiene el diagrama ASCII completo con cada paso. Cargar SOLO al implementar bootstrap nuevo o debugear orden de arranque.
 
-Orden estricto: (1) validate env → (2) connect Redis → (3) connect Ronin RPC → (4) load checkpoint → (5) replay events 200-block chunks → (6) reconstruct duel map → (7) recover pending VRF → (8) sync operator nonce → (9) reconcile queues → (10) verify no reorg (block hash check) → (11) start WS server → (12) set state `ready`.
+Orden estricto: (1) validate env → (2) connect Redis → (3) connect Ronin RPC → (4) load checkpoint → (5) sweep/replay de eventos en chunks de 200 bloques (§4) → (6) reconstruct duel map → (7) recover pending VRF → (8) sync operator nonce → (9) reconcile queues → (10) verify no reorg (block hash check) → (11) start WS server → (12) set state `ready`.
 
 **Reglas críticas**: Nunca aceptar WS antes del paso 10. Nunca saltar sync de nonce (paso 8) — nonce stale rompe todas las operator tx. Decisión incremental vs full rebuild en paso 4 (ver §8 para threshold time-based).
 
@@ -125,70 +129,53 @@ async function saveCheckpoint(redis: Redis, block: bigint): Promise<void> {
 
 **AOF persistence**: The checkpoint key MUST be persisted with Redis AOF enabled (`appendonly yes`, `appendfsync everysec`). Without AOF, RDB-only snapshots risk losing the last checkpoint between snapshots (up to 15 min). During recovery, this means replaying from an older checkpoint — not data loss, but unnecessary RPC calls.
 
+**Checkpoint corrupto**: `getLastProcessedBlock()` hace `BigInt(value)` sin try/catch (`infra/checkpoint-store.ts:24`) — un valor no numérico (RDB truncado, restauración a medias, escritura manual) lanza durante el arranque y el proceso muere antes de servir `/healthz`, así que Railway lo reintenta en bucle sin recuperarse jamás. No hay auto-cura: es un `DEL worker:lastProcessedBlock` manual (§11 del playbook) seguido de full rebuild desde `DEPLOY_BLOCK`. Si se quiere cerrar el caso sin intervención, el arreglo es tratar el parse fallido como `0n` + log `checkpoint:corrupt_reset` — pendiente en el código, no en este skill.
+
 ---
 
 ## 4. On-Chain Event Replay
 
-Post-L2 activo: chunk size **500 blocks** (OP Stack reth; subir a 1000 cuando el RPC lo confirme). Pre-L2 legacy: 200 blocks (Ronin geth hard limit). Si el rango cruza el hardfork → **split obligatorio** (§4a).
+Chunk activo: **200 bloques**, igual antes y después del fork. `CHUNK_SIZE = Number(process.env.RONIN_MAX_BLOCK_RANGE ?? '200')` en `events/constants.ts`, con overrides `RONIN_MAX_BLOCK_RANGE_PRE_L2` / `RONIN_MAX_BLOCK_RANGE_POST_L2`. El repo no usa 500 ni 1000 hoy: 200 funciona contra cualquier proveedor y subirlo es una env var, no un cambio de código. El split pre/post del nodo (`ronin-geth` → `reth`) ya está resuelto dentro de `sweepBlocks` (§4a) — no hay que escribirlo a mano.
+
+El replay real hace **un solo `getContractEvents` por chunk** (ABI completo del vault, no una query por evento) y ordena antes de procesar:
 
 ```typescript
-import { parseAbiItem, type PublicClient } from 'viem';
+// events/block-sweeper.ts + events/listener.ts — camino actual del worker
+await sweepBlocks(this.lastProcessedBlock + 1n, latestBlock, (from, to) => {
+  return this.fetchAndProcess(from, to, false);
+});
 
-const HARDFORK_BLOCK_MAINNET = 55_577_490n; // 12-may-2026
-const HARDFORK_BLOCK_SAIGON  = 45_528_550n; // 5-feb-2026 testnet
-const HARDFORK_BLOCK = process.env.RONIN_NETWORK === 'mainnet'
-  ? HARDFORK_BLOCK_MAINNET : HARDFORK_BLOCK_SAIGON;
+const logs = await this.httpClient.getContractEvents({
+  address: this.cfg.vaultAddress, abi: vaultAbi, fromBlock, toBlock, strict: true,
+});
+sortLogs(logs); // blockNumber asc, logIndex asc — viem no garantiza orden
+await this.processLogs(logs, toBlock); // avanza el checkpoint atómico al final del chunk
+```
 
-const CHUNK_SIZE_PRE_L2  = 200n; // Ronin geth legacy
-const CHUNK_SIZE_POST_L2 = 500n; // OP Stack reth (conservative)
+`DuelCreated`, `DuelResolved`, `Deposited`, `Withdrawn` y los de VRF llegan en la misma pasada: **1 request por chunk, no 2**. Coste de un downtime de 24h a ~2s/bloque ([block time oficial](https://docs.roninchain.com/developers/network/)): 86 400 / 2 = 43 200 bloques ÷ 200 = **216 chunks = 216 requests**, ~0.6 req/s sostenido — irrelevante para el proveedor.
 
-const DuelCreatedEvent  = parseAbiItem('event DuelCreated(bytes32 indexed duelId, address indexed playerA, address indexed playerB, uint256 entryAmount, uint8 gameType)');
-const DuelResolvedEvent = parseAbiItem('event DuelResolved(bytes32 indexed duelId, address indexed winner, uint256 prizePool)');
+**Alternativa disponible, no adoptada — viem ≥ 2.57.18**: `iterateLogs` con `blockRange` pagina el rango y divide por su cuenta las páginas que el RPC rechaza ([release](https://github.com/wevm/viem/releases/tag/viem%402.57.18), [#5447](https://github.com/wevm/viem/pull/5447)). Quita el loop manual, pero mueve la política de checkpoint a un iterador opaco y convierte el tamaño de página en detalle del proveedor en vez de una env var; adoptarlo exige conservar el checkpoint por página que hoy da `sweepBlocks`. Mientras la [doc oficial de `getLogs`](https://viem.sh/docs/actions/public/getLogs) no lo documente, el sweep manual es el camino.
 
-async function replayChunked(
-  client: PublicClient, redis: Redis, vaultAddress: `0x${string}`,
-  fromBlock: bigint, toBlock: bigint, chunkSize: bigint,
-): Promise<DuelEvent[]> {
-  const events: DuelEvent[] = [];
-  for (let start = fromBlock; start <= toBlock; start += chunkSize) {
-    const end = start + chunkSize - 1n < toBlock ? start + chunkSize - 1n : toBlock;
-    const [created, resolved] = await Promise.all([
-      client.getLogs({ address: vaultAddress, event: DuelCreatedEvent,  fromBlock: start, toBlock: end, strict: true }),
-      client.getLogs({ address: vaultAddress, event: DuelResolvedEvent, fromBlock: start, toBlock: end, strict: true }),
-    ]);
-    events.push(...created.map(log => ({ type: 'created'  as const, log })));
-    events.push(...resolved.map(log => ({ type: 'resolved' as const, log })));
-    await saveCheckpoint(redis, end); // checkpoint after each chunk
-  }
-  return events;
+**Checkpoint por chunk**: se persiste al final de cada chunk (§3). Por eso un crash pierde como mucho 200 bloques de replay, no el rango entero — con reinicios frecuentes es la diferencia entre arrancar en segundos y en minutos.
+
+### §4a. Hardfork-Split Backfill (ya implementado en `sweepBlocks`)
+
+El corte lo hace `sweepBlocks`: elige el chunk según el bloque y, si un chunk iba a cruzar el fork, lo termina en `HARDFORK_BLOCK - 1n` antes de invocar la callback. No hay dos queries que coordinar ni dos checkpoints que mantener.
+
+```typescript
+// events/block-sweeper.ts:23-33
+while (current <= toBlock) {
+  const chunkSize = getChunkSize(current);      // CHUNK_PRE_L2 | CHUNK_POST_L2
+  let end = current + BigInt(chunkSize) - 1n;
+  if (end > toBlock) end = toBlock;
+  const hf = resolveHardforkBlock();
+  if (current < hf && end >= hf) end = hf - 1n; // nunca cruza el fork
+  await cb(current, end);
+  current = end + 1n;
 }
 ```
 
-### §4a. Hardfork-Split Backfill (OBLIGATORIO si el rango cruza el fork)
-
-Si `fromBlock < HARDFORK_BLOCK && toBlock >= HARDFORK_BLOCK`: las dos mitades tienen chunk limits distintos → 2 queries separadas. Aplica en: full rebuild desde `DEPLOY_BLOCK` (siempre cruza) e incremental si checkpoint quedó pre-fork.
-
-```typescript
-async function replayEvents(
-  client: PublicClient, redis: Redis, vaultAddress: `0x${string}`,
-  fromBlock: bigint, toBlock: bigint,
-): Promise<DuelEvent[]> {
-  const spansFork = fromBlock < HARDFORK_BLOCK && toBlock >= HARDFORK_BLOCK;
-  let allEvents: DuelEvent[];
-
-  if (spansFork) {
-    const pre  = await replayChunked(client, redis, vaultAddress, fromBlock, HARDFORK_BLOCK - 1n, CHUNK_SIZE_PRE_L2);
-    const post = await replayChunked(client, redis, vaultAddress, HARDFORK_BLOCK, toBlock,         CHUNK_SIZE_POST_L2);
-    allEvents = [...pre, ...post];
-  } else {
-    const chunkSize = fromBlock >= HARDFORK_BLOCK ? CHUNK_SIZE_POST_L2 : CHUNK_SIZE_PRE_L2;
-    allEvents = await replayChunked(client, redis, vaultAddress, fromBlock, toBlock, chunkSize);
-  }
-
-  return allEvents.sort((a, b) =>
-    Number(a.log.blockNumber - b.log.blockNumber) || Number(a.log.logIndex - b.log.logIndex));
-}
-```
+Bloques del fork: `55_577_490n` mainnet y `45_528_550n` Saigon (`resolveHardforkBlock()` los elige por `CHAIN_ID`, default 202601). Aplica a full rebuild desde `DEPLOY_BLOCK` (siempre cruza) y a incremental con checkpoint pre-fork. El split no es cosmético: cada mitad corre sobre software de nodo distinto, así que no existe un único límite de rango válido para ambas.
 
 ### §4b. depositNonce — Dedupe de OP Stack Deposits (viem 2.55.0+)
 
@@ -246,13 +233,13 @@ async function markProcessed(redis: Redis, dedupeKey: string): Promise<void> {
 
 ---
 
-**Reorg handling (post-L2)**: NO uses `CONFIRMATION_DEPTH` numérico (depth=5 @ 200ms/block = 1s — insuficiente). **DECISION**: repo usa `latest - margin` (margin=2) en lugar de `safe` porque `safe` en Ronin OP Stack retrasa la chain head 5-6 minutos, lo que haría que el sweep pierda eventos recientes entre ticks. El sweep es idempotente via `handleDuelCreated` guards. Ver `listener-recovery-strategy.ts:23-62` para la implementación. También se monitorea el lag entre `safe` y `latest` para observabilidad (`logger.info('event:poll_sweep_lag')`).
+**Reorg handling (post-L2)**: NO uses `CONFIRMATION_DEPTH` numérico (depth=5 @ 2s/bloque = 10s; la finality real es ~12 min en L1, [docs.roninchain.com/developers/network](https://docs.roninchain.com/developers/network/)). **DECISION**: el repo usa `latest - margin` (margin=2) en lugar de `safe` porque `safe` en Ronin OP Stack retrasa la chain head 5-6 minutos, lo que haría que el sweep pierda eventos recientes entre ticks. El sweep es idempotente via guards de `handleDuelCreated`, y los logs con `removed: true` los procesa `handleReorg` (`events/reorg-handler.ts`) antes de tocar el checkpoint. Ver `listener-recovery-strategy.ts:23-62`: si la lectura de `safe` falla, el sweep sigue igual (solo se pierde el log `event:poll_sweep_lag`).
 
-**Rate limit**: Chainstack/dRPC ~300-500 req/s. 2 `getLogs` × 500-block chunks → 24h downtime post-L2 ≈ 3456 reqs. Trivial. Skynet SUNSET — ver §8b.
+**Coste del backfill**: 1 `getContractEvents` por chunk de 200 bloques (§4) → un downtime de 24h son ~216 requests en total (~0.6 req/s). No hay cifra de rate limit de Ronin que cite con fuente primaria, así que el diseño no depende de ninguna: si un proveedor empieza a rechazar rangos, se baja `RONIN_MAX_BLOCK_RANGE` y listo. Skynet SUNSET — ver §8b.
 
 ### §4c. getRawTransaction — Forensic Verification (viem 2.55.4+)
 
-`getRawTransaction(hash: `0x${string}`): Promise<string>` devuelve el RLP-encoded blob original de la transacción. Relevante en recovery cuando los logs de `getLogs` parecen inconsistentes post-reorg — los事 logs pueden estar orfanados mientras la tx sigue confirmed en another branch.
+`getRawTransaction(hash: `0x${string}`): Promise<string>` devuelve el RLP-encoded blob original de la transacción. Relevante en recovery cuando los logs de `getLogs` parecen inconsistentes post-reorg — los logs pueden estar orfanados mientras la tx sigue confirmada en otra rama.
 
 **Caso de uso**: Si un `DuelCreated` log se procesó pero el duel no existe on-chain, recuperar el raw tx para verificar `from`, `to`, `data` (nonce, calldata parsing) y determinar si el log era legítimo o de un bloque orfanado.
 
@@ -467,18 +454,18 @@ async function reconcileQueues(
 
 ## 8. Incremental vs Full Recovery
 
-Threshold en **tiempo wall-clock** (no bloques fijos — post-L2 hay 15-30× más bloques/min). Post-L2 activo: **1800s (30 min)** — un gap mayor implica checkpoint potencialmente pre-`safe`.
+Threshold en **tiempo wall-clock** (no bloques fijos: el bloque cambió de cadencia con el fork y una constante en bloques caduca sola). Post-L2 activo: **1800s (30 min)** — un gap mayor implica un checkpoint tan viejo que conviene reconstruir desde `DEPLOY_BLOCK`.
 
 **Implementación actual** (`listener-recovery-strategy.ts`):
 - `getBlockNumberSafe()` → `latest - 2` (margin=2) como currentBlock — NO usa `safe` como target
-- `chooseRecoveryStrategy(checkpointBlock, currentBlock)` → `gapSeconds = (currentBlock - checkpointBlock) * 2` (2s/block Ronin post-L2)
+- `chooseRecoveryStrategy(checkpointBlock, currentBlock)` → `gapSeconds = (currentBlock - checkpointBlock) * 2` (2s/bloque — la cifra oficial de red, ver abajo)
 - Si `gapSeconds < 1800` → `'incremental'`; else → `'full'`
 
 ```typescript
 // listener-recovery-strategy.ts:47-55
 import { INCREMENTAL_THRESHOLD_SECONDS } from './listener-recovery-strategy.js';
 
-// Ronin block time post-L2: ~2 segundos por bloque
+// Ronin publica ~2s/bloque en mainnet y Saigon: https://docs.roninchain.com/developers/network/
 const RON_SECONDS_PER_BLOCK = 2;
 
 function chooseRecoveryStrategy(
@@ -490,29 +477,33 @@ function chooseRecoveryStrategy(
 }
 ```
 
-**Nota**: `currentBlock` viene de `getBlockNumberSafe()` que retorna `latest - 2`. Esto da near-real-time numbers mientras mantiene un buffer pequeno de reorg de 2 bloques. El sweep es idempotente via `handleDuelCreated` guards. `DEPLOY_BLOCK` sigue valido post-hardfork — el contrato persiste en L2.
+**No toques `RON_SECONDS_PER_BLOCK`**: con 2s, el umbral de 1800s son ~900 bloques. Si alguien lo baja a `0.25` (la cifra de ~250ms/bloque que circula sin fuente), el umbral pasa a 7200 bloques y el worker elige `full rebuild` para gaps de 30 min que el sweep incremental resolvía en 36 requests: arranque lento en cada deploy con ~8× menos precisión.
+
+**Nota**: `currentBlock` viene de `getBlockNumberSafe()` que retorna `latest - 2`. Esto da near-real-time numbers mientras mantiene un buffer pequeno de reorg de 2 bloques; la idempotencia del sweep (guards de `handleDuelCreated` + `handleReorg`) es lo que cierra el resto del hueco. `DEPLOY_BLOCK` sigue valido post-hardfork — el contrato persiste en L2.
 
 ---
 
 ## 8b. RPC Providers — Skynet SUNSET
 
-**Skynet (Sky Mavis hosted RPC) está dado de baja** tras el hardfork L2. Migrar a uno de los proveedores oficiales listados en [docs.roninchain.com/developers/tools/node-providers](https://docs.roninchain.com/developers/tools/node-providers):
+**Skynet (Sky Mavis hosted RPC) ya no aparece en la lista oficial de proveedores** de Ronin ([docs.roninchain.com/developers/tools/node-providers](https://docs.roninchain.com/developers/tools/node-providers)), que hoy lista Alchemy, Chainstack, dRPC, Moralis y Tenderly. Migrar a uno de ellos si el `RONIN_RPC_HTTP`/`RONIN_RPC_WS` apunta a Skynet.
 
-| Proveedor | Tier gratuito | Soporte WS | Notas |
-|---|---|---|---|
-| **Chainstack** | 3M req/mes | Sí | Nodos compartidos y dedicados; archive desde tier pago |
-| **dRPC** | Sí (CU) | Sí | Red decentralizada, load balancer automático; $49-$499/mes |
-| **Alchemy** | 300M CU/mes | Sí | Soporta Ronin L2 desde launch; debug APIs |
-| **Moralis** | Sí | Sí | Enterprise-grade, archive nodes, extended RPCs |
-| **Tenderly** | Sí | Sí | RPC + debugging integrado |
+| Proveedor | Notas (según la página oficial) |
+|---|---|
+| **Chainstack** | RPC + WS con free tier disponible; nodos compartidos y dedicados |
+| **dRPC** | Red global distribuida con uptime mantenido por operadores independientes |
+| **Alchemy** | RPC + WS, incluye debug APIs |
+| **Moralis** | RPC + WS, archive nodes |
+| **Tenderly** | RPC + debugging integrado |
 
-**Para recovery**: Chainstack o dRPC son los más adecuados — ofrecen nodos archive (necesarios para backfill desde `DEPLOY_BLOCK`) y WS estable para live subscription post-recovery.
+No se afirman cuotas ni precios concretos: la página oficial no los publica y las cifras que circulaban (req/mes, CU, $/mes) no tienen fuente primaria. Lo que sí importa para recovery: **el backfill desde `DEPLOY_BLOCK` necesita archive node** (uno no-archive falla o devuelve vacío en rangos viejos) y la suscripción WS post-recovery necesita WS habilitado en el plan contratado. Verificar ambos en el dashboard del proveedor antes de un full rebuild, no durante.
 
-**Configuración dual RPC** (HTTP para getLogs backfill, WS para live watch):
+**Configuración dual RPC** (HTTP para el sweep/backfill, WS para live watch):
 ```typescript
 const httpClient = createPublicClient({ chain: ronin, transport: http(process.env.RONIN_RPC_HTTP) });
 const wsClient  = createPublicClient({ chain: ronin, transport: webSocket(process.env.RONIN_RPC_WS) });
-// Usar httpClient para replayEvents(); wsClient para watchContractEvent() post-recovery
+// httpClient para sweepBlocks()/replay; wsClient para watchContractEvent() post-recovery.
+// viem 2.58.0 mantiene la reconexión del cliente WS y descarta el que agota sus intentos:
+// el sweep por HTTP es la red de seguridad, no el WS.
 ```
 
 ---
@@ -640,84 +631,72 @@ El health server (`infra/health/server.ts`) es un HTTP server standalone inyecta
 
 ---
 
-## 20. viem 2.57.x — Cambios post-2.56.9
+### §19b. Reconnect storm tras deploy
 
-> **Contexto**: El repo resolve viem 2.56.7 via pnpm-lock.yaml. npm latest es 2.57.5 (2026-10-08). Las siguientes versiones no introducen breaking changes para el path de recovery de CryptoDuels.
+Cada deploy reinicia el worker y suelta todos los sockets; con miles de jugadores activos, el frontend reconecta en masa justo mientras el proceso reconstruye estado. Tres consecuencias operativas:
 
-### §20a. viem 2.57.4
+- El heartbeat de 30s (`ws/heartbeat.ts`) es el único filtro de sockets muertos. Sin `maxPendingAutoPongs`, un peer que inunda Pings con el read loop pausado hace que el servidor acumule Pongs hasta el OOM — y el proceso que cae es el que acaba de reconstruir estado. El pin `ws 8.22.2` es vulnerable; `8.23.0` corrige y añade la opción ([release](https://github.com/websockets/ws/releases/tag/8.23.0)). El vector escala por socket, así que pico de reconexión y flood se suman.
+- `/readyz` debe seguir en 503 hasta `state === 'ready'` (§19). Un cliente que reconecta durante recovery reintenta con backoff; si se le acepta antes, entra al matchmaking con la cola a medio reconciliar (§7) y puede acabar en dos duelos, que es justo lo que `inDuel` impide on-chain.
+- SIWE no necesita recuperación: el socket nuevo se re-autentica desde cero contra el nonce/sesión en Redis (§6b). Nada del proceso anterior se reutiliza.
 
-- [#5204](https://github.com/wevm/viem/pull/5204): `ox` updated to 0.14.54 (Tempo key-authorization limits distinction — NULO — CryptoDuels no usa Tempo).
-- [#5190](https://github.com/wevm/viem/pull/5190): Tempo ZoneInbox ABI/selectors/predeploy for reading deposit outcomes (NULO — CryptoDuels no usa Tempo).
-
-**Breaking**: Ninguna. Safe para upgrade.
-
-### §20b. viem 2.57.5
-
-- [#5200](https://github.com/wevm/viem/pull/5200): `http` transport timeout fix — timeout was not applied while reading the response body or with `AbortSignal`. **Relevante para CryptoDuels**: el worker usa `Effect.timeout` con `AbortSignal` para limitar llamadas RPC durante recovery backfill; sin este fix, un timeout configurado podía ignorarse, causando hangs potenciales.
-- [#5192](https://github.com/wevm/viem/pull/5192): `waitForTransactionReceipt` fix — lost a replacement tx or reported it as replaced when RPC returned addresses in different case. **Relevante para CryptoDuels**: operator wallet usa RBF; un RBF con case mismatch en direcciones reportadas por el RPC podía causar detección incorrecta de txs reemplazadas durante recovery.
-- [#5201](https://github.com/wevm/viem/pull/5201): `normalizeSignature` (y `toFunctionSelector`/`toEventSelector`/`toSignature`) perdía el primer parámetro si había espacio tras el paréntesis de apertura — NULO para recovery (no se usa normalizeSignature en replay path).
-- [#5214](https://github.com/wevm/viem/pull/5214): viem/tempo plugin Relay.keyAuth (NULO — CryptoDuels no usa Tempo).
-- [#5220](https://github.com/wevm/viem/pull/5220): viem/tempo KeyAuthorizationManager.from desde Store (NULO — CryptoDuels no usa Tempo).
-- Otras: QMS Testnet chain addition, Arc Testnet URL update (`arc.network`→`arc.io`), `waitForCallsStatus` concurrent waits fix — NULO para recovery.
-
-**Breaking**: Ninguna. Safe para upgrade.
-
-### §20c. Decision de upgrade
-
-El repo resolve viem 2.56.7 via lockfile. Para upgrade a 2.57.x:
-
-1. Actualizar `package.json` (resolves → `"viem": "^2.57.0"`)
-2. Ejecutar `pnpm install` — verificar que no hay breaking changes
-3. Verificar que las skills `solidity-ronin` y `vitest-worker-testing` no requieren cambios
-4. Ejecutar tests del worker: `pnpm --filter @cryptoduels/worker test`
-
-**Recomendacion**: Dado que no hay breaking changes observados en el path de recovery, el upgrade es low-risk. La version 2.56.7 funciona correctamente para los patrones de recovery actuales.
-
-### §20e. viem 2.57.9 — Fallback signal fix (CRITICO para Effect.timeout)
-
-- [#5258](https://github.com/wevm/viem/pull/5258): `fallback` transport ya no descarta el `signal` de la petición; peticiones abortadas ya no quedan pendientes en transports que ignoran el signal.
-
-**Impacto en CryptoDuels**: el worker usa `Effect.timeout` con `AbortSignal` para limitar llamadas RPC durante recovery backfill. Sin este fix, peticiones abortadas por timeout quedaban colgadas en transports del fallback, causando leaks y hangs potenciales en el replay.
-
-**Fuente**: viem 2.57.9: https://github.com/wevm/viem/releases/tag/viem%402.57.9
-
-### §20f. viem 2.57.15 — watchBlocks no-skip fix
-
-- [#5380](https://github.com/wevm/viem/pull/5380): `watchBlocks`/`watchBlockNumber` ya no se saltan bloques sobre HTTP en cadenas rápidas.
-- [#5381](https://github.com/wevm/viem/pull/5381): el catch-up por defecto se limita a 100 bloques perdidos.
-
-**Impacto en CryptoDuels**: el health-sweep post-recovery usa `watchBlockNumber` para detectar nuevos bloques; sin este fix, cadenas rápidas (Ronin @ 200ms/block) podían causar que el sweep skippeara bloques intermedios, generando duels activos no detectados en memoria.
-
-**Fuente**: viem 2.57.15: https://github.com/wevm/viem/releases/tag/viem%402.57.15
-
-### §20g. viem 2.57.17 — getLogs integer filter fix (CRITICO para replay)
-
-- [#5428](https://github.com/wevm/viem/pull/5428): `parseEventLogs`/`getLogs` con filtros enteros que son JS `number` ahora casan correctamente con args decodificados como `bigint`; antes se perdían matches.
-
-**Impacto en CryptoDuels**: el replay de recovery usa `client.getLogs({ event: DuelCreatedEvent, fromBlock, toBlock })` — los `fromBlock`/`toBlock` son `bigint` pero algunos filtros internos usan JS `number` para comparar con `blockNumber`. En viem < 2.57.17, si un log tenía un arg entero codificado como `bigint`, el filtro con `number` no lo emparejaba → logs se perdían silenciosamente durante el backfill → estado reconstructurado incompleto: duels activos faltantes en memoria tras restart.
-
-**Fuente**: viem 2.57.17: https://github.com/wevm/viem/releases/tag/viem%402.57.17
-
-### §20h. viem 2.57.17 — HTTP transport headers fix
-
-- [#5404](https://github.com/wevm/viem/pull/5404): `http` transport ya no descarta `fetchOptions.headers` pasados como instancia de `Headers` o como arrays de tuplas.
-- [#5389](https://github.com/wevm/viem/pull/5389): batch HTTP ya no usa headers de auth de otro transport.
-
-**Impacto en CryptoDuels**: la config dual RPC (§8b) usa `createPublicClient` con `transport: http(...)` — si se pasan headers custom (API key, auth token) como `new Headers()` o `[['Authorization', '...']]`, viem < 2.57.17 los descartaba → 401/403 en getLogs del backfill.
-
-**Fuente**: viem 2.57.17: https://github.com/wevm/viem/releases/tag/viem%402.57.17
-
-### §20i. Fuentes
-
-- viem releases: https://github.com/wevm/viem/releases
-- viem 2.57.17: https://github.com/wevm/viem/releases/tag/viem%402.57.17
-- viem 2.57.15: https://github.com/wevm/viem/releases/tag/viem%402.57.15
-- viem 2.57.9: https://github.com/wevm/viem/releases/tag/viem%402.57.9
-- viem 2.57.5: https://github.com/wevm/viem/releases/tag/viem%402.57.5
-- viem 2.57.4: https://github.com/wevm/viem/releases/tag/viem%402.57.4
-- viem 2.57.3: https://github.com/wevm/viem/releases/tag/viem%402.57.3
+Aguanta picos porque el estado vive en Redis y on-chain, no en el socket: reconectar no dispara replay ni duplica duelos, y un worker que muere a mitad de reconexión se recupera por el mismo camino que cualquier otro reinicio.
 
 ---
+
+## 20. viem 2.57.18–2.58.4 — delta sobre el path de recovery
+
+> **Contexto**: el pin real es `2.57.16` (`apps/worker/package.json`), no 2.56.7. Eso ya incluye todo lo que versiones anteriores de este archivo listaban como pendiente: `2.57.9` (el transport `fallback` deja de descartar el `signal`, [#5258](https://github.com/wevm/viem/pull/5258) — es lo que hace que `Effect.timeout` corte de verdad), `2.57.13` (cuelgue del fallback `eth_getLogs` de `watchEvent` cuando el bloque excede los límites del RPC, [release](https://github.com/wevm/viem/releases/tag/viem%402.57.13)), `2.57.15` (`watchBlocks`/`watchBlockNumber` no se saltan bloques y el catch-up queda en 100 bloques, [#5380](https://github.com/wevm/viem/pull/5380)/[#5381](https://github.com/wevm/viem/pull/5381)) y `2.57.17` (filtros enteros `number` vs `bigint` en `getLogs`/`parseEventLogs`, [#5428](https://github.com/wevm/viem/pull/5428); headers HTTP como `Headers` o tuplas, [#5404](https://github.com/wevm/viem/pull/5404)/[#5389](https://github.com/wevm/viem/pull/5389)). Ninguna requiere acción: ya están en el binario.
+
+### §20a. `blockRange` + `iterateLogs` (2.57.18) — disponible, no adoptado
+
+[#5447](https://github.com/wevm/viem/pull/5447): `getLogs` acepta `blockRange` y se exporta `iterateLogs`; lee el rango en páginas y divide las páginas que el proveedor rechaza. Es el mismo problema que `sweepBlocks` resuelve a mano (§4a). No adoptarlo todavía: la [doc oficial de `getLogs`](https://viem.sh/docs/actions/public/getLogs) no lo menciona, y se perdería el checkpoint por página y el override por env que hoy se operan sin deploy. **Cuándo sí**: si el proveedor empieza a rechazar rangos de 200 de forma intermitente y bajar `RONIN_MAX_BLOCK_RANGE` no alcanza.
+
+### §20b. `signal` en `waitForTransactionReceipt` + límite de decode (2.57.18)
+
+- [#5443](https://github.com/wevm/viem/pull/5443): `waitForTransactionReceipt` acepta `signal` y aborta la espera rechazando con su motivo. Encaja con el timeout del arranque y con el replay de callbacks VRF (§6): antes el `Effect.timeout` cortaba el Effect pero la espera del receipt seguía viva.
+- [#5483](https://github.com/wevm/viem/pull/5483): `decodeAbiParameters` limita a 32× el tamaño de entrada lo que decodifica y lanza `AbiDecodingSizeLimitExceededError` — defensa anti-DoS cuando el log no es de confianza. En recovery los logs son de nuestro vault, así que el riesgo es bajo; el valor real es que un log corrupto falla ruidosamente en vez de inflar memoria.
+
+**Fuente**: [viem@2.57.18](https://github.com/wevm/viem/releases/tag/viem%402.57.18).
+
+### §20c. 2.58.0 — memoria y concurrencia en un proceso de larga vida
+
+[#5543](https://github.com/wevm/viem/pull/5543):
+
+- Las caches `withCache` y la de EIP-1559 en `prepareTransactionRequest` quedan **acotadas**: antes crecían una entrada por client. En un worker que corre días entre deploys y crea clients al reconectar, eso era una fuga lenta — y una fuga en el proceso que sostiene checkpoint y cola termina en OOM kill + recovery completo.
+- `waitForTransactionReceipt` ya no arranca el polling si su `timeout` disparó en la primera lectura: no queda un bucle de polls huérfano tras un timeout de arranque.
+- El nonce del `nonceManager` se espera en paralelo con el resto de parámetros y `estimateFeesPerGas` pide bloque y priority fee en paralelo — menos latencia por operator tx, mismo orden de consumo de nonces.
+- Los clientes **WS e IPC siguen reconectando tras un intento fallido** y se descarta el que agota sus intentos (el siguiente request abre socket nuevo). El release documenta el ciclo de vida del socket, **no** un replay de logs perdidos: la garantía de no perder eventos sigue siendo checkpoint + sweep (§3/§4), nunca la reconexión del transport.
+
+**Fuente**: [viem@2.58.0](https://github.com/wevm/viem/releases/tag/viem%402.58.0). Sin breaking changes y sin security advisories ([advisories](https://github.com/wevm/viem/security/advisories)).
+
+### §20d. Decision de upgrade (2.57.16 → 2.58.4)
+
+1. Subir el pin exacto en `apps/worker/package.json` y `pnpm install` (nunca `npm`).
+2. `pnpm --filter worker test:run` — el path de recovery está cubierto por `listener*.test.ts`, `block-sweeper` y `listener-recovery-strategy.test.ts`.
+3. `pnpm check:abi-parity` si el upgrade toca el decode de eventos.
+4. No rompe nada de las skills vecinas (`on-chain-event-listener`, `resilience-patterns`): las correcciones de 2.57.9–2.57.17 ya están en el pin y 2.57.18–2.58.4 solo añaden opciones, acotan memoria y parchean el transporte WS/HTTP (§20c, §20e).
+
+### §20e. 2.58.1–2.58.4 — fixes de transporte en el path de recovery
+
+Patch-only entre 2.58.0 y 2.58.4, sin breaking; el pin del repo `2.57.16` no cambia. En **2.58.1** ([releases](https://github.com/wevm/viem/releases)) tres fixes tocan directamente al worker:
+
+- [#5597](https://github.com/wevm/viem/pull/5597): el socket se cierra al descartar un client que no reconecta — sin socket colgado en el proceso de larga vida que sostiene checkpoint y cola.
+- [#5584](https://github.com/wevm/viem/pull/5584): `unsubscribe` ya no cuelga en fallo de socket — relevante en recovery: una `unsubscribe` colgada en el re-suscribe de `watchContractEvent` o en el shutdown bloqueaba la secuencia de drain.
+- [#5578](https://github.com/wevm/viem/pull/5578): una respuesta HTTP vacía lanza `HttpRequestError` en vez de resolver `undefined` — el sweep HTTP que recibe una respuesta vacía del proveedor falla ruidosamente en vez de parecer un chunk sin eventos.
+
+**Supply chain**: viem core sigue sin advisories publicados ([advisories](https://github.com/wevm/viem/security/advisories)); sí hay typosquats del namespace — `viem-multichain` ([GHSA-88qj-pvmg-2jvm](https://github.com/advisories/GHSA-88qj-pvmg-2jvm)), `verify-contract-viem` ([GHSA-rhm2-cc4p-vfxq](https://github.com/advisories/GHSA-rhm2-cc4p-vfxq)) y `@wrenfield/viem` ([GHSA-pm4g-83cj-7858](https://github.com/advisories/GHSA-pm4g-83cj-7858)) — instalar solo `viem`.
+
+**Fuente**: [viem releases](https://github.com/wevm/viem/releases).
+
+**Recomendación**: upgrade low-risk, útil sobre todo por el acotado de caches (§20c) — no por las features nuevas, que este skill todavía no adopta.
+
+### §20f. Fuentes
+
+- viem releases: https://github.com/wevm/viem/releases
+- viem 2.58.4 (latest): https://github.com/wevm/viem/releases
+- viem 2.58.0: https://github.com/wevm/viem/releases/tag/viem%402.58.0
+- viem 2.57.18: https://github.com/wevm/viem/releases/tag/viem%402.57.18
+- doc oficial `getLogs`: https://viem.sh/docs/actions/public/getLogs
 
 ## Material de referencia
 

@@ -17,7 +17,7 @@ import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
-import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
+import { makeMaxWaitCallback } from '../../matchmaking/max-wait-callback.js';
 import { hasLivePairing } from '../../matchmaking/pending-match.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
@@ -280,9 +280,6 @@ async function doJoinQueue(
   // queue:leave, WS reconnect losing the leave message, rapid navigation.
   if (!result.success && result.errorCode === 'ALREADY_IN_QUEUE') {
     const queueInfo = await deps.matchmaking.getPlayerQueueInfo(ws.address);
-    if (queueInfo) {
-      cancelBotMatch(queueInfo.tierId, queueInfo.gameType);
-    }
     await deps.matchmaking.removePlayer(ws.address);
 
     // Emit MatchmakingUpdated for the OLD queue so lobby clients update depth
@@ -344,25 +341,7 @@ async function doJoinQueue(
 
   // Try immediate match
   const matched = await deps.matchmaking.tryMatch(tierId, gameType);
-  // Bot deps = same handler deps minus the WS bits. duelState + deliveryManager
-  // + vaultAddress are REQUIRED so buildOnReceiptSuccess can materialize the
-  // duel on receipt success in the bot path (match:found <2s, no EventProcessor
-  // ~3.5 min lag). Omitting them compiles because BotDeps marks them optional,
-  // but silently kills the fast-path and strands the escrow until the reaper.
-  const sharedDeps = {
-    matchmaking: deps.matchmaking,
-    duelCreator: deps.duelCreator,
-    sessions: deps.sessions,
-    publicClient: deps.publicClient,
-    config: deps.config,
-    duelState: deps.duelState,
-    deliveryManager: deps.deliveryManager,
-    vaultAddress: deps.config.vaultAddress,
-  };
   if (matched) {
-    // Use the queue's gameType (may be undefined for instant) to cancel the
-    // matching bot timer; use matched.gameType (concrete) for downstream saga.
-    cancelBotMatch(tierId, gameType);
     cancelQueueTimeout(matched.player1);
     cancelQueueTimeout(matched.player2);
     // ADR-0026: the pairing no longer signs. Each player is told which side of
@@ -375,24 +354,32 @@ async function doJoinQueue(
     // Push position updates to all remaining players in the queue.
     pushPositionUpdatesToQueue(tierId, gameType, deps);
   } else {
-    scheduleBotMatch(tierId, gameType, sharedDeps);
+    // Bot = plan C (odd/tasks/bot-fallback-liveness.md T1/T2, study §5.4): NO
+    // scheduled injection on join — the timer used to intercept the dynamic
+    // rating window before two humans could pair (live defect, duels 28-31).
+    // The bot fires ONLY when this human's max-wait expires (below), and only
+    // with the player's explicit consent (constitution #8, T2).
 
-    // Start max-wait timeout — fires if no match found within maxQueueWaitMs.
-    // Capture address into a local so the async closure preserves narrowing
-    // (ws.address is `0x${string} | undefined` on the WS type itself).
+    // Max-wait timeout — the liveness guarantee (constitution #6): when it
+    // fires, remove the player, tell them (`queue:timeout`), and OFFER the bot
+    // (`queue:bot_offered`). The bot joins only on `queue:bot_accepted` (T2) —
+    // silence or leave declines, and the bot never pairs without consent.
     const address = ws.address;
     restartQueueTimeout(
       address,
-      async () => {
-        const info = await deps.matchmaking.getPlayerQueueInfo(address);
-        if (!info) return; // already matched or left — no-op
-        await deps.matchmaking.removePlayer(address);
-        cancelBotMatch(info.tierId, info.gameType);
-        sendMessage(ws, {
-          type: 'queue:timeout',
-          payload: { tier: info.tierId, gameType: info.gameType },
-        });
-      },
+      makeMaxWaitCallback(
+        address,
+        (addr, message) => {
+          // The join path sends directly on the requesting socket: at fire time
+          // the socket is still the one that joined (same handler instance).
+          if (addr === address) sendMessage(ws, message);
+        },
+        {
+          getPlayer: (addr) => deps.matchmaking.getPlayerQueueInfo(addr as `0x${string}`),
+          removePlayer: (addr) => deps.matchmaking.removePlayer(addr as `0x${string}`),
+          config: deps.config,
+        },
+      ),
       deps.config.maxQueueWaitMs,
     );
   }

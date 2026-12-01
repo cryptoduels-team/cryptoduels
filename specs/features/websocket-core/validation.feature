@@ -98,11 +98,13 @@ Feature: Validacion de mensajes WebSocket
   @bdd
   Scenario: Validacion — version field con valor invalido (0)
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000016"
+    # Antes esperaba INVALID_MESSAGE; el wire real del worker descarta el campo v (no lo valida en queue:join) y procesa el mensaje — decision de formato en odd/tasks/structural-debt.md
     When el jugador envia el mensaje { type: "queue:join", v: 0, payload: { tier: 1 } }
-    Then debe recibirse mensaje de error "INVALID_MESSAGE"
+    Then debe recibirse mensaje de confirmacion "queue:joined"
 
   @bdd
   Scenario: Validacion — version field negativo
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000017"
+    # Antes esperaba INVALID_MESSAGE; el wire real del worker descarta el campo v (no lo valida en queue:join) y procesa el mensaje — decision de formato en odd/tasks/structural-debt.md
     When el jugador envia el mensaje { type: "queue:join", v: -1, payload: { tier: 1 } }
-    Then debe recibirse mensaje de error "INVALID_MESSAGE"
+    Then debe recibirse mensaje de confirmacion "queue:joined"

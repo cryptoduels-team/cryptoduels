@@ -164,12 +164,33 @@ contract CoordinatorTest is Test {
         c.setOracleKey(pk);
     }
 
+    // 8b. The committed key must be a real curve point: an off-curve pk would
+    //     make every proof verification fail later (verifyVRFProof requires
+    //     isOnCurve(pk)), so the guard rejects it at commit time with the
+    //     typed error (R1 C7 — the require-string form was inconsistent with
+    //     the file's custom-error convention).
+    function testSetOracleKeyRejectsOffCurvePk() public {
+        uint256[2] memory pk = [uint256(1), uint256(1)];
+        // y^2 != x^3 + 7 mod p for (1,1): 1 != 8 over the secp256k1 field.
+        vm.prank(owner);
+        vm.expectRevert(VRFCoordinator.PkNotOnCurve.selector);
+        c.setOracleKey(pk);
+    }
+
     // 9. The requester must be the consumer itself (production parity).
     function testRequesterMustBeConsumer() public {
         vm.expectRevert(
             abi.encodeWithSelector(VRFCoordinator.UnauthorizedConsumer.selector, address(this), address(m))
         );
         c.requestRandomSeed{value: 1 ether}(200_000, 1, address(m), address(this));
+    }
+
+    // 9b. A zero refund address would burn the unspent-fee refund forever.
+    //     Both production callers pass msg.sender, but the coordinator is
+    //     reusable and must not trust its callers to know this.
+    function testZeroRefundAddressReverts() public {
+        vm.expectRevert(VRFCoordinator.ZeroRefundAddress.selector);
+        m.request{value: 1 ether}(1 ether, 200_000, 1, address(0));
     }
 
     // 10. Unknown request: fulfilling a hash nobody requested reverts.

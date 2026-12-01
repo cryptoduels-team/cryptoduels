@@ -15,6 +15,7 @@ import { logger, WideEvent } from '../logger.js';
 // Session re-validation threshold used by _handleMessageBody.
 import { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
 import { CLOSE_CODES } from './close-codes.js';
+import { handleBotAccepted } from './commands/bot-accepted.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
 import { handleChessResign } from './commands/chess-resign.js';
@@ -23,6 +24,7 @@ import { handleJoinQueue } from './commands/join-queue.js';
 import { handleLeaveQueue } from './commands/leave-queue.js';
 import { handlePongPaddleInput } from './commands/pong-input.js';
 import { handlePongResign } from './commands/pong-resign.js';
+import { handleSettleReport, handleSettleReset } from './commands/settle.js';
 import { isDuplicateWsMessage } from './dedup.js';
 import { logHandlerFailureAndRethrow } from './handler-error.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
@@ -66,6 +68,11 @@ const FUND_CRITICAL_TYPES: ReadonlySet<FundCriticalType> = new Set([
   'queue:join',
   'chess:resign',
   'pong:resign',
+  // Settlement consensus: `settle:report` triggers on-chain settlement (agreement)
+  // or the void path (disagreement) — both move funds, so a fresh SIWE is
+  // required. `settle:reset` only clears a stale proposal and is intentionally
+  // NOT fund-critical (EWIO: any depositor may reset at low cost).
+  'settle:report',
   // Commit-reveal reports a txHash for an on-chain commitChoice/revealChoice, so
   // the request is fund-adjacent by nature. No handler consumes them yet, which
   // is exactly why they belong here now: if one is wired without a fresh SIWE
@@ -255,19 +262,23 @@ async function _handleMessageBody(
     }
   }
 
-  // ── Capture handler output ───────────────────────────────────────
-  // Intercept ws.send to collect every message the handler sends.
-  // After handler completion, store the outcome in Redis.
+  // ── Capture handler output: intercept ws.send, then store in Redis. ──
   const sent: ServerMessage[] = [];
   const _origSend = ws.send.bind(ws);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  // biome-ignore lint/suspicious/noExplicitAny: ws.send type is opaque
-  ws.send = ((data: any): void => {
+  // @types/ws BufferLike (module-private, restated); widening fails loudly.
+  type SendBufferLike =
+    | string
+    | Buffer
+    | number
+    | ArrayBufferView
+    | ArrayBuffer
+    | SharedArrayBuffer;
+  ws.send = ((data: SendBufferLike): void => {
     try {
       const parsedMsg = JSON.parse(typeof data === 'string' ? data : String(data));
       sent.push(parsedMsg as ServerMessage);
     } catch {
-      // Not JSON — ignore (should not happen with sendMessage usage)
+      /* not JSON (should not happen with sendMessage usage) */
     }
     _origSend(data);
   }) as WebSocket['send'];
@@ -289,6 +300,9 @@ async function _handleMessageBody(
         break;
       case 'queue:leave':
         await handleLeaveQueue(ws, deps);
+        break;
+      case 'queue:bot_accepted':
+        await handleBotAccepted(ws, deps);
         break;
       case 'duel:choose':
         handleChoose(ws, {
@@ -321,6 +335,14 @@ async function _handleMessageBody(
         break;
       case 'pong:resign':
         await handlePongResign(ws, msg.payload as { duelId: string }, deps);
+        break;
+
+      // --- Settlement consensus commands (skill duels) ---
+      case 'settle:report':
+        await handleSettleReport(ws, msg.payload, deps);
+        break;
+      case 'settle:reset':
+        await handleSettleReset(ws, msg.payload as { duelId: string }, deps);
         break;
 
       // --- Protocol messages ---

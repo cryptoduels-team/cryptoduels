@@ -17,7 +17,7 @@
 | Goldsky Ronin chain page | https://docs.goldsky.com/chains/ronin |
 | Goldsky deploy subgraphs | https://docs.goldsky.com/subgraphs/deploying-subgraphs |
 | Goldsky deploy instant subgraph (--from-abi) | https://docs.goldsky.com/subgraphs/guides/create-a-low-code-subgraph |
-| Goldsky Mirror pipelines docs | https://docs.goldsky.com/mirror/introduction |
+| Goldsky Mirror pipelines docs (retired 2026-08-19; "Mirror (legacy)") | https://docs.goldsky.com/mirror/introduction — guía de migración: https://docs.goldsky.com/turbo-pipelines/migrate-from-mirror |
 | Goldsky Turbo pipelines docs | https://docs.goldsky.com/turbo-pipelines/introduction |
 | Goldsky Compose docs | https://docs.goldsky.com/compose/introduction |
 | Goldsky supported networks | https://docs.goldsky.com/chains/supported-networks.md |
@@ -41,6 +41,9 @@
 | SubQuery v3.0 FAQ (tsconfig paths) | https://github.com/subquery/documentation/blob/master/docs/indexer/miscellaneous/faq.md |
 | SubQuery Ronin | https://thechaindata.com/indexer/2020 |
 | SubQuery documentation | https://academy.subquery.network |
+| SubQuery Network winding down (2026-05-19) | https://subquery.network/blog/the-next-chapter-for-subquery — self-hosted SDK sigue |
+| Goldsky REST API (subgraphs, desde 2026-09-04) | https://docs.goldsky.com/changelog — deploy/pause/tags/logs/webhooks, automatizable desde CI |
+| Envio HyperIndex releases (v3.17.1 npm / v3.18.1 GitHub) | https://github.com/enviodev/hyperindex/tags — https://registry.npmjs.org/envio — https://envio.dev/changelog |
 | Subsquid SDK docs | https://docs.subsquid.io |
 | Alchemy Subgraphs (ex-Satsuma) | https://www.alchemy.com/subgraphs |
 | Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |

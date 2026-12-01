@@ -1,35 +1,64 @@
 # Reglas verificables — Skill: saga-orchestration
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Última verificación contra apps/worker/src/**: 2026-11-17. Última actualización de versiones: 2026-11-24.
+# Versiones que la skill declara y esta tabla asume:
+#   effect 4.1.2 (piso 4.1.3), viem 2.57.16 (latest 2.58.4), ioredis 6.1.0 latest (pin ^6.0.0), ws 8.22.2,
+#   zod 4.6.7, xstate 5.33.4, Redis desplegado 8.2.11 / upstream 8.12.0.
 
 rules:
-  - id: saga-orchestration/never-pause-withdraw-cancel
-    type: anti-pattern
-    target: "apps/worker/src/ws/saga/**/*.ts"
-    expect: "withdraw"
-    description: Withdraw and Cancel duel flows MUST be observer-only (NEVER-PAUSE) — worker never signs tx on behalf of user
+  - id: saga-orchestration/only-one-orchestrated-saga
+    type: convention
+    target: "apps/worker/src/ws/saga/"
+    description: "Solo `createDuel+match` tiene estado de saga y compensación. Deposit, Withdraw y Cancel son flujos observados (events/balance-handlers.ts, events/commands/cancelled.ts): sin saga state y sin compensación."
+    severity: error
+
+  - id: saga-orchestration/never-pause-withdraw
+    type: pattern
+    target: "apps/worker/src/events/balance-handlers.ts"
+    expect: "handleWithdrawnEvent"
+    description: Withdraw es observer-only (NEVER-PAUSE). El handler NO firma transacciones ni muta un balance en Redis; el ledger de USDC vive on-chain.
+    severity: error
+
+  - id: saga-orchestration/claim-is-sadd
+    type: pattern
+    target: "apps/worker/src/ws/saga/create-duel-saga-idempotency.ts"
+    expect: "sadd"
+    description: "El claim de idempotencia es el reply del SADD dentro de un pipeline (SADD+EXPIRE), no un SISMEMBER previo. Un error de comando se lanza, nunca se lee como 'already-claimed'."
     severity: error
 
   - id: saga-orchestration/eventkey-idempotency
     type: pattern
     target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "eventKey"
-    description: Every on-chain event processing MUST check idempotency via Redis SISMEMBER(eventKey) before acting
+    description: Todo procesamiento de evento on-chain que cree un duelo pasa por el gate de eventKey antes de firmar nada.
     severity: error
 
   - id: saga-orchestration/saga-state-redis
     type: pattern
-    target: "apps/worker/src/ws/saga/**/*.ts"
-    expect: "saga:"
-    description: Orchestration sagas MUST persist state in Redis Hash (saga:duel:{duelId}) with status, currentStep, startedAt
+    target: "apps/worker/src/ws/saga/create-duel-saga.ts"
+    expect: "cryptoduels:saga:create-duel"
+    description: "El estado se persiste en `cryptoduels:saga:create-duel:{sagaId}` (sagaId = ULID). Hash con status, currentStep y error."
     severity: error
 
-  # La saga implementada (create-duel-saga) tiene UN solo paso transaccional:
-  # `createDuel`. Lo demas del compensate es restauracion de estado local, y su
-  # orden lo dicta la dependencia entre pasos, no un inverso mecanico: primero se
-  # limpia `inDuel`, despues se re-encola, despues se notifica (INV-NotifyOrdering
-  # exige `duel:cancelled` despues de `match:pending`). Norma: WS-SAGA-CONSTITUTION
-  # INV-Compensation. Garantia mecanica: create-duel-saga.property.test.ts
+  - id: saga-orchestration/saga-state-ttl
+    type: pattern
+    target: "apps/worker/src/ws/saga/saga-step.ts"
+    expect: "86_400"
+    description: "Cada escritura de estado de saga lleva EXPIRE 86400 en el mismo pipeline (también en estados terminales)."
+    severity: warn
+
+  - id: saga-orchestration/saga-state-is-audit-only
+    type: convention
+    description: "No hay reader que haga SCAN cryptoduels:saga:* y reanude. La recuperación tras reinicio es EventProcessor + duel-reaper + orphan-duel-keeper (ver `duel-state-recovery`). Documentar 'resume automático' es drift."
+    severity: error
+
+  # La saga implementada (create-duel) tiene UN solo paso transaccional:
+  # `submitCreateDuel`. El `compensate` es restauración de estado local, y su
+  # orden lo dicta la dependencia entre pasos, no un inverso mecánico: primero se
+  # limpia `inDuel`, después se re-encola, después se notifica (INV-NotifyOrdering
+  # exige `duel:cancelled` después de `match:pending`). Norma: WS-SAGA-CONSTITUTION
+  # INV-Compensation. Garantía mecánica: create-duel-saga.property.test.ts
   # ::INV-Compensation — por eso esta regla es `convention` y no un grep.
   - id: saga-orchestration/compensation-dependency-order
     type: convention
@@ -47,8 +76,14 @@ rules:
   - id: saga-orchestration/compensation-guarded-by-receipt
     type: pattern
     target: "apps/worker/src/ws/saga/create-duel-compensate.ts"
-    expect: "checkReceiptBeforeCompensate"
-    description: "Compensation MUST check the tx receipt once before acting. Per-step on-chain reads are the wrong tool here — the boundary defense is the idempotent EventProcessor reconciling a late DuelCreated, not N extra RPC calls while the chain is degraded."
+    expect: "compensate"
+    description: "Compensation MUST check the tx receipt once before acting. A success receipt (or an unreachable RPC) skips compensation — the live duel is owned by EventProcessor."
+    severity: error
+
+  - id: saga-orchestration/compensation-sends-no-tx
+    type: convention
+    target: "apps/worker/src/ws/saga/create-duel-compensate.ts"
+    description: "La compensación no firma ninguna tx (ni cancelDuel): clearDuel local + addPlayer + notify + wideLog. `SagaDeps.cancelDuel` está declarado y no se invoca."
     severity: error
 
   - id: saga-orchestration/structured-logs-funds
@@ -58,18 +93,18 @@ rules:
     description: All fund-moving steps MUST emit structured JSON logs with action, playerId, amount, txHash, timestamp
     severity: error
 
-  - id: saga-orchestration/vrf-timeout-120s
+  - id: saga-orchestration/create-duel-tx-timeout
     type: pattern
-    target: "apps/worker/src/ws/saga/**/*.ts"
-    expect: "VRF_TIMEOUT"
-    description: "VRF wait step MUST have a timeout — triggers compensation (cancelDuel) on expiry"
+    target: "apps/worker/src/config/env-schema.ts"
+    expect: "VRF_TIMEOUT_MS"
+    description: "`submitCreateDuel` debe abortar su controller con withAbortTimeout (default 300000ms vía VRF_TIMEOUT_MS). Con effect 4.1.2 el race NO liquida al loser: el abort explícito es la garantía."
     severity: warn
 
-  - id: saga-orchestration/outbox-pattern
+  - id: saga-orchestration/outbox-producer-not-atomic
     type: pattern
     target: "apps/worker/src/Notifications/outbox.ts"
     expect: "OUTBOX_STREAM"
-    description: "Outbox module uses Redis Stream (XADD) with dedup NX for crash-safe notification delivery"
+    description: "Productor del outbox: SET ws:processed:{txHash}:{logIndex} NX EX 86400 y después XADD ws:outbox. Dos round-trips, gap real, y todavía sin consumidor XREAD: no presentarlo como atómico ni como entrega garantizada."
     severity: warn
 
   - id: saga-orchestration/dlq-stuck-sagas
@@ -79,30 +114,29 @@ rules:
     description: "Failed compensations log to 'exhausted' path (saga:clearDuel:exhausted) with logger.error — not silently ignored"
     severity: warn
 
-  - id: saga-orchestration/saga-timeout-24h
-    type: config
-    target: "apps/worker/src/ws/saga/**/*.ts"
-    expect: "expire"
-    description: Saga state in Redis MUST have TTL (24h running, 1h completed) to prevent unbounded key growth
+  - id: saga-orchestration/dlq-depth-monitor
+    type: pattern
+    target: "apps/worker/src/ws/saga/dlq.ts"
+    expect: "DLQ_KEY"
+    description: "DLQ en `dlq:sagas` (LPUSH) con monitor de profundidad cada 60s: >0 warn, >3 error, >10 crítico. Sin él, un fallo de compensación es invisible."
     severity: warn
 
   - id: saga-orchestration/irreversible-action-manual
     type: pattern
-    target: "apps/worker/src/ws/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/create-duel-saga-irreversible.ts"
     expect: "failed-needs-manual"
-    description: "Irreversible actions require manual intervention — code logs 'saga:on_receipt_success:failed' on error for tracking"
+    description: "Fallo después de mover fondos on-chain: no compensar, marcar failed-needs-manual, emitir WideEvent antes de tocar Redis y encolar en dlq:sagas."
     severity: warn
 
   - id: saga-orchestration/observer-flows-no-saga-state
-    type: anti-pattern
-    target: "apps/worker/src/events/**/*.ts"
-    expect: "saga:"
-    description: Observer flows (withdraw, cancel) MUST NOT create saga state in Redis — they are pure event listeners
+    type: convention
+    target: "apps/worker/src/events/"
+    description: "Los observer flows (withdraw, cancel) no escriben claves `cryptoduels:saga:*` ni construyen un SagaStep. Añadirles estado de saga es un error de diseño, no una mejora."
     severity: error
 
-  - id: saga-orchestration/saga-step-interface
-    type: pattern
-    target: "apps/worker/src/ws/saga/create-duel-saga.ts"
-    expect: "SagaStep"
-    description: "Saga should use a typed SagaStep interface — current imperative implementation (create-duel-saga.ts:333 lines) is planned for extraction"
+  - id: saga-orchestration/effect-floor
+    type: config
+    target: "apps/worker/package.json"
+    expect: "\"effect\": \"4.1.2\""
+    description: "Pin declarado del worker. Piso correcto para race/timeout: 4.1.3 (#10367). Mientras el pin sea 4.1.2, todo timeout debe abortar su controller."
     severity: warn

@@ -1,25 +1,22 @@
 /**
- * Property-based invariant tests for `createDuelSaga` — executable §1.1-§1.4
- * of `docs/constitutions/WS-SAGA-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
+ * Invariant tests for `createDuelSaga` — executable §1.1-§1.4 of
+ * `docs/constitutions/WS-SAGA-CONSTITUTION.md`.
  *
- * Companion to `create-duel-saga.resilience.property.test.ts` (§1.5-§1.7),
- * `create-duel-saga.test.ts` (S.1-S.8 + MK-1..MK-8 example-based + mutation
- * kills), and `saga-circuit-breaker.test.ts` (C3.1-C3.5 breaker integration).
+ * ADR-0036 rewrote the saga as a notification flow: the worker no longer submits
+ * an on-chain transaction, so the old "createDuel error" generator no longer
+ * exists as an input — the only failure source is the pre-flight inDuel check
+ * (PlayerAlreadyInDuelError). Properties whose generator stopped affecting the
+ * outcome became plain tests; the invariants themselves are unchanged:
  *
- * Properties covered here (saga lifecycle proper):
- *   INV-Atomicity        — on ANY failure, both players land in pre-match state
- *   INV-Compensation     — every failure path runs compensation BEFORE returning
- *   INV-NoCrash          — saga NEVER propagates exceptions (always resolves)
- *   INV-NotifyOrdering   — match:pending precedes createDuel; cancelled only on fail
- *
- * REGRESSION (P1.4) — `match:pending` notify wrapped in try/catch. Original
- * counterexample: `INV-NoCrash` failed with `["tx reverted"]` because the
- * sync `notifyPlayers` call before the try block could throw. Fix at
- * `create-duel-saga.ts:130-140`. The property test is the permanent pin.
+ *   INV-Atomicity        — both players end in pre-match state on any failure
+ *   INV-Compensation     — every failure executes the full compensation pipeline
+ *   INV-NoCrash          — the saga always resolves, never rejects
+ *   INV-NotifyOrdering   — commit_required is the only pairing announcement;
+ *                          duel:cancelled only on failure (the pending step
+ *                          was removed — bot-consent-settlement-fix S2)
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   COIN_FLIP,
@@ -30,31 +27,9 @@ import {
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { observeWideEvents } from '../../logger.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import { createDuelSaga, resetDuelCircuitBreaker, type SagaDeps } from './create-duel-saga.js';
+import { createDuelSaga, type SagaDeps } from './create-duel-saga.js';
 
-// Per T1: do NOT mock our own logger.  Tests capture observable behaviour
-// through the real logger instead of asserting on call shapes.
-// WideEvent is a class from the same module, so importing it requires the
-// real module — removing the mock above satisfies that constraint.
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.clearAllMocks();
-  stopCapture?.();
-  stopCapture = undefined;
-  wideEvents.length = 0;
-});
-
-beforeEach(() => {
-  resetDuelCircuitBreaker();
-});
-
-// Wide-event capture for INV-NoCrash — the T1-correct way to observe log
-// output.  See infra/wide-event-observer.ts.
-const wideEvents: Array<{ level: string; action: string; fields: Record<string, unknown> }> = [];
-let stopCapture: (() => void) | undefined;
-
-// ─── Shared fixtures (mirrored in resilience companion) ───────────────
+// ─── Shared fixtures ───────────────────────────────────────────────────
 
 function makeMatch(
   p1 = PLAYER1,
@@ -65,114 +40,74 @@ function makeMatch(
   return { player1: p1, player2: p2, tierId, gameType };
 }
 
-type CreateDuelFn = SagaDeps['duelCreator']['createDuel'];
 type NotifyPlayersFn = SagaDeps['sessions']['notifyPlayers'];
+type NotifyPlayerFn = SagaDeps['sessions']['notifyPlayer'];
+type OnChainCheckFn = NonNullable<SagaDeps['onChainDuelCheck']>;
 type BusEmitFn = (event: string, payload: Record<string, unknown>) => void;
 type OnCompensationRequeueFn = (tierId: number, gameType: GameType) => void;
 
 // Typed mock helper: collapses the repeated `vi.fn() as unknown as T` cast.
-// Pass an optional vi.fn() instance (already configured with .mockResolvedValue,
-// .mockImplementation, etc.) when the test needs custom behavior.
 function mockFn<T>(impl?: ReturnType<typeof vi.fn>): T {
   return (impl ?? vi.fn()) as unknown as T;
 }
 
 interface MakeDepsOpts {
   readonly matchmaking?: IMatchmakingQueue;
-  readonly createDuel?: CreateDuelFn;
+  /** When true, the pre-flight check reports a player already inDuel: the saga fails. */
+  readonly failCheck?: boolean;
   readonly notifyPlayers?: NotifyPlayersFn;
+  readonly notifyPlayer?: NotifyPlayerFn;
   readonly bus?: { emit: BusEmitFn };
   readonly onCompensationRequeue?: OnCompensationRequeueFn;
-  readonly config?: { vrfTimeoutMs?: number };
 }
 
 function makeDeps(opts: MakeDepsOpts = {}): SagaDeps {
   const queue = opts.matchmaking ?? new MatchmakingQueue();
-  const defaultCreateDuel = mockFn<CreateDuelFn>(
-    vi
-      .fn()
-      .mockResolvedValue(
-        '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
-      ),
-  );
   return {
     matchmaking: queue,
-    duelCreator: { createDuel: opts.createDuel ?? defaultCreateDuel },
+    onChainDuelCheck: opts.failCheck ? ((async () => true) as OnChainCheckFn) : undefined,
     sessions: {
       notifyPlayers: opts.notifyPlayers ?? mockFn<NotifyPlayersFn>(),
-      notifyPlayer: (() => true) as (
-        address: `0x${string}`,
-        msg: Record<string, unknown>,
-      ) => boolean,
+      notifyPlayer: opts.notifyPlayer ?? mockFn<NotifyPlayerFn>(),
     },
     bus: opts.bus ?? { emit: mockFn<BusEmitFn>() },
-    config: opts.config,
     onCompensationRequeue: opts.onCompensationRequeue,
   };
 }
 
-const genericErrorArb = fc.constantFrom(
-  'tx reverted',
-  'gas estimation failed',
-  'duel already resolved',
-  'execution reverted',
-  'insufficient funds for gas',
-);
+// Wide-event capture for INV-NoCrash — observe log output without snapshotting.
+const wideEvents: Array<{ level: string; action: string; fields: Record<string, unknown> }> = [];
+let stopCapture: (() => void) | undefined;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+  stopCapture?.();
+  stopCapture = undefined;
+  wideEvents.length = 0;
+});
+
+beforeEach(() => {});
 
 // ─── INV-Atomicity ─────────────────────────────────────────────────────
 // Constitution §1.1 — on ANY failure, both players end at !inDuel.
-// Mutation kills: L208/L212 BlockStatement on `if (!p1Cleared)` / `if (!p2Cleared)`.
+// Mutation kills: BlockStatement on `if (!p1Cleared)` / `if (!p2Cleared)`.
 
 describe('INV-Atomicity — both players end in pre-match state on any failure', () => {
-  it('any error message → both players cleared from inDuel', async () => {
-    await fc.assert(
-      fc.asyncProperty(genericErrorArb, async (errorMsg) => {
-        const queue = new MatchmakingQueue();
-        const deps = makeDeps({
-          matchmaking: queue,
-          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
-        });
+  it('check failure → both players cleared from inDuel and requeued', async () => {
+    const queue = new MatchmakingQueue();
+    const deps = makeDeps({ matchmaking: queue, failCheck: true });
 
-        await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
-        await queue.addPlayer(PLAYER2, TIER_1, COIN_FLIP);
-        await queue.tryMatch(TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER2, TIER_1, COIN_FLIP);
+    await queue.tryMatch(TIER_1, COIN_FLIP);
 
-        await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
-        expect(await queue.isInDuel(PLAYER1)).toBe(false);
-        expect(await queue.isInDuel(PLAYER2)).toBe(false);
-      }),
-      { numRuns: 30 },
-    );
-  });
-
-  it('non-Error throws (string, null, undefined, integer) → both players cleared', async () => {
-    const nonErrorArb = fc.oneof(
-      fc.string(),
-      fc.constant(null),
-      fc.constant(undefined),
-      fc.integer(),
-    );
-
-    await fc.assert(
-      fc.asyncProperty(nonErrorArb, async (thrown) => {
-        const queue = new MatchmakingQueue();
-        const deps = makeDeps({
-          matchmaking: queue,
-          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(thrown)),
-        });
-
-        await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
-        await queue.addPlayer(PLAYER2, TIER_1, COIN_FLIP);
-        await queue.tryMatch(TIER_1, COIN_FLIP);
-
-        await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
-
-        expect(await queue.isInDuel(PLAYER1)).toBe(false);
-        expect(await queue.isInDuel(PLAYER2)).toBe(false);
-      }),
-      { numRuns: 25 },
-    );
+    expect(await queue.isInDuel(PLAYER1)).toBe(false);
+    expect(await queue.isInDuel(PLAYER2)).toBe(false);
+    expect(await queue.isInQueue(PLAYER1)).toBe(true);
+    expect(await queue.isInQueue(PLAYER2)).toBe(true);
   });
 });
 
@@ -180,47 +115,36 @@ describe('INV-Atomicity — both players end in pre-match state on any failure',
 // Constitution §1.2 — every failure runs the full compensation pipeline.
 
 describe('INV-Compensation — every failure executes the full compensation pipeline', () => {
-  it('failure → notifyPlayers receives match:pending AND duel:cancelled exactly', async () => {
-    await fc.assert(
-      fc.asyncProperty(genericErrorArb, async (errorMsg) => {
-        const notifyPlayers = vi.fn();
-        const deps = makeDeps({
-          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
-          notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
-        });
+  it('failure → notifyPlayers receives duel:cancelled (no match:pending step)', async () => {
+    const notifyPlayers = vi.fn();
+    const deps = makeDeps({
+      failCheck: true,
+      notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
+    });
 
-        await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
-        const types = notifyPlayers.mock.calls.map((c) => (c[1] as { type: string }).type);
-        expect(types.filter((t) => t === 'match:pending')).toHaveLength(1);
-        expect(types.filter((t) => t === 'duel:cancelled')).toHaveLength(1);
-      }),
-      { numRuns: 25 },
-    );
+    const types = notifyPlayers.mock.calls.map((c) => (c[1] as { type: string }).type);
+    // bot-consent-settlement-fix S2: the pending step is gone; the failure
+    // path announces the cancellation, never a pending pairing.
+    expect(types.filter((t) => t === 'match:pending')).toHaveLength(0);
+    expect(types.filter((t) => t === 'duel:cancelled')).toHaveLength(1);
   });
 
   it('failure → addPlayer attempted EXACTLY ONCE for each player', async () => {
-    await fc.assert(
-      fc.asyncProperty(genericErrorArb, async (errorMsg) => {
-        const queue = new MatchmakingQueue();
-        const addSpy = vi.spyOn(queue, 'addPlayer');
-        const deps = makeDeps({
-          matchmaking: queue,
-          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
-        });
+    const queue = new MatchmakingQueue();
+    const addSpy = vi.spyOn(queue, 'addPlayer');
+    const deps = makeDeps({ matchmaking: queue, failCheck: true });
 
-        await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
-        // Strict count (anti-pattern #8): a buggy retry loop that called
-        // addPlayer twice for one player would pass `toContain` but fails
-        // strict count. Compensation must call each player exactly once.
-        expect(addSpy).toHaveBeenCalledTimes(2);
-        const addressesCalled = addSpy.mock.calls.map((c) => c[0]);
-        expect(addressesCalled).toContain(PLAYER1);
-        expect(addressesCalled).toContain(PLAYER2);
-      }),
-      { numRuns: 20 },
-    );
+    // Strict count (anti-pattern #8): a buggy retry loop that called
+    // addPlayer twice for one player would pass `toContain` but fails
+    // strict count. Compensation must call each player exactly once.
+    expect(addSpy).toHaveBeenCalledTimes(2);
+    const addressesCalled = addSpy.mock.calls.map((c) => c[0]);
+    expect(addressesCalled).toContain(PLAYER1);
+    expect(addressesCalled).toContain(PLAYER2);
   });
 });
 
@@ -228,121 +152,109 @@ describe('INV-Compensation — every failure executes the full compensation pipe
 // Constitution §1.3 — saga NEVER propagates exceptions, even when ALL
 // dependencies throw. The bot.ts caller never sees a rejection.
 //
-// REGRESSION P1.4 — earlier the `match:pending` SYNC notify was outside
-// the try block. A throwing notify (closed sockets, OOM in JSON.stringify)
-// crashed the saga before createDuel even ran. Fix: try/catch around the
-// pre-await notify with `saga:notify:pending_failed` warn log.
+// REGRESSION P1.4 — a SYNC notify inside a step (match:pending, retired in
+// bot-consent-settlement-fix S2) used to run outside the engine's try block;
+// a throwing notify (closed sockets, OOM in JSON.stringify) crashed the saga
+// before any later step ran. The engine now owns every notify inside a step.
+// This property keeps the crash-free guarantee pinned against future sync
+// notifies added OUTSIDE steps.
 
 describe('INV-NoCrash — saga always resolves, never rejects', () => {
   // numRuns deliberately low: each run triggers real linear backoff
-  // (100ms + 200ms) inside clearDuelWithRetry × 2 players. The genericErrorArb
-  // sample space is small, so 5 runs covers all branches.
-  it('createDuel + every compensation step throws → saga still resolves', {
+  // (100ms + 200ms) inside clearDuelWithRetry × 2 players.
+  it('failing check + every compensation step throws → saga still resolves', {
     timeout: 30_000,
   }, async () => {
-    await fc.assert(
-      fc.asyncProperty(genericErrorArb, async (errorMsg) => {
-        wideEvents.length = 0;
-        stopCapture = observeWideEvents((e) =>
-          wideEvents.push({ level: e.level, action: e.action, fields: e.fields ?? {} }),
-        );
-
-        const brokenQueue = {
-          clearDuel: vi.fn().mockRejectedValue(new Error('Redis down')),
-          addPlayer: vi.fn().mockRejectedValue(new Error('Redis down')),
-          isInDuel: vi.fn().mockResolvedValue(false),
-          isInQueue: vi.fn().mockResolvedValue(false),
-        } as unknown as IMatchmakingQueue;
-
-        const brokenNotify = vi.fn().mockImplementation(() => {
-          throw new Error('sessions broken');
-        });
-        const brokenBus = {
-          emit: vi.fn().mockImplementation(() => {
-            throw new Error('bus broken');
-          }),
-        };
-
-        const deps = makeDeps({
-          matchmaking: brokenQueue,
-          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
-          notifyPlayers: mockFn<NotifyPlayersFn>(brokenNotify),
-          bus: brokenBus,
-        });
-
-        await expect(createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
-
-        // Pin the regression: a future `catch {}` that drops the warn log
-        // must fail this assertion. Without it, the property "always
-        // resolves" can be satisfied by silent swallow.
-        const pendingFailed = wideEvents.find((e) => e.action === 'saga:notify:pending_failed');
-        expect(pendingFailed).toBeDefined();
-        expect(pendingFailed!.fields).toMatchObject({
-          player1: PLAYER1,
-          player2: PLAYER2,
-          error: expect.any(String),
-        });
-      }),
-      { numRuns: 5 },
+    wideEvents.length = 0;
+    stopCapture = observeWideEvents((e) =>
+      wideEvents.push({ level: e.level, action: e.action, fields: e.fields ?? {} }),
     );
+
+    const brokenQueue = {
+      clearDuel: vi.fn().mockRejectedValue(new Error('Redis down')),
+      addPlayer: vi.fn().mockRejectedValue(new Error('Redis down')),
+      isInDuel: vi.fn().mockResolvedValue(false),
+      isInQueue: vi.fn().mockResolvedValue(false),
+    } as unknown as IMatchmakingQueue;
+
+    const brokenNotify = vi.fn().mockImplementation(() => {
+      throw new Error('sessions broken');
+    });
+    const brokenBus = {
+      emit: vi.fn().mockImplementation(() => {
+        throw new Error('bus broken');
+      }),
+    };
+
+    const deps = makeDeps({
+      matchmaking: brokenQueue,
+      failCheck: true,
+      notifyPlayers: mockFn<NotifyPlayersFn>(brokenNotify),
+      bus: brokenBus,
+    });
+
+    await expect(createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps)).resolves.toBeUndefined();
+
+    // Pin the regression: the broken notify must surface somewhere in the
+    // wide events (compensation/step error), never as a silent swallow that
+    // would let "always resolves" hide a data loss.
+    const sagaFailed = wideEvents.find(
+      (e) => e.action === 'saga:duel:create' && e.level === 'error',
+    );
+    expect(sagaFailed).toBeDefined();
+    expect(sagaFailed!.fields).toMatchObject({
+      outcome: 'error',
+    });
   });
 });
 
 // ─── INV-NotifyOrdering ────────────────────────────────────────────────
-// Constitution §1.4 — match:pending precedes createDuel; duel:cancelled
+// Constitution §1.4 — match:pending precedes match:commit; duel:cancelled
 // only emitted on the failure path, always AFTER match:pending in time.
 
-describe('INV-NotifyOrdering — match:pending pre-createDuel, duel:cancelled only on failure', () => {
-  it('SUCCESS path: match:pending fires, duel:cancelled does NOT', async () => {
+describe('INV-NotifyOrdering — commit_required is the only pairing announcement; duel:cancelled only on failure', () => {
+  it('SUCCESS path: commit_required to each player, no pending announcement', async () => {
     const notifyPlayers = vi.fn();
-    // Use the typed sentinel so the mock honors the `Promise<0x{string}>`
-    // contract of duelCreator.createDuel.
-    const createDuel = vi
-      .fn()
-      .mockResolvedValue(
-        '0x0000000000000000000000000000000000000000000000000000000000000001' as `0x${string}`,
-      );
+    const notifyPlayer = vi.fn();
     const deps = makeDeps({
-      createDuel: mockFn<CreateDuelFn>(createDuel),
+      notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
+      notifyPlayer: mockFn<NotifyPlayerFn>(notifyPlayer),
+    });
+
+    await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
+
+    const pendingTypes = notifyPlayers.mock.calls.map((c) => (c[1] as { type: string }).type);
+    expect(pendingTypes).not.toContain('match:pending');
+    expect(pendingTypes).not.toContain('duel:cancelled');
+
+    // Each player gets commit_required with the OTHER address as opponent.
+    const commitCalls = notifyPlayer.mock.calls.filter(
+      (c) => (c[1] as { type: string }).type === 'match:commit_required',
+    );
+    expect(commitCalls).toHaveLength(2);
+    const [first, second] = commitCalls;
+    expect(first[0]).toBe(PLAYER1);
+    expect((first[1] as { payload: { opponent: string } }).payload.opponent).toBe(PLAYER2);
+    expect(second[0]).toBe(PLAYER2);
+    expect((second[1] as { payload: { opponent: string } }).payload.opponent).toBe(PLAYER1);
+  });
+
+  it('FAILURE path: duel:cancelled arrives, no pending announcement preceded it', async () => {
+    const notifyPlayers = vi.fn();
+    const deps = makeDeps({
+      failCheck: true,
       notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
     });
 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
-    const types = notifyPlayers.mock.calls.map((c) => (c[1] as { type: string }).type);
-    expect(types).toContain('match:pending');
-    expect(types).not.toContain('duel:cancelled');
-
-    // invocationCallOrder is a globally-monotonic counter across all mocks.
-    const notifyOrder = notifyPlayers.mock.invocationCallOrder[0];
-    const createOrder = createDuel.mock.invocationCallOrder[0];
-    expect(notifyOrder).toBeLessThan(createOrder);
-  });
-
-  it('FAILURE path (any error): match:pending precedes duel:cancelled in time', async () => {
-    await fc.assert(
-      fc.asyncProperty(genericErrorArb, async (errorMsg) => {
-        const notifyPlayers = vi.fn();
-        const deps = makeDeps({
-          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error(errorMsg))),
-          notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
-        });
-
-        await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
-
-        const calls = notifyPlayers.mock.calls;
-        const pendingIdx = calls.findIndex(
-          (c) => (c[1] as { type: string }).type === 'match:pending',
-        );
-        const cancelledIdx = calls.findIndex(
-          (c) => (c[1] as { type: string }).type === 'duel:cancelled',
-        );
-
-        expect(pendingIdx).toBeGreaterThanOrEqual(0);
-        expect(cancelledIdx).toBeGreaterThanOrEqual(0);
-        expect(pendingIdx).toBeLessThan(cancelledIdx);
-      }),
-      { numRuns: 20 },
+    const calls = notifyPlayers.mock.calls;
+    const pendingIdx = calls.findIndex((c) => (c[1] as { type: string }).type === 'match:pending');
+    const cancelledIdx = calls.findIndex(
+      (c) => (c[1] as { type: string }).type === 'duel:cancelled',
     );
+
+    expect(pendingIdx).toBe(-1); // no pending announcement exists anymore
+    expect(cancelledIdx).toBeGreaterThanOrEqual(0);
   });
 });

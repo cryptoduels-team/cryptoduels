@@ -9,62 +9,41 @@
 | **P2 — Medio** | Nuevo tipo de error, latencia > 3s | < 24 horas | Email |
 | **P3 — Bajo** | Warning, deprecation, performance degradada | Siguiente sprint | Dashboard |
 
-## Vercel Monitors — Alertas Principales
+## Monitores de Axiom — la fuente real
 
-### P0: App Health (Vercel Health Check)
+El **que** vigilar esta en `ops/axiom-alerts.json` (fuente unica, validada por `pnpm check:alerts`), no en este documento. Hoy hay cuatro monitores activos y uno pendiente de despliegue:
 
-```
-Monitor: "Production Down"
-Type: Cron health check
-Interval: 1 minute
-Condition: HTTP response != 200 OR timeout > 5s
-Filter: environment:production
-Action: Page on-call via Slack #alerts-critical + SMS
-```
+| Monitor | Severidad | Sintoma del jugador |
+|---|---|---|
+| `duels-expiring` | critical | Su duelo no se resolvio y recibio devolucion |
+| `vrf-fulfilment-failing` | critical | Se resolvio por la escalera, no por el oraculo |
+| `vrf-keeper-off` | critical | Todo duelo de azar depende del fallback |
+| `vrf-sla-missed` | warning | Espera mas de lo prometido |
+| `operator-balance-low` | warning | Sin saldo para crear duelos (`pending-deploy`) |
 
-### P1: Error Rate Spike (Log-based)
+Reglas de forma medidas el 2026-11-16 contra el dataset real:
 
-```
-Monitor: "Error Rate Spike"
-Type: Log-based alert
-Condition: Error log volume > 300% vs 1h baseline in 5min window
-Filter: environment:production, level:>=error
-Action: Slack #alerts + Email on-call
-Rate limit: Once per 30 minutes per alert
-```
+- **APL va con `attributes.<campo>`** — `where action == 'x'` falla con `invalid field: "action"`, y Axiom valida la query antes de guardar el monitor, asi que el alta no se crea.
+- **Un monitor sobre un campo nunca ingerido no se puede crear**; el sync lo marca `pending-deploy` con el motivo en vez de abortar el resto.
+- **Notifier nativo de Axiom** (email + push al director): cada servicio self-hosted extra es otra dependencia que puede estar caida cuando importa.
 
-### P1: Cron Job Failure (Vercel Cron Monitor)
+Procedimiento, comandos y runbooks por monitor: `docs/runbooks/alerts-axiom.md`.
+
+## Vercel Alerts — solo la capa web
+
+El worker no vive en Vercel; estas alertas cubren `apps/web` y su disponibilidad. Fuente: https://vercel.com/docs/alerts/configure-alerts (actualizado 2026-09-16).
 
 ```
-Monitor: "Cron Job Failed"
-Type: Vercel Cron Check-in
-Condition: Missed check-in OR check-in failed
-Filter: environment:production
-Action: Slack #alerts + Email on-call
-Requires: Vercel Cron Jobs tab configured with check-in URLs
+Monitor: error anomaly (built-in)
+Trigger: 5xx por defecto; 4xx se configura como monitor aparte para no tapar el de 5xx
+Severidad: Critical (se entrega a TODOS los destinos por defecto)
+Coste del triage: Vercel Agent credits — Observability Plus incluye 10 investigaciones por ciclo
+Destinos: Slack / webhook / incident.io (con alert source + tags y mapeo de severidad)
 ```
 
-### P2: New Error Pattern (Log-based)
+Antes de prometer "gratis": el triage automatico de criticas no lo es. Si el presupuesto no cubre credits, limitar los destinos a `Critical Only` y triagear a mano.
 
-```
-Monitor: "New Unhandled Error Pattern"
-Type: Log pattern detection
-Condition: New error pattern not seen in 30-day baseline
-Filter: environment:production, level:error
-Action: Email team for triage
-Rate limit: Once per 24h per pattern
-```
-
-### P2: Performance Degradation (Vercel Speed Insights)
-
-```
-Monitor: "API Latency High"
-Type: Performance threshold
-Condition: P95(transaction.duration) > 3000ms in 5 minutes
-Filter: environment:production, transaction:/api/*
-Action: Slack #alerts
-Rate limit: Once per hour
-```
+**No existe el tab Monitoring** donde configurar log-based alerts: Vercel lo descontinuo (Pro: fin del ciclo de noviembre 2025; Enterprise conserva la version deprecada) — https://vercel.com/docs/query/monitoring/. Los charts guardados se migran a Observability Query + Notebooks.
 
 ## Alert Fatigue Prevention Rules
 
@@ -75,29 +54,19 @@ Rate limit: Once per hour
 5. **Revisar weekly**: eliminar alertas que nunca se actuan
 6. **On-call rotation**: minimo 2 personas en el rotation
 
-## Vercel Monitoring Complementario
+## Donde vive cada senal (2026-11-18)
 
-| Feature | Que monitorea | Donde |
-|---------|---------------|-------|
-| **Deployment Protection** | Builds fallidos | Vercel Dashboard → Deployments |
-| **Function Logs** | Stdout/stderr de API routes | Vercel → Logs tab |
-| **Edge Config** | Latencia de config reads | Vercel → Edge Config |
-| **Cron Jobs** | Ejecucion y errores de crons | Vercel → Cron Jobs tab |
-| **Speed Insights** | LCP, INP, CLS scores | Vercel → Speed Insights |
-| **Analytics** | Pageviews, visitors, events | Vercel → Analytics |
+| Senal | Herramienta | Nota |
+|---|---|---|
+| Logs del worker, con `action` | Axiom (OTLP) | Aplanado a `attributes.*` |
+| p50/p95/p99 por operacion | Histograma `op.duration` en Axiom | `timeOp('<op>')` en `apps/worker/src/infra/telemetry.ts` |
+| Trazas HTTP del worker | Axiom (dataset de trazas) | `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` |
+| Invariante contable (duelos que expiran) | Monitor `duels-expiring` | El sintoma; el diagnostico va al dashboard |
+| Web Vitals | Vercel Speed Insights | Hard + soft navigations |
+| Pageviews y eventos de juego | Vercel Analytics | `trackEvent` de `apps/web/src/shared/lib/analytics.ts` |
+| CPU, memoria, reinicios | Dashboards de Railway | Deliberadamente **sin** alerta |
+| Consultas ad-hoc en Vercel | Observability Query + Notebooks | Nunca el tab "Monitoring" (descontinuado) |
 
-## Dashboard Mental Model
+Detalle de medicion y calibracion de thresholds: `docs/runbooks/performance-measurement.md`.
 
-```
-Vercel Speed Insights (performance)    Vercel Analytics (trafico)
-├─ LCP, INP, CLS scores              ├─ Pageviews, visitors
-├─ Pages con peor performance        ├─ Top pages
-└─ Tendencia historica                └─ Custom events (contract_created, etc)
-
-Vercel Logs (errores)                 Vercel Cron (cron jobs)
-├─ Error level logs                   ├─ Check-in status
-├─ Pattern detection                  ├─ Missed check-ins
-└─ Log-based alerting                 └─ Cron failure alerts
-```
-
-No necesitas Grafana ni Datadog para MVP. Vercel (Speed Insights + Analytics + Cron + Logs) da cobertura completa para el MVP.
+No necesitas Grafana ni Datadog para el MVP: Axiom (logs, trazas, metricas, alertas) + Vercel (web) + Railway (infra) dan la cobertura completa.

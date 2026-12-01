@@ -1,13 +1,14 @@
 ---
 name: type-design-analyzer
 description: "Type system and API design review — evaluates type safety, interfaces, and public API contracts"
-model: nan/qwen3.6
+model: qdivzero/unlimited:qwen/qwen-3.8-27b
 thinking: high
 tools:
   - "*": false
   - read
   - grep
   - find
+  - find_files
 ---
 
 # Type & Design Analyzer

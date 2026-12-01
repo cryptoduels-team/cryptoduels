@@ -19,6 +19,7 @@ import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
 import type { DuelCreator } from './creator.js';
 import { peekSkillGameType, type SkillGameTypeCache } from './domain/skill-classification.js';
 import {
@@ -55,7 +56,12 @@ export class DuelReaper {
       // Optional: the reaper prefers the on-chain duelExpirationBlocks value;
       // this env fallback (0 = disabled) may be omitted by fixtures/tests.
       Pick<Partial<Config>, 'duelExpirationBlocks'>,
-    skillTypes?: Pick<SkillGameTypeCache, 'resolve' | 'peek'>,
+    // Defaulted (not a bare `?`): a required parameter may not follow a bare
+    // optional one (TS1016), and `nonceQueue` must stay the final constructor
+    // arg — the bootstrap-wiring pin asserts `...undefined, deps.nonceQueue`
+    // as the closing arguments.
+    skillTypes: Pick<SkillGameTypeCache, 'resolve' | 'peek'> | undefined = undefined,
+    private readonly nonceQueue: NonceQueue,
   ) {
     validateReaperConfig(this.config);
     // Built in the body, not as a field initialiser: with `useDefineForClassFields`
@@ -64,8 +70,9 @@ export class DuelReaper {
     //
     // When nothing is injected the reaper keeps its previous behaviour — the local
     // list, no chain call — so a reaper built without a source still works and the
-    // existing fixtures do not have to know about this. The bootstrap injects the
-    // chain-backed cache.
+    // existing fixtures do not have to know about this. In production the bootstrap
+    // currently passes nothing (bootstrap-background.ts), so the worker runs the
+    // local-list fallback today; the chain-backed cache is an available injection.
     this.skillTypes = skillTypes ?? {
       // Answered from the local list, synchronously. `peek` is what the tick reads
       // first, so a reaper with no injected source never suspends mid-tick — the
@@ -238,6 +245,7 @@ export class DuelReaper {
         matchmaking: this.matchmaking,
         sessions: this.sessions,
         recovery: this.recovery,
+        nonceQueue: this.nonceQueue,
         config: this.config,
         expirationWindow: () => this.expirationWindow(),
       },

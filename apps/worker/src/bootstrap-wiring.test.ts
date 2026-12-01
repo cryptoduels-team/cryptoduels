@@ -16,6 +16,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const source = readFileSync(new URL('./bootstrap.ts', import.meta.url), 'utf8');
+const backgroundSource = readFileSync(
+  new URL('./bootstrap-background.ts', import.meta.url),
+  'utf8',
+);
 
 describe('bootstrap drain wiring', () => {
   it('flushes telemetry during shutdown', () => {
@@ -35,7 +39,46 @@ describe('bootstrap drain wiring', () => {
     expect(flushAt).toBeGreaterThan(redisAt);
   });
 
-  it('stops the slowlog reporter during shutdown', () => {
+  it('stops the slowlog reporter before Redis is disconnected', () => {
     expect(source).toMatch(/slowlogReporter\?\.stop\(\);/);
+    const stopAt = source.indexOf('slowlogReporter?.stop();');
+    const redisAt = source.indexOf('await disconnectRedis();');
+    expect(redisAt).toBeGreaterThan(-1);
+    // Stopping the reporter after disconnectRedis ticks a closed Redis client
+    // during drain.
+    expect(stopAt).toBeLessThan(redisAt);
+  });
+});
+
+describe('bootstrap VRF operator-nonce wiring', () => {
+  // The operator-nonce allowlist entry for oracle-service.ts rests on the
+  // injection below: if the queue ever stops reaching the oracle service or
+  // the reaper, every CI stage stays green while keeper sends ride viem's
+  // nonceManager on the operator EOA.
+  it('the VRF oracle service override closure injects the operator nonce queue', () => {
+    expect(source).toMatch(/createVrfOracleService\(\{\s*\.\.\.cfg,\s*nonceQueue\s*\}\)/);
+  });
+
+  it('startBackgroundServices receives the operator nonce queue (reaper path)', () => {
+    expect(source).toMatch(/startBackgroundServices\(\{[^}]*\bnonceQueue,\n/);
+  });
+});
+
+describe('bootstrap background reaper wiring', () => {
+  // The bootstrap.ts pin stops at the startBackgroundServices call. This is
+  // the hop that actually reaches the DuelReaper and attemptExpire: both
+  // params are optional, so dropping the queue there compiles and leaves
+  // every gate green while the sends ride viem's nonceManager on the operator
+  // EOA.
+  it('the DuelReaper construction passes the nonce queue as its final argument', () => {
+    expect(backgroundSource).toMatch(
+      /new DuelReaper\([\s\S]*?undefined,\s*deps\.nonceQueue\s*,?\s*\)/,
+    );
+  });
+
+  it('the orphan keeper attemptExpire deps include the nonce queue', () => {
+    expect(backgroundSource).toMatch(
+      /attemptExpire\(\s*\{[\s\S]*?nonceQueue:\s*deps\.nonceQueue\b/,
+    );
   });
 });

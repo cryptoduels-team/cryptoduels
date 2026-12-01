@@ -10,6 +10,8 @@ sum(balances[all_players]) + sum(activeEscrows[all_duels]) == USDC.balanceOf(vau
 
 If this breaks, funds are either lost, stuck, or being drained. This is the **single most important health check** in the system.
 
+> **Estado real (2026-11-18)**: el worker **no** ejecuta hoy este chequeo. `apps/worker/src/duels/reconcile.ts` reconcilia estado de duelos al arrancar, y el sintoma que si se vigila es el monitor `duels-expiring` de `ops/axiom-alerts.json` (un duelo que expira significa que el oraculo o el keeper no lo resolvio). Lo de abajo es el diseno del chequeo pendiente, no codigo existente: si lo implementas, el gate es que emita un evento que un monitor pueda consultar — un log que nadie alerta no protege nada.
+
 ### Why It Can Break
 
 | Cause | Example |
@@ -47,7 +49,7 @@ export async function checkInvariant(vault: `0x${string}`, usdc: `0x${string}`, 
 
 ### Periodic Verification + Structured Log Alert
 
-Run every ~5 min (100 blocks on Ronin) via `setInterval` in the worker or Railway cron:
+Run every ~5 min (100 blocks on Ronin) via `setInterval` in the worker or Railway cron. **No implementado aun** (ver nota arriba): el evento debe ser algo que APL pueda filtrar — recuerda que OTLP aplana los campos a `attributes.<campo>` en Axiom, y una query `where action == 'x'` falla con `invalid field` (`docs/runbooks/alerts-axiom.md`).
 
 ```typescript
 async function invariantCheckLoop() {
@@ -61,6 +63,8 @@ setInterval(invariantCheckLoop, 5 * 60 * 1000)
 ```
 
 ### Railway Health Check Integration
+
+> ⚠️ **No pongas el invariante en el liveness probe**: devolver 503 por una violacion contable hace que Railway reinicie el worker en bucle sin arreglar nada. El codigo real expone `/healthz` (starting|ready|draining) y `/readyz` (dependencias) y documenta justo ese motivo. El invariante va como **evento + monitor**, no como probe.
 
 Expose the invariant status in the worker health endpoint so Railway restarts on persistent failure:
 
@@ -82,6 +86,8 @@ app.get('/health', async (req, res) => {
 ### Dashboard Metric
 
 Track `vault.invariant.delta` as a time-series gauge. Any non-zero value triggers P0 alert. Recommended SLO: `delta == 0` at 100% of checks (no error budget — fund safety is binary).
+
+El monitor tiene que ir en `ops/axiom-alerts.json` (fuente unica) y pasar `pnpm check:alerts` — no lo configures a mano en una consola.
 
 ---
 
@@ -191,27 +197,24 @@ Stack: `performance.mark/measure` + `PerformanceObserver({ buffered: true })` �
 
 Para correlacionar el flujo completo `web → worker → Ronin RPC → callback VRF` con un solo `trace_id`, se usa **OpenTelemetry**. Es el estandar 2026 vendor-neutral para emitir telemetria (logs, metrics, traces).
 
-> **Detalle completo + snippets** (Next.js 16 instrumentation hook, `@vercel/otel`, worker SDK, semconv 1.43 `ATTR_*` naming, trace-connected logs, Node event-loop metrics, sampling strategies, Pino bridge, WS envelope): ver `references/opentelemetry-nextjs.md`.
+> **Detalle completo + snippets** (Next.js 16 instrumentation hook, `@vercel/otel`, worker SDK, semconv 1.45.0 `ATTR_*` naming, trace-connected logs, Node event-loop metrics, sampling strategies, Pino bridge, WS envelope): ver `references/opentelemetry-nextjs.md`.
 
 Quick facts:
 - Next.js 16 trae **instrumentation hook** built-in (`instrumentation.ts` en root con `register()`)
 - `@vercel/otel` envuelve el setup (Node + Edge auto-detect) — abstrae la verbosidad de OTel raw
-- **`@opentelemetry/semantic-conventions` v1.43** usa naming `ATTR_*` (post-1.26). El antiguo `SEMATTRS_*` esta deprecated. Especificamente: `ATTR_HTTP_URL` → `ATTR_URL_FULL`, `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`. La version 1.43 mantiene `ATTR_*` estable sin cambios de naming.
+- `@opentelemetry/semantic-conventions` **v1.45.0** (2026-11-02) usa naming `ATTR_*` (post-1.26). El antiguo `SEMATTRS_*` esta deprecated. Especificamente: `ATTR_HTTP_URL` → `ATTR_URL_FULL`, `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`. 1.45.0 renombra ademas `db.client.connection.max` → `db.client.connection.limit` y parte `rpc.response.metadata.<key>` en header/trailer ([release](https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.45.0)). El worker **no instala** el paquete: escribe sus propios atributos (`action`, `op`, `op.outcome`)
 - Importar **solo** desde el entry point estable. `@opentelemetry/semantic-conventions/incubating` puede romper en minor releases
 - Trace-connected logs: inyectar `trace_id` y `span_id` del span activo en cada log line — permite correlacionar logs cross-service
 - OTel acepta cualquier backend OTLP — la eleccion de backend es abierta y vendor-neutral
 - **Sampling CryptoDuels**: prod `tracesSampleRate: 0.1` (10%), dev `1.0` (100%), errors siempre 100% — head-based es suficiente para MVP (ver referencia para tail-based cuando el volumen crezca)
 - **WS trace propagation**: embed `traceparent` como campo en el envelope de cada mensaje WS (WebSocket no tiene headers por mensaje). Cross-ref `message-protocol-design` para schema del envelope.
 
-### Next.js OTel export via `@vercel/otel` (Jun 2026 blog)
+### Next.js OTel export via `@vercel/otel`
 
-Next.js 16 ya crea traces para tus requests. Con `@vercel/otel` + variables de entorno, se exportan a cualquier backend OTLP compatible.
-
-- Setup: `npm install @vercel/otel`, luego configurar `otel_exporter_otlp_endpoint` + `otel_service_name`
+Next.js 16 ya crea traces para tus requests. Con `@vercel/otel` (latest **2.3.0**, sin deps de runtime; [package.json](https://unpkg.com/@vercel/otel@2.3.0/package.json)) + variables de entorno, se exportan a cualquier backend OTLP compatible. **No instalado en `apps/web`** a fecha 2026-11-18.
 - No requiere configuracion compleja — 2 env vars + package install
 - Exporta tanto HTTP traces como DB queries si estan instrumentados
 - **Relevante para CryptoDuels**: exportar traces a cualquier backend OTLP compatible (Jaeger, Honeycomb, Axiom, etc.)
-
 ### MongoDB Query Tracing (OTel generic pattern)
 
 DB query tracing via OTel instrumentation — patrón genérico aplicable a cualquier base de datos.
@@ -257,13 +260,13 @@ Para verificar SLOs de latencia y error rate antes de deploy, se usa k6. Ver ski
 
 - [ ] SpeedInsights + Analytics en root layout
 - [ ] `/api/health` endpoint con verificacion BD
-- [ ] Alertas configuradas sobre metricas/logs (error spike, invariant violation P0)
-- [ ] Accounting invariant check running every 5 min in worker
+- [ ] Alertas: monitores declarados en `ops/axiom-alerts.json` y `pnpm check:alerts` en verde (CI)
+- [ ] Accounting invariant check running every 5 min in worker (**no implementado** — ver nota al inicio)
 - [ ] P0 structured log events configuredd as on-call alerts per alerting-strategy
 - [ ] Game analytics events emitting (game_selected, queue_joined, duel_resolved)
 - [ ] Win rate anomaly detection active (3-sigma threshold, 20+ duel minimum)
 - [ ] Wide events emitidos con `trace_id` + `requestId` en TODAS las acciones criticas (deposit/withdraw/duel.resolved/vrf.callback)
-- [ ] OpenTelemetry instrumentado en web + worker (si se quiere trace cross-service)
+- [ ] OpenTelemetry: worker **hecho** (`apps/worker/src/infra/otel.ts` + preload `otel-bootstrap.ts`, fail-open); web pendiente (`@vercel/otel` 2.3.0, no instalado)
 - [ ] Logger inyecta `trace_id`/`span_id` del contexto OTel activo (trace-connected logging)
 - [ ] WS message envelope incluye campo `traceparent` (cross-ref `message-protocol-design`)
 - [ ] Worker emite `nodejs.eventloop.delay.p99` cada 30s — alerta si > 100ms
@@ -273,9 +276,9 @@ Para verificar SLOs de latencia y error rate antes de deploy, se usa k6. Ver ski
 
 | Archivo | Descripcion | Cuando leer |
 |---------|-------------|-------------|
-| `references/alerting-strategy.md` | Estrategia de alertas por severidad (P0-P3), canales, anti-fatigue | Configurar alertas (Vercel monitors, log-based) |
+| `references/alerting-strategy.md` | Estrategia de alertas por severidad (P0-P3), canales, anti-fatigue | Configurar o revisar alertas (monitores de Axiom en `ops/axiom-alerts.json`, Vercel Alerts para la capa web) |
 | `references/custom-performance-metrics.md` | Performance API custom marks/measures, LoAF, sendBeacon, Speed Insights config | Instrumentar timings frontend (VRF wait, WS latency) |
-| `references/opentelemetry-nextjs.md` | OTel setup Next.js 16 + worker, semconv 1.43 ATTR_*, trace-connected logs, Node event-loop metrics, sampling head/tail, Pino bridge, WS envelope traceparent | Configurar tracing cross-service, WS propagation, sampling, o migrar de SEMATTRS_* |
+| `references/opentelemetry-nextjs.md` | OTel setup Next.js 16 + worker, semconv 1.45.0 ATTR_*, trace-connected logs, Node event-loop metrics, sampling head/tail, Pino bridge, WS envelope traceparent | Configurar tracing cross-service, WS propagation, sampling, o migrar de SEMATTRS_* |
 
 ## Related Skills
 

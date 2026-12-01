@@ -7,38 +7,38 @@ auto_invoke:
   - "Use when relevant: Actualizar Next.js siguiendo guias oficiales de migracion y codemods — adaptado al monorepo CryptoDuels"
 ---
 
-verified: 2026-11-11  # Fija la fecha de verificacion del estado actual del skill.
+verified: 2026-11-17  # Fija la fecha de verificacion del estado actual del skill.
 
 # Actualizar Next.js (CryptoDuels)
 
-> Actualizado 2026-11-10: proyecto en `next@16.4.3`; latest stable **16.4.6** (2026-11-09, LTS active). Ruta: 16.4.3 → 16.4.6 con paso obligatorio 16.4.5 (7 CVEs moderate). 16.4.4 (CSP nonce bootstrap fix, fast-jwt) y 16.4.6 (auto-compression, GC fixes) son backports sin breaking changes. [v16.4.4](https://github.com/vercel/next.js/releases/tag/v16.4.4) [v16.4.5](https://github.com/vercel/next.js/releases/tag/v16.4.5) [v16.4.6](https://github.com/vercel/next.js/releases/tag/v16.4.6)
+> Actualizado 2026-11-17: proyecto en `next@16.4.5` (ya cumple la minima de seguridad); latest stable **16.4.6** (2026-11-09, LTS active). Ruta pendiente: 16.4.5 → 16.4.6, patch puro sin breaking changes (backport de Tailwind pin en create-next-app, compresion automatica de route handlers y fixes de GC de Turbopack en dev). [v16.4.6](https://github.com/vercel/next.js/releases/tag/v16.4.6)
 
-> Verificado: 2026-11-10 — proyecto pinna a 16.4.3; latest stable 16.4.6 (LTS active). Siguiente upgrade candidato: 16.5.x (canary .46, NO estable).
+> Verificado: 2026-11-17 — proyecto pinna a 16.4.5; latest stable 16.4.6 (LTS active). Canary activo: `16.5.0-canary.54` (17 Nov 2026, NO estable). [v16.5.0-canary.54](https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.54)
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.4.3 (App Router) — proyecto pinna a `16.4.3`; 16.4.6 es la ultima stable (LTS active, 2026-11-09). 16.4.5 es security release OBLIGATORIO (7 CVEs moderate). 16.4.4 y 16.4.6 son backports sin breaking changes.
-- **React**: 19.3.0 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
-- **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
-- **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
+- **Next.js actual**: 16.4.5 (App Router) — 16.4.6 es la ultima stable (LTS active, 2026-11-09). La minima de seguridad (16.4.5, 7 CVEs moderate) ya esta satisfecha; el unico salto pendiente es 16.4.5 → 16.4.6.
+- **React**: 19.3.1 con React Compiler **1.0 estable** (`babel-plugin-react-compiler` ^1.0.0)
+- **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar). 16.4.6 pinnea Tailwind 4.3.3 **solo** en `create-next-app` y tests: no afecta a CryptoDuels.
+- **Monorepo**: Turborepo + pnpm 12.5.1, Node 24 (`apps/web/`, `apps/worker/`, `packages/shared/`)
 - **Proxy**: Usamos `apps/web/proxy.ts` (NO `middleware.ts`) — ya migrado por CVE-2025-29927
 - **Bundler**: Turbopack (default desde v16, config top-level en `next.config.mjs`)
 - **PWA**: Serwist 9.5 (verificar compatibilidad con nueva version)
 - **Error tracking** (opcional): se documenta cómo integrar un SDK de error tracking si se adopta; verificar compatibilidad con la version de Next.js
 - **Package manager**: pnpm OBLIGATORIO (NUNCA npm ni yarn)
 - **Node.js minimo**: 20.9+ (requisito Next.js 16+)
-- **Linter**: Biome 2.4 — NO usar codemod `next-lint-to-eslint-cli` (ver Notas CryptoDuels)
+- **Linter**: Biome 2.6.6 en la raiz (`lint: biome check`); `apps/web` mantiene `lint: eslint .` — NO usar codemod `next-lint-to-eslint-cli` (ver Notas CryptoDuels)
 
 ## Versiones actuales
 
 | Componente | Version actual | Ultima estable | Canary |
 |---|---|---|---|
-| Next.js | 16.4.3 | 16.4.6 (LTS active) | 16.5.0-canary.46 |
+| Next.js | 16.4.5 | 16.4.6 (LTS active) | 16.5.0-canary.54 |
 | React | 19.3.1 | 19.3.1 | — |
-
-| tailwindcss | 4.2.4 | 4.2.4 | — |
+| tailwindcss | 4.2.4 (pinned) | 4.2.4 | — |
+| @biomejs/biome | 2.6.6 | 2.6.6 | — |
 
 ## Instrucciones
 
@@ -74,12 +74,15 @@ pnpm dlx @next/codemod@latest upgrade [revision]
 
 Revisiones disponibles: `patch`, `minor`, `major`, dist tag (`latest`, `canary`, `rc`), o version especifica (ej: `17`). Default: `minor` para versiones stable.
 
-Flags utiles:
-- `--dry` — dry-run, no edita codigo
-- `--print` — muestra diff
+Flags documentados del **CLI integrado** (`next upgrade`):
+- `--revision <rev>` — version o tag destino
 - `--verbose` — output detallado durante upgrade
+- `--agent [security|latest|experimental-future]` — delega el upgrade a un coding agent (requiere `next@canary`, no combinable con `--revision`)
 
-> **Smart upgrade**: si la version target es igual o menor a la actual, el comando termina sin cambios. Durante el upgrade puede pedir elegir que codemods aplicar y si correr codemods de React 19.
+> `--dry` y `--print` NO son flags de `next upgrade`: son flags **por transform** del fallback `@next/codemod <transform> <path>`. En el fallback, `upgrade` acepta `--verbose`, `--skip-react-upgrade` y `--skip-eslint-upgrade`.
+> Fuentes: [CLI next](https://nextjs.org/docs/app/api-reference/cli/next) [codemods](https://nextjs.org/docs/app/guides/upgrading/codemods)
+
+> **Smart upgrade**: si la version target es igual o menor a la actual, el comando termina sin cambios. Durante el upgrade puede pedir elegir que codemods aplicar y si correr codemods de React 19. En CryptoDuels usar `--skip-eslint-upgrade` en el fallback (el lint vive en Biome en la raiz).
 
 Codemods relevantes para v16+:
 - `middleware-to-proxy` — Migra middleware.ts a proxy.ts (YA APLICADO en CryptoDuels)
@@ -89,7 +92,7 @@ Codemods relevantes para v16+:
 - `next-experimental-turbo-to-turbopack` — Mueve config de `experimental.turbo` a `turbopack` top-level
 - `experimental-edge-to-edge` — Convierte `runtime: 'experimental-edge'` a `runtime: 'edge'`
 - `built-in-next-font` — Migra `@next/font` a `next/font` (probablemente N/A en CryptoDuels)
-- `next-lint-to-eslint-cli` — **NO USAR en CryptoDuels** (usamos Biome 2.4, no ESLint)
+- `next-lint-to-eslint-cli` — **NO USAR en CryptoDuels** (lint en Biome 2.6.6, no ESLint a nivel de repo)
 
 ```bash
 # Ejecutar codemod especifico
@@ -109,6 +112,13 @@ Genera type helpers globales (`PageProps`, `LayoutProps`, `RouteContext`) con `p
 ### 5. Actualizar dependencias (monorepo-aware)
 
 Usar `--filter` de pnpm para actualizar solo `apps/web`:
+
+```bash
+# Salto pendiente concreto en CryptoDuels: 16.4.5 -> 16.4.6 (patch, sin breaking changes)
+pnpm --filter web add next@16.4.6
+```
+
+`16.4.6` es la ultima stable: no hace falta mover React (19.3.1 se queda), ni `@types/react`, ni Tailwind. Solo cambia el pin de `next`. [v16.4.6](https://github.com/vercel/next.js/releases/tag/v16.4.6)
 
 ```bash
 # Next.js + React + React DOM
@@ -167,7 +177,7 @@ const handleSubmit = (e: React.SyntheticEvent) => { ... }
 ```
 
 - Codemod: NO hay codemod automatico — migracion manual por archivo
-- Referencia: PR vercel/next.js#95453 (eps1lon approved, merged to canary 2026-07-03)
+- Referencia: [vercel/next.js#95453](https://github.com/vercel/next.js/pull/95453) (docs: `FormEvent` → `SubmitEvent`, merged 2026-07-03)
 
 #### Async Request APIs (v16 — sync FULL REMOVED)
 - `cookies()`, `headers()`, `draftMode()` de `next/headers` SOLO async
@@ -188,6 +198,8 @@ const handleSubmit = (e: React.SyntheticEvent) => { ... }
 - Sin `cacheComponents`, `revalidate` sigue funcionando
 
 **Adopcion incremental** (guia oficial migracion a Cache Components):
+
+> **CryptoDuels: `cacheComponents` sigue OFF.** El nonce CSP en `proxy.ts` es incompatible con las shells PPR; no activar el flag como parte de un upgrade de version (ver `next-best-practices/config/cache-components-off`).
 1. **Habilitar flag**: `cacheComponents: true` en `next.config.mjs`
 2. **Opt-out por ruta**: `instant = false` en `use cache` para rutas que no estan listas, O usar codemod `cache-components-instant-false` para opt-out automatico
 3. **Corregir sync IO**: `throwIfSyncIOUsed` corre antes de `instant = false` — el sync IO es un ERROR de build unconditional (NO puede ser deferred). Fijar: mover la llamada a request time via `<Suspense>` + `connection()` o Client Component
@@ -250,7 +262,7 @@ Revisar `apps/web/next.config.mjs` para:
 - Compatibilidad con React Compiler config
 - `images.domains` migrado a `images.remotePatterns`
 
-> **NOTA CRITICA**: Si `next.config.mjs` tiene un bloque `webpack:` (como el actual de CryptoDuels para WalletConnect transitive deps), esto es **deprecated** en v16. Funciona via escape hatch `next dev --webpack`, pero la migracion larga plazo es eliminarlo. No romperia el build, pero genera warnings.
+> **NOTA CRITICA**: si `next.config.mjs` tiene un bloque `webpack:` (como el actual de CryptoDuels para WalletConnect transitive deps), **`next build` FALLA** — no avisa, falla: con Turbopack por defecto, un `webpack` custom detectado aborta el build para no compilar con config ignorada. Salidas documentadas: `next build --turbopack` (ignora la config), migrar la config a opciones Turbopack, o `next build --webpack` (opt-out). Ademas: si el build falla por "webpack configuration found" y tu no defines uno, es un **plugin** que lo añade (`@serwist/next` y `@next/bundle-analyzer` son sospechosos en este repo). [Fuente](https://nextjs.org/docs/app/guides/upgrading/version-16)
 
 ### 8. Verificar Turborepo pipeline
 
@@ -305,7 +317,7 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **Tailwind v4.2.4 pinned** — no actualizar Tailwind sin validar tokens custom y `@theme` inline
 - **React Compiler activo (1.0 estable)** — no agregar `useMemo`/`useCallback` manuales post-upgrade
 - **Monorepo** — cambios en `packages/shared/` pueden afectar `apps/worker/` tambien
-- **Biome 2.4** — CryptoDuels usa Biome, NO ESLint. **NO ejecutar codemod `next-lint-to-eslint-cli`**. Verificar package.json: `"lint": "next lint"` → cambiar a Biome CLI directo (`next lint` removed en v16)
+- **Biome 2.6.6** — CryptoDuels usa Biome en la raiz (`lint: biome check --error-on-warnings .`), NO ESLint como gate. **NO ejecutar codemod `next-lint-to-eslint-cli`**. `next lint` esta removed en v16: ningun script debe invocarlo
 - **Script dev: quitar `--turbopack`** — `next dev --turbopack` deprecated, usar `next dev` (Turbopack por defecto desde v16). Mismo para `next build`.
 - **Build outputs separados**: `.next/dev` (dev) y `.next/build` (build) concurrentes desde v16
 - **`revalidateTag` segundo arg** — buscar TODOS los usos en `apps/web/` y `packages/shared/`
@@ -313,9 +325,9 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **Async params/searchParams** — todas las `page.tsx` y `route.ts` con dynamic segments deben usar `await params`. Generar tipos con `pnpm exec next typegen`
 - **`experimental.turbopack` no tiene efecto en 16.2+** — si existe en `next.config.mjs`, moverlo a top-level `turbopack`
 - **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero
-- **Version actual obligatoria: 16.4.5+** — security patch (noviembre 2026). 7 CVEs moderate. GGA rule: `>=16.4.5` en todos los deploys. **16.4.5 OBLIGATORIO** (nunca saltar a 16.4.6 directo). **Siguiente upgrade candidato: 16.5.x** — ver canary.
+- **Version actual obligatoria: 16.4.5+** — security patch (noviembre 2026). 7 CVEs moderate. GGA rule: `>=16.4.5` en todos los deploys. El proyecto ya pinna `16.4.5`: **cumple**. Salto pendiente: 16.4.6 (patch). **Siguiente upgrade candidato de minor: 16.5.x** — solo cuando salga stable, hoy canary `.54`.
 
-- **webpack key en next.config.mjs** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next build --webpack` pero la migracion larga plazo es eliminarlo
+- **webpack key en next.config.mjs** — el bloque actual de CryptoDuels para WalletConnect (`resolve.fallback` fs/net/tls + externals de `pino-pretty`/`lokijs`/`encoding`) hace **fallar** `next build` con Turbopack por defecto, y ningun script del repo pasa `--webpack` ni `--turbopack`. Antes de tocar la version: confirmar cual de las tres salidas se toma (`--turbopack`, migrar a `turbopack.resolveAlias`, o `--webpack`). [Fuente](https://nextjs.org/docs/app/guides/upgrading/version-16)
 - **Scroll behavior** — Next.js 16 ya no override scroll-behavior. Si necesitas scroll instant en navigation, agregar `data-scroll-behavior="smooth"` a `<html>`
 - **Parallel routes** — todos los slots requieren `default.js`. Builds fallan si no existe
 - **Image `imageSizes: [16]` removed** — si se necesitan, agregar `[50, 75, 100]` en config
@@ -336,9 +348,9 @@ Noviembre 2026: 16.4.5 es release de SEGURIDAD con 7 CVEs moderate. Todas las in
 | — | Moderate | Inyeccion de respuesta cross-client | [release](https://github.com/vercel/next.js/releases/tag/v16.4.5) |
 | — | Moderate | Disclosure adicional (7 CVEs total) | [release](https://github.com/vercel/next.js/releases/tag/v16.4.5) |
 
-**Accion**: pin `next@16.4.6` (incluye todos los CVEs de 16.4.5 + 16.4.4 bugfixes). Nunca usar 16.4.3 o anterior.
+**Accion**: pinnar `next@16.4.6` (incluye todos los CVEs de 16.4.5). Nunca usar 16.4.3 o anterior.
 
-> **CryptoDuels actual**: pinna a `16.4.3` — NO cumple con minima 16.4.5. UPGRADE OBLIGATORIO a 16.4.6 (LTS active). Incluye todos los CVEs de 16.4.5.
+> **CryptoDuels actual**: pinna `16.4.5` — **cumple** la minima `>=16.4.5`. Lo que queda es el patch 16.4.6.
 
 > **GGA rule**: All deployments MUST use `>=16.4.5`.
 
@@ -366,7 +378,7 @@ Noviembre 2026: 16.4.5 es release de SEGURIDAD con 7 CVEs moderate. Todas las in
 > **Nota**: `useExperimentalReact` fue removido en 16.3 stable (el stable de React ahora es el default). No es necesario activar ningun flag experimental.
 
 ## 16.4.0 — Cambios relevantes (07 Oct 2026) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.0
-**SUPERSEDED por 16.4.4+**. 16.4.0 era la version stable mas reciente; ya existen 16.4.4 (bugfixes), 16.4.5 (security REQUIRED) y 16.4.6 (LTS active). El proyecto CryptoDuels debe upgradear a `>=16.4.5`.
+**SUPERSEDED por 16.4.4+**. 16.4.0 era la version stable mas reciente; ya existen 16.4.4 (bugfixes), 16.4.5 (security REQUIRED — el proyecto ya lo pinna) y 16.4.6 (LTS active, salto pendiente).
 
 
 16.4.0 era la version stable mas reciente antes de 16.4.1/16.4.2. Cambios que sobreviven a la version final:
@@ -408,14 +420,14 @@ Noviembre 2026: 16.4.5 es release de SEGURIDAD con 7 CVEs moderate. Todas las in
 
 ### 16.4.4 — Bugfix Backport (2026-11-02) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4
 
-Backport de bugfixes sobre 16.4.3. **Sin breaking changes**. Debe pasarse para llegar a 16.4.5.
+Backport de bugfixes sobre 16.4.3. **Sin breaking changes**. Debe pasarse para llegar a 16.4.5 (ya satisfecho en el proyecto).
 
 - **CSP nonce bootstrap fix** — el nonce ahora se aplica correctamente al bootstrap de Turbopack con PPR (#100907). CryptoDuels usa CSP nonce en `proxy.ts`, este fix es critico.
 - **fast-jwt** — Next.js reemplaza `jsonwebtoken` por `fast-jwt` (#100885), reduciendo dependencias transitive.
 
 ### 16.4.5 — Security Release OBLIGATORIO (2026-11-03) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5
 
-Release de SEGURIDAD con 7 CVEs moderate. **Paso obligatorio**: 16.4.3 → 16.4.5 (directo a 16.4.6). CryptoDuels pinna `16.4.3` — NO cumple minima de seguridad.
+Release de SEGURIDAD con 7 CVEs moderate. **Paso obligatorio**: 16.4.5 o superior (el proyecto pinna `16.4.5`, minima cumplida; 16.4.6 es el patch pendiente).
 
 **CVEs principales documentados:**
 - **GHSA-mfr8-8qww-v76h** — Disclosure cross-tenant en `use cache`/`unstable_cache`: datos de un tenant visibles por otro.
@@ -428,25 +440,26 @@ Release de SEGURIDAD con 7 CVEs moderate. **Paso obligatorio**: 16.4.3 → 16.4.
 
 ### 16.4.6 — LTS Active (2026-11-09) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6
 
-Version LTS active actual. **Sin breaking changes** respecto a 16.4.3 (todos son backports).
+Version LTS active actual. **Sin breaking changes**: es un backport de bugfixes sobre 16.4.5 (el release lo declara explicito: "This release is backporting bug fixes. It does not include all pending features/changes on canary").
 
-- **Auto-compresion de respuestas de Route Handlers** (#101280) — comprime automaticamente responses de route handlers, reduciendo bandwidth.
-- **Fix de GC/fuga de memoria en Turbopack dev** (#100279, #100370, #101308) — mejora de estabilidad en dev mode.
+- **Auto-compresion de respuestas de Route Handlers** (#101280) — si la respuesta no viene ya comprimida, Next la comprime. *Linea de carga*: los 5 route handlers de `apps/web/app/api/**` (`activity`, `auth/nonce`, `debug-env`, `healthcheck`, `log`) pueden cambiar `Content-Length`/`Content-Encoding`; no comprimir a mano (doble gzip) y no asumir tamaños fijos en tests ni en el check de bundle.
+- **Fix de GC/fuga de memoria en Turbopack dev** (#100279, #100370, #101308) — estabilidad de dev mode.
+- **Pin de Tailwind a 4.3.3 en `create-next-app` y tests** (#101061, #101176, #101307) — **N/A en CryptoDuels**: monorepo existente, Tailwind 4.2.4 pinned.
 
-> **16.5.0**: sigue en canary (.46 a 2026-11-09). **NO es estable, no se pinea.** [v16.5.0-canary.46](https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.46)
+> **16.5.0**: sigue en canary (`.54` a 2026-11-17). **NO es estable, no se pinea.** [v16.5.0-canary.54](https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.54)
 
 ## 16.3.8 — Security and Stability Patch (setiembre 2026)
 
-16.3.8 es un patch de seguridad y estabilidad sobre 16.3.x. El proyecto CryptoDuels esta pinna a `^16.3.8`.
+16.3.8 es un patch de seguridad y estabilidad sobre 16.3.x. Historico: el proyecto estuvo pinneado a `16.3.8` antes de saltar a 16.4.5.
 
 - Incluye todas las mejoras de 16.3.0+ estable
-- Incluye los 7 advisories parcheados el 2026-09-30 (fuente: rules.yaml / lockfile)
+- Incluye los 7 advisories parcheados el 2026-09-30
 - **viewTransition flag eliminado** — limpieza de config experimental removida
 - Todas las dependencias `@next/*` sincronizadas a 16.3.8
 
 **Fuente**: [github.com/vercel/next.js/releases/tag/v16.3.5](https://github.com/vercel/next.js/releases/tag/v16.3.5)
 
-> **Nota**: 16.3.6–16.3.8 son backports de seguridad sin release notes publicas; las 7 advisories (incl. GHSA-cjq9-62q9-8jv4 high SSRF en image optimizer) se confirman via lockfile y rules.yaml.
+> **Nota**: 16.3.6–16.3.8 son backports de seguridad sin release notes publicas; los advisories correspondientes se consultan en el [GitHub Advisory Database de vercel/next.js](https://github.com/vercel/next.js/security/advisories) (incl. GHSA-cjq9-62q9-8jv4, high, SSRF en image optimizer).
 
 ## Comando de upgrade rapido (CryptoDuels)
 
@@ -454,8 +467,8 @@ Version LTS active actual. **Sin breaking changes** respecto a 16.4.3 (todos son
 # 1. Branch dedicada
 git checkout -b chore/upgrade-next-X.Y
 
-# 2. Upgrade integrado (16.1+)
-cd apps/web && pnpm next upgrade minor
+# 2. Upgrade integrado (16.1+) — patch documentado: 16.4.5 -> 16.4.6
+cd apps/web && pnpm next upgrade 16.4.6
 
 # 3. Generar tipos async params
 pnpm exec next typegen
@@ -463,6 +476,8 @@ pnpm exec next typegen
 # 4. Lock + install desde raiz
 cd ../.. && pnpm install
 
-# 5. Build con cache limpia para detectar issues reales
+# 5. Build con cache limpia para detectar issues reales (aqui salta el webpack key si aplica)
 pnpm turbo run build --filter=web --force
 ```
+
+> Si el paso 5 falla con "webpack configuration found", no es la version nueva: es el bloque `webpack:` de `next.config.mjs`. Resolverlo antes de reintentar.

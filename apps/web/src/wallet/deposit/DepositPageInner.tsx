@@ -1,6 +1,12 @@
 'use client';
 
-import { ArrowLeftIcon, LockIcon, ShieldCheckIcon, SpinnerGapIcon } from '@phosphor-icons/react';
+import {
+  ArrowLeftIcon,
+  ClockIcon,
+  LockIcon,
+  ShieldCheckIcon,
+  SpinnerGapIcon,
+} from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -50,10 +56,15 @@ export function DepositPageInner() {
   // vault deposit. Amount validated by isPositiveUSDC before enabling the button.
   // useDepositFlow handles the 2-step approve+deposit on-chain sequence.
   async function handleDeposit() {
-    if (step === 'done' || step === 'error') {
+    if (step === 'done') {
       reset();
       return;
     }
+    // step === 'error' → fall through: "Reintentar" re-triggers the same
+    // mutation with the same amount (cashier C3). The machine's START event
+    // clears the stale error, and no tx left the wallet in the error state
+    // (a receipt-wait timeout stays in its confirming step — verifiable
+    // on-chain, no retry), so retrying cannot double-send.
     if (IS_MOCK_MODE) return;
     await deposit(amount);
   }
@@ -189,7 +200,8 @@ export function DepositPageInner() {
                 isWalletReady && hasAmount && !isBusy
                   ? 'bg-accent hover:bg-accent-hover'
                   : 'cursor-not-allowed bg-accent/40',
-                step === 'done' && 'bg-accent-dark hover:bg-accent',
+                // done keeps bg-accent: ink-on-accent-dark is sub-AA (4.06:1).
+                step === 'done' && 'bg-accent hover:bg-accent',
               )}
               aria-busy={isBusy}
               aria-disabled={
@@ -225,6 +237,22 @@ export function DepositPageInner() {
               <p className="font-body text-[11px] text-text-dimmed">
                 Paso 1 de 2: Aprueba tu billetera para transferir USDC
               </p>
+              {/* Crediting rule (cashier C2): the worker's event listener only
+                  credits blocks at `latest − 2` (DEFAULT_CONFIRMATION_MARGIN = 2,
+                  apps/worker/src/events/listener-recovery-strategy.ts), so the
+                  balance is playable once the deposit confirms on the network. */}
+              <div className="flex items-center gap-1.5">
+                <ClockIcon
+                  size={12}
+                  weight="light"
+                  className="shrink-0 text-text-dimmed"
+                  aria-hidden="true"
+                />
+                <span className="font-body text-[11px] text-text-dimmed">
+                  Tu saldo se actualiza cuando tu depósito se confirma en la red (margen de 2
+                  bloques)
+                </span>
+              </div>
               <div className="flex items-center gap-1.5">
                 <ShieldCheckIcon
                   size={12}

@@ -3,7 +3,8 @@
  * optional digest, and a reset button that invokes the reset callback.
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { RouteError } from '@/shared/ui/RouteError';
 
@@ -33,11 +34,11 @@ describe('RouteError', () => {
     expect(screen.getByText('Se produjo un error inesperado (ref: abc-123)')).toBeInTheDocument();
   });
 
-  it('RE.4 — reset button click invokes reset callback', () => {
+  it('RE.4 — reset button click invokes reset callback', async () => {
     const reset = vi.fn();
     const error = new Error('boom');
     render(<RouteError error={error} reset={reset} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(reset).toHaveBeenCalledTimes(1);
   });
 });

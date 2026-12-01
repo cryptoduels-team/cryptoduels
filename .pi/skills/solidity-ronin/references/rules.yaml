@@ -21,14 +21,14 @@ rules:
     type: anti-pattern
     target: "contracts/**/hardhat.config.*"
     expect: "@openzeppelin/hardhat-upgrades"
-    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.17.0 project pin; 3.21.2 latest, 2026-10-29). CryptoDuels pins hardhat-deploy ^2.0.26 / rocketh ^0.21.0 (lockfile 2.0.26/0.21.0); 2.3.0/0.26.2 npm latest not yet adopted — see SKILL.md Deploy section."
+    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.17.0 project pin; 3.22.0 latest, 2026-11-12). CryptoDuels pins hardhat-deploy ^2.3.0 / rocketh ^0.26.2 (package.json); 2.4.0/0.26.4 npm latest (2026-11-18) not yet adopted — see SKILL.md Deploy section."
     severity: error
 
   - id: solidity-ronin/custom-errors
     type: anti-pattern
     target: "contracts/**/*.sol"
     expect: 'require.*"[^"]+"'
-    description: "require with string messages is forbidden — use custom errors only"
+    description: "require with string messages is forbidden — use custom errors only. Vendored source (contracts/contracts/vendor/) is out of scope: VRF.sol is Chainlink verbatim and MUST keep its string requires (su valor es ser byte-idéntico al desplegado). Los requires string restantes del árbol viven en tests foundry."
     severity: error
 
   - id: solidity-ronin/no-selfdestruct
@@ -96,7 +96,7 @@ rules:
     severity: error
 
   - id: solidity-ronin/nonce-mgmt
-    type: pattern
+    type: llm-eval
     target: "contracts/**/*.sol"
     expect: "getFeeData"
     description: "Gas pricing must use provider.getFeeData() — never hardcode gas prices post-L2"
@@ -118,8 +118,8 @@ rules:
     severity: info
 
   - id: solidity-ronin/aderyn-ci
-    type: config
+    type: anti-pattern
     target: ".github/workflows/*.yml"
     expect: "aderyn"
-    description: "CI should run Aderyn static analysis as second opinion to Slither"
-    severity: info
+    description: "Aderyn está RETIRADO (2026-11-13): npm publisher eliminado. NO agregar aderyn a CI nuevo. El workflow y el script fueron ELIMINADOS en el review de skills 2026-11-30 (R1). Ver `aderyn-analysis` skill como referencia histórica."
+    severity: warn

@@ -1,10 +1,11 @@
 # WCAG 2.2 Quick Reference
 
-> **Baseline (2026-09)**: WCAG 2.2 December 2024 update applied (errata batch 2024-11-19 — see
+> **Baseline (2026-11)**: WCAG 2.2 REC 5 Oct 2023; **12 Dec 2024 es la actualización** (errata batch 2024-11-19 — see
 > [W3C errata](https://www.w3.org/WAI/WCAG22/errata/)). Now formally **ISO/IEC 40500:2025** (October 2025);
-> ISO/IEC 40500:2026 expected late 2026. EN 301 549 still references WCAG 2.1 AA.
-> WCAG 3.0 Working Draft + Explainer March 2026 ("outcomes" → "requirements", 174 ítems;
-> "Foundational" → "Core Requirements"; modelo Bronze/Silver/Gold). Final WCAG 3.0 esperado ~2028-2030;
+> ISO/IEC 40500:2026 expected late 2026. EN 301 549:2026 referencia **directamente WCAG 2.2**.
+> WCAG 3.0 drafts + Explainer **September 2026** (conformance approach actualizado: nivel único + tags
+> — Physical harm, Risk, Barrier, Friction — y Reporting Tiers 1–6, **Tier 3 = conformidad completa**).
+> Final WCAG 3.0 esperado ~2028-2030;
 > no adoptable ni exigible aún — WCAG 2 no será deprecado hasta años después de WCAG 3
 > (https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/). No authoritative para CryptoDuels.
 > No existe "WCAG 2.3": https://www.w3.org/TR/WCAG23/ responde 404 (corregido en v2.5 de la skill).

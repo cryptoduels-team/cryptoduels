@@ -1,6 +1,6 @@
 # EDA Evolution & Decisions — CryptoDuels Worker
 
-> Verificado 2026-05-01. Load this file when:
+> Verificado 2026-11-17. Load this file when:
 > - implementing `AsyncLocalStorage` correlation context for handlers
 > - introducing a versioned domain event (V1 → V2)
 > - the team debates "should we adopt CQRS / Redis Streams / Kafka?"
@@ -114,22 +114,23 @@ SKILL section 7 introduces CQRS lite (handler-level command/query separation). T
 | Worker threads         | Not needed                                   | For heavy projections                            |
 | Message broker         | Internal `node:events` + TypedEventBus         | Redis Streams / Kafka / RabbitMQ                 |
 | Operational complexity | Low                                          | High (schema evolution, projection rebuilds)     |
-| When to use            | Single-instance worker, low write rate       | Multi-instance, > 1k writes/s, complex queries   |
+| When to use            | On-chain log as the write log, low write rate | > 1k writes/s, complex read queries             |
 
 ### Why CryptoDuels Stays Lite
 
-- **Single Railway worker instance** — no need for distributed event bus or projection coordination
-- **Blockchain IS the durable event log** — Redis Streams would duplicate what Ronin already gives us
+- **No separate write model to justify** — the chain holds the durable log, so a second projection store would only duplicate state the worker can rebuild in RAM on restart
+- **Multi-instance without projection coordination** — instances coordinate through Redis pub/sub for notifications (§19 of `17-event-sourcing-pattern.md`), not through a shared read model; each keeps its own in-memory projection
+- **Blockchain IS the durable event log** — Redis Streams would duplicate what Ronin already gives us (the outbox exists only for the WS delivery gap)
 - **Read load is tiny** — current player balance and active duels fit in RAM; no projection needed
 - **Operator tx is the bottleneck** — adding CQRS infra does not improve duel throughput; nonce queue does
 
 ### Triggers to Reconsider Full CQRS
 
 Revisit this decision when ANY of these become true:
-- Multiple worker instances behind a load balancer (matchmaking shard split)
 - Read queries beyond "current state" — leaderboards, historical aggregations, time-series analytics
 - Need to expose a public read API independent of write path latency
 - Duel resolution rate > 100/s sustained (Redis pub/sub stops being enough)
+- The outbox needs consumer groups, dead-lettering and replay — i.e. the stream becomes a real projection feed
 
 Until then: lite is the correct choice. Adding CQRS infra prematurely is one of the most common over-engineering traps in event-driven systems.
 
@@ -142,19 +143,21 @@ The team will hit a recurring temptation: "should we move to Redis Streams / Rab
 ### Decision Tree
 
 ```
-Is the worker single-instance?
-  └── YES → Internal `node:events` bus.          ← CryptoDuels today
-  └── NO  → Multi-instance? Continue ↓
+In-process handlers inside one worker → `node:events` + TypedEventBus (always)
 
-Do events need to survive a worker crash?
-  └── NO  → Internal bus + Redis Pub/Sub for cross-instance fanout
-  └── YES → Continue ↓
+Do other worker instances need to know?
+  └── NO  → stay in-process
+  └── YES → Do events need to survive a crash or a reconnect?
+              └── NO  → Redis Pub/Sub (lossy: at-most-once, unpersisted)
+              └── YES → Continue ↓
 
 Do you need replay, consumer groups, or backpressure?
-  └── NO  → Internal bus + Redis Pub/Sub
-  └── YES → Redis Streams (if Redis already in stack — our case)
+  └── NO  → Redis Pub/Sub + resync from chain on reconnect
+  └── YES → Redis Streams (already in the stack — our case)
             Kafka only if > 100k events/s or multi-DC
 ```
+
+CryptoDuels runs several worker instances today, so "is it single-instance" is not the question: the in-process bus still carries handlers *within* an instance, and Redis pub/sub carries notifications *between* them (§19 of `17-event-sourcing-pattern.md`).
 
 ### Layered Hybrid (likely future state)
 
@@ -164,25 +167,41 @@ The pragmatic evolution is hybrid, not replacement:
 |-----------------------|----------------------------|--------------------------------------------|
 | In-process events     | `node:events` + TypedEventBus (current) | Decouple handlers within one worker       |
 | Cross-instance fanout | Redis Pub/Sub              | Notify other workers (lossy OK)            |
-| Durable outbox        | Redis Streams              | Subgraph indexing, analytics, audit replay |
+| Durable outbox        | Redis Streams (`ws:outbox`) | WS notifications that must not be lost |
 | External brokers      | None planned               | Kafka/RabbitMQ overkill for our scale      |
 
 ### Outbox Pattern Bridge
 
-For events that MUST survive a crash (e.g., subgraph indexing notifications), use the outbox pattern documented in `idempotency-patterns`: write to Redis Streams atomically alongside the side effect, then have a separate consumer drain the stream. This bridges the in-memory bus to durable delivery without moving the entire EDA layer to a broker.
+For events that MUST survive a crash (WS notifications that a reconnecting client would otherwise lose), use the outbox pattern documented in `idempotency-patterns`: write to Redis Streams alongside the side effect, then have a separate consumer drain the stream. This bridges the in-memory bus to durable delivery without moving the entire EDA layer to a broker. The producer already exists — `apps/worker/src/Notifications/outbox.ts` (`SET NX EX` dedup key, then `XADD ws:outbox *`); the consumer does not yet, and §21 of `17-event-sourcing-pattern.md` lists what to fix before writing it.
 
 ```typescript
-// inside a handler that needs durability
-async function onDuelResolvedDurable(e: DuelResolvedEvent) {
-  await redis.xadd('events:duel-resolved', '*',
-    'payload', JSON.stringify(e),
-    'correlationId', eventCtx.getStore()?.correlationId ?? '',
-  );
-  // separate consumer in the worker (or another service) drains the stream
-}
+// shape of the producer (outbox.ts) — claim, then append
+const claimed = await redis.set(`ws:processed:${dedupKey}`, '1', 'EX', 86_400, 'NX');
+if (!claimed) return { enqueued: false, dedupKey };
+await redis.xadd('ws:outbox', '*', fields); // fields: dedupKey, eventType, duelId, ...
+// separate consumer drains the stream (not implemented yet)
 ```
 
 **Anti-pattern**: replacing `node:events` (TypedEventBus) with Redis Streams as the primary internal bus. You add network hops, serialization, and infra complexity to in-process flows that need none of it. Use the broker for what brokers do well: durability, fanout across processes, replay.
+
+### Drain budget: `MAXCOUNT`/`MAXSIZE` (Redis 8.10+)
+
+Redis 8.10 adds `MAXCOUNT` and `MAXSIZE` to `XREAD`/`XREADGROUP` ([what's new 8.10](https://redis.io/docs/latest/develop/whats-new/8-10/)). They are a **cumulative** budget for the whole command, unlike `COUNT` which is per-stream: `MAXCOUNT` caps total entries (must be `>= COUNT`), `MAXSIZE` caps the reply in bytes (always returns at least one entry, so an oversized single entry is not swallowed) ([XREAD](https://redis.io/docs/latest/commands/xread/)). Read the outbox with a budget, never "everything since last id":
+
+```typescript
+// drain loop — one bounded batch per tick
+const batches = await redis.xread('COUNT', 100, 'MAXCOUNT', 1000, 'STREAMS', 'ws:outbox', lastId);
+```
+
+With thousands of concurrent duels a single `XREAD` over a backlog can return tens of MB; `JSON.parse` of that reply inside the handler stalls the event loop and every WS broadcast queued behind it. The bound makes drain cost O(batch) instead of O(backlog).
+
+Redis latest stable is **8.10.3** (2026-10-26, security fix for a >4GB `PUBLISH`/`SPUBLISH` heap overflow on the cluster bus — irrelevant on single-node but it is the floor we pin) ([release](https://github.com/redis/redis/releases/tag/8.10.3)).
+
+### Effect durable primitives — considered, not adopted
+
+Effect `4.1.x` ships `Workflow`, `DurableQueue`, `PersistedQueue` (with `deduplicate: "untilExecuted"`, [#10316](https://github.com/Effect-TS/effect/pull/10316)) and `ClusterWorkflowEngine`, a native way to persist saga/outbox state without hand-rolling Redis ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)).
+
+Not adopted, and the reasons are the same ones that keep CQRS lite (§14): Redis is already in the stack and the outbox is ~90 lines with a dedup key we control; the worker's breaker/retry layer is plain functions + `Effect.Ref` (ADR 0009), so there is no `Layer`/`Cluster*` runtime to plug a `WorkflowEngine` into; and the 400-line-per-source budget (GGA) has no room for a second persistence model. Revisit only if the outbox grows consumer groups, retries with dead-lettering and replay — i.e. when redis Streams stops being enough, not before.
 
 ---
 

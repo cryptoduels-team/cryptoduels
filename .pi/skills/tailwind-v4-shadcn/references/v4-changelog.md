@@ -34,10 +34,11 @@ text-shadow, mask, colored drop-shadow. Bug: v4.1.18 `RangeError` con Turbopack 
 
 ### v4.2 → v4.2.4 (Feb–Apr 2026)
 
-- `@tailwindcss/webpack` — 2x+ más rápido
-- Nuevas paletas: `mauve`, `olive`, `mist`, `taupe`
-- Logical properties: `pbs-*`, `mbs-*`, `inline-*`, `inset-bs-*`
-- `font-features-*`, `aspect-*` multiples, `start-*`/`end-*` → `inset-s-*`/`inset-e-*`
+- `@tailwindcss/webpack` — **v4.2**, 2.17x más rápido que `@tailwindcss/postcss` (932ms → 429ms en los docs de tailwindcss.com con Next.js + Turbopack) ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
+- Nuevas paletas: `mauve`, `olive`, `mist`, `taupe` — el blog v4.3 las anuncia pero confirma que entraron en v4.2 ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
+- Logical properties: `pbs-*`/`pbe-*`, `mbs-*`/`mbe-*`, sizing `block-*`/`inline-*` (+ `min-`/`max-`), inset `inset-s-*`/`inset-e-*`/`inset-bs-*`/`inset-be-*` ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
+- `font-features-*`, `aspect-*` múltiples
+- **Deprecadas en v4.2**: `start-*`/`end-*` → `inset-s-*`/`inset-e-*` ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
 - v4.2.4: Vite alias fix ([#19947](https://github.com/tailwindlabs/tailwindcss/pull/19947))
 - **Bug v4.2.x**: recursion depth error con Turbopack ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726)) — mitigado en 4.3.x
 
@@ -45,14 +46,14 @@ text-shadow, mask, colored drop-shadow. Bug: v4.1.18 `RangeError` con Turbopack 
 
 ### v4.3 (May 8 2026)
 
-- **`scrollbar-*`**: `scrollbar-thin`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-auto`, `scrollbar-none` — estiliza la scrollbar nativa ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`@container-size`**: container queries que responden a la altura del contenedor (contain: size) ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`zoom-*`**: atajo de `transform: scale()` ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
+- **`scrollbar-*`**: `scrollbar-thin`, `scrollbar-none`, `scrollbar-auto`, `scrollbar-thumb-*`, `scrollbar-track-*` — estiliza la scrollbar nativa ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
+- **`@container-size`** (+ `@container-size/{name}`): crea un *size container* en vez de inline-size, necesario para que `cqb`/`cqh` tengan block-size ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
+- **`zoom-*`**: expone la propiedad CSS `zoom` (entra en el layout; no equivale a `transform: scale()`) ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
 - **`tab-*`**: controla `tab-size` ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
 - **`@variant` apilado**: `@variant hover:focus { ... }` compila a ambas variantes separadas, no anidadas ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`--default()` dentro de `--value()`**: fallbacks dentro de utilidades custom ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
+- **`--default()` dentro de `--value()`/`--modifier()`**: `@utility tab-* { tab-size: --value(integer, --default(4)); }` — la utilidad funciona con y sin valor ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
 - **Variant `in-[...]` e `in-data-*`**: selecciona por contexto del ancestro ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`@tailwindcss/turbopack`**: loader oficial para Next.js (integrado) vs `@tailwindcss/vite` para Vite (solo `module` export desde v4.1.14)
+- **`@tailwindcss/turbopack`**: loader oficial para Turbopack/Next.js, publicado en npm desde 4.3.3 (2026-07-31), latest 4.3.5 ([npm](https://registry.npmjs.org/@tailwindcss%2Fturbopack)); alternativa: `@tailwindcss/vite` (solo `module` export desde v4.1.14)
 - **Paletas nuevas**: `mauve`, `olive`, `mist`, `taupe` ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
 - **`@tailwindcss/webpack`** 2x+ más rápido (`#19726` mitigado)
 

@@ -4,7 +4,8 @@
  * is handled by useChessActions in mock mode).
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ChessControls } from '@/games/chess/ChessControls';
 
@@ -32,20 +33,20 @@ describe('ChessControls — resign button', () => {
     expect(container).toBeTruthy();
   });
 
-  it('CC.3 — click on resign button invokes onResign', () => {
+  it('CC.3 — click on resign button invokes onResign', async () => {
     const onResign = vi.fn();
     render(<ChessControls {...baseProps} onResign={onResign} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Rendirse' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Rendirse' }));
     expect(onResign).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('ChessControls — draw-offer button', () => {
-  it('CC.4 — default state: "Ofrecer tablas" + click invokes onOfferDraw', () => {
+  it('CC.4 — default state: "Ofrecer tablas" + click invokes onOfferDraw', async () => {
     const onOfferDraw = vi.fn();
     render(<ChessControls {...baseProps} onOfferDraw={onOfferDraw} />);
     const btn = screen.getByRole('button', { name: 'Ofrecer tablas' });
-    fireEvent.click(btn);
+    await userEvent.click(btn);
     expect(onOfferDraw).toHaveBeenCalledTimes(1);
   });
 
@@ -58,7 +59,7 @@ describe('ChessControls — draw-offer button', () => {
 });
 
 describe('ChessControls — opponent draw offer (production)', () => {
-  it('CC.6 — opponentOfferedDraw + !isMockMode: shows "Aceptar tablas" + click invokes onAcceptDraw', () => {
+  it('CC.6 — opponentOfferedDraw + !isMockMode: shows "Aceptar tablas" + click invokes onAcceptDraw', async () => {
     const onAcceptDraw = vi.fn();
     render(
       <ChessControls
@@ -69,7 +70,7 @@ describe('ChessControls — opponent draw offer (production)', () => {
       />,
     );
     const btn = screen.getByRole('button', { name: 'Aceptar tablas' });
-    fireEvent.click(btn);
+    await userEvent.click(btn);
     expect(onAcceptDraw).toHaveBeenCalledTimes(1);
   });
 });

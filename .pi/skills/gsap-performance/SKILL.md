@@ -17,6 +17,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "GSAP 3.15.1 / @gsap/react 2.1.2 / React 19.3.1 / Next.js 16.4.5"
+  last_verified: "2026-11-18"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -27,7 +28,10 @@ metadata:
   priority: 55
 ---
 
-> Actualizado 2026-11-05: gsap **3.15.1** latest; corrige el ticker que omitia frames agrupados en menos de 4ms (>250Hz), relevante en moviles de alta tasa [verified] https://github.com/greensock/GSAP/tags. `easeReverse` reemplaza a `yoyoEase` (deprecado en 3.15.0) [verified] https://gsap.com/blog/3-15/.
+> Actualizado 2026-11-18. gsap **3.15.1** (`latest` en npm), `@gsap/react` **2.1.2** (peerDeps `gsap ^3.12.5`, `react >=17`) [verified] https://registry.npmjs.org/gsap · https://registry.npmjs.org/@gsap/react.
+> 3.15.1 corrige el ticker: en 3.15.0 con `overlap >= _gap` se sumaban 4ms extra al siguiente frame; 3.15.1 los elimina (`? 4 :` -> `? 0 :` en `_nextTime`) [verified] diff de `gsap-core.js` entre los tarballs 3.15.0 y 3.15.1 (https://registry.npmjs.org/gsap/-/gsap-3.15.1.tgz).
+> `easeReverse` reemplaza a `yoyoEase`, deprecado en 3.15.0 (GSAP lo traduce internamente, es retrocompatible) [verified] https://gsap.com/blog/3-15/.
+> **No migrar a 4.0.0-beta.4** (dist-tag `beta`): el peer `gsap ^3.12.5` de `@gsap/react` 2.1.2 no lo admite. Pin del repo: `gsap ^3.15.1` (`apps/web/package.json`).
 
 # GSAP Performance
 
@@ -92,13 +96,15 @@ gsap.config({ autoSleep: 60 }); // ~1s idle → pause RAF to save battery
 ## `gsap.ticker` — RAF Integration
 
 ```typescript
-const onTick = (time: number, deltaTime: number) => {
-  // deltaTime is in seconds (not ms!)
-  customParticleUpdate(deltaTime);
+const onTick = (time: number, deltaTime: number, frame: number) => {
+  // time = segundos desde el arranque del ticker; deltaTime = MILISEGUNDOS desde el tick anterior
+  customParticleUpdate(deltaTime / 1000);
 };
 gsap.ticker.add(onTick);
 gsap.ticker.remove(onTick); // MUST remove on cleanup — leaks otherwise
 ```
+
+Firma real: `gsap.ticker.add(callback, once?, prioritize?)` — solo esos dos opcionales (`once` se autoelimina, `prioritize` entra al frente de la cola). **No existe** un tercer parámetro `AbortSignal` [verified] https://gsap.com/docs/v3/GSAP/gsap.ticker/ (`src/gsap-core.js`: `add: function add(callback, once, prioritize)`). Fuente del `deltaTime` en ms: misma doc, apartado de argumentos.
 
 ### `gsap.ticker.fps()` — Cap frame rate
 
@@ -120,23 +126,25 @@ gsap.ticker.lagSmoothing(500, 33);
 gsap.ticker.lagSmoothing(0);
 ```
 
-### Cleanup with `signal` (modern pattern)
+### Cleanup in React
 
-`gsap.ticker.add()` accepts a third `signal` (AbortSignal) parameter. Use an `AbortController` for declarative cleanup:
+`gsap.context()` (lo que `useGSAP` usa por dentro) **no** registra listeners del ticker: `revert()` no los elimina. Devuélvelo desde el propio hook:
 
-```typescript
-const controller = new AbortController();
-gsap.ticker.add(onTick, 0, controller.signal);
-
-// Cleanup:
-controller.abort();
+```tsx
+useGSAP(() => {
+  gsap.ticker.add(onTick);
+  return () => gsap.ticker.remove(onTick);
+}, { scope: containerRef });
 ```
 
-This avoids manual `gsap.ticker.remove(fn)` calls and works well with React's `useGSAP` pattern.
+Para un callback de un solo frame no hace falta teardown: `gsap.ticker.add(onTick, true)`.
 
 ### Tick while tab is hidden (optional)
 
 ```typescript
+// Helper oficial (receta copiable, no es API del core) [verified]
+// https://gsap.com/docs/v3/HelperFunctions/helpers/tickGSAPWhileHidden
+// CryptoDuels: NO usar en la landing mobile — fuerza ~2fps de CPU con la pestaña oculta, contra el objetivo de bateria.
 function tickGSAPWhileHidden(enable: boolean) {
   if (!enable) {
     document.removeEventListener("visibilitychange", tickGSAPWhileHidden._fn);
@@ -176,19 +184,17 @@ useGSAP(() => { gsap.to(".box", { x: 100, duration: 2 }); }, { scope: containerR
 When a component re-renders with new props/dependencies, the React Compiler may re-execute `useGSAP`. Without `revertOnUpdate`, stale tweens can fire, creating overlapping animations that duplicate RAF work and cause jank.
 
 ```tsx
-// BAD — stale tween runs alongside new one → double RAF overhead
-useGSAP(() => { gsap.to(".el", { x: position, duration: 0.5 }); }, { scope: ref });
+// BAD — con dependencies, el tween viejo sobrevive al cambio de dep → doble RAF
+useGSAP(() => { gsap.to(".el", { x: position, duration: 0.5 }); },
+  { dependencies: [position], scope: ref });
 
-// GOOD — reverts stale tween, prevents race on RAF (default since @gsap/react 2.1+)
-useGSAP(
-  () => { gsap.to(".el", { x: position, duration: 0.5 }); },
-  { dependencies: [position], revertOnUpdate: true, scope: ref }
-);
+// GOOD — revertOnUpdate revierte el tween obsoleto antes de crear el nuevo
+useGSAP(() => { gsap.to(".el", { x: position, duration: 0.5 }); },
+  { dependencies: [position], revertOnUpdate: true, scope: ref });
 ```
 
-- `revertOnUpdate: true` is the default in `@gsap/react` 2.1+ — but **always explicit** in CryptoDuels for code review clarity
-- On React Compiler, the hook re-runs on dependency changes; without revert, old tweens keep racing with new ones → wasted CPU + frame drops
-- The `dependencies` array tells React exactly what to watch (Compiler needs this — it cannot infer deps)
+- `revertOnUpdate` **por defecto es `false`**: en `@gsap/react` 2.1.2 el cleanup se difiere al unmount cuando hay `dependencies` (`deferCleanup = dependencies.length && !revertOnUpdate;`) [verified] `src/index.js` del tarball https://registry.npmjs.org/@gsap/react/-/react-2.1.2.tgz y https://gsap.com/resources/React/. Hay que ponerlo explícito o los tweens obsoletos se acumulan.
+- El Compiler no infiere deps para un hook imperativo: declara `dependencies` siempre que la animación dependa de props/estado.
 
 ## React Unmount Leaks
 
@@ -221,22 +227,23 @@ document.querySelector("#container").addEventListener("mousemove", (e) => {
 
 ## `callAfterResize()` — Resize Debounce
 
-GSAP ships a built-in debounced resize handler for expensive post-resize calculations (e.g. reflowing ScrollTrigger instances, measuring layout):
+**No es API del core ni existe un paquete `@gsap/utils`** (npm devuelve 404 para ese nombre). Es una *helper function* oficial: se copia en el proyecto [verified] https://gsap.com/docs/v3/HelperFunctions/helpers/callAfterResize.
 
 ```javascript
-// `@gsap/utils` package (GSAP 3.14+) — `npx gsap --install utils`
-import { callAfterResize } from "@gsap/utils";
+// Helper oficial — copiar tal cual en el proyecto (no hay import)
+function callAfterResize(func, delay) {
+  let dc = gsap.delayedCall(delay || 0.2, func).pause(),
+      handler = () => dc.restart(true);
+  window.addEventListener("resize", handler);
+  return handler; // para window.removeEventListener() en el cleanup
+}
 
-// Returns a function, callable at most once per resize event
-const handler = gsap.callAfterResize(() => {
-  // expensive reflow — debounced, runs once after user stops resizing
-  gsap.context(() => { gsap.config({ force3D: "auto" }).refresh(); });
-});
-
-window.addEventListener("resize", handler);
+// Uso en la landing: recalcular medidas una vez que el usuario deja de redimensionar
+const handler = callAfterResize(() => ScrollTrigger.refresh());
+// cleanup: window.removeEventListener("resize", handler)
 ```
 
-**Key trait:** handler can be removed without extra teardown — it's just a regular listener.
+`gsap.config()` devuelve `undefined` y no tiene `.refresh()`: refrescar ScrollTrigger es `ScrollTrigger.refresh()` [verified] https://gsap.com/docs/v3/Plugins/ScrollTrigger/static.refresh().
 
 ## Mobile Performance
 
@@ -249,32 +256,37 @@ gsap.config({
 });
 ```
 
-- Reduce stagger count on mobile via `gsap.matchMedia()` to limit batch sizes
+- Reduce stagger count on mobile to limit batch sizes — read the condition with plain `window.matchMedia(...)` inside `useGSAP`, **not** the `gsap.matchMedia()` wrapper (see next section: the wrapper is retired in the landing)
 - Disable parallax/scrub on low-end devices via `prefers-reduced-motion`
 - `force3D: false` when animating many scroll-list items — too many GPU layers
 - Cap to 30fps on battery-critical paths: `gsap.ticker.fps(30)`
 
-### `prefers-reduced-motion` via `gsap.matchMedia()`
+### `prefers-reduced-motion` — `window.matchMedia` guard, not `gsap.matchMedia()`
 
-```typescript
-const mm = gsap.matchMedia();
+`gsap.matchMedia()` is the vendor-recommended responsive API in general (https://gsap.com/docs/v3/GSAP/gsap.matchMedia/), **but this landing does not use it**: the wrapper was removed after its callback failed to fire under Turbopack/React 19 in production and the animations silently never ran (`apps/web/src/landing/gsap-patterns.test.tsx` header note: "matchMedia wrapper was removed to fix GSAP not rendering in production"). That is a repo decision, not a GSAP limitation.
 
-mm.add("(prefers-reduced-motion: no-preference)", () => {
-  gsap.to(".hero", { x: 200, duration: 0.8, ease: "power3.out" });
-  gsap.to(".card", { y: -20, stagger: 0.05, duration: 0.5 });
-});
+The repo pattern is a direct `window.matchMedia` guard inside the `useGSAP` callback — zero the duration, never skip rendering:
 
-mm.add("(prefers-reduced-motion: reduce)", () => {
-  gsap.set(".hero", { x: 200 });
-  gsap.set(".card", { y: -20 });
-});
+```tsx
+useGSAP(() => {
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration = prefersReduced ? 0 : 0.8; // zero out; no branching tweens, no skipped render
+
+  gsap.to('.hero', { x: 200, duration, ease: 'power3.out' });
+  gsap.to('.card', { y: -20, stagger: 0.05, duration });
+}, { scope: containerRef });
 ```
+
+- One `matchMedia` read per effect run: no media-query listener and no `mm.revert()` to manage — cheaper than the wrapper's context bookkeeping.
+- `duration: 0` still creates the tween (state ends correct) without animating; that is the point of zeroing instead of `if (prefersReduced) return`.
+- Do not reintroduce `gsap.matchMedia()` in the landing without reproducing the regression first. The failing case is recorded in **gsap-scrolltrigger** and **gsap-react**.
+- `gsap.matchMedia()` remains the right API for responsive setups *outside* the landing (see **gsap-core** / **gsap-scrolltrigger**).
 
 ## `easeReverse` — Yoyo Performance (GSAP 3.15+)
 
 `easeReverse` defines a different ease for the reverse direction, replacing the deprecated `yoyoEase` property.
 
-**Performance benefit:** Eliminates the need for separate yoyo tweens — one tween handles both directions with optimized interpolation, reducing RAF overhead on mobile.
+**Mecánica real:** GSAP recalcula el easing desde el punto exacto donde cambió la dirección del playhead y lo aplica a la distancia restante, así que funciona incluso si interrumpes el tween a medias [verified] https://gsap.com/blog/3-15/.
 
 ```typescript
 // GSAP 3.15+ — single tween, two easings
@@ -295,35 +307,23 @@ gsap.to(".coin", {
 });
 ```
 
-**CryptoDuels use case:** Coin flip, dice roll, and higher/lower reveal animations benefit from direction-specific easing without the overhead of managing two separate tweens.
+**CryptoDuels use case:** toggles y drawers de la landing (menú, filtros, modal de conexión). Las animaciones de juego van con Framer Motion, no con GSAP.
 
-## clamp() for ScrollTrigger Start Values
+## Viewport-dependent `start` / `end`
 
-When using viewport-dependent values in ScrollTrigger `start`, wrap them in `clamp()` to prevent layout thrashing on resize:
-
-```typescript
-// BAD — recalculates on every scroll event
-start: () => `top+=${window.innerHeight * 0.2}`,
-
-// GOOD — clamp prevents extreme values on resize
-start: () => `top+=${clamp(window.innerHeight * 0.2, 50, 800)}`,
-```
-
-Source: [GSAP 3.15 — Common Mistakes Guide](https://gsap.com/resources/st-mistakes)
-
-## Function-based start/end for Viewport-Dependent Values
-
-When `start` or `end` depend on dynamic viewport measurements (scroll height, element size), use function-based values instead of cached strings:
+Una función en `start` se evalúa **al crear el ScrollTrigger y cada vez que el scroller se redimensiona** (refresh), no en cada tick de scroll [verified] https://gsap.com/docs/v3/Plugins/ScrollTrigger/ (propiedad `start`, tipo `Function`).
 
 ```typescript
-// BAD — cached at creation time, stale after resize
+// BAD — string cacheado: queda obsoleto tras resize/orientation change
 start: "top 80%",
 
-// GOOD — re-evaluated on each scroll tick
-start: () => `top ${window.innerHeight * 0.8}px`,
+// GOOD — se recalcula en cada refresh; gsap.utils.clamp evita valores extremos
+start: () => `top ${gsap.utils.clamp(window.innerHeight * 0.8, 50, 800)}px`,
 ```
 
-Source: [GSAP 3.15 — Common Mistakes Guide](https://gsap.com/resources/st-mistakes)
+- `clamp` vive en `gsap.utils`, no en el scope global [verified] https://gsap.com/docs/v3/GSAP/gsap.utils/
+- Si el tween interno también cacheó valores, `invalidateOnRefresh: true` los descarta en cada refresh [verified] misma página de ScrollTrigger
+- No es un anti-jank de scroll: es corrección tras resize. El coste por scroll lo quita `scrub` bien afinado, no `clamp`
 
 ## Best Practices
 
@@ -333,10 +333,12 @@ Source: [GSAP 3.15 — Common Mistakes Guide](https://gsap.com/resources/st-mist
 - ✅ Use **stagger** instead of many separate tweens with manual delays
 - ✅ Use **gsap.quickTo()** for frequently updated properties
 - ✅ Always use `useGSAP({ scope: ref })` in React — even with React 19 Compiler active
-- ✅ Use `revertOnUpdate: true` when animations depend on changing props — prevents overlapping RAF cycles
-- ✅ Clean up ticker listeners with `gsap.ticker.remove(fn)`
-- ✅ Support `prefers-reduced-motion` via `gsap.matchMedia()`
-- ✅ Use `gsap.callAfterResize()` for expensive post-resize work
+- ✅ Usa `revertOnUpdate: true` cuando la animación dependa de props que cambian — sin el flag (default `false` en `@gsap/react` 2.1.2) el tween viejo sobrevive al cambio de dep
+- ✅ Versión: `gsap ^3.15.1` + `@gsap/react ^2.1.2`, sin tocar `4.0.0-beta.*`
+- ✅ Limpia listeners del ticker con `gsap.ticker.remove(fn)` (o `gsap.ticker.add(fn, true)` para un solo frame) — `gsap.context()` no los revierte
+- ✅ Recuerda: `deltaTime` del ticker va en **ms**, `time` en segundos
+- ✅ Support `prefers-reduced-motion` with a `window.matchMedia('(prefers-reduced-motion: reduce)')` guard inside `useGSAP` — in the landing never the `gsap.matchMedia()` wrapper
+- ✅ Usa la helper `callAfterResize()` (copiada, no importada) para trabajo caro post-resize, y `ScrollTrigger.refresh()` para recalcular posiciones
 - ✅ Use `easeReverse` (3.15+) instead of `yoyoEase` for direction-specific easing — single tween, less RAF overhead
 - ✅ Use `clamp()` for ScrollTrigger start values to prevent extreme reflow on resize
 
@@ -348,10 +350,14 @@ Source: [GSAP 3.15 — Common Mistakes Guide](https://gsap.com/resources/st-mist
 
 - ❌ Animate **width**/**height**/**top**/**left** for movement when **x**/**y**/**scale** achieve the same
 - ❌ Set **will-change** or **force3D: true** on every element "just in case" — excessive GPU layers
+- ❌ `import { callAfterResize } from "@gsap/utils"` — ese paquete no existe; la helper se copia al proyecto
+- ❌ Pasar un `AbortSignal` a `gsap.ticker.add()` — la firma es `(callback, once?, prioritize?)`; el tercer argumento se interpreta como `prioritize`
+- ❌ Tratar `deltaTime` como segundos — son milisegundos
 - ❌ Create hundreds of overlapping tweens or ScrollTriggers without testing on low-end devices
 - ❌ Ignore cleanup; stray tweens and ticker listeners keep running
 - ❌ Assume the React Compiler handles GSAP cleanup — it doesn't
-- ❌ Use `revertOnUpdate: false` with changing props — stale tweens race with new ones → jank
+- ❌ Omitir `revertOnUpdate: true` con props cambiantes — `false` es el default y los tweens obsoletos se acumulan → jank
 - ❌ Use `gsap.ticker.lagSmoothing()` while using scroll-synced libraries without first calling `lagSmoothing(0)`
 - ❌ Use deprecated `yoyoEase` — use `easeReverse` (3.15+) instead
+- ❌ Wrap landing animations in `gsap.matchMedia()` — the callback did not fire under Turbopack/React 19 in prod; guard with `window.matchMedia` instead
 - ❌ Use cached viewport values in ScrollTrigger `start` — use `clamp()` or function-based values

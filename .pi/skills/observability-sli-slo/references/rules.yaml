@@ -59,3 +59,20 @@ rules:
     expect: "SLO"
     description: "SLOs must be documented in a reference table with target, window, error budget"
     severity: info
+
+  # Nombres retirados en OTel semconv 1.45.0 (2026-11-02)
+  # https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.45.0
+  - id: observability-sli-slo/anti-removed-semconv-1-45-names
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "faas\\.invocation_id|db\\.client\\.connection\\.max|rpc\\.request\\.metadata"
+    description: "Nombres retirados en semconv 1.45.0: usar faas.invocation.id, db.client.connection.limit, rpc.request.header.<key>"
+    severity: error
+
+  # MWMBR: la severidad exige que ambas ventanas superen el umbral (Google SRE Workbook)
+  - id: observability-sli-slo/pattern-multi-window-burn-rate
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "shortBurn"
+    description: "Burn-rate alerts must require long AND short window to exceed the threshold"
+    severity: warn

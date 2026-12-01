@@ -26,10 +26,16 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
- * Atomic pair match — ZPOPMIN x2 + SADD induel + DEL PLAYER_KEY x2 +
- * HSET DUEL_KEY x2. Replaces a previous Lua-then-JS-pipeline split that
+ * Atomic pair match — window-bounded selection + SADD induel + DEL PLAYER_KEY
+ * x2 + HSET DUEL_KEY x2. Replaces a previous Lua-then-JS-pipeline split that
  * could leave PLAYER_KEY surviving a popped sorted set entry on partial
  * pipeline failure (engram bugfix/atomic-pair-atomicity).
+ *
+ * The window selection (lichess-pool-study §5) lives inside the script: the
+ * anchor's wait widens a rating window by min(WIDEN_CAP, waitSec × WIDEN_RATE)
+ * and the mate is the oldest candidate inside it — WIDEN_CAP=0 is the kill
+ * switch that restores pure FIFO. All in the same single execution, so the
+ * selection is as atomic as the pop.
  *
  * Loaded from disk so it can be diffed/reviewed independently and shared
  * with operational tooling that wants to inspect the exact bytes ioredis
@@ -44,8 +50,13 @@ export const ATOMIC_PAIR_LUA = readFileSync(join(__dirname, 'lua', 'atomic-pair.
  *
  * KEYS[1] = player hash key, KEYS[2] = induel set, KEYS[3] = queue sorted set
  * ARGV[1] = joinedAt, ARGV[2] = tierId, ARGV[3] = gameType, ARGV[4] = address,
- * ARGV[5] = playerKeyTtlSeconds
+ * ARGV[5] = playerKeyTtlSeconds, ARGV[6] = rating (string integer; '' = no
+ * rating field written — the pairing window falls back to 1500)
  * Returns: [1, position] on success, [0, errorCode] on failure.
+ *
+ * The rating is the dynamic-window input (lichess-pool-study §5.2): it is
+ * read back from this hash by atomic-pair.lua and is deliberately NOT the
+ * queue score, which stays the FIFO-ordered joinedAt.
  */
 export const ATOMIC_ADD_PLAYER_LUA = `
 local playerKey = KEYS[1]
@@ -56,6 +67,7 @@ local tierId    = ARGV[2]
 local gameType  = ARGV[3]
 local address   = ARGV[4]
 local ttl       = tonumber(ARGV[5])
+local rating    = ARGV[6] or ''
 
 -- Check if player already in this specific queue (ZSCORE is more precise
 -- than EXISTS playerKey which would block cross-tier rejoin).
@@ -70,7 +82,11 @@ end
 
 -- Atomic: ZADD + HSET + EXPIRE (TTL safety net for crash recovery)
 redis.call('ZADD', queueKey, joinedAt, address)
-redis.call('HSET', playerKey, 'tierId', tierId, 'gameType', gameType, 'joinedAt', joinedAt)
+if rating ~= '' then
+  redis.call('HSET', playerKey, 'tierId', tierId, 'gameType', gameType, 'joinedAt', joinedAt, 'rating', rating)
+else
+  redis.call('HSET', playerKey, 'tierId', tierId, 'gameType', gameType, 'joinedAt', joinedAt)
+end
 -- Add jitter to prevent thundering herd on simultaneous expiry
 local jitteredTtl = ttl + math.random(0, 3)
 redis.call('EXPIRE', playerKey, jitteredTtl)

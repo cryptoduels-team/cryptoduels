@@ -25,6 +25,7 @@ metadata:
     - "**/*alert*"
     - "**/*dashboard*"
   priority: 60
+verified: 2026-11-24
 ---
 
 ## Context Economy
@@ -34,7 +35,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-22. SLI/SLO core framework vigente. Last update: 2026-09-20 OTel semconv v1.43.0 + trace logging + WS trace context. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Orchestrion tracing + MongoDB/Redis auto-instrumentation (vendor-neutral OTel), npm v12 `allowScripts: false` defaults. Updates 2026-Q3-late: MCP SDK v2 stable support (10.70.0), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q4: HTTP `http.route` attribute on routing spans — habilita SLO by endpoint sin instrumentacion manual, ioredis span dedup fix — critico para queue depth metrics, OTel semantic conventions v1.43.0, Dashboard QoL Improvements (Aug 10), Issue Activity Feed (Jul 28). Updates k6 2.2.0 (Aug 10) — chromium CDP connect, log streaming, SharedArray 1GB→100MB fix. Updates 2026-09-20: @opentelemetry/instrumentation-pino for trace-connected structured logging (auto-injects trace_id/span_id in Pino logs), WS trace context propagation via W3C Trace Context headers on WS upgrade, OTel semconv v1.43.0 breaking renames (ATTR_HTTP_URL→ATTR_URL_FULL, ATTR_HTTP_METHOD→ATTR_HTTP_REQUEST_METHOD), pre-v1.26 SEMATTRS_* → ATTR_* migration.
+> Verificado: 2026-11-24. SLI/SLO core framework vigente. Last update: 2026-09-20 OTel semconv v1.43.0 + trace logging + WS trace context. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Orchestrion tracing + MongoDB/Redis auto-instrumentation (vendor-neutral OTel) — **corregido 2026-11-18**: Orchestrion es tooling Go de Datadog y el worker solo instala `HttpInstrumentation` (ver §9); npm v12 `allowScripts: false` defaults. Updates 2026-Q3-late: MCP SDK v2 stable support (10.70.0), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q4: HTTP `http.route` attribute on routing spans — habilita SLO by endpoint sin instrumentacion manual (no aplica al worker: `ws` puro, ver §9), ioredis span dedup fix — relevante solo si se instala la instrumentación de ioredis (no está), OTel semantic conventions v1.43.0, Dashboard QoL Improvements (Aug 10), Issue Activity Feed (Jul 28). Updates k6 (retirado 2026-11-18: la versión 2.2.0 con esa URL de blog no se pudo verificar — vigente **v2.4.0**, ver §15). Updates 2026-09-20: @opentelemetry/instrumentation-pino para trace-connected structured logging (auto-injects trace_id/span_id in Pino logs — no adoptado: el repo usa `pino-opentelemetry-transport`), WS trace context propagation via W3C Trace Context headers on WS upgrade, OTel semconv v1.43.0 breaking renames (ATTR_HTTP_URL→ATTR_URL_FULL, ATTR_HTTP_METHOD→ATTR_HTTP_REQUEST_METHOD), pre-v1.26 SEMATTRS_* → ATTR_* migration. Updates 2026-11-18 (familia D): OTel semconv **1.45.0** — renames RPC/db/faas y spans RPC a stable; `@vercel/otel` **2.3.0** (solo peerDependencies, cero deps runtime); OTel JS core **3.1.1**; k6 **v2.4.0** (tracing experimental) con outputs InfluxDB y `experimental-prometheus-rw` deprecados para v3; Vercel Alerts gana Agent Investigation como capa de observación (web only, ver §14).
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -99,12 +100,14 @@ Para flujos que requieren N pasos encadenados, el SLI compuesto puede definirse 
 | `deposit_completion_latency` | USDC approve → transferFrom → DepositCompleted event observed | p99 | seconds |
 | `duel_resolution_latency` | `createDuel` tx confirmed → `DuelResolved` event | p50, p95, p99 | seconds |
 
-> **Estado real (2026-10-08)**: la tabla de arriba es el catálogo OBJETIVO, no lo que existe. El
+> **Estado real (2026-11-18)**: la tabla de arriba es el catálogo OBJETIVO, no lo que existe. El
 > registro que hay hoy en `apps/worker/src/infra/metrics.ts` expone exactamente estos nombres (con el
 > prefijo `cryptoduels_`): `rpc_requests_total`, `rpc_circuit_state`, `matchmaking_matches_total`,
 > `duel_resolution_latency_ms`, `ws_connections_active`, `ws_messages_total`, `delivery_pending`,
-> `redis_commands_total`. **Y ninguno se emite todavía** (no hay call sites): al consultarlos espera
-> `0`, no un nombre distinto. Cualquier métrica de la tabla que no esté en esa lista no está registrada.
+> `redis_commands_total`, `engine_analysis_pending`, `engine_analysis_duration_ms`,
+> `engine_analysis_jobs_enqueued_total`. Los SLIs que los leen viven en `apps/worker/src/infra/slo.ts`
+> (`duel-resolution-latency`, `matchmaking-wait`, `rpc-availability`). Al consultar una métrica de la
+> tabla que no esté en esa lista espera `0`, no un nombre distinto.
 | `matchmaking_wait` | Player joins queue → matched with opponent | p50, p95, p99 | seconds |
 | `ws_connection_uptime` | % of session time with WS connected | ratio (duration-based) | % |
 | `vrf_callback_latency` | VRF request submitted → `_fulfillRandomSeed` callback | p50, p95 | seconds |
@@ -199,6 +202,8 @@ If a single incident consumes > 20% of the 30d budget, postmortem is mandatory a
 
 > **Cardinality warning:** Do NOT use `player_address` o `duel_id` como metric labels — cardinality explota. Usar `game` y `tier` (bounded sets). Para deposits, `step` tiene solo 4 valores posibles.
 
+> **Por qué esto aguanta miles de conexiones**: el registro es in-process y sin I/O — counter/gauge/histogram guardan un `Map` por combinación de labels, la evaluación de un SLI es O(buckets) sobre aristas fijas (`DEFAULT_LATENCY_BUCKETS_MS`, 9 bordes) y el export va por OTLP en intervalo, no por petición. La cota real no es la CPU, es la **cardinalidad**: cada label nuevo multiplica series retenidas en memoria y en Axiom. `game` × `tier` son conjuntos cerrados; `duel_id` o `player_address` convertirían el histórico en O(n jugadores).
+
 > **Deposit funnel SLI**: La métrica `deposit_completion_seconds{step="complete"}` implementa la SLI Strict AND — solo se emite cuando los 3 pasos completan. Las métricas por `step` son para diagnóstico, no para el SLO de alto nivel.
 
 ## 9. Instrumentation
@@ -228,7 +233,7 @@ metrics.gauge('cryptoduels_ws_connections_active', activeCount);
 metrics.gauge('cryptoduels_operator_ron_balance', Number(ronWei));
 ```
 
-Requirements: No external package required at MVP. Use Pino structured-logger wide events for the initial implementation. When a metrics backend is chosen, implement the `MetricsEmitter` interface to bridge.
+Requirements: la interfaz no exige paquete nuevo — el registro real `metrics.ts` es in-process y el worker ya lo exporta por OTLP (`OTLPMetricExporter`). Si algún día se elige otro backend, se implementa `MetricsEmitter` sobre el registro existente y se cambia solo el exporter.
 
 #### Privacy-compliant SLO metrics
 
@@ -241,25 +246,50 @@ For SLO monitoring where IP addresses and request bodies are PII, never attach r
 // - For trace-connected logs, inject trace_id/span_id from OTel context only
 ```
 
-#### Orchestrion Tracing (OTel auto-instrumentation)
+#### OTel auto-instrumentation — qué hay instalado de verdad
 
-OTel auto-instrumentation (Orchestrion / @opentelemetry/auto-instrumentations) provides granular span attributes for SLO computation without manual instrumentation:
+> **Corrección de nombre:** *Orchestrion* es la herramienta de instrumentación **en tiempo de compilación para Go** de Datadog ([repo](https://github.com/DataDog/orchestrion)) — no instrumenta Node y no tiene nada que ver con este repo. El equivalente en JS es `@opentelemetry/auto-instrumentations-node` (**0.83.1**, agrupa ~49 instrumentaciones, [npm](https://www.npmjs.com/package/@opentelemetry/auto-instrumentations-node)).
 
-- **Node.js**: Auto-instruments Express, Koa, Hono, Redis (ioredis), MongoDB (mongodb), PostgreSQL (pg), tedious (SQL Server), OpenAI, LangChain via diagnostics-channel channels.
-- **AWS SDK**: Auto-instruments S3, Kinesis, DynamoDB, SecretsManager, StepFunctions, SQS, SNS, Lambda with trace propagation.
+**Estado real del worker** (`apps/worker/src/infra/otel.ts`): el SDK arranca con **una sola** instrumentación, `HttpInstrumentation`, y el comentario del código explica por qué es una elección y no un default:
 
-For CryptoDuels SLO monitoring, auto-instrumentation gives you automatic span attributes like `ATTR_*` (OpenTelemetry semantic conventions v1.43.0 stable) on every RPC call — enabling SLO computation at the span level:
+- `UndiciInstrumentation` está **deliberadamente ausente**: cada versión empareja con la línea core 3.x y este `node_modules` hoisteado admite un único `@opentelemetry/core`, que el transport de logs de Pino fija en 2.x. Añadirla rompe el envío de logs a Axiom.
+- **ioredis no está instrumentado** → los spans de Redis y el «span dedup» no existen aquí; `matchmaking_queue_depth` sale del registro in-process (`metrics.ts`), no de spans.
+- La latencia de RPC se mide con wide events `op.duration` alrededor de las operaciones que llaman a la cadena, y end-to-end con k6 desde `performance-load-testing`.
 
-**Notable integrations for CryptoDuels:**
-- **ioredis**: Span dedup — offline-queued commands no longer produce duplicate spans, critical for accurate `matchmaking_queue_depth` metrics
-- **Express/Koa**: `http.route` attribute on HTTP server spans — enables SLO computation by endpoint URL pattern without manual instrumentation
+Consecuencia para SLIs: **no cuentes con atributos automáticos de span** (`http.route`, `db.*`) para calcular SLOs. Los SLIs del worker se computan sobre el registro `cryptoduels_*` (`apps/worker/src/infra/metrics.ts`) y `slo.ts`, que exportan por OTLP métricas (`OTLPMetricExporter`, `sdk-metrics` 2.12.0) a Axiom.
 
-> **OTel semconv v1.43.0 — breaking renames (mandatory migration):**
+> **Advisories OTel nov-2026 — bump pendiente**: el repo pinnea `sdk-metrics` **2.12.0** y los exporters/instrumentación **0.223.0**, por debajo de los parches de la familia de advisories de noviembre 2026 ([advisories](https://github.com/open-telemetry/opentelemetry-js/security/advisories): High GHSA-qrww-3xmv-qhgm + 2 Moderate), corregidos en **2.12.1 / 0.223.2 / 3.1.1**. Bump a `2.12.1` + `0.223.2` manteniendo el par core 2.x que fija `pino-opentelemetry-transport` — no mezclar la línea 3.x mientras el transport pino fije 2.x (ver §9). El bump de versión es trabajo del pipeline, no de esta skill.
+
+Si algún día se adopta el paquete completo, lo que sí daría atributos útiles: `http.route` en spans de servidor (SLO por endpoint sin instrumentación manual) y dedup de spans de ioredis (comandos encolados offline dejan de duplicar). Hoy no aplica ninguno: no hay instrumentación de ioredis y el servidor del worker es `ws` puro, sin framework HTTP de aplicación.
+
+> **OTel semconv 1.45.0 — qué cambia y si te toca**
+>
+> Fuente: [release v1.45.0](https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.45.0) (2026-11-02).
+>
+> **Adopción:** el worker **no instala** `@opentelemetry/semantic-conventions` como dependencia directa; el lockfile solo la trae transitivamente a **1.43.0** (vía instrumentaciones) y escribe atributos con nombres propios (`action`, `op`, `op.outcome`). Ningún rename de abajo es una migración obligatoria hoy: aplican **si y solo si** se adopta el paquete. No inventes keys `ATTR_*` en código que no lo importa.
+>
+> Renames de 1.43 (naming `SEMATTRS_*` → `ATTR_*` desde 1.26):
 > - `ATTR_HTTP_URL` → `ATTR_URL_FULL`
 > - `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`
-> - Pre-v1.26: `SEMATTRS_*` naming → post v1.26: `ATTR_*` naming
-> - Old names are deprecated — update custom attribute keys in instrumentation code.
-> Source: https://opentelemetry.io/docs/specs/semconv/http/ · https://opentelemetry.io/docs/specs/semconv/migration/
+> - `ATTR_NET_PEER_NAME` → `ATTR_SERVER_ADDRESS`
+>
+> Renames de 1.45 que romperían dashboards nuestros si algún día se instrumenta el RPC interno o el keeper habla gRPC:
+>
+> | Antes | Después |
+> |---|---|
+> | `rpc.request.metadata.<key>` | `rpc.request.header.<key>` |
+> | `rpc.response.metadata.<key>` | `rpc.response.header.<key>` **o** `rpc.response.trailer.<key>` (según si va antes o después del payload) |
+> | `db.client.connection.max` | `db.client.connection.limit` |
+> | `faas.invocation_id` | `faas.invocation.id` |
+> | `faas.time` | `faas.invocation.start_time` |
+>
+> 1.45 también **estabiliza** los spans RPC y las métricas de duración de llamada, con los nombres stables **`rpc.client.call.duration`** / **`rpc.server.call.duration`** (histogramas) — y retira entidades (`android`, `aws.ecs`, `aws.log`, `gcp.gce`, `gcp.cloud_run`, `cloudfoundry.system`) — irrelevantes aquí: worker en Railway, sin FaaS ni entidades cloud. `messaging.*` pasa a ser específico por sistema y `enduser.*` se mueve al repo client-side.
+>
+> Detalle de familia y entry points (`stable` vs `/incubating`): `monitoring-observability` → `references/opentelemetry-nextjs.md`. No dupliques esa tabla aquí.
+>
+> **Aplicación a los SLIs CryptoDuels**: `rpc.client.call.duration` es el nombre canónico para instrumentar, con OTel, las llamadas RPC sobre las que hoy se apoyan `duel_resolution_latency_ms` y el SLI de VRF callback — **solo si** se añade una instrumentación RPC al worker; hoy esos SLIs se computan sobre el registro `cryptoduels_*` y `slo.ts`, y no se inventa un emisor OTel para nombres que nadie produce.
+
+> **CWV (apps/web) — semconv 1.44.0**: las métricas `browser.web_vital.*` ([release v1.44.0](https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.44.0)) son la convención para los SLIs de Core Web Vitals de la web: atributos `name` (`cls`, `fcp`, `fid`, `inp`, `lcp`, `ttfb`), `rating`, `value` y `navigation_type`. Fuente de medición en producción: **Vercel Speed Insights** ([docs](https://vercel.com/docs/speed-insights)) — gratis en todos los planes; Speed Insights Plus añade CWV individuales + Drains; en soft navigations el filtro de navegación cambia y **TTFB no se mide en soft nav** (crítico si la web activa PPR/soft navigations). Los SLIs CWV son dominio de la skill `core-web-vitals`; aquí solo queda el nombre semconv para que dashboards y SLOs hablen el mismo idioma.
 
 ```ts
 // Auto-instrumentation captures spans automatically
@@ -271,9 +301,11 @@ tracer.startSpan('createDuel').setAttribute('playerId', playerId);
 tracer.endSpan();
 ```
 
-### Trace-connected structured logging (@opentelemetry/instrumentation-pino)
+### Trace-connected structured logging
 
-2026 best practice: auto-inject `trace_id` and `span_id` into Pino log records so every log line is connected to its OTel trace without manual propagation:
+2026 best practice: auto-inject `trace_id` and `span_id` into Pino log records so every log line is connected to its OTel trace without manual propagation.
+
+> **Cómo lo hace el repo**: el worker **no** usa `@opentelemetry/instrumentation-pino`; usa `pino-opentelemetry-transport` `^4.0.2` (`apps/worker/package.json`), que enlaza el logger con OTLP sin parchear el módulo de Pino. Ese transport es también la razón de que `UndiciInstrumentation` no esté instalada (fija `@opentelemetry/core` 2.x). No cambies a `instrumentation-pino` sin resolver ese pin. El snippet de abajo queda como referencia del patrón, no como estado del repo:
 
 ```ts
 import pino from 'pino';
@@ -379,7 +411,9 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 | Warning | 1d | 2h | 3 | ~10% in 1d | Notify channel, no page |
 | Ticket (slow burn) | 3d | 6h | 1 | ~10% in 3d | Create issue |
 
-> Source: Google SRE Workbook "Alerting on SLOs" (validated 2026-05). The 4-tier scheme replaces the older 3-tier — the new `Warning` level catches medium-speed burns that the 3d/6h ticket would miss for too long.
+> Source: Google SRE Workbook "Alerting on SLOs" (validated 2026-05). The 4-tier scheme replaces the older 3-tier — the new `Warning` level catches medium-speed burns that the 3d/6h ticket would miss for too long. El libro SRE de Google se reeditó por completo (foco en cloud reliability e impacto de la IA), pero el modelo SLO/error-budget no cambia: la tabla sigue siendo la referencia ([sre.google/books](https://sre.google/books/)).
+
+> **Qué implementa el worker hoy** (`apps/worker/src/infra/slo.ts`): MWMBR real — `getSeverity` exige que **ambas** ventanas (larga y corta ≈ larga/12) superen el mismo umbral antes de disparar. Los tiers en `BURN_TIERS` son 14.4 / 6 / 1; el tier `Warning` de 3× (1d/2h) que enseña esta tabla **aún no está en el array**. Si añades un SLO nuevo, recuerda: el umbral de latencia debe ser una de las aristas de `DEFAULT_LATENCY_BUCKETS_MS` o el SLI mide el bucket vecino.
 
 ### CryptoDuels Alert Rules
 
@@ -516,12 +550,15 @@ Heatmaps para Application Metrics muestran distribuciones de latencia. Para Cryp
 
 | Pattern | Use | Risk to manage |
 |---------|-----|----------------|
+| **Agent Investigation en la alerta (Vercel, web)** | La web corre en Vercel: las detecciones que el agente marca como escalables abren una investigación **antes** de notificar, así el on-call recibe impacto ya evaluado en vez de un umbral crudo | Consume créditos de Vercel Agent (Observability Plus incluye 10 investigaciones por ciclo de facturación) → no enrutes aquí cada burn-rate del worker. Fuente: [Vercel Alerts](https://vercel.com/docs/alerts/configure-alerts) |
 | AI root-cause summary on alert fire | Reduce on-call MTTR by pre-correlating logs/traces/metrics | Hallucinated causes — always verify before acting |
 | Anomaly detection on low-cardinality metrics | Catch slow burns before burn-rate alerts trigger | False positives in low-traffic periods (CryptoDuels pre-MVP) |
 | Auto-generated postmortem drafts | Standardize incident write-ups | Engineer review mandatory before publication |
 | Self-healing actions (auto-restart worker, auto-rotate operator key) | Reduce noise for known recoverable failures | NEVER auto-act on funds-affecting paths (deposits, withdrawals, duel resolution) |
 
 **CryptoDuels rule**: AI-assisted SRE may **observe and recommend**, but humans approve any remediation that touches operator wallet, USDC vault, or VRF flow. Funds at risk = manual gate.
+
+**Frontera de zonas**: la observabilidad del **worker** (Railway) es Axiom (`ops/axiom-alerts.json` + `docs/runbooks/alerts-axiom.md`); la de la **web** es Vercel (Alerts, monitors custom hasta 50 por team en Observability Plus, destino nativo `incident.io`). Una alerta de worker **no** puede vivir en Vercel Alerts, y una investigación de agente sobre una página no dice nada sobre un callback de VRF. Procedimiento cuando ya hay incidente: `incident-response`.
 
 ## 15. Reference Map
 
@@ -538,10 +575,17 @@ Heatmaps para Application Metrics muestran distribuciones de latencia. Para Cryp
 | Vault invariant check (dashboard equations) | §11 Dashboard Design — equation vault_check_rate |
 | VRF/Matchmaking heatmaps (latency distribution) | §11 Dashboard Design — heatmaps section |
 | Anomaly detection for SLO | §10 Alerting Strategy — Anomaly Detection section |
-| k6 2.2.0 load testing | §20 — browser CDP + mem optimization |
+| k6 **v2.4.0** load testing (tracing experimental de runs/scenarios/VUs) | `performance-load-testing` skill — dueño de escenarios k6 y carga WS |
+| SLIs CWV apps/web: semconv 1.44.0 `browser.web_vital.*` + Vercel Speed Insights | `core-web-vitals` skill (SLIs) + §9 — «CWV (apps/web)» |
+| Advisories OTel nov-2026 (parches 2.12.1 / 0.223.2 / 3.1.1) | §9 — nota de bump pendiente |
+| semconv 1.45.0: renames, entry points `stable` vs `/incubating` | `monitoring-observability` → `references/opentelemetry-nextjs.md` |
+| Instrumentación realmente instalada en el worker | §9 — «qué hay instalado de verdad» |
+| Alertas de la web (Vercel Alerts, Agent Investigation, `incident.io`) | `monitoring-observability` (configuración) + `incident-response` (qué hacer al disparar) |
 | Full metrics code examples | `references/sli-slo-examples.md` |
 | SLO targets defined as code | `references/sli-slo-examples.md` → `slo-config.ts` |
 | Worker instrumentation points | `references/sli-slo-examples.md` → `instrumentation-points.ts` |
+
+> **k6 y nuestros SLOs**: v2.4.0 (2026-11-12) deprecia los outputs incorporados `influxdb` y `experimental-prometheus-rw` de cara a k6 v3 ([release](https://github.com/grafana/k6/releases/tag/v2.4.0)). Si un load test va a alimentar los mismos dashboards de SLO, exporta **OTLP a Axiom** (mismo destino que el worker) en vez de construir sobre un output con fecha de caducidad. Cambio de umbral a revisar al subir de versión: `browser_data_received` ahora usa el tamaño de transferencia codificado, así que los baselines del browser se mueven.
 
 ## Material de referencia
 
@@ -552,7 +596,18 @@ El contenido de profundidad de este documento vive en [`references/sli-slo-examp
 | Claim | Source | Status |
 |-------|--------|--------|
 | OTel semconv v1.43.0 renames | https://opentelemetry.io/docs/specs/semconv/http/ · https://opentelemetry.io/docs/specs/semconv/migration/ | ✅ merged 2026-09-22 |
-| @opentelemetry/instrumentation-pino | https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/plugins/node/opentelemetry-instrumentation-pino · @opentelemetry/instrumentation-pino npm | ✅ merged 2026-09-22 |
+| @opentelemetry/instrumentation-pino | https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/plugins/node/opentelemetry-instrumentation-pino · @opentelemetry/instrumentation-pino npm | ⚠️ no adoptado — el repo usa `pino-opentelemetry-transport` ^4.0.2 |
 | WS trace context propagation | https://www.w3.org/TR/trace-context/ · https://opentelemetry.io/docs/specs/otel/context/ | ✅ merged 2026-09-22 |
 | ioredis span dedup | https://github.com/open-telemetry/opentelemetry-js-contrib/blob/main/plugins/node/opentelemetry-instrumentation-ioredis/CHANGELOG.md | ✅ merged 2026-09-20 |
-| k6 2.2.0 chromium CDP | https://github.com/k6io/k6/releases · https://grafana.com/blog/2024/08/10/k6-2.2.0/ | ✅ merged 2026-09-20 |
+| k6 chromium CDP + SharedArray | https://github.com/grafana/k6/releases · superseded por v2.4.0 (ver abajo) | ❌ retirado 2026-11-18 — la URL del blog no existe |
+| OTel semconv **1.45.0** renames + RPC spans stable | https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.45.0 | ✅ merged 2026-11-18 |
+| `@vercel/otel` **2.3.0** — solo peers, `dependencies: {}` | https://unpkg.com/@vercel/otel@2.3.0/package.json | ✅ merged 2026-11-18 |
+| OTel JS core **3.1.1** (2026-11-09) | https://api.github.com/repos/open-telemetry/opentelemetry-js/releases/latest | ✅ merged 2026-11-18 |
+| k6 **v2.4.0** (2026-11-12): tracing experimental; outputs InfluxDB y `experimental-prometheus-rw` deprecados para v3 | https://github.com/grafana/k6/releases/tag/v2.4.0 | ✅ merged 2026-11-18 |
+| Vercel Alerts: Agent Investigation antes de notificar, 10 investigaciones/ciclo con Observability Plus, 50 monitors custom/team, destino `incident.io` | https://vercel.com/docs/alerts/configure-alerts | ✅ merged 2026-11-18 |
+| OTel advisories nov-2026 (High GHSA-qrww-3xmv-qhgm + 2 Moderate): parches en 2.12.1 / 0.223.2 / 3.1.1; el worker pinnea 2.12.0/0.223.0 | https://github.com/open-telemetry/opentelemetry-js/security/advisories | ⚠️ pendiente de bump (ver §9) |
+| Semconv **1.44.0**: métricas `browser.web_vital.*` (`name`: cls/fcp/fid/inp/lcp/ttfb, `rating`, `value`, `navigation_type`) | https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.44.0 | ✅ merged 2026-11-24 |
+| Semconv **1.45.0**: `rpc.client.call.duration` / `rpc.server.call.duration` stables | https://github.com/open-telemetry/semantic-conventions/releases/tag/v1.45.0 | ✅ merged 2026-11-24 |
+| Vercel Speed Insights: gratis en todos los planes; Plus = CWV individuales + Drains; TTFB no medido en soft navigations | https://vercel.com/docs/speed-insights | ✅ merged 2026-11-24 |
+| Orchestrion = instrumentación Go de Datadog (no Node); equivalente JS = `@opentelemetry/auto-instrumentations-node` 0.83.1 | https://github.com/DataDog/orchestrion · https://www.npmjs.com/package/@opentelemetry/auto-instrumentations-node | ✅ merged 2026-11-18 |
+| Google SRE: edición reescrita (cloud reliability + IA), modelo SLO/error budget sin cambios | https://sre.google/books/ | ✅ merged 2026-11-18 |

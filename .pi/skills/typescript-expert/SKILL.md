@@ -1,5 +1,7 @@
 ---
 name: typescript-expert
+version: "7.0.2 (root/worker/contracts/shared) + @typescript/typescript6@6.0.2 (apps/web)"
+verified: 2026-11-24
 description: TypeScript expert - type-level programming, performance optimization, migration strategies, modern tooling, debugging. Use for complex TS issues, type gymnastics, build performance, and architectural decisions.
 trigger: "cuando trabajes con TypeScript avanzado, migracion TS, build performance, o type gymnastics"
 scope: shared
@@ -11,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-11-10. CryptoDuels usa **dual-TS**: root tiene `typescript: "7.0.2"` + `@typescript/typescript6: "6.0.2"`; apps/web tiene `"typescript": "npm:@typescript/typescript6@6.0.2"`; apps/worker tiene `"typescript": "7.0.2"`. TS 7.0 stable **08 jul 2026**, latest **7.0.2** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). TS 7.1 beta (**2026-10-20**): nuevas features para migración futura (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/). Ver abajo setup dual y checklist.
+> Verificado: 2026-11-24. CryptoDuels **ya type-checkea con TS 7.0.2** (Go-native) en root, `apps/worker`, `contracts` y `packages/shared`. `apps/web` es la única excepción y lleva `"typescript": "npm:@typescript/typescript6@6.0.2"` **a propósito**: `eslint-config-next` arrastra `typescript-eslint`, que importa la API del compilador JS y no soporta TS 7 (`typescript-eslint does not support TS 7.0`). Condición de salida verificada 2026-11-06: issue https://github.com/typescript-eslint/typescript-eslint/issues/10940 (abierto). TS 7.0.2 = latest stable (7.0 GA 08 jul 2026) (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). TS 7.1 beta 2026-10-20 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/). `tsc` ya **no** emite en nuestro pipeline: worker emite con `tsup`, web con Next/Turbopack; TS 7 se usa para `--noEmit` y tipos.
 
 ## Context Economy
 
@@ -33,11 +35,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | **5.9.3** | Previous stable | `import defer` (stage-3), `--module node20`, type instantiation caching |
 | **7.1.0-beta** | **Beta (2026-10-20)** | Import Attributes in Ambient Modules, Source Phase Imports, `--target es2026`, `Promise.allKeyed`, `Iterator.zip`, nueva API Go. `typescript-eslint` ya tiene branch con soporte TS 7.1. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/ |
 | **5.8** | Stable | `--erasableSyntaxOnly`, `require()` of ESM in nodenext, return type narrowing |
-| **7.0.2** | **Latest stable (aug 2026)** | Go-native, ~10x faster, 3x less memory. CLI `tsc`. `--stableTypeOrdering: true` IRREVERSIBLE default. `--checkers` (default 4), `--builders` parallelization. `--watch` re-implementado con Parcel watcher ported to Go. LSP nativo. Breaking: deprecaciones de TS 6.0 = hard errors. Breaking: template literal types now preserve Unicode code points. NO `@wagmi/cli`/`typescript-eslint` support estable (7.0). `tsc6` binario via `@typescript/typescript6`. Adoptado por Bloomberg, Canva, Figma, Google, Vercel, Linear, Notion, Slack. (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) |
-| **7.0** | Stable (08 jul 2026) | Go-native, ~10x faster, 3x less memory. CLI `tsgo`. Stable programmatic API en 7.1. `--stableTypeOrdering: true` by default. Breaking: deprecaciones de TS 6.0 ahora son **hard errors** (no suprimibles). Adoptado por Bloomberg, Canva, Figma, Google, Vercel, Linear, Notion. `@wagmi/cli` y `typescript-eslint` support en progress: NO migrar hasta Q4 2026. |
+| **7.0.2** | **Latest stable (ago 2026)** | Go-native, ~10x faster, 3x less memory. CLI `tsc`. `--stableTypeOrdering: true` IRREVERSIBLE default. `--checkers` (default 4), `--builders` parallelization. `--watch` re-implementado con Parcel watcher ported to Go. LSP nativo. Breaking: deprecaciones de TS 6.0 = hard errors. Breaking: template literal types now preserve Unicode code points. **Sin API del compilador JS** → `typescript-eslint` no soporta 7.0 (issue #10940); `tsc6` binario via `@typescript/typescript6`. Adoptado por Bloomberg, Canva, Figma, Google, Vercel, Linear, Notion, Slack. (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) |
+| **7.0** | Stable (08 jul 2026) | Go-native, ~10x faster, 3x less memory. CLI `tsgo`. Stable programmatic API en 7.1. `--stableTypeOrdering: true` by default. Breaking: deprecaciones de TS 6.0 ahora son **hard errors** (no suprimibles). Adoptado por Bloomberg, Canva, Figma, Google, Vercel, Linear, Notion. |
 | **7.1.0-beta** | Beta (2026-10-20) | Import Attributes in Ambient Modules, Source Phase Imports, `--target es2026`, `Promise.allKeyed`, `Iterator.zip`, nueva API Go. `typescript-eslint` ya tiene branch con soporte TS 7.1. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/ |
 
-**CryptoDuels** (Nov 2026): Root tiene `"typescript": "7.0.2"` + `"@typescript/typescript6": "6.0.2"` (dual-TS coexistencia). apps/web: `"typescript": "npm:@typescript/typescript6@6.0.2"` (alias para wagmi-cli + typescript-eslint). apps/worker: `"typescript": "7.0.2"`. `moduleResolution: "bundler"` (web), `"nodenext"` (worker). `strict: true`. Next.js 16.4.3 + Turbopack. Turborepo 2.11. Monorepo pnpm 12.5.1. Evaluar migración a TS 7.1 cuando `@wagmi/cli` + `typescript-eslint` den soporte estable.
+**CryptoDuels** (Nov 2026, leído de `package.json`): Root `"typescript": "7.0.2"` + `"@typescript/typescript6": "6.0.2"` (dual-TS coexistencia). `apps/web`: `"typescript": "npm:@typescript/typescript6@6.0.2"` — alias por `eslint-config-next` → `typescript-eslint`, **no** por `@wagmi/cli` (no está en el repo). `apps/worker`, `contracts`, `packages/shared`: `7.0.2`. `moduleResolution: "bundler"` (web), `"nodenext"` (worker). Root `tsconfig.json`: `strict: true`, `target: ES2022`, `rootDir: "."`, `stableTypeOrdering: true`, `types: ["react", "node", "trusted-types"]`, sin `baseUrl`. Next.js 16.4.5 + Turbopack. Biome 2.6.6 (lint root). Turborepo 2.11. pnpm 12.5.1.
 
 ## TS 6.0: Breaking Changes & New Defaults
 
@@ -82,6 +84,7 @@ En TS 7.0, las flags deprecadas en TS 6.0 se vuelven **errores duros** (no supri
 - `asserts` en imports → usar `with` keyword (import attributes)
 - `/// <reference no-default-lib />` — ya no respetado con `skipDefaultLibCheck`
 - `--stableTypeOrdering` — IRREVERSIBLE: true by default, no se puede desactivar. Alinea inferencia de tipos con TS 7.0.
+- `noUncheckedSideEffectImports` — ahora active por defecto: `import './side-effect'` donde el módulo solo aporta tipos es hard error. Revisar imports de solo-effectos al migrar (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
 
 ### TS 7.0: Breaking — Template Literal Unicode
 
@@ -102,9 +105,9 @@ Impacto: breaka utilities de type-level string manipulation que modelaban UTF-16
 
 **`--target es2026`** + nuevas lib: `Promise.allKeyed` (resuelve mapa de Promises manteniendo keys), `Iterator.zip` (combina múltiples iterables).
 
-**Nueva API Go** en TS 7.1: programmatic API estable que reemplaza la inexistente en 7.0. `typescript-eslint` ya tiene branch con soporte 7.1.
+**Nueva API Go** en TS 7.1: programmatic API estable que reemplaza la inexistente en 7.0 — entry points `typescript/sync`, `typescript/async`, `typescript/fs`, `typescript/ast` (objects desposables con `using`/`Symbol.dispose`), con snapshots incrementales para tooling que construye sobre la API. `typescript-eslint` ya tiene branch con soporte 7.1. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/.
 
-CryptoDuels: estas features son **preview-only** — NO usar en producción. Evaluar al llegar a stable.
+CryptoDuels: estas features son **preview-only** — NO usar en producción. Evaluar al llegar a stable; el alias de `apps/web` se retira cuando `typescript-eslint` publique soporte 7.x estable (issue #10940).
 
 ### New TS 7.0 Flags
 
@@ -175,13 +178,15 @@ const GAME_TYPES = { COIN_FLIP: 0, DICE: 1, HIGHER_LOWER: 2 };
 
 ### Type Checking
 ```bash
-# Diagnostico
-npx tsc --extendedDiagnostics --incremental false | grep -E "Check time|Files:|Lines:|Nodes:"
+# Diagnostico (pnpm, nunca npx en este repo)
+pnpm exec tsc --extendedDiagnostics --incremental false | grep -E "Check time|Files:|Lines:|Nodes:"
 
 # Trace de performance (TS 5.9: mejorado con type instantiation caching)
-npx tsc --generateTrace trace --incremental false
-npx @typescript/analyze-trace trace
+pnpm exec tsc --generateTrace trace --incremental false
+pnpm dlx @typescript/analyze-trace trace
 ```
+
+> En `apps/web` ese `tsc` es 6.0.2 (alias); en root/worker es 7.0.2. Para medir el salto real, `pnpm --filter worker exec tsc --extendedDiagnostics`.
 
 **Fixes comunes para compilacion lenta:**
 1. Reemplazar type intersections con interfaces (`interface` > `type &`)
@@ -211,25 +216,25 @@ CryptoDuels usa Turborepo + pnpm workspaces. Performance baseline:
 - Cache key incluye **TS compiler flags de tsconfig.json** — cambiar `exactOptionalPropertyTypes` invalida cache de todos los packages afectados
 - `tsBuildInfoFile` por package + `composite: true` en `packages/shared/tsconfig.json` para project references
 
-Setup minimo `turbo.json` para typecheck:
+Setup real de `turbo.json` para type-check en el repo:
 ```json
 {
   "tasks": {
-    "typecheck": {
-      "dependsOn": ["^typecheck"],
-      "outputs": ["**/*.tsbuildinfo"],
-      "inputs": ["src/**/*.ts", "src/**/*.tsx", "tsconfig*.json"]
+    "type-check": {
+      "dependsOn": ["^build"],
+      "inputs": ["**/*.ts", "tsconfig.json", ".tsbuildinfo"],
+      "outputs": [".tsbuildinfo"]
     }
   }
 }
 ```
-- `dependsOn: ["^typecheck"]` — typecheck deps primero (packages/shared antes que apps/web)
-- `outputs: ["**/*.tsbuildinfo"]` — cachea el incremental info entre runs
-- Filtros: `pnpm turbo typecheck --filter=@cryptoduels/web` para typecheck aislado
+- `dependsOn: ["^build"]` — primero se construye `packages/shared` y **después** se type-checkea quien lo consume (el type-check de las apps resuelve `dist/*.d.ts`, no `src/`)
+- `outputs: [".tsbuildinfo"]` — cachea el incremental info entre runs
+- Filtros: `pnpm turbo type-check --filter=web` para type-check aislado
 
-> **Gotcha CryptoDuels**: `packages/shared` debe declarar `composite: true`, `declaration: true`, `declarationMap: true` (para "Go to definition" funcione en apps) y `noEmitOnError: true` para que apps/web y apps/worker lo consuman como project reference. Sin esto, cada app re-typechecka shared en cada build. La raiz `tsconfig.json` solo debe listar `references` — sin `compilerOptions` para evitar referencias circulares.
+> **Gotcha CryptoDuels**: `packages/shared` declara `composite: true`, `declaration: true`, `declarationMap: true`, `outDir: ./dist` — apps/web y apps/worker lo consumen como project reference (`references: [{ "path": "../../packages/shared" }]`). Sin esto, cada app re-typechecka shared en cada build. La raiz `tsconfig.json` **sí** tiene `compilerOptions` (es la base que todos los paquetes `extends`) y excluye `apps/worker`, `contracts` y `apps/web/.next`; `apps/worker` y `contracts` corren su propio `tsc` con su propio tsconfig. `contracts` usa `module`/`moduleResolution: "node16"` — válido en TS 7, a diferencia de `node10`/`classic` (hard error).
 >
-> **2026 path**: `tsc --noEmit` como type-check gate en CI (`tsc` = Go native en TS 7.0). apps/worker usa `tsc6` (via `@typescript/typescript6`) para emit hasta que TS 7 soporta `es2022+`. `tsc -b` para emit pipeline. CryptoDuels usa `target: ES2022`. Cross-ref: `clean-architecture` (enforcement de boundaries via project references).
+> **2026 path**: `tsc --noEmit` como type-check gate en CI (`tsc` = Go native en TS 7.0). **Ningún paquete emite con `tsc`**: worker emite con `tsup`, web con Next/Turbopack, así que la limitación de emit de TS 7 (hasta `es2021`) no aplica aunque `target` sea `ES2022`. Root `pnpm type-check` = `turbo run type-check && tsc --noEmit -p specs/tsconfig.json`. Cross-ref: `clean-architecture` (enforcement de boundaries via project references).
 
 ## Error Patterns
 
@@ -266,7 +271,7 @@ Type stripping nativo de Node.js evoluciono rapido — ya **stable**, no experim
 - **Node 22.18+ y 24.3+**: warnings removed, type stripping enabled by default
 - **Node 25.2+**: feature **stabilized** (sin flag)
 
-**Para CryptoDuels** (`apps/worker/`): Node.js 22.x LTS o 24.x. Type stripping es viable para scripts/tooling pero NO para produccion del worker — sigue compilando con `tsc`/Vitest para garantia de type safety en runtime.
+**Para CryptoDuels** (`apps/worker/`): Node 24 (pin del repo). Type stripping es viable para scripts/tooling pero NO para produccion del worker — el worker tipa con `tsc --noEmit` y emite con `tsup`.
 
 ### `tsconfig.json` recomendado para Node native TS
 
@@ -290,33 +295,47 @@ Prohibe: enums con valores, namespaces con runtime, parameter properties (`const
 
 Lazy module loading via Stage-3 proposal: `import defer * as utils from './heavy-utils'` — el módulo no se ejecuta hasta primer acceso al export. Mejora startup time en worker. Funciona con `--module node20` o `bundler`. Ver snippet en `references/typescript-cheatsheet.md`.
 
-## Modern Config (CryptoDuels — tsconfig.json real)
+## Modern Config (CryptoDuels — `tsconfig.json` real, leído 2026-11-17)
 
 ```json
 {
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["dom", "esnext"],
-    "allowJs": true,
-    "skipLibCheck": true,
-    "strict": true,
     "noEmit": true,
-    "esModuleInterop": true,
-    "module": "esnext",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "ESNext.Disposable"],
+    "jsx": "react-jsx",
+    "module": "ESNext",
     "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "jsx": "react-jsx",
-    "incremental": true,
-    "noUncheckedSideEffectImports": false,
-    "types": ["node", "react", "react-dom", "ws", "pg", "file-saver", "qrcode"],
-    "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./src/*"] }
-  }
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "rootDir": ".",
+    "paths": {
+      "@/*": ["./apps/web/src/*"],
+      "@cryptoduels/shared/*": ["./packages/shared/*"]
+    },
+    "stableTypeOrdering": true,
+    "types": ["react", "node", "trusted-types"]
+  },
+  "include": ["apps/web/src/**/*.ts", "apps/web/src/**/*.tsx", "packages/shared/**/*.ts", "apps/web/next-env.d.ts"],
+  "exclude": ["node_modules", "apps/worker", "apps/web/.next", "contracts"]
 }
 ```
 
-> **Nota TS 6.0/7.0/7.1**: `strict`, `module`, `esModuleInterop` son redundantes con los nuevos defaults pero DEBEN quedarse por el bug de Next.js 16 que reescribe tsconfig. TS 7.0 stable **08 jul 2026** — root ya tiene dual-TS (7.0.2 + typescript6 alias), apps/web alias, apps/worker directo. TS 7.1 beta (oct 2026): API Go estable, typescript-eslint beta support, pero NO migrar hasta Q4 2026 (`@wagmi/cli` support). `noUncheckedSideEffectImports: false` desactiva la verificacion de side-effect imports.
+Lo que este fichero enseña sobre TS 6/7 en la práctica:
+- **Sin `baseUrl`**: eliminado en 7.0. `paths` es relativo al root del proyecto — ya migrado.
+- **`stableTypeOrdering: true`** explícito: es el default de 7.0 e irreversible, pero en TS 6 (apps/web) hay que declararlo para que la inferencia coincida entre las dos versiones del monorepo.
+- **`types` explícito**: con `types: []` por defecto (TS 6.0) el type-check pierde `node`/`react` y todo falla a la vez. Aquí se declara.
+- `apps/web/tsconfig.json` **extiende** este y sobreescribe `moduleResolution: "bundler"`, `types: ["trusted-types", "react", "node"]` y `paths` a `packages/shared/dist/*` (consume el `dist`, no el `src`).
+- `apps/worker/tsconfig.json` extiende y pone `module`/`moduleResolution: "nodenext"`, `composite: true`, `noEmit: false` (aunque el build real es `tsup`) y `references: [{ "path": "../../packages/shared" }]`.
+
+> **Nota TS 6.0/7.0**: `strict`, `module`, `esModuleInterop` son redundantes con los nuevos defaults pero DEBEN quedarse por el bug de Next.js 16 que reescribe tsconfig (escribe `strict: false` si no lo encuentra). `include`/`exclude` importan: root excluye `apps/worker` y `contracts` — cada uno type-checkea con su propio `tsc`, no con el del root.
 
 ### ESM-First
 - `"type": "module"` en package.json
@@ -374,7 +393,7 @@ function log(target: Function, ctx: ClassMethodDecoratorContext) {
 | Format | Lint + format unificado | Necesita Prettier aparte |
 | Monorepo | Nested `biome.json` desde v2 | Bien soportado |
 
-**CryptoDuels**: ESLint activo (ecosistema Next.js). Biome v2 GA; latest published **2.6.6** (fuente: https://registry.npmjs.org/@biomejs/biome) — sin statement de compatibilidad TS 7.x. El monorepo pin root es `2.5.14`. Biome no necesita lanzar el compilador de TS para type-aware rules — ventaja real en repos grandes. Candidato para evaluación al migrar a Biome si el overhead de `parserOptions.project` se convierte en problema.
+**CryptoDuels**: dos herramientas, a propósito (no es deuda). `biome check` en root, `packages/`, `apps/worker`, `contracts`, `specs/` (pin root **2.6.6**; latest publicada **2.6.8** — fuente: https://registry.npmjs.org/@biomejs/biome); `eslint .` solo en `apps/web` vía `eslint-config-next/core-web-vitals` (eslint 9.39.5), porque las reglas de Next/React Hooks/Server Components no están en Biome. No hay `typescript-eslint` configurado a mano: entra como dependencia transitiva de `eslint-config-next`, y **esa** es la razón del alias TS 6 en `apps/web` (ver arriba). Consecuencia práctica: cuando edites `apps/web/src/**/*.tsx`, el lint que te aplica no es el de root — usa `pnpm --filter web lint`.
 
 ## Code Review Checklist
 
@@ -434,42 +453,41 @@ TS 7.0 stable lanzado **08 jul 2026** (fuente: https://devblogs.microsoft.com/ty
 
 ### Probar ahora
 ```bash
-# TypeScript 7 stable (08 jul 2026) — `tsc` binario (antes `tsgo`, ahora `tsc` por defecto)
-# Paquete oficial: `npm install -D typescript` → `tsc` = TS 7 Go native
-npx tsc --noEmit                              # type-check sin emit
-npx tsc -b --noEmit                           # mode build (project references)
-# `typescript@next` para nightlies (reemplaza `@typescript/native-preview`)
+# TypeScript 7 stable — `tsc` binario (antes `tsgo`, ahora `tsc` por defecto)
+pnpm exec tsc --noEmit                     # type-check sin emit (root/worker = 7.0.2)
+pnpm exec tsc -b --noEmit                  # mode build (project references)
+pnpm dlx typescript@next --version         # nightlies (reemplaza @typescript/native-preview)
 ```
 
-**CryptoDuels dual-TS actual** (Nov 2026, fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/):
-- Root package.json: `"typescript": "7.0.2"` + `"@typescript/typescript6": "6.0.2"` (alias para side-by-side)
-- apps/web: `"typescript": "npm:@typescript/typescript6@6.0.2"` — wagmi-cli CLI usa TS 6 programatically
-- apps/worker: `"typescript": "7.0.2"` — type-check y build con Go-native
-- `tsc6` binario mantiene compatibilidad con tooling que usa TS 6 programaticamente (typescript-eslint, @wagmi/cli)
-- `@typescript/typescript6` re-exporta la API de TS 6.0 completa
+**CryptoDuels dual-TS actual** (Nov 2026, leído de `package.json`):
+- Root: `"typescript": "7.0.2"` + `"@typescript/typescript6": "6.0.2"` (coexistencia)
+- `apps/web`: `"typescript": "npm:@typescript/typescript6@6.0.2"` — el alias es para `typescript-eslint` (via `eslint-config-next`), no para `@wagmi/cli`
+- `apps/worker`, `contracts`, `packages/shared`: `7.0.2` — type-check con Go-native
+- `tsc6` binario mantiene compatibilidad con tooling que usa la API JS de TS 6; `@typescript/typescript6` reexporta la API de 6.0
+
 Extension VS Code: "TypeScript (Native Preview)". Usa LSP nativo — funciona en editores no-VS Code (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
 
-**Instalacion side-by-side con TS 6.x** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/):
+**Instalacion side-by-side (patron real del repo)** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/):
 ```json
-// package.json para coexistencia
+// package.json raiz
 {
   "devDependencies": {
-    "typescript": "npm:@typescript/typescript6@^6.0.3",     // tsc6 → TS 6 (JS anterior, para tooling como typescript-eslint)
-    "@typescript/native": "npm:typescript@^7.0.2"             // tsc → TS 7 (Go native)
+    "typescript": "7.0.2",                              // tsc → Go native, type-check de todo el monorepo
+    "@typescript/typescript6": "6.0.2"                   // tsc6 → API JS de 6.0, para tooling que la importa
   }
 }
+// apps/web/package.json  — paquete que si necesita la API JS
+{ "devDependencies": { "typescript": "npm:@typescript/typescript6@6.0.2" } }
 ```
-Necesario hasta que `@wagmi/cli` y `typescript-eslint` soporten TS 7 estable. `tsc6` binario mantiene compatibilidad con tooling que usa TS 6 programaticamente. `@typescript/typescript6` re-exporta la API de TS 6.0.
+Condición para poder borrar el alias: que `typescript-eslint` acepte TS 7. `7.1.0-beta` ya expone API en subpaths nuevos (`typescript/sync`, `typescript/ast/is`) pero `require('typescript')` sigue devolviendo el shim y `typescript-eslint` declara peer `>=4.8.4 <6.1.0`. Issue abierto: https://github.com/typescript-eslint/typescript-eslint/issues/10940.
 
-### NO migrar a TS 7.0 aun (CryptoDuels)
-- `@wagmi/cli` no soporta TS 7 (sin stable API programatica, fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
-- `typescript-eslint` peer dependency conflict con `typescript` package — espera stable API en 7.1 (beta branch activo para 7.1)
-- CryptoDuels usa `target: ES2022` — `tsc` (TS 7) solo soporta hasta `es2021` para emit
-- Webpack/Vite/Next.js plugins — algunos anclados a TS 6 API
-- **Estado actual (Nov 2026)**: root ya tiene dual-TS (7.0.2 + @typescript/typescript6@6.0.2), apps/web usa alias, apps/worker usa 7.0.2 directamente
-- **Plan**: evaluar migracion Q4 2026 cuando `@wagmi/cli` y `typescript-eslint` den soporte estable + stable programmatic API (TS 7.1)
-- **TS 7.1 beta**: tiene API Go estable y soporte typescript-eslint, pero es preview — NO usar en produccion
-- **Mientras tanto**: TS 6.0.3 + `ignoreDeprecations: "6.0"` para evitar warnings, preparar migracion (ver checklist arriba)
+### Alias TS 6 en `apps/web`: cuando se retira
+- **No es un bloqueo de migración global**: root, worker, contracts y shared ya corren 7.0.2.
+- **La única razón** es `eslint-config-next` → `typescript-eslint` → `require('typescript')` devuelve el shim de versión en 7.0 → aborta antes de lintar (`typescript-eslint does not support TS 7.0`).
+- **Emit no participa**: worker emite con `tsup`, web con Next/Turbopack. TS 7 solo hace `--noEmit`. La limitación de emit de TS 7 (hasta `es2021`) no aplica a nuestro pipeline aunque `target` sea `ES2022`.
+- **Regla**: no cambies `apps/web` a `7.0.2` "para unificar". Rompes `pnpm --filter web lint`, que es el único lint del frontend.
+- **Señal para revisar**: issue #10940 cerrado + release de `typescript-eslint` con peer que acepte 7.x. Hasta entonces, sin trabajo pendiente.
+- **TS 7.1 beta** (2026-10-20): API Go estable, import attributes en ambient modules, source phase imports, `--target es2026`, `Promise.allKeyed`, `Iterator.zip` — preview, no usar. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/
 
 ### Preparacion para migracion 6.0 → 7.0
 1. Eliminar deprecaciones de TS 6.0 (no depender de `"ignoreDeprecations": "6.0"`)
@@ -482,7 +500,7 @@ Necesario hasta que `@wagmi/cli` y `typescript-eslint` soporten TS 7 estable. `t
 8. No depender de `downlevelIteration` (eliminado en 7.0)
 9. Verificar template literal types con emojis — ahora preservan code points (breaks UTF-16 string utils)
 10. **TS 7.1 beta**: Import Attributes in Ambient Modules, Source Phase Imports, `Promise.allKeyed`, `Iterator.zip` — feature preview, no usar en produccion. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/
-11. **NO migrar hasta Q4 2026** — esperar `@wagmi/cli` + `typescript-eslint` soporte estable
+11. **Alias de `apps/web`**: se retira cuando `typescript-eslint` acepte TS 7 (issue https://github.com/typescript-eslint/typescript-eslint/issues/10940). Los demás paquetes ya estan en 7.0.2.
 
 ## Resources
 

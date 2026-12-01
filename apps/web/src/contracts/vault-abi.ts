@@ -8,7 +8,12 @@
  * @security This ABI must match the deployed contract. Verify after any upgrade.
  */
 import {
+  VAULT_DUEL_CREATED_FRAGMENT,
   VAULT_DUELS_FRAGMENT,
+  VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
+  VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
+  VAULT_QUEUE_READ_FRAGMENTS,
+  VAULT_QUEUE_WRITE_FRAGMENTS,
   VAULT_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
 
@@ -17,6 +22,8 @@ export const vaultAbi = [
   VAULT_DUELS_FRAGMENT,
 
   ...VAULT_READ_FRAGMENTS,
+  // --- Queue read functions ---
+  ...VAULT_QUEUE_READ_FRAGMENTS,
   // --- Write functions ---
   {
     inputs: [{ internalType: 'uint256', name: 'amount', type: 'uint256' }],
@@ -32,6 +39,8 @@ export const vaultAbi = [
     stateMutability: 'nonpayable',
     type: 'function',
   },
+  // --- Queue write functions ---
+  ...VAULT_QUEUE_WRITE_FRAGMENTS,
   // --- Events ---
   {
     anonymous: false,
@@ -83,4 +92,8 @@ export const vaultAbi = [
     name: 'DuelCancelled',
     type: 'event',
   },
+  // --- Queue events ---
+  VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
+  VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
+  VAULT_DUEL_CREATED_FRAGMENT,
 ] as const;

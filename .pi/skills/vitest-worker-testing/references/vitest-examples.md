@@ -344,9 +344,9 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => {
 ```
 
 ```bash
-npx vitest run --reporter=agent
-npx vitest run -t "unit"
-npx vitest run apps/worker/src/matchmaking
+pnpm --filter worker exec vitest --reporter=agent
+pnpm --filter worker exec vitest run -t "unit"
+pnpm --filter worker exec vitest run src/matchmaking
 ```
 
 ---

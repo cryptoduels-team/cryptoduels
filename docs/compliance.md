@@ -64,7 +64,7 @@ ningún sitio de terceros puede rasparlo desde el navegador de un visitante. Ret
 | C2 | Sin vulnerabilidades explotables conocidas al release (Anexo I-2) | `pnpm audit --audit-level=moderate` por ship; hook dependency-watch marca cambios en package.json | `docs/product/PRE-MAINNET-CHECKLIST.md` A18, `hooks/dependency-watch.ts` | HECHO |
 | C3 | Manejo y divulgación de vulnerabilidades (Anexo I-3) | Proceso de seguridad y punto de contacto definidos; los fixes se publican con trazabilidad de conventional-commit | `docs/product/SECURITY.md` | PARCIAL — la divulgación de contacto necesita una dirección publicada antes del mainnet |
 | C4 | SBOM | Procedimiento de generación por workspace con CycloneDX; se adjunta a los artefactos de release | `docs/templates/sbom.md` | ABIERTO — la primera generación es previa a la primera etiqueta de release |
-| C5 | Reporte de incidentes a ENISA (24h/72h/14d) | Los playbooks clasifican las vulnerabilidades con explotación activa como reportables dentro del postmortem | `docs/runbooks/`, skill `incident-response` | HECHO (drill pendiente) |
+| C5 | Reporte de incidentes a ENISA (24h/72h/14d + informe final a 1 mes, art. 14 CRA) | Los playbooks clasifican las vulnerabilidades con explotación activa como reportables dentro del postmortem; el canal es la Single Reporting Platform (SRP) de ENISA; el informe final se emite a 1 mes del cierre | `docs/runbooks/`, skill `incident-response` | HECHO (drill pendiente) |
 | C6 | Actualizaciones durante la vida útil soportada | Stack pinheado con cadencia de actualización documentada; rutas de upgrade de gentle-ai/hardhat/next cubiertas por skills | `docs/product/STACK.md`, skill `next-upgrade` | HECHO |
 
 ## Veredicto

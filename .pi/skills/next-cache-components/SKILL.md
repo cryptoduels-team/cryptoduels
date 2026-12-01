@@ -2,22 +2,32 @@
 name: next-cache-components
 description: Next.js 16 Cache Components — PPR, use cache, cacheLife, cacheTag, updateTag, revalidateTag, Instant Navigations, Partial Prefetching
 scope: frontend
+verified: 2026-11-16
+next_version: 16.4.6
 auto_invoke:
-  - "Use when relevant: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag"
+  - "Use when relevant: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag, revalidateTag"
+  - "activar cacheComponents / partialPrefetching en apps/web (requiere re-check de CSP-7 en proxy.ts)"
+  - "elegir o auditar cacheLife/cacheTag/revalidateTag/updateTag en una ruta o Server Action"
+  - "duda sobre cache cross-tenant/cross-user, cache poisoning o advisories de cache en Next.js"
 ---
 
 # Cache Components (Next.js 16.3+)
 
-> Actualizado 2026-11-12: proyecto en `next@16.4.3`; npm latest **16.4.6** (2026-11-09, LTS active). **UPGRADE a 16.4.5 obligatorio** — 7 CVEs moderate en `use cache` (GHSA-mfr8: disclosure cross-tenant, GHSA-rhh4: cross-user binary args), cache poisoning via placeholder params [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5 . 16.4.6: auto-compression de responses, fixes de GC — sin seguridad nueva [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6 .
-> `use cache` NOT supported in proxy.ts (16.5.0 canary.42) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.42 .
+> verified: 2026-11-16 · Pin del proyecto: **`next@16.4.5`** (`apps/web/package.json`, release de seguridad — ya aplicado). npm latest **16.4.6** (2026-11-09, LTS active): backports sin advisories nuevos [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6 . 16.4.5 aporta 7 CVEs moderate en `use cache`/`unstable_cache` (cross-tenant disclosure, cross-user binary args, cache poisoning por placeholder route params, SVG bypass, HttpOnly cookie en Edge, cross-client response injection) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5 .
+> Docs de referencia (URLs vigentes — la ruta `building-your-application/optimizing/cache-components` da 404 desde la reorg de docs):
+> - https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents (lastUpdated 2026-10-15)
+> - https://nextjs.org/docs/app/api-reference/directives/use-cache (lastUpdated 2026-11-06)
+> - https://nextjs.org/docs/app/api-reference/directives/use-cache-private · https://nextjs.org/docs/app/api-reference/directives/use-cache-remote
+> - https://nextjs.org/docs/app/api-reference/functions/cacheLife · .../cacheTag · .../revalidateTag · .../updateTag
+> `use cache` no tiene efecto en `proxy.ts` — documentado en estable: «Proxy does not apply directive transforms, so `use cache` has no effect in Proxy». [verified] https://nextjs.org/docs/app/api-reference/directives/use-cache#examples
 
-> Verificado: 2026-11-12 contra Next.js 16.4.5 (security release). Pin del proyecto: `16.4.3` (apps/web/package.json). **UPGRADE a 16.4.5 obligatorio** — ver sección 16.4.5 Security. 16.4.4 = 2026-11-02 (bugfix backports, CSP nonce Turbopack+PPR fix #100907). 16.4.3 = 2026-10-27 (proyecto pin). 16.4.2 = 2026-10-14 (bugfix). 16.4.1 = 2026-10-09 (security: 2 Critical CVEs: GHSA-673q typed arrays RCE, CVE-2026-96889 SVG RCE). 16.4.0 = 2026-10-07. 16.3.8 = 2026-09-30. 16.3.7 = 2026-09-29. 16.3.6 = 2026-09-22 (GHSA-vcvr-r3jv-pc5j). 16.3.3 = security: RCE Windows + RCE AVIF.
-> Canary watch-list (16.5.0, en curso: v16.5.0-canary.46 a 2026-11-09): no es estable, no se pinea. `use cache` NOT supported in proxy.ts (16.5.0 canary.42) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.42 . `unstable_cache` NO persiste entre deployments (16.5.0 canary.35) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.35 .
+> Verificado: 2026-11-16 contra Next.js 16.4.6 (LTS) y docs de nextjs.org (última revisión: use-cache 2026-11-06, cacheComponents 2026-10-15). 16.4.4 = 2026-11-02 (bugfix backports, CSP nonce Turbopack+PPR fix #100907). 16.4.3 = 2026-10-27. 16.4.2 = 2026-10-14 (bugfix). 16.4.1 = 2026-10-09 (security: 2 Critical CVEs: GHSA-673q typed arrays RCE, CVE-2026-96889 SVG RCE). 16.4.0 = 2026-10-07. 16.3.8 = 2026-09-30. 16.3.7 = 2026-09-29. 16.3.6 = 2026-09-22 (GHSA-vcvr-r3jv-pc5j). 16.3.3 = security: RCE Windows + RCE AVIF.
+> Canary watch-list (16.5.0, en curso): no es estable, no se pinea. Nada de canary entra en este documento como comportamiento vigente. La no-persistencia entre deploys ya está en docs estables, no solo en canary: «Neither caching directive carries over to a new deploy, because the cache key includes the build (or `deploymentId`) ID». [verified] https://nextjs.org/docs/app/api-reference/directives/use-cache#runtime-caching-considerations
 > Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable, `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild`, `Link prefetch={true}`, `PageProps` type, Navigation Inspector, `@next/playwright` instant(), `blocking-*` insights, `cacheComponents` stable, `catchError()`, `next/root-params`, Better ISR, `experimental.useOffline`, Rust-based React Compiler, immutable static assets, TS 7, Turbopack build cache. 16.4.0 (2026-10-07): ver sección below.
 
-PPR (Partial Prerendering) con Cache Components habilita static shell + dynamic holes. `use cache`, `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` son APIs estables. `cacheComponents` reemplaza `experimental.ppr` + `experimental.dynamicIO`. `partialPrefetching` prefetch reutilizable shell por ruta (no por link).
+PPR (Partial Prerendering) con Cache Components habilita static shell + dynamic holes. `use cache`, `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` son APIs estables. `cacheComponents` reemplaza `experimental.ppr` + `experimental.dynamicIO` y **es la propia señal de PPR** (docs: «`cacheComponents` implements Partial Prerendering (PPR) as the default behavior... the `experimental.ppr` configuration flag and the `experimental_ppr` route segment configuration... have been removed») [verified] https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents .
 
-**Three directives**: `'use cache'` (in-memory LRU), `'use cache: private'` (browser-only), `'use cache: remote'` (durable shared cache).
+**Three directives**: `'use cache'` (in-memory LRU del servidor), `'use cache: private'` (reuso por request + memoria del router cliente), `'use cache: remote'` (handler de plataforma, compartido y durable).
 
 ---
 
@@ -69,7 +79,7 @@ Unauthenticated RCE en funciones con `'use cache'` que devuelven typed arrays (`
 
 **CryptoDuels**: `GAME_META` y `TIER_CONFIG` son plain objects (no typed arrays). Auditar TODOS los `'use cache'` exports.
 
-**Mitigación**: UPGRADE a 16.4.5+ (16.4.1 mínimo, 16.4.4 sin cambios, 16.4.5 LTS active).
+**Mitigación**: pin en 16.4.5+ (16.4.1 mínimo, 16.4.4 sin cambios, 16.4.5 = lo que pinea `apps/web`).
 
 **Check de auditoría para CryptoDuels**:
 ```bash
@@ -91,58 +101,74 @@ GHSA-mg66-mrh9-m8jx (High, DoS), GHSA-wfc6-r584-vfw7 (Moderate, cache poisoning)
 
 ## CryptoDuels Usage Constraints
 
-> **⚠️ URGENTE: Actualizar a Next.js 16.4.5 como prioridad máxima.** CVEs de `use cache` (GHSA-mfr8: disclosure cross-tenant, GHSA-rhh4: cross-user binary args) y SVG (CVE-2026-96889 / GHSA-2464-fhr4-w9xw) afectan a CryptoDuels. UPGRADE a `16.4.5` antes de cualquier otra tarea.
+> **Estado del pin (2026-11-16)**: `apps/web/package.json` ya está en **`next@16.4.5`** — los CVEs de `use cache` (GHSA-mfr8 cross-tenant, GHSA-rhh4 cross-user binary args), SVG (CVE-2026-96889) y Edge HttpOnly cookie están cubiertos. No queda deuda de upgrade de seguridad; `16.4.6` es backport sin advisories nuevos y es opcional.
 
 **Do NOT enable `cacheComponents: true` in CryptoDuels.**
 
-`proxy.ts` generates per-request nonce for CSP headers — architecturally incompatible with PPR:
+`proxy.ts` genera nonce por request para CSP — arquitectónicamente incompatible con PPR:
 
-- PPR builds static HTML shell at deploy time. No access to per-request nonce.
-- Reading `headers()` inside layout for nonce throws `"Uncached data accessed outside of <Suspense>"`.
-- Wrapping nonce script in `<Suspense>` defeats its purpose.
-- Open bug: [issue #89754](https://github.com/vercel/next.js/issues/89754) — no clean workaround as of 2026.
+- PPR construye el static shell en deploy time: no hay nonce por request disponible.
+- Leer `headers()` en el layout para el nonce queda fuera de cualquier cache scope: con Cache Components activo eso obliga a `<Suspense>` (error `Uncached data was accessed outside of <Suspense>`). Dentro de un scope `'use cache'` el error es otro: `next-request-in-use-cache` ([doc del mensaje](https://nextjs.org/docs/messages/next-request-in-use-cache)).
+- Wrapping del script con nonce en `<Suspense>` anula su propósito.
+- Issue abierta [#89754](https://github.com/vercel/next.js/issues/89754) — «Nonce-based CSP with inline `<head>` scripts is incompatible with cacheComponents» — verificado **abierto** el 2026-11-16. Sin workaround limpio.
 
-**Rule (CSP-7):** Do not enable PPR/`cacheComponents` while nonce-based CSP is active.
+**Rule (CSP-7):** Do not enable PPR/`cacheComponents` mientras el CSP nonce-based esté activo.
+
+> **Corolario verificable**: `partialPrefetching: true` no se puede activar "por separado" — requiere `cacheComponents` y rompe la config validation sin él. Si alguien intenta el prefetch shell sin PPR, `pnpm --filter web build` falla. [verified] https://nextjs.org/docs/app/api-reference/config/next-config-js/partialPrefetching
 
 ### What IS cacheable in CryptoDuels
 
 | Content | Cache? | Rationale |
 |---------|--------|-----------|
-| Game metadata (`GAME_META`) | Yes — `cacheLife('max')` | Never changes between deploys |
+| Game metadata (`GAME_META`) | Yes — `cacheLife('max')` | Never changes between deploys (revalidate 30d) |
 | Tier configuration | Yes — `cacheLife('days')` | Changes on contract upgrade |
 | Static landing page | Yes — `cacheLife('days')` | Marketing copy |
 | Legal/FAQ pages | Yes — `cacheLife('weeks')` | Rarely updated |
 | Wallet balance | No | Real-time, on-chain |
 | Duel state | No | WebSocket-driven |
-| Duel prices / entry fees | No | Real-time on-chain, vulnerable to GHSA-68g3/GHSA-4633 cache confusion |
+| Duel prices / entry fees | No | Real-time on-chain, vulnerable a GHSA-68g3/GHSA-4633 cache confusion |
+
+> **Contraint de hosting (Vercel = serverless)**: con el handler in-memory por defecto, las entradas **no persisten entre requests** en serverless (cada request puede caer en otra instancia); el caching de build sí funciona normal. Traducción para CryptoDuels: `use cache` solo paga si el valor se calcula en **prerender** (los 4 primeros de la tabla). Para cache compartido en runtime haría falta `'use cache: remote'` + handler — y hoy no hay ninguno de los dos. [verified] https://nextjs.org/docs/app/api-reference/directives/use-cache#runtime-caching-considerations
 
 ### Cache invalidation best practices in CryptoDuels
 
 | Mutation type | Pattern | Rationale |
 |---------------|---------|-----------|
 | Server Action (crear duelo, depositar) | `updateTag('duel-prices')` | Read-your-own-writes, inmediata |
-| Route Handler externo (webhooks, CMS) | `revalidateTag('duel-prices', { expire: 0 })` | Expiración inmediata sin revalidación |
+| Route Handler externo (webhooks, CMS) | `revalidateTag('duel-prices', { expire: 0 })` | Stale nunca servido: el próximo request bloquea y revalida |
 | Refresh router del cliente | `refresh()` | Actualizar contadores sin tags |
 | Stale-while-revalidate | `revalidateTag('tag', 'max')` | SWSR, revalida al visitar |
 | Evitar | `revalidateTag('tag')` sin profile | Deprecated, contribuye a cache confusion (GHSA-68g3) |
 
 ### Workaround: `use cache: private`
 
-Allows `headers()`/`cookies()` inside cached scope, stored browser-only. Does NOT solve PPR static-shell nonce problem, but useful for per-user runtime data post-CSP-rework.
+Permite `cookies()`/`headers()`/`searchParams` dentro del scope cacheado. **Semántica real (docs, no "browser-only")**: en producción **no se guarda en un cache de servidor entre requests** — solo se reusan llamadas coincidentes dentro del mismo request; el router cliente puede retener el output en memoria por el tiempo `stale` del `cacheLife` y **no sobrevive a un reload**. No resuelve el problema del static-shell nonce, pero sirve para datos por usuario post-CSP-rework y para requisitos de compliance donde no se puede refactorizar el paso de argumentos. [verified] https://nextjs.org/docs/app/api-reference/directives/use-cache-private
 
 ---
 
-## `use cache` NOT supported in proxy.ts (16.5.0 canary.42)
+## `use cache` en `proxy.ts` — documentado en estable
 
-> `use cache` is not supported inside `proxy.ts` (formerly `middleware.ts`) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.42 .
+> «Proxy does not apply directive transforms, so `use cache` has no effect in Proxy. A function that is cached elsewhere in your application runs as an ordinary function when Proxy imports it. Calling `cacheLife` or `cacheTag` in that function throws because Proxy does not create a cache scope.» [verified] https://nextjs.org/docs/app/api-reference/directives/use-cache#examples · file convention: https://nextjs.org/docs/app/api-reference/file-conventions/proxy
 
-This confirms the CryptoDuels CSP-7 architecture decision: do NOT enable `cacheComponents` while nonce-based CSP is active in `proxy.ts`. The restriction is now explicitly documented by Next.js.
+Dos consecuencias para CryptoDuels `proxy.ts` (CSP nonce + auth de redirects):
+
+1. No intentar cachear el cálculo del nonce ni lógica de CSP: no hay cache scope, y `cacheLife`/`cacheTag` ahí **lanzan**.
+2. Importar una función cacheada en `proxy.ts` la ejecuta como función normal — el cache no ayuda y el coste se paga igual.
+
+Refuerza la decisión CSP-7: no habilitar `cacheComponents` mientras el CSP nonce-based viva en `proxy.ts`. La restricción la asume también el issue abierto [#89754](https://github.com/vercel/next.js/issues/89754).
 
 ## Enable Cache Components (future reference)
 
 ```ts
-const nextConfig: NextConfig = { cacheComponents: true } // stable — replaces experimental.ppr
+const nextConfig: NextConfig = {
+  cacheComponents: true,      // stable — replaces experimental.ppr + experimental.dynamicIO
+  partialPrefetching: true,   // en la práctica obligatorio: sin él, warning en build/dev
+}
 ```
+
+> **`partialPrefetching` no es opcional en proyectos nuevos con `cacheComponents: true`.** La doc de `cacheComponents` pide fijarlo explícitamente: dejarlo sin definir **loguea un warning** con Cache Components activo; ambos flags quedarán activos en el próximo major y las opciones se eliminarán. [verified] https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents
+>
+> **Orden de validación**: `partialPrefetching` *requiere* `cacheComponents`. Sin él, `next dev` y `next build` **lanzan error de config validation**, no un warning. [verified] https://nextjs.org/docs/app/api-reference/config/next-config-js/partialPrefetching
 
 Sincronizar con skill `nextjs16-skills`, skill `security-hardening-app` (CSP-7 re-check post-enable), y skill `next-upgrade` (codemod `migrate-to-cache-components`).
 
@@ -158,6 +184,8 @@ const nextConfig: NextConfig = {
 ```
 
 Prefetch un shell reutilizable por ruta visible. Click en cualquier link a `/duels` → un solo prefetch del shell. Links a `/duels/1`, `/duels/2` comparten shell. Con `prefetch={true}`, se hace per-link prefetch para contenido extra dependiente de URL data.
+
+Valores: `true` = Partial Prefetching en toda la app · `false` = comportamiento previo (solo apps que adoptaron Cache Components antes de que la feature existiera) · sin definir = `false` + warning. [verified] https://nextjs.org/docs/app/api-reference/config/next-config-js/partialPrefetching
 
 #### `validationLevel` — Instant Navigation (stable)
 
@@ -253,9 +281,9 @@ async function GameMetadata() {
 
 | Directive | Storage | Runtime APIs | Shared | Use case |
 |-----------|---------|-------------|--------|----------|
-| `'use cache'` | In-memory LRU (server) | No | No | Game metadata, tiers |
-| `'use cache: private'` | Browser memory | Yes | N/A | Per-user runtime data |
-| `'use cache: remote'` | External handler (Redis/KV) | No | Yes | Multi-instance shared cache |
+| `'use cache'` | In-memory LRU (server), evictable | No | No | Game metadata, tiers |
+| `'use cache: private'` | Reuso intra-request + memoria del router cliente (no persiste reload) | Sí | No (per-request) | Per-user runtime data |
+| `'use cache: remote'` | Handler de plataforma (Redis/KV) | No | Sí | Multi-instance shared cache |
 
 Custom handlers: `references/cache-handlers.md`.
 
@@ -274,17 +302,27 @@ cacheLife('days')  // siempre explicit
 ```
 
 ```tsx
-cacheLife('seconds')  // ⚠️ Short-lived → dynamic hole (auto-excluded from prerender)
-cacheLife('minutes')  // stale: 1m, revalidate: 1m, expire: 5m
-cacheLife('hours')    // stale: 1h, revalidate: 1h, expire: 1d
-cacheLife('days')     // stale: 1d, revalidate: 1d, expire: 2w
-cacheLife('weeks')    // stale: 1w, revalidate: 1w, expire: 30d
-cacheLife('max')      // effectively permanent until next deploy
+cacheLife('seconds')  // stale 30s | revalidate 1s | expire 1m  → EXCLUIDO de prerender
+cacheLife('minutes')  // stale 5m  | revalidate 1m | expire 1h
+cacheLife('hours')    // stale 5m  | revalidate 1h | expire 1d
+cacheLife('days')     // stale 5m  | revalidate 1d | expire 1w
+cacheLife('weeks')    // stale 5m  | revalidate 1w | expire 30d
+cacheLife('max')      // stale 5m  | revalidate 30d | expire 1y
+/** default (sin cacheLife) */ // stale 5m | revalidate 15m | expire never
 ```
 
-> **Critical**: `'seconds'`, `revalidate: 0`, or `expire < 5 minutes` → **dynamic hole**. Use `'minutes'`+ for PPR.
+> **Corrección 2026-11-16 (los valores previos eran erróneos)**: `stale` es **5 minutos en todos los presets** salvo `seconds`/`default`; `minutes` no son 5m de `expire` sino **1h**; `days` expira en **1 semana**, no 2; **`max` NO es "permanente hasta el próximo deploy"** — es `revalidate: 30d` / `expire: 1y` (y por diseño de cache keys tampoco sobrevive a un deploy nuevo: la key incluye el build ID). [verified] https://nextjs.org/docs/app/api-reference/functions/cacheLife#preset-cache-profiles
 >
-> **Best practice**: Siempre usar `cacheLife()` explicito. `next build` produce warnings si no se especifica.
+> **Validación**: si fijas `revalidate` y `expire`, `expire` debe ser mayor que `revalidate` — Next.js lanza error ante configuraciones inválidas.
+
+> **Critical — umbrales de prerender (3 reglas distintas, no una)**:
+> 1. `revalidate: 0` **o** `expire < 5min` → excluido del prerender, "dynamic hole" resuelto en request time.
+> 2. `stale < 30s` → excluido del prerender (el prefetch expiraría antes del click).
+> 3. `stale` entre 30s y 5min → **sí** entra en el prerender pero queda fuera del [App Shell](https://nextjs.org/docs/app/glossary#app-shell) de la ruta.
+>
+> De los presets solo `seconds` cae en alguno de esos umbrales (su `expire` de 1 minuto). [verified] https://nextjs.org/docs/app/api-reference/functions/cacheLife#prerendering-behavior
+>
+> **Best practice**: siempre `cacheLife()` explícito — omitirlo hace el lifetime dependiente de los `use cache` anidados y dificulta razonar el comportamiento.
 
 ### Inline Configuration
 
@@ -324,17 +362,19 @@ cacheLife({ revalidate: post.revalidateSeconds ?? 3600 })  // CMS-driven TTL
 cacheTag('game-meta', `game-${gameType}`)
 ```
 
-**Tag limits**: max 256 chars per tag, max 128 tags per entry.
+**Tag limits** (docs 2026-09-29): una sola llamada a `cacheTag()` acepta **hasta 128 tags**, cada uno de **máx 256 chars**. Los tags >256 chars se saltan y los que pasan del 128 en una misma llamada se descartan — ambos casos **loguean un console warning** (no fallan el build). Aplicar el mismo tag varias veces es idempotente. [verified] https://nextjs.org/docs/app/api-reference/functions/cacheTag#good-to-know
 
 ### `updateTag()` vs `revalidateTag()`
 
 | | `updateTag` | `revalidateTag` |
 |---|---|---|
-| **Where** | Server Actions ONLY | Server Actions + Route Handlers |
-| **Semantics** | Immediate expire (no stale) | Stale-while-revalidate |
+| **Where** | Server Actions ONLY (no Route Handlers, no Client) | Server Functions + Route Handlers (no Client, no Proxy) |
+| **Semantics** | Expira ya: el siguiente request **espera** data fresca, no se sirve stale | Stale-while-revalidate: sirve stale y revalida en background |
 | **Use case** | User mutations (read-your-own-writes) | Webhooks, CMS pushes, delayed updates |
 
-**Client cache side effect**: calling `updateTag`/`revalidateTag`/`router.refresh()` from a Server Action **clears the entire client-side router cache** — not just tagged entries.
+**Client cache side effect**: llamar `updateTag`/`revalidateTag`/`revalidatePath`/`refresh` desde un Server Action **limpia el client cache entero inmediatamente**, saltándose el `stale` time — no solo las entradas con tag. [verified] https://nextjs.org/docs/app/api-reference/functions/cacheLife#client-cache-behavior
+
+**La revalidación la dispara un request, no la llamada**: las páginas con ese tag revalidan según se visitan, no todas a la vez. [verified] https://nextjs.org/docs/app/api-reference/functions/revalidateTag
 
 ### `revalidateTag(tag, { expire: 0 })` — Immediate expiration en Route Handlers
 
@@ -344,11 +384,11 @@ cacheTag('game-meta', `game-${gameType}`)
 import { revalidateTag } from 'next/cache'
 
 export async function POST(req: Request) {
-  revalidateTag('duel-prices', { expire: 0 })  // expira ya — cliente ve dato nuevo SIN stale
+  revalidateTag('duel-prices', { expire: 0 })  // stale nunca servido: el próximo request bloquea y revalida
 }
 ```
 
-`{ expire: 0 }` es SEMANTICAMENTE diferente a `updateTag` — no genera revalidación automática, solo invalida entrada. Cliente hace refetch en próxima interacción.
+`{ expire: 0 }` = "no sirvas stale nunca, el próximo request es un blocking revalidate/cache miss". Se usa cuando el caller necesita el dato fuera ya y no puede llamar a `updateTag`. Con un profile (`'max'`) el segundo argumento fija **cuánto tiempo se puede servir stale** — solo se lee su `expire`. [verified] https://nextjs.org/docs/app/api-reference/functions/revalidateTag#revalidation-behavior
 
 ### `refresh()` — Refrescar router del cliente
 
@@ -365,7 +405,7 @@ export async function markDuelRead(id: string) {
 }
 ```
 
-> **Deprecation**: `revalidateTag('tag')` single-arg form deprecated. Always pass profile (`revalidateTag('tag', 'max')`) or `{ expire }`. Single-arg usage contribuye a cache confusion (GHSA-68g3, GHSA-4633).
+> **Deprecation**: la forma `revalidateTag('tag')` de un solo argumento está deprecada y equivale a `{ expire: 0 }`. Hoy funciona si se suprimen los errores de TypeScript, pero puede desaparecer. Migrar a `updateTag` (en Server Actions) o a `revalidateTag('tag', 'max')`. Usar la forma single-arg contribuye a cache confusion (GHSA-68g3, GHSA-4633). [verified] https://nextjs.org/docs/app/api-reference/functions/revalidateTag#revalidation-behavior
 
 ---
 
@@ -442,7 +482,7 @@ See Security Advisories section above.
 - No breaking changes.
 - No security advisories.
 - Supersede a 16.4.1 (que incluye los CVEs arriba).
-- **CryptoDuels**: 16.4.2 recomendado como mínimo (16.4.1 con CVEs crítico). Ver abajo: UPGRADE a 16.4.5 OBLIGATORIO.
+- **CryptoDuels**: 16.4.2 recomendado como mínimo (16.4.1 con CVEs crítico). Hoy el pin es 16.4.5.
 
 ---
 
@@ -491,9 +531,9 @@ Cookies HttpOnly expuestas en Edge. CryptoDuels: Server Actions deben usar Node.
 
 Inyección de respuesta entre clientes.
 
-### CryptoDuels: UPGRADE a 16.4.5 como prioridad máxima
+### CryptoDuels: estado — pin ya en 16.4.5
 
-Todos los CVEs de 16.4.5 son moderados pero afectan directamente el patron de uso de CryptoDuels (cachear datos por jugador/duelo).
+Todos los CVEs de 16.4.5 son moderados pero tocan el patrón exacto de CryptoDuels (cachear datos por jugador/duelo). El pin `apps/web/package.json` ya está en 16.4.5 (verificado 2026-11-16), así que **no queda acción de seguridad pendiente**. Lo que sí sigue vigente: **no introducir `use cache` con datos por jugador sin revisar esta sección** — con `cacheComponents` OFF el vector no existe, y es la razón número dos (tras CSP-7) para no habilitarlo mientras no haya una política de cache keys por usuario.
 
 ---
 
@@ -504,15 +544,16 @@ Todos los CVEs de 16.4.5 son moderados pero afectan directamente el patron de us
 - **Auto-compresion de respuestas de Route Handlers (#101280)**: respuesta comprimen automaticamente. No breaking.
 - **Fixes de GC/fuga de memoria en Turbopack dev (#100279, #100370, #101308)**: relevante solo para dev.
 - No breaking changes. 16.4.4 y 16.4.6 son backports de bugfixes sin breaking changes entre 16.4.3 y 16.4.6.
-- **CryptoDuels**: 16.4.6 es LTS active. UPGRADE a 16.4.6 cuando se actualice el pin.
+- **CryptoDuels**: 16.4.6 es LTS active; el pin (`16.4.5`) ya cubre todos los advisories. Subir a 16.4.6 es housekeeping, no seguridad — hacerlo junto al próximo bump de `next`/`@next/bundle-analyzer` (van pinneados a la misma versión en `apps/web/package.json`).
 
 ---
 
 ## Nested `use cache` Behavior
 
-- **Outer cache's lifetime always wins** — inner declarations ignored when nested.
-- Each level maintains its own tag set; invalidating inner tag does not invalidate outer.
-- **Implication**: nesting `cacheLife('days')` inside `cacheLife('max')` effectively makes it `'max'`.
+- **El lifetime del cache externo gana**, sea más largo o más corto que el interno. Un `cacheLife` explícito siempre tiene precedencia.
+- Cada nivel mantiene su propio set de tags; invalidar el tag interno no invalida el externo.
+- **Implicación**: `cacheLife('days')` anidado dentro de `cacheLife('max')` se comporta como `'max'`.
+- **Error de build**: anidar un cache short-lived (`revalidate: 0` o `expire < 5min`) dentro de un `use cache` **sin `cacheLife` explícito** es un error durante el prerender — sin la declaración exterior, la vida corta se propagaría silenciosamente. El scope interno puede venir de un módulo importado o de una dependencia de terceros. Fix: declarar `cacheLife` en el scope externo. [verified] https://nextjs.org/docs/app/api-reference/functions/cacheLife#nested-short-lived-caches
 
 See `references/cache-handlers.md` for nesting examples.
 
@@ -520,9 +561,9 @@ See `references/cache-handlers.md` for nesting examples.
 
 ## Runtime Data Constraint
 
-Cannot access `cookies()`, `headers()`, or `searchParams` inside `use cache`. Pass as arguments.
+Cannot access `cookies()`, `headers()`, or `searchParams` inside `use cache`. Pass as arguments. La restricción **sigue la call stack**: un helper que la función cacheada llama y que lee uno de esos APIs falla igual, con el error `next-request-in-use-cache`. En una ruta dinámica el fallo aparece en runtime — puede pasar `next build` y romper en `next start`. [verified] https://nextjs.org/docs/app/api-reference/directives/use-cache#request-time-apis
 
-Exception: `'use cache: private'` allows them but storage is browser-only.
+Exception: `'use cache: private'` allows them but no hay cache de servidor entre requests (ver sección arriba).
 
 Pass runtime values as props:
 
@@ -587,6 +628,31 @@ Nota: `serverRuntimeConfig`/`publicRuntimeConfig` eliminados en v16. Usar `proce
 
 ---
 
+## Serialization & Cache Keys — regla de seguridad
+
+Argumentos y return values deben ser serializables (React Server Components para argumentos, más restrictivo; Client Components para returns). [verified] https://nextjs.org/docs/app/api-reference/directives/use-cache#serialization
+
+| | Tipos |
+|---|---|
+| **Soportados (args y returns)** | primitives, plain objects, arrays, `Date`, `Map`, `Set`, **`TypedArray`, `ArrayBuffer`** |
+| **Solo pass-through** | React elements, Server Actions |
+| **No soportados** | class instances, `Symbol`, `WeakMap`/`WeakSet`, **`URL` instances**, funciones (salvo pass-through) |
+
+**Por qué importa en CryptoDuels (16.4.5)**: los valores binarios (`Uint8Array`, `ArrayBuffer`, `DataView`) son argumentos **legítimos y soportados**, así que entran al cálculo de la cache key. De ahí salen dos de los moderates de 16.4.5 — GHSA-rhh4 (cross-user disclosure con binary args en la key) y GHSA-673q (RCE con returns `TypedArray`). Con `cacheComponents` OFF nada de esto se ejecuta, pero es el argumento para **no** pasar buffers/bytes a `use cache` el día que se habilite: si hay que pasar bytes (seeds, hashes, blobs), serializar a `string` hex/base64 en el borde. Coherente con el invariante del repo de que `BigInt` viaja como `string`, nunca como número ni binario.
+
+---
+
+## Troubleshooting
+
+- **Verbose cache logging**: `NEXT_PRIVATE_DEBUG_CACHE=1 pnpm --filter web dev` (también loguea ISR).
+- **Console logs con prefijo `Cache`** en dev = replay de logs de funciones cacheadas.
+- **Build colgado 50s**: `Filling a cache during prerender timed out, likely because request-specific arguments such as params, searchParams, cookies() or uncached data were used inside "use cache"` — un Promise de runtime se creó fuera del boundary (pasado como prop, por closure, o desde un `Map` compartido). Leer `cookies()`/`headers()` directo dentro de `use cache` **no** espera 50s: falla al instante con `next-request-in-use-cache`.
+- **Platform support**: Node server y Docker = sí; static export = **no**.
+
+[verified] https://nextjs.org/docs/app/api-reference/directives/use-cache#troubleshooting · https://nextjs.org/docs/app/api-reference/directives/use-cache#platform-support
+
+---
+
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/instant-navigations-stable-in-16-3.md`](references/instant-navigations-stable-in-16-3.md): Instant Navigations (stable in 16.3), Known Issues & Limitations, Migration from `unstable_cache`, References.
+El contenido de profundidad de este documento vive en [`references/instant-navigations-stable-in-16-3.md`](references/instant-navigations-stable-in-16-3.md): Instant Navigations (stable in 16.3), Known Issues & Limitations, Migration from `unstable_cache`, References. Handlers custom para `use cache: remote`: [`references/cache-handlers.md`](references/cache-handlers.md).

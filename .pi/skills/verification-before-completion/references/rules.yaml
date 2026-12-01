@@ -5,9 +5,9 @@
 rules:
   - id: verification-before-completion/test-command-output
     type: pattern
-    target: "**/*.test.ts"
-    expect: "vitest run|hardhat test"
-    description: "Tests must be verified with fresh command output, not assumed to pass"
+    target: "**/package.json"
+    expect: '"test:run"'
+    description: "Tests must be verified with fresh command output (pnpm test:run / test), not assumed to pass"
     severity: warn
 
   - id: verification-before-completion/build-exit-zero
@@ -19,10 +19,10 @@ rules:
 
   - id: verification-before-completion/react-doctor-score
     type: pattern
-    target: "apps/web/**/*.tsx"
+    target: "apps/web/react-doctor.config.json"
     expect: "react-doctor"
-    description: "Frontend changes require react-doctor score ≥ 100 before PR"
-    severity: error
+    description: "react-doctor is advisory (pnpm dlx react-doctor@latest apps/web --score). It is NOT a stage of pnpm ci:local; the score floor is owned by the react-doctor skill (95), not by this skill"
+    severity: warn
 
   - id: verification-before-completion/parseEventLogs
     type: pattern
@@ -33,45 +33,44 @@ rules:
 
   - id: verification-before-completion/accounting-invariant
     type: pattern
-    target: "contracts/**/*.sol"
-    expect: "sum.*balances.*escrows.*balanceOf|invariant"
-    description: "Fund-moving tests must verify accounting invariant: sum(balances) + sum(escrows) == vault.balanceOf()"
+    target: "contracts/test/invariants/accounting.test.ts"
+    expect: "assertAccountingInvariant"
+    description: "Fund-moving tests must verify sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault) via assertAccountingInvariant"
     severity: error
 
   - id: verification-before-completion/lint-biome
     type: pattern
-    target: "**/package.json"
-    expect: "biome check"
-    description: "Lint must be run with biome check and biome ci before committing"
+    target: "package.json"
+    expect: '"lint": "biome check --error-on-warnings'
+    description: "Lint gate is pnpm lint (biome check --error-on-warnings .); pnpm biome check . is what the ci:local lint stage runs"
     severity: warn
 
   - id: verification-before-completion/no-skip-without-ticket
     type: anti-pattern
     target: "**/*.test.ts"
     expect: "test\\.skip\\(true|it\\.skip\\("
-    description: "Skipped tests must have a linked ticket — no silent skips"
+    description: "Skipped tests must have a linked ticket — no silent skips (review-checked; pnpm test:hygiene covers tests that cannot fail, not skips)"
     severity: error
 
   - id: verification-before-completion/saigon-deploy-contracts
     type: pattern
-    target: "contracts/**/*.sol"
-    expect: "saigon|deploy"
-    description: "Contract changes must be deployed to Saigon testnet and smoke-tested before declaring complete"
+    target: "contracts/package.json"
+    expect: "deploy:saigon"
+    description: "Contract changes must be deployed to Saigon testnet (pnpm --filter contracts deploy:saigon) and smoke-tested before declaring complete"
     severity: error
 
   - id: verification-before-completion/stryker-mutation-score
     type: pattern
     target: "apps/worker/stryker.config.json"
-    expect: "mutation.*score.*80|stryker"
-    description: "Worker domain logic must have Stryker mutation score >= 80% before PR"
-    note: "thresholds.break=100 is configured in stryker.config.json. Explicit mutation.score gate deferred (docs/verify-resolution-2026-09-30.md)."
+    expect: '"break": 100'
+    description: "Worker mutation gate is thresholds.break = 100 in apps/worker/stryker.config.json (apps/web uses 75); every unjustified survivor breaks it"
     severity: error
 
   - id: verification-before-completion/aderyn-static-analysis
-    type: pattern
-    target: "contracts/**/*.sol"
-    expect: "aderyn"
-    description: "Contract changes should be run through Aderyn static analysis before declaring complete"
+    type: llm-eval
+    target: "contracts/package.json"
+    expect: "RETIRADO — no verificar"
+    description: "RETIRED 2026-11-30: Aderyn (tool des-publicado 2026-11-13) fue eliminado del repo — sin script, sin workflow, sin gate local. La verificación estática que reemplaza esto es Slither (contracts/tests + slither.yml) + revisión de dominio. Ver .pi/skills/aderyn-analysis como referencia histórica."
     severity: warn
 
   - id: verification-before-completion/jscpd-dry-gate
@@ -81,19 +80,26 @@ rules:
     description: "DRY gate must pass (jscpd --fail-on-new-clones) before committing — only blocks NEW clones vs origin/main"
     severity: warn
 
-  - id: verification-before-completion/biome-unused-rules
-    type: anti-pattern
-    target: "**/package.json"
-    expect: "biome check.*unused|biome ci.*deprecated"
-    description: "Biome promoted rules (v2.5.x → v2.5.14): unused/deprecated rules must be cleaned up"
+  - id: verification-before-completion/biome-version
+    type: version
+    target: "package.json"
+    expect: "2.6.6"
+    description: "Biome pinned at 2.6.6 in root devDependencies; latest stable 2.6.8 (patch releases add nursery rules only, no CLI or gate change). Source: https://github.com/biomejs/biome/blob/main/packages/@biomejs/biome/CHANGELOG.md"
     severity: warn
 
   - id: verification-before-completion/zod-env-validation
     type: pattern
-    target: "apps/worker/src/config/env-validator.ts"
-    expect: 'z\.(object|preprocess).*process\.env'
-    description: "Env vars must be validated at startup with Zod (apps/worker/src/config/env-validator.ts)"
+    target: "apps/worker/src/config/env-schema.ts"
+    expect: "export const envSchema = z.object"
+    description: "Env vars must be validated at startup with a Zod schema (apps/worker/src/config/env-schema.ts, consumed by env-validator.ts)"
     severity: error
+
+  - id: verification-before-completion/skills-gates
+    type: pattern
+    target: "package.json"
+    expect: '"validate:skills"'
+    description: "Skill edits must pass pnpm validate:skills + pnpm test:skills + pnpm check:rules before declaring complete"
+    severity: warn
 
   - id: verification-before-completion/max-file-lines
     type: pattern

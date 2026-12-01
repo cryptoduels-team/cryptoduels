@@ -9,16 +9,27 @@ auto_invoke:
   - "disenar test pyramid"
   - "configurar test infrastructure"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+verified: 2026-11-24
 ---
 
-> Verificado: 2026-11-10 (versiones resueltas contra node_modules/pnpm-lock, cada claim con fuente primaria):
-> - Vitest **5.0.1** resuelto (`^5.0.1` en pkg.json); upstream latest **5.1.0** — [releases](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0). 5.0.2–5.0.5 patches NO activos; 5.1.0 FEATURES nuevos (`--last-failed`, `vi.waitFor`, fake timers ampliado) NO activos hasta bump.
-> > 5.0.2–5.0.5 — mismos patches listados en references/vitest-v5-config.md (se mantiene al dia en el ref).
-> - Biome **2.5.14** resuelto; upstream latest **2.6.6** (2026-10-20) — [2.6.2](https://github.com/biomejs/biome/releases), [2.6.3](https://github.com/biomejs/biome/releases) — 59 reglas de nursery a stable incluyendo test rules. Pin de proyecto NO actualizado aún.
-> - fast-check **4.10.1** resuelto (`^4.10.1`); upstream latest **4.10.2** — [npm](https://registry.npmjs.org/fast-check). Patch update, sin breaking.
-> - Stryker **10.0.0** — [releases](https://github.com/stryker-mutator/stryker-js/releases)
-> - Playwright **1.63.0** resuelto; upstream latest **1.65** — [releases](https://github.com/microsoft/playwright/releases) — 7 breaking changes (inert, RFC 6265 cookies, aria snapshots, test.skip/function, failures reporter, -exclusive- lock, y otros). NO activos hasta bump.
-> - jsdom **30.1.0** resuelto (`^30.1.0` en pkg.json) — [releases](https://github.com/jsdom/jsdom/releases)
+> Verificado: 2026-11-24 contra `package.json` de raíz, `apps/web`, `apps/worker` y `pnpm-lock.yaml`
+> (cada claim con fuente primaria; lo no confirmado se omitió, no se adivinó).
+>
+> | Dependencia | Pin en repo | Resuelto (lock) | Upstream latest | Fuente |
+> |---|---|---|---|---|
+> | `vitest` | `^5.1.0` (web, worker) | **5.1.0** | 5.1.1 | [npm](https://registry.npmjs.org/vitest/latest) |
+> | `@vitest/coverage-v8` | `^5.1.0` | 5.1.0 | 5.1.0 | [npm](https://registry.npmjs.org/@vitest/coverage-v8) |
+> | `@playwright/test` | `1.65.0` (web) | 1.65.0 | 1.65.1 | [v1.65.0](https://github.com/microsoft/playwright/releases/tag/v1.65.0) |
+> | `jsdom` | `30.1.3` (web) | 30.1.3 | **31.0.1** | [v31.0.0](https://github.com/jsdom/jsdom/releases/tag/v31.0.0) |
+> | `fast-check` | `^4.10.2` (web, worker) | 4.10.2 | 4.11.0 | [v4.11.0](https://github.com/dubzzz/fast-check/releases/tag/v4.11.0) |
+> | `@stryker-mutator/core` + `vitest-runner` | `^10.1.1` (web, worker) | 10.1.1 | 10.1.1 | [v10.1.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0) |
+> | `@biomejs/biome` | `2.6.6` (raíz) | 2.6.6 | 2.6.8 | [2.6.8](https://github.com/biomejs/biome/releases) |
+> | `@cucumber/cucumber` | `^13.3.0` (raíz) | 13.3.0 | — | [13.3.0](https://github.com/cucumber/cucumber-js/releases) |
+>
+> Lo que cambia respecto a la verificación 2026-11-17: upstream publicó **vitest 5.1.1** (patch; el lock
+> resuelve 5.1.0, el rango `^5.1.0` lo cubre sin breaking) y **fast-check 4.11.0** (el lock resuelve
+> 4.10.2; 4.11.0 prepara la migración a v5 y no trae feature relevante para este repo). Sin cambios en
+> el código: solo el drift del §8f y dos notas de supply chain. Ver §8d, §8e y §8f.
 
 # Testing Patterns
 
@@ -31,6 +42,21 @@ La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la o
 - Prohibido el change detector: una aserción que rompe ante un refactor legal (`expect(spy).toHaveBeenCalled*` como única aserción). Se aserta el efecto observable.
 - Un test por clase de equivalencia, cuerpo de 30-45 líneas, DAMP (datos inline) en vez de DRY.
 - Gate: `pnpm test:hygiene` (ratchet contra `scripts/test-hygiene-baseline.json`).
+
+### Frontera con las otras skills de testing
+
+Esta skill es el **catálogo de patrones y la elección de tier**. Lo demás tiene dueño y aquí no se duplica:
+
+| Skill | De quién es |
+|---|---|
+| `writing-tests` | La **técnica de escritura**: clases de equivalencia, filtro anti-slop, cómo romper el código a mano para verificar que el test puede fallar |
+| `test-driven-development` | El **proceso** red-green-refactor y la disciplina de orden |
+| `vitest-worker-testing` | La **mecánica del runner** en `apps/worker`: `pool:forks`, leaks async, harness de WS, fixtures de Redis |
+| `solidity-testing` / `contract-invariant-testing` / `foundry-fuzz-testing` | El tier **contract**: Hardhat, invariantes, fuzz |
+| `playwright-best-practices` / `qa-visual` | El tier **E2E**: POM, flakiness, visual regression |
+| `bdd-gherkin` | El tier **BDD**: features y step definitions |
+
+Regla de desempate: si la pregunta es *qué* test escribir y en qué nivel → esta skill; si es *cómo redactarlo* → `writing-tests`.
 
 ## 1. Testing Pyramid (clasico) y Testing Trophy (alternativa frontend)
 
@@ -73,12 +99,30 @@ La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la o
 | **Riesgo** | Sobre-testar funciones triviales, holes en colaboracion | Tests integration mas lentos en CI |
 | **Diamond** | Balanceado (unit ≈ integration, pocos E2E) — bueno para equipos full-stack. Evita sobre-refactoring de unit tests al hacer cambios de dominio | |
 
-**CryptoDuels** mezcla modelos por dominio (Diamond funciona bien aquí):
-- `apps/web/` → Trophy (componentes + hooks + Wagmi son colaboraciones, no logica pura)
-- `apps/worker/` → Pyramid hibrido (logica de matchmaking/saga es densa, merece unit puro)
-- `contracts/` → Pyramid estricto (Solidity unit + invariant + fuzz, ver `solidity-testing` y `contract-invariant-testing`)
+**CryptoDuels** no elige el modelo: elige el **tier**, y el tier lo decide la forma del código
+(`docs/testing/TESTING-GUIDELINES.md` §4, regla T6 — la matriz es normativa; esto es el resumen operativo):
 
-> Ambos modelos son **heuristicas**, no prescripciones. Lo que importa es el equilibrio coste/confianza para TU codebase.
+| Lo que cambias | Tier | Infra | Dónde vive |
+|---|---|---|---|
+| Lógica pura: parsers, seed→outcome, math USDC/BigInt, schemas Zod, guards de state machine | Unit (sin I/O, sin mocks) | ninguna | `packages/shared/src/**`, `apps/worker/src/**`, `apps/web/src/**/__tests__` |
+| Lógica con estado propio (colas, matchmaking, locking) | Wire integration | Redis **real** (`*.wire.test.ts`) | `apps/worker/tests`, `pnpm --filter worker test:integration` |
+| Decoding de protocolo, ABI, payloads WS, logs | Golden | fixtures pinneados | `apps/worker/tests/golden`, `pnpm --filter worker test:golden` |
+| Feature que cruza worker + chain + cliente (duel, payout) | Integration | Redis real + anvil/Hardhat fork, operator fondeado | pendiente (Slice C de la guía) |
+| Dinero, permisos, auth, idempotencia | Integration + invariante | lo anterior + Foundry invariants | `contracts/test`, `pnpm --filter contracts test` |
+| UI React (render, form, estado) | Component | jsdom + provider tree real, wallet como EIP-1193 fake | `apps/web/**/__tests__` (Vitest + RTL) |
+| Camino del dinero visible (deposit, approve, entry) | E2E | Playwright, stack real o Saigon | `apps/web/e2e`, `apps/web/e2e-integration` |
+| Escenario de negocio legible por producto | BDD | Cucumber 13 sobre el harness del worker | `specs/features` + `specs/step-definitions` |
+| Solidity | Contract test sobre EVM real | Hardhat network / Foundry, cero mocks de EVM | `contracts/test` |
+| Carga, concurrencia, p99, backlog | Load/soak | k6 | `tests/load` |
+
+Desempates (misma fuente): **dos tiers candidatos ⇒ el más alto**; la chain nunca se mockea; Playwright solo
+donde el dinero o el auth es visible; el comportamiento que solo existe bajo concurrencia (Lua atómico,
+serialización de nonce, fan-out pub/sub, tormenta de reconexiones) no lo puede probar ningún mock.
+
+Trophy sigue siendo la heurística útil para *leer* `apps/web` (componentes + hooks + Wagmi son colaboraciones),
+pero no sustituye la matriz: un test de componente que aserta una clase CSS es un change detector lento.
+
+> Los modelos clásicos son **heuristicas**, no prescripciones. La matriz del repo sí es vinculante.
 
 ## 2. AAA Pattern
 
@@ -373,32 +417,56 @@ describe('heartbeat disconnect', () => {
 **Regla**: `beforeEach → vi.useFakeTimers()` + `afterEach → vi.useRealTimers()`. No mezclar timers reales y falsos en el mismo suite.
 
 
-### Vitest 5.1.0 — Nuevas features (pin: `^5.0.1` → NO activas aún)
+### 8d. Vitest 5.1.0 — features **activas** (pin `^5.1.0` en web y worker)
 
-Estas features NO están disponibles en el pin actual (`5.0.1`). Se listan para cuando se haga bump a `^5.1.0`.
+Resuelto **5.1.0** en el lockfile: lo que sigue ya corre en CI, no es "para cuando se haga bump".
 
 | Feature | Uso en CryptoDuels | Fuente |
 |---------|-------------------|--------|
-| `--last-failed` | `vitest run --last-failed` — re-ejecutar solo tests fallidos del run anterior (debug flaky en CI) | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
-| `--since-last-run` | `vitest run --since-last-run` — ejecutar solo tests afectados desde última run (vitest-diff-files) | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
-| `vi.waitFor` con `message` | `vi.waitFor(() => ..., { message: 'custom error' })` — mejores mensajes de failure en assertions asíncronas | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
-| Fake timers `node:timers`/`node:timers/promise` | Mock de timers nativos de Node, no solo `setTimeout`/`setInterval` del navegador | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+| `--last-failed` | `vitest run --last-failed` — reejecuta solo lo que falló en el run anterior; barato para debug de flaky del worker | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+| `--since-last-run` | Ejecuta solo los tests afectados desde el último run (estilo vitest-diff-files) — el loop corto mientras iteras en `apps/worker` | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+| Fake timers para `node:timers` y `node:timers/promise` | El heartbeat del worker y los timeouts de VRF usan timers nativos de Node, no solo los del navegador: ahora son mockeables con `vi.useFakeTimers()` | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+| Resultado por intento de retry/repeat | Base para inspeccionar qué intento falló en suites con `--repeats` (debug de flaky) | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+| `vi.setSystemTime()` con `Temporal.Instant` / `Temporal.ZonedDateTime` | Fechas del dominio sin reinstanciar relojes a mano | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+| Revisión interactiva de snapshots fallidos, `fsModuleCache` para coverage | DX local de snapshots; menos I/O en suites largas | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
 
-**Prioridad de bump**: `--last-failed` y `--since-last-run` son útiles para CI de CryptoDuels (worker grande, suites largas). `vi.waitFor(message)` mejora DX en assertions asíncronas del worker. Fake timers ampliado: útil para tests de WS heartbeat con `node:timers`.
+Config y breaking changes v4→v5 (incluido `clearMocks: true` por defecto): `references/vitest-v5-config.md`.
 
-### Playwright 1.65 — Breaking changes (pin: `1.63.0` → NO activas aún)
+### 8e. Playwright 1.65 — cambios **activos** (pin `1.65.0` en `apps/web`)
 
-> **CRÍTICO**: Playwright 1.65 tiene 7 breaking changes que afectan tests E2E de CryptoDuels. No hacer bump sin migrar. Fuentes: [v1.65.0](https://github.com/microsoft/playwright/releases).
+Resuelto 1.65.0: los cambios de comportamiento de la 1.65 **ya aplican** a `apps/web/e2e` y
+`apps/web/e2e-integration`. Solo se listan los verificados en las notas de release; lo demás que circula
+por ahí no está confirmado y no entra aquí.
 
-| Breaking Change | Impacto CryptoDuels | Acción requerida |
-|-----------------|-------------------|------------------|
-| `inert` attribute → uses `aria-disabled`/`hidden` | `getByRole` matchers con `inert` cambian comportamiento | Verificar tests con `inert` en elementos interactivos |
-| RFC 6265 cookie semantics | Cookies `SameSite=None` ya no requieren `Secure`; cookies sin `Secure` no se envían en HTTPS | Verificar tests de autenticación SIWE/sesiones |
-| Aria snapshots format change | `toMatchAriaSnapshot()` cambia formato esperado | Actualizar snapshots de componentes con aria tree |
-| `test.skip()` / `test.fail()` sin function | `test.skip('reason', () => {...})` ya no compilable | Cambiar a `test.skip('reason')` o `test.skip()` |
-| `failures` reporter | Nuevo reporter para resultados fallidos | Opcional: agregar a config de CI |
-| `-exclusive-` lock | Playwright bloquea ejecución exclusiva de tests | Verificar workflows con `test.only` |
-| Otros (VHS, snapshot, etc.) | Mejoras menores en visual testing | Revisar release notes si se hace bump |
+| Cambio | Qué es | Impacto CryptoDuels |
+|---------|--------|---------------------|
+| `test.skip()` / `test.fixme()` / `test.fail()` / `test.slow()` aceptan **solo una descripción** | La descripción se registra como anotación del test | **Breaking**: la forma `test.skip('motivo', () => {})` ya no es válida. En el repo se usan `test.slow()` y `test.skip(...)` de una sola línea — mantener esa forma |
+| Reporter `failures` + opción `onlyFailures` (HTML/JSON/JUnit) | Imprime fallos y retries exitosos sin output de progreso | Útil para CI del money-path, donde el ruido de progreso esconde el fallo |
+| Test lock `-exclusive-` (`test(..., { lock: '-exclusive-' }, ...)`) | Feature **opt-in**: un test corre solo cuando ningún otro está corriendo | No bloquea nada por defecto; sirve para el test que reinicia el stack |
+| Runner bajo Bun (`bunx --bun playwright test`) | Bun transpila los TS; sin watch mode ni `--tsconfig` | Fuera de alcance: el repo usa pnpm + Node 24 |
+| Nuevas APIs: `timeout`/`signal` en `cdpSession.send()`, `testRun.mode()`, `PLAYWRIGHT_TRANSFORM_CACHE_DIR` | Varios | Solo si aparece la necesidad |
+
+> Corrección respecto a la versión anterior de esta skill: se afirmaban "7 breaking changes" (atributo `inert`,
+> RFC 6265 en cookies, formato de aria snapshots, `-exclusive-` como bloqueo) que **no aparecen en las notas
+> de release de 1.63–1.65** ([v1.65.0](https://github.com/microsoft/playwright/releases/tag/v1.65.0)). Se
+> eliminaron: eran plausibles, no verificados. La única ruptura confirmada es la firma de
+> `skip`/`fixme`/`fail`/`slow`.
+
+### 8f. Drift conocido del toolchain de test
+
+| Dependencia | Repo | Upstream | Qué implica |
+|---|---|---|---|
+| `vitest` | 5.1.0 (resuelto) | **5.1.1** | Patch sin breaking; el rango `^5.1.0` del repo lo cubre en el próximo `pnpm install` con resolución nueva. No hay feature nueva documentada en 5.1.1 que cambie patrones de esta skill ([npm](https://registry.npmjs.org/vitest/latest)) |
+| `jsdom` | 30.1.3 | **31.0.1** | 31.0.0 es mayor con ruptura: CSS reescrito (cascade layers, nesting, `@scope`, `@property`) y valores computados pueden diferir; canvas pasa de `canvas` a `@napi-rs/canvas` (v1.0.13+); `JSDOM.fromURL()`/`fromFile()` pueden devolver documentos **parcialmente parseados** (esperar `DOMContentLoaded`/`load`). Engines: `^22.22.2 \|\| ^24.15.0 \|\| >=26`. No hacer bump sin pasar la suite de `apps/web` ([v31.0.0](https://github.com/jsdom/jsdom/releases/tag/v31.0.0)) |
+| `@biomejs/biome` | 2.6.6 | 2.6.8 | Solo reglas **nursery** nuevas (`noBufferConstructor`, `noConfusingArraySplice`, `noDynamicRequire`, `noAsyncPromiseFinally`, `noDuplicateTypeConstituents`, entre otras): no activas por defecto, sin breaking ([2.6.8](https://github.com/biomejs/biome/releases)) |
+| `@playwright/test` | 1.65.0 | 1.65.1 | Patch: fix de `useDefineForClassFields: false` con clases decoradas y de locations bajo Bun ([v1.65.1](https://github.com/microsoft/playwright/releases/tag/v1.65.1)) |
+| `fast-check` | 4.10.2 (resuelto) | **4.11.0** | 4.11.0 prepara la migración a v5; sin breaking documentado en v4 para los patrones de property tests del repo. 4.10.0 introduce la **Plugin API** y deprecó el ciclo de vida por parámetros: `reporter`/`asyncReporter`, `timeout`, `onFinished`/`beforeRun`, `onPropertyFailure`/`afterFailure` → migrar a plugins (`beforeEach`, `afterEach`, `timeout`) ([v4.11.0](https://github.com/dubzzz/fast-check/releases/tag/v4.11.0), [v4.10.0](https://github.com/dubzzz/fast-check/releases/tag/v4.10.0)) |
+| `@stryker-mutator/*` | 10.1.1 | 10.1.1 | Al día (latest 10.x). 10.1.0: el `vitest-runner` reporta fallos de recolección de mutantes en vez de contarlos como *survived* (antes inflaba el score) y deja de seleccionar tests cuyo nombre solo empieza por el filtrado; timing por fase opt-in vía reporter sidecar ([v10.1.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0)) |
+
+**Seguridad y supply chain (Nov 2026):**
+
+- `vitest` GHSA-82fw-gwwq-j7x9 (mocker, medium): corregido en 4.1.11 / 5.0.0-rc.2 — el repo resuelve **5.1.0**, parcheado; no hace falta acción ([advisory](https://github.com/advisories/GHSA-82fw-gwwq-j7x9))
+- Stryker **10.1.1** es un re-release de 10.1.0 por un incidente de provenance de sigstore: la versión instalada en el repo es la definitiva, pero al hacer cualquier `pnpm install` nuevo con Stryker, verificar que resuelve a **10.1.1** (no 10.1.0) ([releases](https://github.com/stryker-mutator/stryker-js/releases))
 
 ## 9. Best Practices
 
@@ -499,8 +567,8 @@ it('client handler accepts every shape allowed by the contract', () => {
 
 ## Material de referencia
 
-> Nuevas secciones en 2.6.6/5.1.0/1.65 update (2026-11-10): 14b. Biome 2.6.x test rules (stable), 14f. Playwright 1.65 breaking changes.
+> Actualizado 2026-11-24: §8f drift vitest 5.1.1 / fast-check 4.11.0 + notas supply chain (GHSA-82fw-gwwq-j7x9 parcheado, Stryker 10.1.1 re-release). En las referencias: 14b Biome test rules, 14d jsdom 31, 14f Playwright 1.65.
 
-El contenido de profundidad de este documento vive en [`references/12-mutation-testing-property-based-testi.md`](references/12-mutation-testing-property-based-testi.md): 12. Mutation Testing & Property-Based Testing, 13. AI-assisted test generation (con caveats), 14b. Biome Testing Lint (pin: `@biomejs/biome@^2.5.14`), 14c. Tailwind 4.3.x — Updates & Deprecations, 14d. jsdom 30 — Node.js Version Breaking Change, 14e. Mutation Testing Trends (2026), 15. Resources, Cross-References por capa.
+El contenido de profundidad de este documento vive en [`references/12-mutation-testing-property-based-testi.md`](references/12-mutation-testing-property-based-testi.md): 12. Mutation Testing & Property-Based Testing, 13. AI-assisted test generation (con caveats), 14b. Biome Testing Lint (pin: `@biomejs/biome@2.6.6`), 14c. Tailwind 4.3.x — Updates & Deprecations, 14d. jsdom 30→31 (Node engines y rupturas), 14e. Mutation Testing Trends (2026), 14f. Playwright 1.65 (pin `1.65.0`), 15. Resources, Cross-References por capa.
 
 Vitest config en [`references/vitest-v5-config.md`](references/vitest-v5-config.md): 12. Breaking Changes v4→v5, 13. Multi-project setup, 14. V5 stable features (vi.when, --repeats, clearMocks default), 15. Resources.

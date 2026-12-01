@@ -9,11 +9,12 @@ auto_invoke:
   - "implementar Vault/GitHub Secrets"
   - "securizar variables de entorno"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+verified: 2026-11-24
 ---
 
 # Secrets Management
 
-> Verificado: 2026-10-06. **Oct 2026 additions**: stateless GitHub App installation tokens (Oct 2), unvalidated npm trusted publishing expiring (Oct 2), secret scanning new detectors: Lovable/Supabase/Pydantic (Oct 5). **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-09-22 (TruffleHog v3.97.4 bump, vulnerability-alerts:read). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-11-24. **Nov 2026 (late) additions**: secret scanning REST API — `secret_category`, `exclude_secret_types` y dismiss reason "Mitigated" (GHES 3.23); SLSA v1.2 Approved con Source Track (L2/L3); GitHub empuja workflow lockfiles + artifact attestations como mecanismo estándar de fijación de actions (ver `references/secret-scanning.md`). **Nov 2026 additions**: escaneo de secretos en logs de GitHub Actions (preview, 9-nov), secret scanning on-demand en la review de Copilot (17-nov), detector de Cloudflare service tokens (12-nov), `pull_request_target` bloqueado por defecto el 2-dic, incidente de plataforma de Railway (21-oct) con rotación obligatoria de credenciales. Cobertura real por capas en este repo: ver *Cobertura de secret scanning (Nov 2026)*. **Oct 2026 additions**: stateless GitHub App installation tokens (Oct 2), unvalidated npm trusted publishing expiring (Oct 2), secret scanning new detectors: Lovable/Supabase/Pydantic (Oct 5). **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-09-22 (TruffleHog v3.97.4 bump, vulnerability-alerts:read). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -196,6 +197,22 @@ La clave privada del operador firma TODAS las transacciones del protocolo. Su co
 
 > El worker solo tiene acceso a `OPERATOR_PRIVATE_KEY` — el frontend nunca la toca. Si en algun momento el frontend la necesita (por la razon que sea), eso es un **error de diseno**, no de configuracion.
 
+### Incidente de plataforma 2026-10-21 — rotacion obligatoria del worker
+
+Railway sufrio acceso no autorizado a sistemas internos el 21-oct-2026. Lo que recomendo oficialmente a todos los clientes: **revocar y reemplazar las credenciales sensibles guardadas en Railway anteriores al 21-oct**, cerrar el acceso publico a las bases de datos, revisar los audit logs de GitHub y las apps instaladas, y mirar los audit logs del container registry. El 30-oct publico el seguimiento: parches de seguridad automaticos y redeploys tras la regeneracion de credenciales.
+
+> Sealed **no** es inmune: sellar oculta el valor en el dashboard, no lo protege de un compromiso de la plataforma. Un incidente del proveedor rota todos los secretos que ese proveedor almacena.
+
+Orden de rotacion en este repo (el primer paso no es un cambio de env var):
+
+1. **`OPERATOR_PRIVATE_KEY` — es una wallet.** Generar clave nueva y, en el vault: `grantRole(OPERATOR_ROLE, nueva)` + `grantRole(ATTESTOR_ROLE, nueva)` (ambos roles se conceden al operator en `initialize` — `contracts/contracts/CryptoDuelsVaultSkill.sol`), desplegar el worker con la clave nueva sellada, drenar sin duelos a medias (`resilience-patterns`), y **solo despues** `revokeRole` de la direccion vieja. Ambos `grantRole`/`revokeRole` son de `DEFAULT_ADMIN_ROLE`, que en produccion tiene el Safe: la rotacion es una transaccion owner-only con efecto sobre fondos → **confirmacion humana explicita antes de ejecutar** (`AGENTS.md`, irreversible).
+2. **`JWT_SECRET` / `SIWE_SESSION_SECRET`** — rotar y aceptar el logout masivo; una sesion firmada con la clave vieja debe dejar de valer.
+3. **`RONIN_RPC_API_KEY` / `RONIN_WSS_API_KEY`** — regenerar en el proveedor y actualizar la sealed var del worker.
+4. **`REDIS_PASSWORD`** — rotar, cerrar el acceso publico al servicio y aplicar el workaround sealed-reference de la seccion anterior.
+5. **Auditar**: logs estructurados del operador (`action`, `playerId`, `amount`, `txHash`, `timestamp`) buscando transacciones no iniciadas, y `getLogs` del vault en la ventana del incidente.
+
+> Fuente: [Railway — October 21 security incident](https://railway.com/changelog/2026-10-23-october-21-security-incident) — Oct 23, 2026; seguimiento de regeneracion de credenciales en [railway.com/changelog](https://railway.com/changelog) — Oct 30, 2026; informe completo del incidente en [Railway blog](https://blog.railway.com/p/incident-report-october-security-incident): ~1.85% de workspaces (~100k) afectados, objetivo declarado: claves de proveedores de AI, builds pausados 20-oct 17:03 → 22-oct 22:49 UTC.
+
 ### Railway — Pin to environment sealed variable
 
 Para variables de Railway que apuntan a URLs de providers, el binding reference es la forma canonical de anclar config:
@@ -367,6 +384,37 @@ These are now part of GitHub's default secret scanning coverage and are automati
 
 > Fuente: [Secret scanning adds detectors for Lovable, Supabase, and more](https://github.blog/changelog/2026-10-05-secret-scanning-adds-detectors-for-lovable-supabase-and-more/) — Oct 5, 2026.
 
+## Cobertura de secret scanning (Nov 2026) — que cubre aqui y que no
+
+Tres capacidades nuevas de GitHub, evaluadas contra este repo antes de adoptarlas:
+
+| Capacidad | Disponibilidad | ¿Aplica a CryptoDuels? |
+|---|---|---|
+| Escaneo de **logs de GitHub Actions** (preview, 9-nov-2026) | Solo Enterprise Cloud con **GitHub Secret Protection** o **Advanced Security** (incluye data residency en GHE.com); off por defecto | **N/A** — repo privado en plan Free/Team. No lo compres para esto: el problema que resuelve se evita con disciplina de logs |
+| **Secret scanning on-demand** en la review de seguridad de Copilot (17-nov-2026) | Copilot CLI / app / SDK / code review; **off por defecto**, opt-in por repo en Settings > Copilot > Code review > Secret scanning | **Opcional** — útil justo aqui porque los agentes escriben codigo: `/security-review` sobre el trabajo del agente antes del merge |
+| Detector **Cloudflare service token** (`cloudflare_access_service_token`, 12-nov-2026) | Estandar, sin config | **N/A** — no hay Cloudflare Access delante de Vercel ni del worker |
+
+### Limites del escaneo de logs (no confundirlos con cobertura)
+
+Cuando existe la licencia, GitHub escanea los logs al terminar el run y crea alertas (con validacion de los tipos soportados) que sobreviven al borrado del log. Lo que **no** hace en preview: no rellena logs anteriores (sin backfill), no detecta patrones genericos ni custom, no detecta secretos marcados por IA ni los ya enmascarados por Actions, y no emite notificaciones.
+
+> Consecuencia operativa: un `echo "${{ secrets.X }}"` sigue siendo invisible para el escaner. La regla es **no imprimir nunca un secret**, no confiar en el escaner para atraparlo. Fuente: [Secret scanning detects secrets in GitHub Actions workflow logs](https://github.blog/changelog/2026-11-09-secret-scanning-detects-secrets-in-github-actions-workflow-logs/) — Nov 9, 2026; on-demand: [Secret scanning on demand for developers and agents](https://github.blog/changelog/2026-11-17-secret-scanning-on-demand-for-developers-and-agents/) — Nov 17, 2026; Cloudflare: [Secret scanning detects Cloudflare service tokens](https://github.blog/changelog/2026-11-12-secret-scanning-adds-a-detector-for-cloudflare/) — Nov 12, 2026.
+
+### Las tres capas que SI cubren cada cambio en este repo
+
+1. **`hooks-guard` → `secrets-guard`**: deniega en duro `write`/`edit` con private keys, tokens AWS/GitHub/provider, bloques PEM, JWTs, connection strings con credenciales o passwords hardcodeadas. No se negocia ni se rodea. Mapa completo en `docs/HOOKS-INVENTORY.md`.
+2. **TruffleHog en los git hooks**: staged en pre-commit y rango empujado en pre-push (`scripts/hooks/pre-push.sh`, fail-closed si falta `.trufflehogignore`).
+3. **`gitleaks` programado** cada 4 dias sobre el historial completo (`.github/workflows/secret-scan.yml` + `.gitleaks.toml`). Corre por `schedule`, no por PR: un check verde de "Secret Scan" **no** significa que ese PR se escaneo (ver `docs/runbooks/ci-runners.md`).
+
+### `pull_request_target` bloqueado por defecto (2-dic-2026)
+
+GitHub bloquea `pull_request_target` por defecto en **todos los repos publicos** (Free, Team y Enterprise Cloud; no GHES) salvo que una Actions event policy lo permita explicitamente. Arranca en modo evaluacion, avisa con brownouts y luego aplica en duro.
+
+- Relevancia real aqui: el repo es **privado** (`cryptoduels-team/cryptoduels`) y **ningun workflow usa `pull_request_target`** — hoy es N/A.
+- Se vuelve relevante el dia que el repo pase a publico, y es justo el vector de CVE-2026-45321 (ver Wave 4 en `references/secret-scanning.md`). Si algun workflow lo necesita: permitirlo por *workflow file targeting*, nunca en glob.
+
+> Fuente: [pull_request_target blocked by default December 2](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/) — Nov 2, 2026.
+
 ## Best Practices
 
 1. **Never commit secrets** to Git
@@ -399,6 +447,10 @@ These are now part of GitHub's default secret scanning coverage and are automati
 
 > **Regla crítica**: ante cualquier exposicion sospechosa (leak en log, acceso no autorizado, supply chain incident), rotar **inmediatamente** — no esperar al ciclo.
 
+> **Compromiso del proveedor de hosting**: si el incidente es del proveedor (Railway, Vercel), el disparador no es "¿use el secreto en ese periodo?" sino "¿estaba almacenado ahi?". Se rotan todos los secretos de esa plataforma, en el orden de la seccion *Incidente de plataforma 2026-10-21*.
+
+> **Tokens de `gh` en CI, scripts y agentes**: fuera del alcance de esta skill. La politica (suelo `gh >= 2.105.0`, tokens OAuth expirantes, nunca cachear `gh auth token`, `GH_TOKEN`/`GITHUB_TOKEN` no se refrescan) vive en la skill `github-pr`.
+
 ### Manual Rotation Process
 
 1. Generate new secret
@@ -409,4 +461,4 @@ These are now part of GitHub's default secret scanning coverage and are automati
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/secret-scanning.md`](references/secret-scanning.md): Secret Scanning, npm v12 — install-time security defaults (Jul 8, 2026, GA), Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11), CI Artifacts — Nunca confes en ellos (CRITICO), Supply Chain Security — August 2026 Updates, Pin to Digests — Prevenir Supply Chain Poisoning (2026), npm trusted publishing expiry (Oct 2, 2026), Stateless App tokens (Oct 2, 2026), Related Skills.
+El contenido de profundidad de este documento vive en [`references/secret-scanning.md`](references/secret-scanning.md): Escaneo de logs de Actions, on-demand vía Copilot y detector Cloudflare (Nov 2026, con checklist si el repo pasa a público), Secret Scanning, npm v12 — install-time security defaults (Jul 8, 2026, GA), Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11), CI Artifacts — Nunca confes en ellos (CRITICO), Supply Chain Security — August 2026 Updates, Pin to Digests — Prevenir Supply Chain Poisoning (2026), npm trusted publishing expiry (Oct 2, 2026), Stateless App tokens (Oct 2, 2026), SLSA v1.2 Approved con Source Track, workflow lockfiles + artifact attestations, `secret_category`/`exclude_secret_types`/dismiss "Mitigated" (GHES 3.23). Related Skills.

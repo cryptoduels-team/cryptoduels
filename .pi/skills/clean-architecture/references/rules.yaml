@@ -13,15 +13,17 @@ rules:
   - id: clean-architecture/screaming-architecture
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "/(controllers|services|models|adapters)/"
+    expect: "/(controllers|services|models)/"
     description: "Folders must use business domain names (duels/, matchmaking/), not technical layers (controllers/, services/)"
+    note: "`adapters/` NO va en esta lista: desde ADR-0030 cada módulo tiene domain/application/ports/adapters DENTRO. Lo prohibido es la capa técnica como hermana del dominio (apps/worker/src/adapters/)."
     severity: error
 
   - id: clean-architecture/screaming-architecture-web
     type: anti-pattern
     target: "apps/web/src/**/*.ts"
-    expect: "/(controllers|services|models|adapters)/"
+    expect: "/(controllers|services|models)/"
     description: "Frontend folders must use business domain names (duels/, games/, wallet/), not technical layers"
+    note: "`adapters/` no se marca aquí por el mismo motivo que en la regla del worker (ADR-0030)."
     severity: error
 
   - id: clean-architecture/dependency-inversion
@@ -33,19 +35,48 @@ rules:
 
   - id: clean-architecture/domain-no-framework
     type: anti-pattern
-    target: "packages/shared/src/**/*.ts|apps/worker/src/duels/**/*.ts|apps/worker/src/events/**/*.ts|apps/worker/src/matchmaking/**/*.ts|apps/worker/src/operator/**/*.ts|apps/worker/src/auth/**/*.ts|apps/worker/src/ws/**/*.ts|apps/worker/src/games/**/*.ts"
-    expect: "import.*from 'next/server'"
-    description: "Domain layer must never import framework (NextResponse, etc.)"
-    note: "Worker domain modules: duels/, events/, matchmaking/, operator/, auth/, ws/, games/. Route handlers/middleware are not domain."
+    target: "**/domain/**/*.ts"
+    expect: "import.*from 'next(/|')"
+    description: "Domain layer must never import framework (next/server, NextResponse)"
+    note: "Es la regla `infrastructure-import` de scripts/check-layer-imports.mjs (ADR-0030 §3), ahora que las capas viven dentro del módulo: **/domain/** en todo el monorepo."
     severity: error
 
   - id: clean-architecture/domain-no-infra
     type: anti-pattern
-    target: "packages/shared/src/**/*.ts|apps/worker/src/duels/**/*.ts|apps/worker/src/events/**/*.ts|apps/worker/src/matchmaking/**/*.ts|apps/worker/src/operator/**/*.ts|apps/worker/src/auth/**/*.ts|apps/worker/src/games/**/*.ts"
-    expect: "import.*publicClient.*from.*adapters"
-    description: "Domain layer must never import infrastructure (viem publicClient, Redis, etc.)"
-    note: "excludes ws/ (WebSocket server.ts legitimately uses ws library; logger.ts uses pino)"
+    target: "**/domain/**/*.ts"
+    expect: "import.*from '(viem|ioredis|ws|express|node:fs|node:child_process|node:crypto)(/|')"
+    description: "Domain layer must never import infrastructure (viem, ioredis, ws, express, node builtins)"
+    note: "Regla `infrastructure-import` del gate. Los adapters (*/adapters/*, infra/) son el ÚNICO sitio que importa esto."
     severity: error
+
+  - id: clean-architecture/domain-no-clock
+    type: anti-pattern
+    target: "**/domain/**/*.ts"
+    expect: "(Date\\.now\\(\\)|new Date\\(\\)|performance\\.now\\(\\))"
+    description: "Domain must not read the clock — inject ClockPort (ADR-0030 §3, regla clock-read)"
+    note: "`new Date(valor)` y `Date.parse(valor)` son parseo, no lectura: tolerados por el gate."
+    severity: error
+
+  - id: clean-architecture/domain-no-env
+    type: anti-pattern
+    target: "**/domain/**/*.ts"
+    expect: "process\\.env"
+    description: "Domain must not read process.env — config comes from the composition root (ADR-0030 §3, regla environment-read)"
+    severity: error
+
+  - id: clean-architecture/layer-gate-wired
+    type: config
+    target: "package.json"
+    expect: '"check:layers"'
+    description: "El gate de capas hexagonales debe seguir cableado (node scripts/check-layer-imports.mjs)"
+    severity: error
+
+  - id: clean-architecture/file-size-cap
+    type: config
+    target: "package.json"
+    expect: '"check:file-size"'
+    description: "Cap de 400 lineas por archivo de produccion, con ratchet en scripts/check-file-size.mjs"
+    severity: warn
 
   - id: clean-architecture/project-references
     type: config
@@ -56,16 +87,18 @@ rules:
 
   - id: clean-architecture/domain-events-past-tense
     type: pattern
-    target: "packages/shared/**/*.ts"
-    expect: "Event"
-    description: "Domain events should use past-tense naming (DuelCreatedEvent, DuelResolvedEvent)"
+    target: "apps/worker/src/infra/event-bus.ts"
+    expect: "Duel(Resolved|Created|Cancelled)"
+    description: "Domain events use past-tense names (DuelResolved, DuelCreated) — a fact that already happened"
+    note: "El bus tipado vive en infra/event-bus.ts, no en packages/shared: los eventos de dominio no cruzan apps."
     severity: warn
 
   - id: clean-architecture/never-serialize-bigint
     type: anti-pattern
     target: "**/*.ts"
-    expect: "Response\\.json\\(\\{[^}]*\\}\\)"
-    description: "BigInt must be converted to string before JSON serialization — never pass raw BigInt to Response.json()"
+    expect: "Response\\.json\\(\\{\\s*\\w+\\s*\\}\\)"
+    description: "BigInt must be converted to string before JSON serialization — never pass a raw BigInt shorthand into Response.json()"
+    note: "Forma estrecha a proposito: matchea `Response.json({ balance })` (shorthand), no cualquier objeto. Si el campo ya es string, no dispara."
     severity: error
 
   - id: clean-architecture/tsconfig-references

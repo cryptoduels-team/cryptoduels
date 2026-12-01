@@ -87,10 +87,14 @@ export class StatsBroadcaster {
         },
       };
 
-      // Broadcast to all connected sessions (payload is tiny and non-sensitive)
+      // Serialize-once broadcast: notifyPlayers JSON.stringify's the payload a
+      // single time and fans it out to every OPEN session.
+      const openAddresses: `0x${string}`[] = [];
       for (const [address, ws] of this.sessions.entries()) {
-        if (ws.readyState !== WebSocket.OPEN) continue;
-        this.sessions.notifyPlayer(address, message);
+        if (ws.readyState === WebSocket.OPEN) openAddresses.push(address);
+      }
+      if (openAddresses.length > 0) {
+        this.sessions.notifyPlayers(openAddresses, message);
       }
     } catch (err) {
       logger.warn('stats:broadcast_failed', {

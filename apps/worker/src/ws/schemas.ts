@@ -6,6 +6,10 @@
  */
 
 import {
+  SettleReportPayloadSchema,
+  SettleResetPayloadSchema,
+} from '@cryptoduels/shared/schemas/settle-messages';
+import {
   CorrelationId,
   SiweAuthPayloadSchema,
   SKILL_GAME_TYPE,
@@ -82,6 +86,11 @@ export const QueueJoinSchema = z.object({
 
 export const QueueLeaveSchema = z.object({
   type: z.literal('queue:leave'),
+  correlationId: optionalCorrelationId,
+});
+
+export const QueueBotAcceptedSchema = z.object({
+  type: z.literal('queue:bot_accepted'),
   correlationId: optionalCorrelationId,
 });
 
@@ -188,6 +197,24 @@ export const PongResignSchema = z.object({
   }),
 });
 
+// ─── Settlement consensus (from shared/schemas/settle-messages) ─────────
+// The payload schemas are the shared protocol contract; this gate adds the
+// envelope (type + optional correlationId). settle:report is fund-critical
+// (it triggers on-chain settlement or the void path); settle:reset only
+// clears a stale proposal and moves no funds.
+
+export const SettleReportSchema = z.object({
+  type: z.literal('settle:report'),
+  correlationId: optionalCorrelationId,
+  payload: SettleReportPayloadSchema,
+});
+
+export const SettleResetSchema = z.object({
+  type: z.literal('settle:reset'),
+  correlationId: optionalCorrelationId,
+  payload: SettleResetPayloadSchema,
+});
+
 // ─── Commit-Reveal (from shared/ws-messages) ────────────────────────
 
 export const CommitRevealSubmitSchema = z.object({
@@ -218,6 +245,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   AuthMessageSchema,
   QueueJoinSchema,
   QueueLeaveSchema,
+  QueueBotAcceptedSchema,
   DuelChooseSchema,
   AckSchema,
   PingSchema,
@@ -227,6 +255,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   ChessDrawAcceptSchema,
   PongPaddleInputSchema,
   PongResignSchema,
+  SettleReportSchema,
+  SettleResetSchema,
   CommitRevealSubmitSchema,
   CommitRevealRevealSchema,
 ]);

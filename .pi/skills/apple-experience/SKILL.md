@@ -1,6 +1,6 @@
 ---
 name: apple-experience-design
-description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (material system + transparency slider), WWDC26 7 design principles, spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 (5 domains, Assistive Access, Voice Control), native route transitions (Next transitionTypes / ViewTransition), GSAP 3.15 easeReverse, AnimateView (React 19.3 + ViewTransition), Motion 14.x (drag JS, stagger edges/random, animateLayout core, scaleZ, hardware-accelerated independent transforms), and Phosphor *Icon convention.
+description: "Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (HIG materials: functional layer only, regular/clear variants, dimming layer), the 8 HIG design principles (reintroduced 2026-06-08), spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 (5 domains), native route transitions (Next transitionTypes / ViewTransition), GSAP 3.15.1 easeReverse, AnimateView (React 19.3 + ViewTransition), Motion 14.14 (pinch multitouch, press count/hold, layout spring velocity + mass auto, LazyMotion hydration fix, drag headless, animateLayout core, scaleZ), and Phosphor *Icon convention."
 trigger: "cuando diseñes UI premium, animaciones con física o spring, micro-interacciones satisfactorias, o componentes que necesiten sentirse satisfactorios al usar"
 scope: frontend
 auto_invoke:
@@ -13,39 +13,40 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 2.7.0
+  version: 2.8.0
   sources:
-    - WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
-    - WWDC26 session 102 "Platforms State of the Union" — Liquid Glass refinements, iOS 27
-    - Apple Human Interface Guidelines — Design Principles page (added WWDC26)
-    - Apple Developer — Liquid Glass Technology Overview (WWDC26 refinements)
-    - Motion 14.10.0 latest (npm latest 14.10.0; proyecto en Motion 13.x) — press con count/hold/repeat §14.10, drag headless §14.10, Reorder keyboard accessibility §14.9, transition.out §14.7, useScroll scrollXLength §14.7, scopeMotion §14.5, stagger from:"edges"/"random"/grid §14.3, animateLayout core §14.1, scaleZ §14.3, hardware-accelerated independent transforms §14.2, isValidProp (breaking), motion.create(), Reorder multidimensional+RTL, AnimatePresence compat, scroll perf, CSS var SVG writes
-    - 'Motion 14.0.0 BREAKING: removed internal APIs restored in 13.5.1 for framer-motion compat 13.0–13.4; pinning internal framer-motion/motion-dom/motion-utils deps (fuente: changelog 2026-10-02)'
-    - Tailwind CSS v4.2.4 — achromatic oklch color model, @theme inline, CSS-first config
-    - Tailwind CSS v4.3.3 — CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* utilities, oklch achromatic hue-preserving fixes
+    - 'WWDC26 session 250 "Principles of great design" — 8 design principles, Delight incluido (fuente: https://developer.apple.com/videos/play/wwdc2026/250/)'
+    - 'Apple HIG — Design principles: reintroducidos 2026-06-08; 8 principios Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight (fuente: https://developer.apple.com/design/human-interface-guidelines/design-principles)'
+    - 'Apple HIG — Materials: Liquid Glass es capa funcional, nunca content layer; variantes regular/clear; dimming layer 35% bajo clear; revisión más reciente 2025-09-09 (fuente: https://developer.apple.com/design/human-interface-guidelines/materials)'
+    - 'WWDC26 session 102 "Platforms State of the Union": Liquid Glass difunde contenido complejo, borde oscurecido + specular más brillante, slider en Settings de ultra clear a fully tinted, sidebars hasta el borde con refracción e iconos con acento, toolbar uniforme al scrollear, corner radius más cerrado, iconos más definidos (fuente: https://developer.apple.com/videos/play/wwdc2026/102/)'
+    - 'Apple HIG — Tab bars: el tab bar flota sobre el contenido con fondo Liquid Glass a través del cual se ve el contenido (fuente: https://developer.apple.com/design/human-interface-guidelines/tab-bars)'
+    - 'Motion 14.14.0 latest; repo resuelve 14.14.0 (pin ^14.8.0) — pinch multitouch/rotate §14.11, spring visualDuration/bounce honran velocity §14.12, layout preserva spring velocity + mass:"auto" §14.13, LazyMotion hydration blink §14.14, press con count/hold/repeat §14.10, drag headless §14.10, Reorder keyboard a11y §14.9, transition.out §14.7, useScroll scrollXLength §14.7, scopeMotion §14.5, stagger from:"edges"/"random"/grid §14.3, animateLayout core §14.1, scaleZ §14.3, transforms independientes §14.2, isValidProp (breaking), motion.create(), Reorder multidimensional+RTL (fuente: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md)'
+    - 'Motion 14.0.0 BREAKING: removed internal APIs restored in 13.5.1 for framer-motion compat 13.0–13.4; pinning internal framer-motion/motion-dom/motion-utils deps (fuente: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md, release 2026-10-02)'
+    - 'Tailwind CSS 4.3.5 latest (2026-11-06); repo pin core 4.2.4 + @tailwindcss/postcss ^4.3.5 — achromatic oklch color model, @theme inline, CSS-first config (fuente: https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5)'
+    - 'Tailwind CSS v4.3.0 (2026-05-08) — @container-size, scrollbar-*/zoom-*/tab-*, @variant apiladas y compuestas, --default(...); v4.3.3 fix de hue en achromatic oklch; v4.3.4 @tailwindcss/turbopack (fuente: https://github.com/tailwindlabs/tailwindcss/blob/main/CHANGELOG.md)'
     - VisionOS 27 session 287 — Spatial Preview, Web Environments in Safari 27
     - iOS 26.1 Motion Design Guide
     - WWDC26 "Make your game great with touch" session 358
     - Apple SF Symbols 7 — dynamic icon properties, Icon Composer beta, unified design tokens
     - Apple Accessibility 2026 — 5 domains (Vision, Speech, Mobility, Cognitive, Hearing), Assistive Access, enhanced Voice Control
-    - GSAP 3.15.0 (2026-04-13) — easeReverse (adaptive directional easing), yoyoEase deprecated
+    - 'GSAP 3.15.1 latest = repo pin (^3.15.1); 4.0.0-beta.4 es prerelease, no adoptar — easeReverse (adaptive directional easing), yoyoEase deprecated (fuente: https://registry.npmjs.org/gsap)'
     - Motion+ 2.12.0 (2026-06-09) — curtains / useCurtains reveal transitions (paid motion-plus package)
     - Motion+ 4.0.0 (2026-10-09) — Gallery component, requires motion@^14.1.0, animateLayout moved from Motion+ to motion core
     - Motion UI 4.0.0 (2026-10-09) — Gallery component, requires motion@^14.1.0, improved tree shaking
     - Motion UI 0.0.2 (2026-08-13) — Toast stack (spring compartido escalado), shadcn registry @motion/*
     - Next.js Link transitionTypes (desde v16.2.0) + React ViewTransition — transiciones de ruta nativas
-    - 'Next.js v16.4.2 LTS (latest stable); v16.3.x end-of-line (fuente: GitHub releases)'
+    - 'Next.js v16.4.6 (npm latest); repo pin 16.4.5; v16.3.x end-of-line (fuente: https://github.com/vercel/next.js/releases/tag/v16.4.6)'
     - 'Next.js v16.5.0 canary — Partial Prefetching, Cached Navigation (fuente: v16.5.0-canary.19)'
     - Next.js v16.3.6 (2026-09-22) — security fix GHSA-vcvr-r3jv-pc5j RCE en next/og ImageResponse
     - Next.js v16.3.4 (2026-08-31) — AVIF re-habilitado en Image Optimization (#97949)
-    - 'shadcn/ui v4.22.1 (latest) — fix --all y component picker (fuente: GitHub releases)'
+    - 'shadcn/ui v4.23.0 (npm latest) — posterior a los fixes --all/component picker de 4.22.1; los 4.22.x siguen vigentes en el repo (fuente: https://registry.npmjs.org/shadcn)'
     - 'shadcn/ui v4.22.0 — Zod 4 export breaking (fuente: GitHub releases)'
     - shadcn/ui v4.21.0 (2026-09-04) — migración del paquete `cn` (antes dev de `@radix-ui/react-slot`, ahora paquete independiente)
     - "@phosphor-icons/react v2.1.10 — exports sin sufijo Icon deprecados"
-    - Tailwind CSS v4.3.3 — logical props start-/end-* deprecated → inset-s-*/inset-e-*
+    - 'Tailwind CSS v4.3.0 — logical props start-/end-* deprecadas → inset-s-*/inset-e-* (también inset-bs-*/inset-be-*) (fuente: https://github.com/tailwindlabs/tailwindcss/blob/main/CHANGELOG.md)'
 ---
 
-> Verificado: 2026-11-06 (v2.7.0: Motion 14.10.0 (press gesture, drag headless, Reorder keyboard a11y, transition.out, useScroll lengths, scopeMotion), Next 16.4.2 LTS, shadcn 4.22.x, Motion UI 4.0.0, Motion+ 4.0.0, Motion 14.0.0 breaking. Score frescura pre-merge 50/100 — merge aplicado.)
+> Verificado: 2026-11-17 (v2.8.0: HIG Materials realineado — Liquid Glass solo capa funcional, variantes regular/clear, dimming 35%; 8 principios HIG no 7; Motion 14.10.0 → 14.14.0; Tailwind 4.3.0 vs 4.3.3 corregido, 4.3.5 latest; Next 16.4.6; GSAP 3.15.1. Score frescura pre-merge 40/100 — refresh de las secciones afectadas.)
 
 ## Context Economy
 
@@ -59,9 +60,11 @@ Real Apple = physics that feel real, hierarchy that guides, space that communica
 
 ---
 
-## 0. THE 7 DESIGN PRINCIPLES
+## 0. THE 8 DESIGN PRINCIPLES
 
-[Source: WWDC26 session 250](https://developer.apple.com/videos/play/wwdc2026/250/) · [HIG](https://developer.apple.com/design/human-interface-guidelines/design-principles)
+[Source: WWDC26 session 250](https://developer.apple.com/videos/play/wwdc2026/250/) · [HIG — Design principles (reintroducidos 2026-06-08)](https://developer.apple.com/design/human-interface-guidelines/design-principles)
+
+Son **ocho**: la página de HIG lista Delight como principio, no como premio de consolación.
 
 | Principle | Core idea | CryptoDuels application |
 |-----------|-----------|------------------------|
@@ -72,8 +75,9 @@ Real Apple = physics that feel real, hierarchy that guides, space that communica
 | **Flexibility** | Design for every context: device, ability, situation | Responsive + reduced motion + reduced transparency. Wallet + Waypoint + hardware wallet support. |
 | **Simplicity** | Frictionless. Concise language, strong hierarchy | One primary action per screen in game flows. Progress: approve → confirm → resolve → collect. |
 | **Craft** | Uncompromising attention to detail. Longevity, iterate | Spring-animated results. Consistent border-radius. Iterative polish on every screen. |
+| **Delight** | Make it human. People remember how it feels | Win: spring celebration. Loss: soft settle, no red flash, no punishing sound. Feel comes from the whole flow, not from particles. |
 
-**Delight** is NOT confetti. It is "the natural result of getting everything else right" (WWDC26:250 @time=947).
+**Delight is NOT confetti.** HIG: "Delight isn't confetti: it's the natural result of getting everything else right." ([session 250](https://developer.apple.com/videos/play/wwdc2026/250/)) Confetti shipped *instead of* a fixed flow is the tell of a design that skipped principles 1-7.
 
 ---
 
@@ -194,13 +198,21 @@ import { isPropValid } from "@emotion/is-prop-valid";
 
 Without this, custom CSS-in-JS props (`rotateY`, `perspective`) leak to DOM → React warnings.
 
-### 1.10 Liquid Glass Refinements (WWDC26)
+### 1.10 Liquid Glass Refinements (WWDC26 — verificado en transcripción)
 
-1. **Transparency slider**: graduated `prefers-reduced-transparency` (frostier first, solid only if `prefers-contrast: more`).
-2. **Contrast boost**: increase blur 24px → 28px on image-heavy backgrounds.
-3. **Uniform toolbar**: consistent border-radius across apps.
+Lo que Apple anunció en el segmento de diseño de [session 102](https://developer.apple.com/videos/play/wwdc2026/102/) (transcripción oficial):
 
-Web rules: NEVER glass on glass (max 2 stacked), text always on solid layer.
+1. **Difusión**: Liquid Glass se ajustó para difuminar mejor contenido complejo por detrás → legibilidad.
+2. **Profundidad**: borde oscurecido + specular highlights más brillantes.
+3. **Preferencia del usuario**: nuevo slider en Settings que va de **ultra clear a fully tinted**. El material se adapta; no se puede asumir un único aspecto.
+4. **Accesibilidad**: se adapta a reducir transparencia e incrementar contraste; macOS 27 también honra "show borders".
+5. **Chrome**: cuando el contenido scrollea bajo barras flotantes aparece un toolbar uniforme arriba (legibilidad y contraste); las ventanas de macOS adoptan un corner radius más cerrado y consistente.
+6. **Sidebars** (Mac/iPad): se expanden hasta el borde y siguen refractando el contenido; los iconos recuperan el color de acento.
+7. **Iconos**: render más definido para todos los app icons, refracción selectiva, Icon Composer compone iconos a partir de múltiples capas de Liquid Glass.
+
+Nada de esto es un cambio de API web: son propiedades del material nativo. Nuestra aproximación CSS (§5.3, [references/liquid-glass.md](references/liquid-glass.md)) no cambia; **sí cambia la regla de dónde se aplica** (HIG lo dice explícito: nunca en la content layer).
+
+Web rules: NEVER glass on glass (max 2 stacked), text always on solid layer, Liquid Glass solo en capas de controles/navegación.
 
 > Full CSS: [references/liquid-glass.md](references/liquid-glass.md)
 
@@ -229,7 +241,7 @@ For landing-page scrolltellings and game-list reveals. In-game UI: stick to `use
 
 **Next.js security**: v16.3.6 (2026-09-22) incluye un fix crítico de RCE en `next/og ImageResponse` (GHSA-vcvr-r3jv-pc5j). Actualizar inmediatamente si se usa `ImageResponse` para generar imágenes OG. Fuente: [Next.js v16.3.6 release](https://github.com/vercel/next.js/releases/tag/v16.3.6).
 
-Latest: Next.js 16.4.2 LTS (stable). v16.3.x is end-of-line. Fuente: [Next.js releases](https://github.com/vercel/next.js/releases/tag/v16.4.2).
+Latest: Next.js 16.4.6 (npm latest); repo pin 16.4.5. v16.3.x is end-of-line. Fuente: [Next.js v16.4.6 release](https://github.com/vercel/next.js/releases/tag/v16.4.6).
 
 **Next.js 16.5.0 canary** introduces Partial Prefetching and Cached Navigation. Fuente: [v16.5.0-canary.19](https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.19).
 
@@ -291,7 +303,7 @@ Fuente: [Next.js `<Link>` API reference](https://nextjs.org/docs/app/api-referen
 
 **CryptoDuels application**: encaja con el reveal de resultado de duelo (Act 2, cobertura → revelado) y el despliegue de la ficha de juego en el lobby. **No es dependencia actual del proyecto**: antes de usarlo pasar por `evaluate-dependency` (licencia de pago contra la política de admisión de deps del repo). En motion gratuito, el equivalente aproximado es `AnimatePresence` con capas de máscara; no comprar una licencia para un solo reveal.
 
-### 1.18 Motion 14.x — Breaking & New Features (npm latest 14.10.0)
+### 1.18 Motion 14.x — Breaking & New Features (npm latest 14.14.0; repo resuelve 14.14.0 con pin `^14.8.0`)
 
 Motion 14 is a major release with breaking changes and significant new features.
 
@@ -300,7 +312,7 @@ Removed internal APIs restored in 13.5.1 for framer-motion 13.0–13.4 compatibi
 
 **CryptoDuels application**: si el proyecto migra de `motion@13.x` a `14.x`, verificar que no dependa de APIs internas expuestas en 13.5.1 para compatibilidad con framer-motion. El paquete ya usa `motion/react` (no `framer-motion`), así que **no debería haber impacto directo**. La migración es segura.
 
-**No breaking changes** since 14.0.0 — all 14.x releases (14.1.0 – 14.10.0) are additive only. Fuente: [Motion changelog](https://motion.dev/changelog).
+**No breaking changes** since 14.0.0 — all 14.x releases (14.1.0 – 14.14.0) are additive only. Fuente: [Motion CHANGELOG](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md).
 
 **New features (chronological):**
 
@@ -323,6 +335,10 @@ Removed internal APIs restored in 13.5.1 for framer-motion 13.0–13.4 compatibi
 | **Reorder: keyboard a11y** | 14.9.0 | Focus first item, arrows move focus, arrows relative to on-screen presentation | Accesibilidad nativa para Reorder. Aplica a `apps/web/src/` si hay componentes con Reorder. Internos: `keepValuesOnRemount` en PresenceContext |
 | **drag: getProps / x / y** | 14.10.0 | `getProps` on dragConstraints context; `x`/`y` props for headless gesture tracking | Headless gesture tracking sin wrapper React. Útil si se necesita drag nativo para game mechanics. `getProps` expone la función de restricciones |
 | **press gesture** | 14.10.0 | `press` prop with `count`, `hold`, `repeat` for double/triple press, long press, multipress gestures | Doble click, long press, multipress gestures sin librería externa. Aplica a `apps/web/src/` para botones de acción rápida en game UI. Nueva prop genérica `tap` para configurar press |
+| **pinch multitouch** | 14.11.0 | Pinch + rotate multitouch; 14.11.1 añade snap por predicción de velocidad y origen de transform elemento-vs-puntero | No aplica a duel screens (tap-only). Si algún día hay zoom sobre tablero o arte de juego, ya viene en core: no añadir librería de gestos |
+| **spring: velocity en visualDuration/bounce** | 14.12.0 | Los presets por duración respetan la velocidad actual en el instante de la interrupción | Refuerza §1.4.5 (interrumpible): si el jugador tapea "revelar" a mitad del reveal, el spring arranca desde la velocidad real. Permite seguir usando presets de duración (`shared/lib/motion.ts`) sin perder la física |
+| **layout: spring velocity + mass:"auto"** | 14.13.0 | Las capas de layout preservan la velocidad del spring; masa relativa al tamaño del elemento | `layoutId` tarjeta de juego → detalle deja de sentirse "reset" al empezar; `mass: "auto"` evita que un panel grande se mueva con la masa de uno pequeño. Fix de pinch: drag durante snap ya no rompe la animación |
+| **LazyMotion hydration blink** | 14.14.0 | Fix del parpadeo en hidratación async de `LazyMotion`; exports internos para Motion UI | Si se parte el bundle con `LazyMotion` + `domAnimation` para recortar JS en mobile, el primer paint deja de parpadear. En App Router importa: el blink se lee como FOUC |
 
 **Motion+ 4.0.0 (2026-10-09):** Requires `motion@^14.1.0`. Added Gallery component. `animateLayout` moved from Motion+ to motion core.
 
@@ -380,14 +396,16 @@ Apple's accessibility framework now spans **5 domains**:
 
 ---
 
-### 0.7 Tailwind Logical Props — start-/end-* Deprecated (v4.3.3)
+### 0.7 Tailwind Logical Props — start-/end-* Deprecadas (v4.3.0)
 
-Tailwind v4.3.3 deprecated `start-*`/`end-*` utilities (e.g. `start-4`, `end-full`) in favor of **logical inset properties**:
+Tailwind v4.3.0 (2026-05-08) deprecó `start-*`/`end-*` utilities (e.g. `start-4`, `end-full`) en favor de **logical inset properties**:
 
 | Deprecated | Replacement | Intent |
 |------------|-------------|--------|
 | `start-*` | `inset-s-*` | start (left in LTR, right in RTL) |
 | `end-*` | `inset-e-*` | end (right in LTR, left in RTL) |
+
+Además de `inset-s-*`/`inset-e-*`, v4.3.0 añadió `inset-bs-*`/`inset-be-*` (block start/end). Fuente: [Tailwind CHANGELOG v4.3.0](https://github.com/tailwindlabs/tailwindcss/blob/main/CHANGELOG.md).
 
 **CryptoDuels application**: audit every `start-`/`end-` usage for absolute/positioned elements. Update to `inset-s-`/`inset-e-` for correct RTL support.
 
@@ -395,11 +413,13 @@ Tailwind v4.3.3 deprecated `start-*`/`end-*` utilities (e.g. `start-4`, `end-ful
 
 ## 2. TYPOGRAPHY & HIERARCHY
 
-### 2.0 Tailwind v4 — CSS-first Config, Achromatic, Nesting & Container
+### 2.0 Tailwind v4 — CSS-first Config, Achromatic y utilidades nuevas
 
-**v4.3.3 new utilities**: CSS nesting in `@theme` (`@apply` ya soporta nesting; `bg-primary/10` dentro de `@keyframes` sin `@apply` extra), `@container-size` (alias de `@container /size` para activar contenedores CSS con `size: contain`), `scrollbar-*` utilities, `zoom-*` utilities, `tab-*` utilities.
+**v4.3.0 (2026-05-08) new utilities**: `@container-size`, `scrollbar-*` (`auto`/`thin`/`none`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*`), `zoom-*`, `tab-*`, `@variant` con variantes apiladas y compuestas, `--default(...)` en `@utility`. **v4.3.4 (2026-11-02)**: nuevo loader `@tailwindcss/turbopack` para Next.js. **v4.3.5 (2026-11-06)**: solo fixes (perf de canonicalization, crash en `color-mix()` sin método de interpolación, `oxide-wasm32-wasi`). Sin breaking changes 4.2 → 4.3: la upgrade guide solo cubre v3 → v4.
 
-Achromatic fix: **prevents achromatic theme colors from shifting hue when mixed in polar color spaces** like oklch — colors stay neutral instead of drifting tinted.
+Repo: `tailwindcss` pin 4.2.4 + `@tailwindcss/postcss` `^4.3.5` (resuelve 4.3.5) — el compilador es 4.3.x aunque el paquete core esté en 4.2.4; las utilidades nuevas de 4.3.x están disponibles. Fuentes: [v4.3 blog](https://tailwindcss.com/blog/tailwindcss-v4-3) · [v4.3.5 release](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.5).
+
+Achromatic fix (v4.3.3, 2026-07-16): **prevents achromatic theme colors from shifting hue when mixed in polar color spaces** like oklch — colors stay neutral instead of drifting tinted.
 
 Achromatic colors use true oklch (chroma=0) → perceptually uniform steps. `bg-gray-50` is lighter, `bg-gray-900` darker. **CryptoDuels**: audit dark mode surface tokens against oklch values. If surface-to-text contrast dropped below 4.5:1 or 3:1, adjust surface lightness 2-3 oklch points.
 
@@ -520,13 +540,14 @@ Lighter surfaces = "closer". Z-axis hierarchy without shadows.
 
 ONE accent across entire interface. Marks INTERACTIVE only: buttons, links, toggles, active states. Static content NEVER uses accent.
 
-### 5.3 Liquid Glass — Three Critical Rules
+### 5.3 Liquid Glass — Four Critical Rules
 
-[Full CSS: references/liquid-glass.md](references/liquid-glass.md)
+[Full CSS: references/liquid-glass.md](references/liquid-glass.md) · [HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials)
 
+0. **Solo capa funcional.** HIG: "Don't use Liquid Glass in the content layer." Controles y navegación (bottom nav, sticky HUD, toolbar, sheet) usan Liquid Glass; fondo, tarjetas de juego, tablas y formularios usan **standard materials** (superficies sólidas o blur de contenido). Aplicarlo a contenido = jerarquía confusa, no estética superior.
 1. **Performance**: `backdrop-filter` ONLY on fixed/sticky chrome. NEVER on scroll-list cards.
-2. **Legibility**: text on solid layer, never directly on glass over busy backgrounds.
-3. **Graduated `prefers-reduced-transparency`**: frostier first, solid only if insufficient.
+2. **Legibility**: text on solid layer, never directly on glass over busy backgrounds. Si se usa la variante *clear* (muy translúcida, para fondos ricos en media), hay que añadir **dimming layer oscuro al 35%** cuando el fondo es claro; la variante *regular* (la que usan casi todos los componentes del sistema) ya difumina y ajusta luminosidad.
+3. **Graduated `prefers-reduced-transparency`**: fallback propio del proyecto (no es una receta de Apple): primero más opaco, sólido solo si además `prefers-contrast: more`. Apple respeta el ajuste de sistema; nosotros lo replicamos.
 
 ### 5.4 Color Temperature
 

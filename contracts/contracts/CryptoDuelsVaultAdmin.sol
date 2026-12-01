@@ -6,6 +6,8 @@ import {PausableUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/Pau
 import {AccessControlUpgradeable} from "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+import {CryptoDuelsVaultDeclarations} from "./CryptoDuelsVaultDeclarations.sol";
+
 /**
  * @title CryptoDuelsVaultAdmin
  * @author CryptoDuels
@@ -18,7 +20,12 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
  *      no slots and the layout stays byte-identical across upgrades — verified
  *      by `pnpm storage:check` against `storage-layouts/CryptoDuelsVault.baseline.json`.
  */
-abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpgradeable, UUPSUpgradeable {
+abstract contract CryptoDuelsVaultAdmin is
+    CryptoDuelsVaultDeclarations,
+    AccessControlUpgradeable,
+    PausableUpgradeable,
+    UUPSUpgradeable
+{
     // ─── Admin Constants ───────────────────────────────────────────────
     uint16 public constant MAX_FEE_BPS = 1000;                 // 10% hard cap
     uint256 private constant MIN_EMERGENCY_TIMEOUT = 75;       // 150s @ 2s = 1.25× max game duration — floor vs operator-compromise abuse
@@ -33,10 +40,13 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///      VRF SLA: a healthy callback lands in seconds, so 10 minutes is ~10x
     ///      headroom, and anything shorter starts to race a healthy resolution for
     ///      instant duels (the admin-induced variant of the zero-window drain).
-    ///      Consequence to keep in mind: the commit-to-future-block fallback needs
-    ///      ~800 blocks to complete, so an operator who wants that path operative
-    ///      must raise the window to >= 900. At the 300 floor the fallback cannot
-    ///      finish before expiration — a deliberate trade: a guaranteed refund
+    ///      Consequence to keep in mind: the commit-to-future-block fallback settles
+    ///      ≈ 351 blocks after creation (announce at +300, reveal +50, execute +1 —
+    ///      Errata 2026-11-21: the earlier ~800 figure counted the re-announce window
+    ///      as an execution delay), so at this 300 floor it cannot finish before
+    ///      expiration, while at the 450-block default (ADR-0037) it can; no post-seed
+    ///      player action exists for chance duels, so that is not an exploitable edge
+    ///      (pinned by test/fallback-ladder-timing.test.ts). A guaranteed refund
     ///      beats an opportunistic win that depends on someone acting. 0 stays
     ///      allowed at any time (expiration disabled).
     uint256 internal constant MIN_DUEL_EXPIRATION_BLOCKS = 300;
@@ -47,6 +57,10 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     // ─── Enums & Structs ────────────────────────────────────────────────
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED }
     struct TierConfig { uint256 amount; uint16 feeBps; bool active; }
+
+    /// @notice ADR-0036 queue entry: stake, expiry, tier, game. Declared here (not in a new
+    ///         base) so the __gap stays put; gap 22→21.
+    struct QueueEntry { uint96 amount; uint64 expiresAt; uint8 tier; uint8 gameType; }
     /// @notice Represents a pending duel offer from a single player.
     struct DuelIntent {
         address player1;
@@ -182,74 +196,8 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///         Bounded by MAX_EXPIRATION_BOUNTY so it can never eat a pot.
     ///         Appended BEFORE the gap with __gap shrunk 28→27 (V12).
     uint256 public expirationBounty;
-    uint256[22] private __gap;
-
-    // ─── Admin Events ───────────────────────────────────────────────────
-    event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
-    event FeeReceiverOpsUpdated(address indexed oldReceiver, address indexed newReceiver);
-    event TierUpdated(uint8 indexed tierId, uint256 amount, uint16 feeBps, bool active);
-    event SkillGameTypeUpdated(uint8 indexed gameType, bool isSkill);
-    event VrfGasPriceOffsetUpdated(uint256 oldOffset, uint256 newOffset);
-    event PlayerInDuelForceCleared(address indexed player, uint256 indexed expectedDuelId, address indexed admin);
-    event EmergencyTimeoutUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
-    event VrfFeeFallbackUpdated(uint256 oldFallback, uint256 newFallback, address indexed admin);
-    event UpgradeScheduled(address indexed newImpl, uint256 executeAt);
-    event UpgradeCancelled(address indexed previouslyScheduledImpl, uint256 cancelledAt);
-    event DuelSeedStored(uint256 indexed duelId, uint256 seed);
-    event DuelSeedRequested(uint256 indexed duelId, bytes32 requestHash);
-    event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee, uint256 seed);
-    event DuelExpired(uint256 indexed duelId);
-    /// @notice Emitted on a permissionless refund. The bounty is what makes the
-    ///         refund self-funding: the caller who pays the gas keeps it.
-    event DuelRefunded(
-        uint256 indexed duelId,
-        address indexed caller,
-        uint256 player1Refund,
-        uint256 player2Refund,
-        uint256 feeKept,
-        uint256 bounty
-    );
-    event ExpirationBountyUpdated(uint256 oldBounty, uint256 newBounty, address indexed admin);
-    event DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tier, uint256 amount);
-    event DuelExpirationBlocksUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
-    event OperatorDuelCreationDisabled(address indexed admin);
-
-    // ─── Duel Intent Events ─────────────────────────────────────────────
-    event DuelIntentCreated(uint256 indexed intentId, address indexed player, uint8 gameType, uint8 tier, uint256 amount, uint64 expiresAt);
-    event DuelIntentCancelled(uint256 indexed intentId);
-    event DuelIntentExpired(uint256 indexed intentId);
-
-    // ─── Admin Errors ───────────────────────────────────────────────────
-    error ZeroAddress();
-    error InvalidTier(uint8 tier);
-    error FeeBpsTooHigh(uint16 feeBps, uint16 maxFeeBps);
-    error OffsetOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
-    error FallbackOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
-    error ForceClearNotInDuel(address player);
-    error ForceClearInvalidDuelId(uint256 duelId);
-    error ForceClearPlayerNotParticipant(address player, uint256 duelId);
-    error ForceClearDuelStillActive(uint256 duelId);
-    error EmergencyTimeoutOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
-    error ActiveDuelsExist();
-    error UpgradeDelayNotMet(uint256 current, uint256 required);
-    error UpgradeNotScheduled();
-    error UpgradeDelayExceedsMax(uint256 provided, uint256 maxAllowed);
-    error DrawSeedNotAvailable(uint256 duelId);
-    error DrawSeedAlreadyStored(uint256 duelId);
-    error DrawSeedAlreadyRequested(uint256 duelId);
-    error DuelExpirationOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
-    /// @notice The refund bounty asked for exceeds the hard ceiling.
-    error ExpirationBountyOutOfRange(uint256 bounty, uint256 max);
-    error OperatorDuelCreationDisabledError();
-
-    // ─── Duel Intent Errors ─────────────────────────────────────────────
-    error IntentNotOpen();
-    error IntentNotExpired();
-    error IntentExpired();
-    error TooManyOpenIntents(uint8 current, uint8 max);
-    error NotIntentOwner();
-    error InvalidGameType(uint8 gameType);
-    error AmountTooLarge(uint256 amount);
+    mapping(address => QueueEntry) internal _queue;
+    uint256[21] private __gap;
 
     // ─── Admin Functions ────────────────────────────────────────────────
     /// @notice Configure a tier's entry amount, fee, and active status.

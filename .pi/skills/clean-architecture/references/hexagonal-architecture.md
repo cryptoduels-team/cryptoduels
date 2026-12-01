@@ -2,6 +2,15 @@
 
 Comprehensive guide to implementing hexagonal architecture in TypeScript backends.
 
+> **Nota de este repo (leer antes que nada).** Las rutas `@cryptoduels/shared/domain/*` que aparecen
+> más abajo **no existen y no deben crearse**: en CryptoDuels los puertos y adapters viven *dentro de
+> cada módulo de dominio*, nunca en `packages/shared` (solo tipos, constantes, schemas y máquinas de
+> estado). Layout real y regla de dependencia:
+> [`ADR-0030`](../../../../docs/adr/0030-hexagonal-layering-migration.md) §1-§4 y `SKILL.md`
+> §«Screaming Architecture». Puertos reales: `apps/worker/src/duels/ports/{vault,randomness,clock}-port.ts`;
+> adapters reales: `apps/worker/src/duels/adapters/*`; puertos heredados `I*` en `infra/interfaces.ts`.
+> Los nombres de abajo (`IVaultContract`, `IMatchmaker`) son ilustrativos: los nuevos van sin prefijo `I`.
+
 ## Core Concepts
 
 ### Ports
@@ -206,24 +215,23 @@ Infrastructure → Application → Domain
 ### Import Rules
 
 ```typescript
-// ALLOWED: Infrastructure imports from Domain (ports) — explicit source import, no barrel
-// adapters/ronin/RoninVaultAdapter.ts
-import type { IVaultContract } from '@cryptoduels/shared/domain/ports/IVaultContract'
-import type { DuelOnChain } from '@cryptoduels/shared/domain/entities/Duel'
+// ALLOWED: adapters import ports + domain — explicit source import, no barrel
+// apps/worker/src/duels/adapters/viem-vault-adapter.ts
+import type { VaultPort, TxReceipt } from '../ports/vault-port.js'
+import type { Duel } from '@cryptoduels/shared/types/duel'
 
-// ALLOWED: Application (services) imports from Domain — explicit source import
-// duels/duel.service.ts
-import { GameResolver } from '@cryptoduels/shared/domain/models/GameResolver'
-import { NotFoundError } from '@cryptoduels/shared/domain/errors/DomainError'
-import { ForbiddenError } from '@cryptoduels/shared/domain/errors/DomainError'
+// ALLOWED: application imports domain + ports
+// apps/worker/src/duels/creator.ts
+import { canTransition } from './domain/duel-state-machine.js'
+import type { ClockPort } from './ports/clock-port.js'
 
-// FORBIDDEN: Domain imports from Application or Infrastructure
-// domain/models/GameResolver.ts
-import { vaultContract } from '@/adapters/ronin'       // NEVER!
-import { DuelService } from '@/services/duel.service'   // NEVER!
+// FORBIDDEN: domain imports application, adapters or infra
+// apps/worker/src/duels/domain/duel-state-machine.ts
+import { publicClient } from '../adapters/viem-vault-adapter.js'  // NEVER! (lo detecta pnpm check:layers)
+import { logger } from '../../logger.js'                          // NEVER!
 
-// FORBIDDEN: Barrel import (no index.ts re-exports within subfolders)
-import type { IVaultContract } from '@cryptoduels/shared/domain/ports'  // NEVER barrel!
+// FORBIDDEN: barrel import — no hay index.ts en ports/ ni en domain/
+import type { VaultPort } from '../ports'  // NEVER
 ```
 
 ## Testing Strategy
@@ -232,44 +240,33 @@ import type { IVaultContract } from '@cryptoduels/shared/domain/ports'  // NEVER
 ```typescript
 // No mocks needed — pure TypeScript logic
 import { describe, it, expect } from 'vitest'
-import { GameResolver } from '@cryptoduels/shared/domain/models/GameResolver'
+import { canTransition } from './domain/duel-state-machine.js'
 
-it('CoinFlip: seed % 2 == 0 → player1 wins', () => {
-    const winner = GameResolver.resolve(0, 42n) // GameType.CoinFlip, even seed
-    expect(winner).toBe(1) // player1
-})
-
-it('should allow valid transition ACTIVE → RESOLVED', () => {
-    expect(() => {
-        DuelStateMachine.validateTransition('ACTIVE', 'RESOLVED')
-    }).not.toThrow()
+it('ACTIVE → RESOLVED allowed', () => {
+    expect(canTransition(1 /* ACTIVE */, 2 /* RESOLVED */)).toBe(true)
 })
 ```
 
 ### Integration Tests (Application Layer)
 ```typescript
-// Mock driven ports only via DI container
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { DuelService } from '@/services/duel.service'
-import { replaceInContainer } from '@/adapters/container'
+// Mock driven ports only — constructor injection, no DI container (ADR-0030 descarta awilix)
+import { describe, it, expect, vi } from 'vitest'
+import { DuelCreator } from './creator.js'
 
-let restore: () => void
+const vault = { createDuel: vi.fn().mockResolvedValue('0xhash') } as unknown as VaultPort
+const randomness = { estimateFee: async () => 1n } as unknown as RandomnessPort
+const clock: ClockPort = { now: () => 1_700_000_000_000, sleep: async () => {} }
 
-beforeEach(() => {
-    const mockVault = {
-        getDuel: vi.fn().mockResolvedValue({ status: 1, player1: '0xabc' }),
-        createDuel: vi.fn().mockResolvedValue('0xhash'),
-    }
-    restore = replaceInContainer('vaultContract', mockVault as any)
-})
-
-afterEach(() => restore())
-
-it('should create a duel', async () => {
-    const result = await DuelService.create('0xplayer1', '0xplayer2', 0, 'tier-1')
-    expect(result.txHash).toBe('0xhash')
+it('creates a duel through the port', async () => {
+    const creator = new DuelCreator(vault, randomness, clock, cfg)  // posicional, como en bootstrap.ts
+    await creator.createDuel(cmd)
+    expect(vault.createDuel).toHaveBeenCalledOnce()
 })
 ```
+
+Composition root real (`apps/worker/src/bootstrap.ts`): selecciona la implementación por config y
+cablea en posicional (`new DuelCreator(vaultAdapter, randomnessAdapter, clock, config)`). No hay
+contenedor de dependencias ni `replaceInContainer`.
 
 ### E2E Tests (Driving Adapters)
 ```typescript

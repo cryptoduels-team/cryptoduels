@@ -18,6 +18,7 @@ import type { PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
+import type { SettlementController } from '../settlement/controller.js';
 import type { DeliveryManager } from './delivery-manager.js';
 import type { MessageSerializer } from './message-serializer.js';
 import type { ResumeTokenStore } from './resume-tokens.js';
@@ -75,12 +76,23 @@ export interface HandlerDeps {
   // duels — paddle inputs, replay log, and forfeit timer. Optional to keep the
   // type narrowable for unit tests that don't exercise the Pong path.
   readonly pongManager?: PongGameManager;
+  // @security SettlementController owns the skill-duel settlement consensus
+  // (first-tap-locks, void-on-disagreement, T3 submission trigger). Optional for
+  // the same reason as pongManager: unit tests narrow the deps.
+  readonly settlement?: SettlementController;
   /** Optional message serializer for per-player ordering. */
   readonly messageSerializer?: MessageSerializer;
   /** Optional resume-token store for session resumption auth. */
   readonly resumeTokenStore?: ResumeTokenStore;
   /** Called after saga compensation re-queues players — used to reschedule bot matches */
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
+  /**
+   * B1 (bot-consent-settlement-fix) seams — executeBotMatch's on-chain entry.
+   * Production leaves both unset: the entry pre-flight reads queueEntryOf via
+   * the public client and the bot wallet client is built from BOT_PRIVATE_KEY.
+   */
+  readonly onChainQueueEntry?: import('../matchmaking/bot-enter-queue.js').BotEnterQueueDeps['onChainQueueEntry'];
+  readonly botWalletClient?: import('../matchmaking/bot-enter-queue.js').BotEnterQueueDeps['walletClient'];
   /** Optional matchmaking pause controller for autonomous queue pause/resume */
   readonly pauseController?: import('../matchmaking/pause-controller.js').MatchmakingPauseController;
   /** Fencing token for SIWE re-validation deduplication. */

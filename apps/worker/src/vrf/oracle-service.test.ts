@@ -9,76 +9,23 @@
  *  (e) handler exception does not propagate
  *  (f) logs elapsed latency (measured via service internals)
  *
+ * Nonce-queue routing tests (h) and (i) live in oracle-service.queue.test.ts.
+ * Shared viem-client mocks live in oracle-test-mocks.ts.
+ *
  * @module vrf/oracle-service.test
  */
 
-import type { Address, PublicClient, WalletClient } from 'viem';
+import type { Address } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';
-import { createVrfOracleService, type VrfOracleDeps } from './oracle-service.js';
-
-// ── Constants ──────────────────────────────────────────────────────────
-
-const COORDINATOR: Address = '0x1111111111111111111111111111111111111111';
-const ORACLE_KEY: `0x${string}` = `0x${'aa'.repeat(32)}` as `0x${string}`;
-const REQ_HASH: `0x${string}` =
-  '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
-
-// ── Helpers ────────────────────────────────────────────────────────────
-
-function makeMockPublicClient(overrides: Partial<PublicClient> = {}): PublicClient {
-  return {
-    getBlockNumber: vi.fn().mockResolvedValue(100n),
-    readContract: vi.fn().mockResolvedValue([
-      '0x0000000000000000000000000000000000000000',
-      '0x0000000000000000000000000000000000000000',
-      0n,
-      500_000n,
-      21n,
-      20_000_000_000_000n,
-      false, // fulfilled = false by default
-      0n,
-    ]),
-    estimateGas: vi.fn().mockResolvedValue(300_000n),
-    estimateFeesPerGas: vi.fn().mockResolvedValue({
-      maxFeePerGas: 22_000_000_000n,
-      maxPriorityFeePerGas: 20_000_000_000n,
-    }),
-    waitForTransactionReceipt: vi.fn().mockResolvedValue({
-      status: 'success' as const,
-      transactionHash: '0x9999999999999999999999999999999999999999999999999999999999999999',
-    }),
-    getContractEvents: vi.fn().mockResolvedValue([]),
-    getBlock: vi.fn().mockResolvedValue({
-      number: 100n,
-      timestamp: Math.floor(Date.now() / 1000),
-    }),
-    ...overrides,
-  } as unknown as PublicClient;
-}
-
-function makeMockWalletClient(overrides: Partial<WalletClient> = {}): WalletClient {
-  return {
-    account: {
-      address: '0xoperator12345678901234567890123456789012' as Address,
-    },
-    writeContract: vi
-      .fn()
-      .mockResolvedValue('0x8888888888888888888888888888888888888888888888888888888888888888'),
-    ...overrides,
-  } as unknown as WalletClient;
-}
-
-function makeDeps(overrides: Partial<VrfOracleDeps> = {}): VrfOracleDeps {
-  return {
-    publicClient: makeMockPublicClient(),
-    walletClient: makeMockWalletClient(),
-    wsPublicClient: null,
-    coordinatorAddress: COORDINATOR,
-    oracleKey: ORACLE_KEY,
-    ...overrides,
-  } as VrfOracleDeps;
-}
+import { createVrfOracleService } from './oracle-service.js';
+import {
+  COORDINATOR,
+  makeDeps,
+  makeMockPublicClient,
+  makeMockWalletClient,
+  REQ_HASH,
+} from './oracle-test-mocks.js';
 
 // ── Tests ──────────────────────────────────────────────────────────────
 
@@ -150,7 +97,7 @@ describe('fulfill (core logic)', () => {
 
     // Verify estimateGas was called (or fell back to default if RPC unavailable).
     // The mock provides a valid estimate, so it should be called.
-    // If estimateGas threw, we'd fall back to 500000n gas.
+    // If estimateGas threw, we'd fall back to the 3_500_000n safe gas floor.
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access -- viem mock is typed loosely by design in this test
     const estimateCalls = (
       deps.publicClient.estimateGas as unknown as {
@@ -221,6 +168,12 @@ describe('fulfill (core logic)', () => {
     // readContract was called once to check status.
     expect(publicClient.readContract).toHaveBeenCalledTimes(1);
 
+    // AlreadyFulfilled is a terminal outcome: a second poll is deduped without
+    // re-reading the chain.
+    await service.__testFulfill(REQ_HASH, now);
+    expect(publicClient.readContract).toHaveBeenCalledTimes(1);
+    expect(writeContract).not.toHaveBeenCalled();
+
     service.stop();
   });
 
@@ -249,13 +202,18 @@ describe('fulfill (core logic)', () => {
     service.stop();
   });
 
-  it('(e) handler exception does not propagate', async () => {
+  it('(e) transient pre-check failure leaves the request retryable and the next poll submits', async () => {
     const writeContract = vi.fn().mockResolvedValue('0x1234');
     const walletClient = makeMockWalletClient({ writeContract });
 
-    // getRequest throws — should NOT propagate.
+    // The FIRST pre-check throws (transient RPC outage); the second returns a
+    // live request, so a healthy second poll must proceed to submit instead
+    // of being poisoned by the transient failure.
     const publicClient = makeMockPublicClient({
-      readContract: vi.fn().mockRejectedValue(new Error('RPC connection failed')),
+      readContract: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('RPC connection failed'))
+        .mockResolvedValueOnce({ fulfilled: false }),
     });
 
     const deps = makeDeps({ publicClient, walletClient });
@@ -271,7 +229,72 @@ describe('fulfill (core logic)', () => {
     // writeContract not called because readContract failed.
     expect(writeContract).not.toHaveBeenCalled();
 
+    // The transient pre-check failure must not poison the request: the next
+    // poll retries instead of deduping, and — now that the chain answers —
+    // proceeds to submit the fulfilment (the effect of the retry, not just
+    // its call count).
+    await service.__testFulfill(REQ_HASH, now);
+    expect(publicClient.readContract).toHaveBeenCalledTimes(2);
+    expect(writeContract).toHaveBeenCalledTimes(1);
+    expect(writeContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        address: COORDINATOR,
+        functionName: 'fulfillRandomSeed',
+      }),
+    );
+
     service.stop();
+  });
+
+  it('(g) a failed submit leaves the request retryable on the next poll', async () => {
+    const writeContract = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('RPC down'))
+      .mockResolvedValueOnce('0x1234');
+    const walletClient = makeMockWalletClient({ writeContract });
+    const deps = makeDeps({ walletClient });
+    const service = createVrfOracleService(deps);
+    await service.start();
+
+    const now = Date.now();
+    vi.setSystemTime(now);
+
+    // First attempt — the submit fails.
+    await service.__testFulfill(REQ_HASH, now);
+    expect(writeContract).toHaveBeenCalledTimes(1);
+
+    // The transient failure must not mark the request seen: the next poll
+    // retries the submit instead of deduping it.
+    await service.__testFulfill(REQ_HASH, now);
+    expect(writeContract).toHaveBeenCalledTimes(2);
+
+    service.stop();
+  });
+
+  it('(e2) handler exception log carries the request hash', async () => {
+    // A non-hex reqHash makes fulfill() throw inside the handler (BigInt
+    // conversion), so the exception path in onLogs runs.
+    const publicClient = makeMockPublicClient({
+      getContractEvents: vi
+        .fn()
+        .mockResolvedValue([{ eventName: 'RandomSeedRequested', args: { reqHash: '0xnothex' } }]),
+    });
+    const walletClient = makeMockWalletClient();
+    const deps = makeDeps({ publicClient, walletClient });
+    const service = createVrfOracleService(deps);
+    await service.start(); // no ws client → first polling tick after 3s
+
+    const errorSpy = vi.spyOn(logger, 'error');
+    await vi.advanceTimersByTimeAsync(3_000);
+    service.stop();
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      'vrf_handler_exception',
+      expect.objectContaining({
+        reqHash: '0xnothex',
+        action: 'vrf_handler_exception',
+      }),
+    );
   });
 
   it('(f) measures elapsed latency from event timestamp to confirmation', async () => {

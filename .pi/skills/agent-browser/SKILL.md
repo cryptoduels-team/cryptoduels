@@ -6,6 +6,7 @@ description: >
   requiring live browser control. Triggers: agent-browser, ab, screenshot
   annotation, browser automation, visual QA, smoke test, e2e visual check.
 scope: root
+verified: 2026-11-24
 auto_invoke:
   - "Use agent-browser for browser automation, visual QA, screenshot verification, smoke tests, or responsive testing"
 ---
@@ -18,10 +19,19 @@ no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwr
 
 **Requisitos (0.42+)**: Node 22+ mínimo, TypeScript 7. `@agent-browser/eve` requiere eve ≥ 0.84.0.
 
-`npm view agent-browser version` → latest is `0.42.x` (2026-11). Changelog: https://github.com/vercel-labs/agent-browser/releases
+`agent-browser --version` → latest stable es **0.44.0** (2026-11-23). Changelog: https://github.com/vercel-labs/agent-browser/releases
 
-**0.42.0** — Tool catalog MCP (renamed tools via @agent-browser/eve), saved flows (exp), Chrome security warnings, `mcp call` sin session. Breaking: tool args can no longer set global flags. eve ≥ 0.84.0 required. Requires Node 22+, TypeScript 7. → https://github.com/vercel-labs/agent-browser/releases
-**0.41.x** — Tool catalog improvements, MCP integration refinements.
+> **Verifica la versión instalada antes de usar comandos recientes**: `agent-browser --version`.
+> En esta máquina el binario que resuelve el PATH puede ser el empaquetado por el harness
+> (p.ej. `AppData/Local/pi-node/...`) y no el global de npm; si es viejo, comandos de 0.30+ (`read`,
+> `vitals`, `a11y`) no existen. Reinstala con `npm install -g agent-browser` si falta algo.
+
+**0.44.0** — Hardening de seguridad: el stream server exige same-origin + loopback Host, el WebSocket exige Origin==Host, los argumentos MCP ya no se leen como flags globales (fix de la inyección #2681), allowlist vacía es error (fail-closed) y los session locks son owner-only. Nuevo: `webmcp invoke`, provider Ladybird, control de tabs en background. Comportamientos: **flags desconocidos se rechazan** (los comandos con flags antiguos fallan a la vista en vez de ignorarlas), refs post-navegación fallan con `no longer loaded` y `fill` valida precondiciones (fallo explícito si el elemento no es editable). → https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
+**0.43.0** — Snapshot hints para controles con nombre accesible vacío/compartido, skill `modern-web-guidance`, binarios nativos por plataforma, comando sobre pestaña cerrada falla con `Target closed` en vez de timeout, recording con device scale emulado captura a densidad completa. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0
+**0.42.0** — Saved flows (exp), Node 22 mínimo + drop `engines.pnpm`, repo en TypeScript 7, la skill core pasa a preferir snapshot sobre screenshot. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0
+**0.41.2** — `skills get <name> --ref <ref>`, Chrome security warnings (`AGENT_BROWSER_NO_VERSION_CHECK=1`), fixes de sesión y `open` bare. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.2
+**0.41.0** — BREAKING: el MCP tool catalog reemplaza las 21 tools a mano de `@agent-browser/eve` (ver tabla abajo). → https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.0
+**0.40.0** — BREAKING: `@agent-browser/eve` exige eve ≥ 0.84.0; `batch --omit-command`; un MCP server por Vercel Sandbox. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.40.0
 **0.39.0** — Obscura engine experimental, CLI HTTPS private CA trust, selector-scoped snapshot fix, auto-connect Chrome 144+ wait, daemon SIGTERM responsiveness.
 **0.38.2** — Auth vault duplicate controls fix, chat mode WebMCP priority, Kernel profiles, Chrome stderr freeze, Browser Use Cloud V4, Vercel Sandbox shared memory.
 **0.38.1** — Recording cursor/mouse timing fix (#1869).
@@ -65,14 +75,39 @@ Integration con Claude Code (añadir a `.pi/skills/`):
 # Ya tienes esta skill — no necesitas nada más
 ```
 
+## Skills del CLI: la referencia versionada (0.41.2+)
+
+El propio CLI sirve documentación alineada con la versión instalada. **Es la fuente de verdad
+para flags y comandos concretos** — este documento y sus references solo capturan lo que
+CryptoDuels necesita saber de antemano.
+
+```bash
+agent-browser skills                        # lista de skills disponibles
+agent-browser skills get core               # loop, refs, forms, screenshots, comandos
+agent-browser skills get core --ref commands      # referencia completa de comandos/flags
+agent-browser skills get core --ref snapshot-refs # cómo se asignan e invalidan refs
+agent-browser skills get dogfood            # testing exploratorio con reporte + capturas
+agent-browser skills get modern-web-guidance # 0.43.0: guidance de Chrome aplicada y verificada
+```
+
+→ https://agent-browser.dev/skills
+
+**Por qué importa en CryptoDuels**: el catálogo de comandos de agent-browser cambia varias veces
+por release (0.40–0.43 renombraron tools, añadieron hints y cambiaron flows). Pedir el comando al
+CLI instalado evita ejecutar una sintaxis que ya no existe contra el Chrome de QA.
+
 ## Flujo Core (obligatorio memorizarlo)
 
 ```
 open → snapshot → interact → re-snapshot → interact → ...
 ```
 
-Refs (`@e1`, `@e2`...) se **invalidan** tras navegación o cambios del DOM.
-Siempre re-snapshot antes de usar refs nuevos.
+Refs (`@e1`, `@e2`...) se **invalidan** tras navegación. Sobreviven a cambios same-document (React
+re-render, actualización de estado) desde 0.38.0. Siempre re-snapshot tras navegar antes de usar refs
+nuevos. Desde 0.44.0 un ref post-navegación falla con un error claro `no longer loaded` en vez de
+actuar contra un elemento stale, y `fill` valida precondiciones (fallo explícito si el elemento no
+es editable): ambos fallan a la vista. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
+> Fuente: https://raw.githubusercontent.com/vercel-labs/agent-browser/main/skill-data/core/references/snapshot-refs.md
 > **0.35.1+**: Snapshot diff resetea numeración por diff y invalida refs cross-navegación → https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.1
 
 ```bash
@@ -83,6 +118,27 @@ agent-browser click @e2                # botón Submit
 agent-browser wait --load networkidle
 agent-browser snapshot -i              # re-snapshot post-navegación
 ```
+
+**Sesión propia por tarea** (el default es un browser compartido con el resto de agentes de la
+máquina, y persiste entre conversaciones):
+
+```bash
+agent-browser session id --scope worktree --prefix task   # nombre estable por worktree
+agent-browser --session task-xxxx open https://cryptoduels.gg
+agent-browser --session task-xxxx snapshot -i              # repite --session en CADA comando
+```
+
+En un monorepo con varios agentes QA en paralelo sobre `apps/web`, sin `--session` dos agentes
+pisan la misma pestaña y navegan fuera de lo que el otro estaba mirando.
+
+→ https://raw.githubusercontent.com/vercel-labs/agent-browser/main/skill-data/core/SKILL.md
+
+**Preferir snapshot sobre screenshot** (guía oficial desde 0.42.0): captura solo cuando el usuario
+la pida o cuando el DOM no pueda representar el contenido — canvas, WebGL, animaciones GSAP/Framer.
+Nunca uses un screenshot para comprobar si un elemento existe o si la página cargó: `wait` +
+re-snapshot. En CryptoDuels eso deja el screenshot para la landing animada y la animación del
+duelo, y el snapshot para lobby, matchmaking y estados de wallet.
+→ https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0
 
 ## Comandos Esenciales
 
@@ -167,9 +223,9 @@ agent-browser dialog status            # verificar si hay dialog abierto
 # Desactivar: --no-auto-dialog o AGENT_BROWSER_NO_AUTO_DIALOG=1
 ```
 
-## Breaking Changes: Tool Catalog MCP (0.42+)
+## Breaking Changes: Tool Catalog MCP (0.41.0)
 
-0.42 migró los tools de `@agent-browser/eve` del MCP tool catalog. Los tools se renombraron:
+0.41.0 migró los tools de `@agent-browser/eve` al MCP tool catalog. Los tools se renombraron:
 
 | Anterior (CLI) | Ahora (MCP tool) | Notas |
 |---|---|---|
@@ -184,40 +240,88 @@ agent-browser dialog status            # verificar si hay dialog abierto
 
 **Importante**: tool arguments ya NO pueden setear global flags (`--human`, `--input-mode`, etc.).
 Solo flags globales se pasan por CLI/env. Los tools del MCP catalog son stateless por acción.
+El motivo es de seguridad: el CLI lee flags globales en cualquier posición, así que un selector o
+un `extraArgs` podía colar su propio `--allowed-domains` y saltarse la allowlist del server.
+
+| Versión | Requisito |
+|---|---|
+| 0.40.0 | `@agent-browser/eve` exige eve ≥ 0.84.0 |
+| 0.41.0 | tool catalog + rechazo de global flags en tool args |
+| 0.42.0 | Node 22 mínimo, TypeScript 7 (repo del CLI) |
 
 Para ver el catálogo completo generado: `@agent-browser/sandbox/mcp-tools.json`.
-→ https://github.com/vercel-labs/agent-browser/releases
+→ https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.0
 
-## New: Saved Flows (0.42+)
+## New: Saved Flows (0.42+, experimental)
 
-Grabar tareas y reejecutarlas. Útil para smoke tests recurrentes.
+Graba una tarea una vez y reejecútala. Útil para smoke tests recurrentes de `apps/web`.
+Un run intenta HTTP directo, luego la misma request desde la página, luego replay de los comandos
+grabados, y guarda el tier que funcionó. Solo envía requests a direcciones públicas.
 
 ```bash
-# Grabar una sesión
-agent-browser record-flow start my-smoke-test
-# ... realizar acciones ...
-agent-browser record-flow stop
+# Grabar: abrir la sesión con captura de flow, hacer la tarea, guardar
+agent-browser open --capture flow https://cryptoduels.gg
+agent-browser flow save lobby-smoke --param email=<email que tecleaste>
 
 # Reejecutar
-agent-browser record-flow run my-smoke-test
+agent-browser flow run lobby-smoke --param email=qa@cryptoduels.gg
+agent-browser flow run lobby-smoke --where state=open --fields duelId,status --limit 5
 ```
 
-→ https://github.com/vercel-labs/agent-browser/releases
+Los flows **no guardan cookies ni tokens**, así que no sustituyen un SIWE real: sirven para el
+tramo público (landing → lobby → lista de tiers), no para el duelo autenticado.
+Un run que falla o cuya respuesta ya no tiene la forma grabada queda `unverified` → sigue por UI.
 
-## Chrome Security Warnings (0.42+)
+→ https://github.com/vercel-labs/agent-browser/releases/tag/v0.42.0
 
-agent-browser muestra alertas cuando Chrome release tiene CVEs conocidos.
-No requiere acción manual — el LLM ve las warnings en las respuestas.
+## Chrome Security Warnings (0.41.2+)
 
-## `mcp call` sin session (0.42+)
+agent-browser muestra alertas cuando la release estable de Chrome lista CVEs corregidos.
+No bloquea comandos ni requiere acción manual — el LLM ve las warnings en las respuestas.
+Silenciar el check: `AGENT_BROWSER_NO_VERSION_CHECK=1`.
+→ https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.2
+
+## `mcp call` sin session (0.41.0+)
 
 Ejecutar un tool MCP sin una sesión de browser activa.
 
 ```bash
-agent-browser mcp call <tool-name> <arguments>
+agent-browser mcp call <tool> '<json>'
 ```
 
-→ https://github.com/vercel-labs/agent-browser/releases
+→ https://github.com/vercel-labs/agent-browser/releases/tag/v0.41.0
+
+## Snapshot Hints (0.43.0) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0
+
+Un control con nombre accesible **vacío** o **compartido con otro ref del mismo snapshot** recibe un
+`hint` leído del DOM, después de su ref:
+
+```
+- link [ref=e1] hint="img:cart"
+- button [ref=e2] hint="icon:icon-trash; in:Blue mug"
+- button [ref=e3] hint="icon:fa-heart; in:Blue mug"
+- button [ref=e4] hint="img:pencil; id:edit-btn; in:Blue mug"
+- textbox "Email" [ref=e5] hint="name:login-email"
+```
+
+El hint lista icono, archivo de imagen, `data-testid`, `name`/`id` y el texto de la fila o item más
+cercano. Viene activo en todos los modos de snapshot (también en el texto de `--json`).
+
+**Un hint NO es el nombre accesible**: `find role <role> --name` y la recuperación de refs stale lo
+ignoran. Actúa por ref. Los refs de iframe nunca llevan hint.
+
+```bash
+agent-browser snapshot -i
+# - button hint="icon:ph-wallet"            ← botón de wallet solo-icono
+# - button "Jugar" hint="in:Tier 5 USDC"    ← filas repetidas del lobby
+agent-browser click @e7
+```
+
+**CryptoDuels**: resuelve el caso clásico del lobby móvil, donde cada fila de tier tiene el mismo
+botón "Jugar" y la única diferencia está en la fila; y el botón de wallet, que suele ser un icono
+Phosphor sin texto. Antes había que scope con `-s` o adivinar por orden — el hint elimina ese paso.
+
+Fuente: https://raw.githubusercontent.com/vercel-labs/agent-browser/main/skill-data/core/references/snapshot-refs.md
 
 ## --annotate: Screenshot con Refs Visuales
 
@@ -327,6 +431,11 @@ agent-browser record start --cursor         # renderiza cursor animado + click r
 agent-browser record stop --contact-sheet   # genera PNG timestamped de cambios visuales
 ```
 
+> **0.43.0**: las grabaciones con device scale emulado capturan a densidad completa — cambia a
+> screenshots cuando el frame del screencast viene por debajo de la escala de la página (#2572).
+> Antes, una evidencia de viewport móvil salía borrosa y no servía para comparar layout.
+> → https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0
+
 Salida: WebM (default) y MP4 documentado. Usa `Page.startScreencast` para motion más suave
 y preserva wall-clock timing. Navegación durante grabación limpia refs stale, frame scope,
 y estado WebMCP igual que navegación normal.
@@ -406,9 +515,11 @@ agent-browser snapshot -i
 agent-browser auth login --no-navigate
 ```
 
-## WebMCP / MCP Tool Catalog (0.36.0+ / 0.42+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.36.0
+## WebMCP / MCP Tool Catalog (0.36.0+ / 0.41.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.36.0
 
-WebMCP descubre tools expuestas por la página. **0.42+**: migró a MCP tool catalog (`@agent-browser/eve`), las tools se renombraron y tool args ya no pueden setear global flags.
+WebMCP descubre tools expuestas por la página. **0.41.0+**: el MCP tool catalog (`@agent-browser/eve`)
+reemplaza las tools escritas a mano, las tools se renombraron y tool args ya no pueden setear
+global flags.
 
 ### WebMCP (página expone tools)
 
@@ -437,7 +548,10 @@ Características WebMCP:
 > (e.g. mock de wallet connection para tests). Deshabilitar con `--no-webmcp` si
 > genera ruido en el output.
 
-### MCP Tool Catalog (0.42+, `@agent-browser/eve`)
+**0.44.0+**: `agent-browser webmcp invoke <tool> [args]` ejecuta un tool WebMCP expuesto
+por la página directamente por CLI. → https://github.com/vercel-labs/agent-browser/releases/tag/v0.44.0
+
+### MCP Tool Catalog (0.41.0+, `@agent-browser/eve`)
 
 Tools del MCP catalog (reemplazan a WebMCP para browser control). Catalog generado
 en `@agent-browser/sandbox/mcp-tools.json`.
@@ -560,6 +674,7 @@ en su Chrome.
 
 | Problema | Causa | Solución |
 |----------|-------|----------|
+| `Target closed: CDP session <id> detached` | La pestaña se cerró mientras el comando corría (p.ej. `window.close()`) — desde 0.43.0 falla al instante en vez de esperar al timeout | `agent-browser tab` y volver a una pestaña viva; re-snapshot |
 | `Timeout connecting to CDP at 127.0.0.1:9222` | Chrome no se lanzó con `--remote-debugging-port` | Cerrar Chrome y relanzar con el comando de Paso 1 |
 | `Port 9222 not found` en netstat | El flag no se aplicó (comando truncado) | Copiar el comando completo en una línea, usar `Start-Process` |
 | `& "C:\Program..."` no funciona en Git Bash | Sintaxis PowerShell | Usar PowerShell, no Git Bash, para lanzar Chrome |
@@ -584,4 +699,4 @@ normalmente (doble click), auto-connect no encontrará CDP y fallará.
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/conectar-a-pestanas-reales-del-usuario.md`](references/conectar-a-pestanas-reales-del-usuario.md): Conectar a pestañas reales del usuario, Viewport y Dispositivos, Sesiones y Estado, Diff y Comparación Visual, Variables de Entorno Clave, --pin-tab: Session-to-Tab Binding (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0, Remote Agent Browser (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0, Variables de Stream (0.33.2+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.2, Seguridad (0.24.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.24.0, QA Patterns para CryptoDuels, Playwright como Alternativa (1.64.1) → https://playwright.dev/docs/getting-started-mcp, Anti-Patrones, Mapa de Contenido, Mapa de Decisiones: agent-browser vs Playwright, Referencia de Cambios por Versión.
+El contenido de profundidad de este documento vive en [`references/conectar-a-pestanas-reales-del-usuario.md`](references/conectar-a-pestanas-reales-del-usuario.md): Conectar a pestañas reales del usuario, Viewport y Dispositivos, Sesiones y Estado, Diff y Comparación Visual, Variables de Entorno Clave, --pin-tab: Session-to-Tab Binding (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0, Remote Agent Browser (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0, Variables de Stream (0.33.2+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.2, Seguridad (0.24.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.24.0, QA Patterns para CryptoDuels, Playwright como Alternativa (1.65.1) → https://playwright.dev/docs/getting-started-mcp, Anti-Patrones, Mapa de Contenido, Mapa de Decisiones: agent-browser vs Playwright, Referencia de Cambios por Versión.

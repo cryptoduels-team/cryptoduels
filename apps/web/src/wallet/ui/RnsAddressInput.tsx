@@ -1,8 +1,11 @@
 /**
  * RnsAddressInput — controlled input that accepts a .ron name or 0x address.
  *
- * On `*.ron` input, resolves to an on-chain address via the RNS Public Resolver.
- * Debounce: 300 ms, cancels previous timer on new keystroke and on unmount.
+ * On a complete `*.ron` input, resolves to an on-chain address via the RNS
+ * Public Resolver. Partial names while typing ("alice.") never fire a read —
+ * only the complete-name predicate gates resolution. A changed name changes
+ * the wagmi query args (namehash), which changes the query key and
+ * invalidates stale reads; the nonce only re-enables the read after edits.
  *
  * States: idle | resolving | resolved | not-found | error
  *
@@ -12,7 +15,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { type Address, namehash, isAddress as viemIsAddress } from 'viem';
+import {
+  type Address,
+  isAddressEqual,
+  namehash,
+  isAddress as viemIsAddress,
+  zeroAddress,
+} from 'viem';
 import { useReadContract } from 'wagmi';
 import { RNS_ADDR_ABI, RNS_RESOLVER_ADDRESSES } from '@/shared/lib/rns';
 
@@ -20,9 +29,13 @@ import { RNS_ADDR_ABI, RNS_RESOLVER_ADDRESSES } from '@/shared/lib/rns';
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Check whether the trimmed string looks like a `.ron` name. */
+/**
+ * Check whether the trimmed string looks like a `.ron` name. Case-insensitive
+ * by design: a pasted "Alice.RON" is a valid complete name and must not be
+ * silently left idle.
+ */
 function looksLikeRnsName(input: string): boolean {
-  return /\.ron$/.test(input);
+  return /\.ron$/i.test(input);
 }
 
 /**
@@ -40,7 +53,48 @@ function looksLikeTypingAName(input: string): boolean {
 // Types
 // ---------------------------------------------------------------------------
 
-export type RnsAddressInputState = 'idle' | 'resolving' | 'resolved' | 'not-found' | 'error';
+type RnsAddressInputState = 'idle' | 'resolving' | 'resolved' | 'not-found' | 'error';
+
+/**
+ * Derive the component state from a raw value — the single predicate chain
+ * shared by typing and by external value changes, so both produce identical
+ * state for the same input.
+ */
+function deriveInputState(
+  raw: string,
+  errorMessage?: string,
+): {
+  state: RnsAddressInputState;
+  resolvedAddress: string | null;
+  customError: string | null;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) return { state: 'idle', resolvedAddress: null, customError: null };
+  if (viemIsAddress(trimmed)) {
+    // The zero address is the burn address: a valid checksum but never a
+    // valid recipient — explicitly rejected, not fallen through the chain
+    // (the typing predicates would swallow it into idle).
+    if (isAddressEqual(trimmed, zeroAddress)) {
+      return {
+        state: 'error',
+        resolvedAddress: null,
+        customError: 'La dirección cero no es un destinatario válido.',
+      };
+    }
+    return { state: 'resolved', resolvedAddress: trimmed, customError: null };
+  }
+  if (looksLikeRnsName(trimmed)) {
+    return { state: 'resolving', resolvedAddress: null, customError: null };
+  }
+  if (looksLikeTypingAName(trimmed)) {
+    return { state: 'idle', resolvedAddress: null, customError: null };
+  }
+  return {
+    state: 'error',
+    resolvedAddress: null,
+    customError: errorMessage ?? 'Formato no válido. Usa una dirección 0x o un nombre .ron.',
+  };
+}
 
 export interface RnsAddressInputProps {
   /** Controlled value (name or address). */
@@ -64,21 +118,25 @@ export interface RnsAddressInputProps {
 /**
  * Resolve a `.ron` name to an address via the RNS Public Resolver.
  *
- * The `nonce` parameter makes the query key unique: advancing it invalidates
- * stale reads, so only the latest resolution can overwrite state.
+ * The `nonce` does not make the query key unique: the args (namehash of the
+ * name) change the wagmi query key, which is what invalidates stale reads.
+ * The nonce only gates `enabled` — the read is (re)enabled after a name edit.
  */
 function useRnsResolve(
   name: string | null,
   chainId: number,
   nonce: number,
-): { data: Address | null; isLoading: boolean; isError: boolean } {
+): { data: Address | undefined; isLoading: boolean; isError: boolean } {
+  const resolverAddress = RNS_RESOLVER_ADDRESSES[chainId];
   return useReadContract({
-    address: RNS_RESOLVER_ADDRESSES[chainId],
+    address: resolverAddress,
     abi: RNS_ADDR_ABI,
     functionName: 'addr' as const,
     args: name ? [namehash(name)] : undefined,
-    query: { enabled: !!name && nonce > 0, refetchOnWindowFocus: false },
-  }) as { data: Address | null; isLoading: boolean; isError: boolean };
+    // A miss (non-Ronin chainId) has no resolver — disable the read instead
+    // of flowing `undefined` into wagmi.
+    query: { enabled: !!resolverAddress && !!name && nonce > 0, refetchOnWindowFocus: false },
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -88,9 +146,9 @@ function useRnsResolve(
 /**
  * RnsAddressInput — controlled input accepting `.ron` names or `0x` addresses.
  *
- * Resolves `.ron` names to addresses via the RNS Public Resolver with a
- * 300 ms debounce. On unmount or new keystroke, the previous resolution is
- * cancelled (via debounce clearTimeout + wagmi query nonce invalidation).
+ * Resolves complete `.ron` names to addresses via the RNS Public Resolver.
+ * A new name changes the wagmi query args (namehash), which invalidates the
+ * previous read, and partial names never reach the resolver.
  *
  * @example
  * ```tsx
@@ -115,7 +173,7 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
   const initVal = value.trim();
   const _initState: RnsAddressInputState = (() => {
     if (!initVal) return 'idle';
-    if (viemIsAddress(initVal)) return 'resolved';
+    if (viemIsAddress(initVal) && !isAddressEqual(initVal, zeroAddress)) return 'resolved';
     if (looksLikeRnsName(initVal)) return 'resolving';
     return 'error';
   })();
@@ -131,43 +189,44 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
       : null,
   );
 
-  // Debounce timer — cancelled on unmount or new keystroke.
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Nonce: advancing it invalidates stale reads from useRnsResolve.
-  const nonceRef = useRef(0);
-
-  // Mounted guard: prevent stale writes on unmount.
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  // Nonce: the read stays disabled until a complete-name value is seen.
+  // Seeded to 1 when mounting already in 'resolving' (a complete .ron value)
+  // so the first render's read is enabled — otherwise it would never fire and
+  // settle a false not-found.
+  const nonceRef = useRef(_initState === 'resolving' ? 1 : 0);
 
   // ── Value-change handling ──────────────────────────────────────────
-  // Sync the controlled value prop to the local input field. The state
-  // machine tracks user interaction — the parent may only need to update
-  // the input display, not re-validate (which would cause an infinite
-  // loop when the component calls onChange and the parent echoes it back
-  // as a new value prop).
+  // Sync the controlled value prop to the local input field AND re-derive the
+  // state machine from it — the same predicate chain as typing, so an
+  // external change (e.g. the parent clearing the field after a resolved
+  // name) cannot leave a stale resolved address or error on screen.
 
   useEffect(() => {
+    const derived = deriveInputState(value, errorMessage);
     setInputValue(value);
-  }, [value]);
+    setState(derived.state);
+    setResolvedAddress(derived.resolvedAddress);
+    setCustomError(derived.customError);
+    // A complete name arriving from outside is a fresh resolution — re-enable
+    // the read exactly like a keystroke does (typing advances the nonce).
+    if (derived.state === 'resolving') nonceRef.current += 1;
+  }, [value, errorMessage]);
 
   // ── Resolution hook ────────────────────────────────────────────────
 
-  const resolution = useRnsResolve(
-    state === 'resolving' ? inputValue.trim() : null,
-    chainId,
-    nonceRef.current,
-  );
+  // Only a complete `.ron` name reaches the resolver: a partial name while
+  // typing ("alice.") must not fire a read that would flash "no encontrado".
+  // The name is lowercased: namehash normalizes case, but the gate and the
+  // read must agree on uppercase pastes ("Alice.RON").
+  const resolutionName = (() => {
+    if (state !== 'resolving') return null;
+    const trimmed = inputValue.trim();
+    return looksLikeRnsName(trimmed) ? trimmed.toLowerCase() : null;
+  })();
+  const resolution = useRnsResolve(resolutionName, chainId, nonceRef.current);
 
-  // Process resolution results — only write while mounted.
+  // Process resolution results.
   useEffect(() => {
-    if (!mountedRef.current) return;
     if (state !== 'resolving') return;
 
     if (resolution.isLoading) {
@@ -175,7 +234,24 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
       return;
     }
 
-    if (resolution.isError || resolution.data === null || resolution.data === '0x') {
+    if (resolution.isError) {
+      // A failed read (RPC error, contract revert) is not the same as the
+      // name not existing — surface the error state, not a silent not-found.
+      setState('error');
+      setResolvedAddress(null);
+      return;
+    }
+
+    if (
+      !resolution.data ||
+      !viemIsAddress(resolution.data) ||
+      isAddressEqual(resolution.data, zeroAddress)
+    ) {
+      // Any non-address result (null from a miss, undefined from a disabled
+      // read) settles not-found — never 'resolved' with no address. Neither
+      // does the zero address: the real RNS resolver answers unregistered
+      // names with 0x0…0 instead of reverting, and resolving to it would
+      // route future withdraw/deposit flows to the burn address.
       setState('not-found');
       setResolvedAddress(null);
       return;
@@ -192,73 +268,24 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
     }
   }, [resolvedAddress, onChange]);
 
-  // Cleanup: cancel debounce timer on unmount.
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
-    };
-  }, []);
-
   // ── Input handler ──────────────────────────────────────────────────
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.value;
     setInputValue(newValue);
 
-    // Cancel any pending resolution.
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
+    // The same predicate chain the external-value effect uses — typing and
+    // external values produce identical state.
+    const derived = deriveInputState(newValue, errorMessage);
+    setState(derived.state);
+    setResolvedAddress(derived.resolvedAddress);
+    setCustomError(derived.customError);
 
-    const trimmed = newValue.trim();
+    // A complete name is a fresh resolution — re-enable the read.
+    if (derived.state === 'resolving') nonceRef.current += 1;
 
-    // Empty → reset to idle.
-    if (!trimmed) {
-      setState('idle');
-      setResolvedAddress(null);
-      setCustomError(null);
-      return;
-    }
-
-    // Valid 0x address → skip resolution entirely.
-    if (viemIsAddress(trimmed)) {
-      setState('resolved');
-      setResolvedAddress(trimmed);
-      setCustomError(null);
-      onChange(trimmed);
-      return;
-    }
-
-    // Looks like a .ron name → debounce and resolve.
-    if (looksLikeRnsName(trimmed)) {
-      setState('resolving');
-      setCustomError(null);
-      nonceRef.current++;
-
-      debounceTimerRef.current = setTimeout(() => {
-        debounceTimerRef.current = null;
-      }, 300);
-      return;
-    }
-
-    // Plausibly typing a name (alphanumeric + dots, hyphens, underscores)
-    // — stay idle; the user may still be typing a valid name.
-    if (looksLikeTypingAName(trimmed)) {
-      if (state === 'error') {
-        setState('idle');
-        setCustomError(null);
-      }
-      return;
-    }
-
-    // Clearly malformed — reject client-side without network call.
-    setState('error');
-    setCustomError(errorMessage ?? 'Formato no válido. Usa una dirección 0x o un nombre .ron.');
-    setResolvedAddress(null);
+    // A valid 0x address is final — report it to the parent immediately.
+    if (derived.resolvedAddress) onChange(derived.resolvedAddress);
   };
 
   // ── Status rendering ───────────────────────────────────────────────

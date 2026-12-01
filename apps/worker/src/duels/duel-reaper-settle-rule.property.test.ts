@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_A, PLAYER_B, VAULT } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import { DUEL_FIELD } from '../operator/abi.js';
+import { makeNonceQueue } from './creator-test-helpers.js';
 import { DuelReaper } from './duel-reaper.js';
 import type { WorkerDuel } from './state.js';
 
@@ -136,6 +137,8 @@ function buildReaper(configOverrides: Partial<ReturnType<typeof defaultConfig>> 
     mocks.sessions as unknown as Ctor[3],
     mocks.publicClient as unknown as Ctor[4],
     { ...defaultConfig(), ...configOverrides },
+    undefined,
+    makeNonceQueue() as unknown as Ctor[7],
   );
   return { reaper, mocks };
 }

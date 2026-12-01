@@ -9,6 +9,7 @@ auto_invoke:
   - "formatear/parsear unidades"
   - "serializar BigInt"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+verified: 2026-11-24
 ---
 
 ## Context Economy
@@ -19,7 +20,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-11-10 (viem 2.57.17 latest estable — 2.57.x PATCH-only, [release notes](https://github.com/wevm/viem/releases/tag/viem%402.57.17); formatUnits/parseUnits/BaseError.walk intactos; repo resuelve 2.56.7 via lockfile (contracts pin exacto, web/worker/shared `^2.56.7` en `packages/shared/package.json`, `contracts/package.json`); minor sin breaking changes relevantes entre 2.56.7→2.57.17; `parseEventLogs`/`getLogs` ya no pierden matches cuando el filtro es JS number y el valor decoded es bigint — directamente relevante para leer amounts de eventos on-chain; fix `waitForTransactionReceipt` concurrencia [#5142](https://github.com/wevm/viem/pull/5142), `getStorageValues` batch storage read [#5124](https://github.com/wevm/viem/pull/5124); QuickNode `-32007` retry [#5083](https://github.com/wevm/viem/pull/5083); Isthmus operator fee [#4290](https://github.com/wevm/viem/pull/4290); Wagmi v2 pin `^2` (repo — tanto-widget requiere v2; v3 3.7.7 existe pero NO migrar); ECMAScript Decimal Stage 1 sin cambios; JSON.rawJSON() Stage 4 — Chrome/Firefox OK, Safari pending)
+> Verificado: 2026-11-24 — viem **2.58.4** latest estable ([releases](https://github.com/wevm/viem/releases), 21 nov 2026). 2.58.0 fue minor de rendimiento (ABI encoding/decoding, event logs, RLP, hex utils, formatters — incluye los paths de `parseUnits`/`formatUnits` — y request batching; [release](https://github.com/wevm/viem/releases/tag/viem%402.58.0)); los parches 2.58.1–2.58.3 no tocan money semantics (SIWE hardened, empty body → `HttpRequestError`, `validateTypedData` array length [#5556](https://github.com/wevm/viem/issues/5556)). Sin advisories de seguridad abiertas ([GitHub Advisories](https://github.com/advisories?query=viem)). El repo pinnea **exacto `2.57.16`** en `apps/web`, `apps/worker`, `contracts` y `packages/shared` — no `^2.56.7`.
+> `parseUnits`/`formatUnits` sin cambios de firma ni semantica ([fuente](https://github.com/wevm/viem/blob/viem%402.58.0/src/utils/unit/parseUnits.ts)). **Consecuencia del pin**: los fixes de `parseEventLogs` (2.57.17), `getLogs({ blockRange })`/`iterateLogs` y `waitForTransactionReceipt({ signal })` (2.57.18) NO estan en el repo — ver *Leer amounts on-chain*.
+> Resto verificado: `sendTransactionSync` retry en code 4 ([2.57.15](https://github.com/wevm/viem/releases/tag/viem%402.57.15)) si esta en el pin; Isthmus operator fee [#4290](https://github.com/wevm/viem/pull/4290); `getStorageValues` [#5124](https://github.com/wevm/viem/pull/5124); QuickNode `-32007` retry [#5083](https://github.com/wevm/viem/pull/5083); Wagmi pin `wagmi: ^2` (tanto-widget); viem 3 solo en `next` (`3.0.0-next.15`) — NO migrar.
 
 # Money & Decimal Handling
 
@@ -129,28 +132,24 @@ formatUnits(1n, 6)           // "0.000001"
 
 viem 2.55.16 corrigio el gas oracle para OP Stack chains (`basefee + vrfGasPriceOffset`): [PR #4290](https://github.com/wevm/viem/pull/4290). Como Ronin es L2 OP Stack, este fix afecta gas estimation si se usa `estimateGas` de viem para operator tx (deposit, withdraw, duel resolution). Para money handling puro (formatUnits/parseUnits) no impacta — pero si tu worker hace `estimateGas` manual, actualizar a viem >= 2.55.16 es critico.
 
-### Gotcha TypeScript: `parseUnits` espera `${number}` (template literal type)
+### TypeScript: `parseUnits` acepta `string` — el cast a `${number}` sobra
 
-Desde viem 2.x, `parseUnits` tipa el primer argumento como ` `${number}` `, no `string`. Si tu input es `string` (formularios, API), TypeScript se queja. Dos soluciones:
+`parseUnits(value: string, decimals: number): bigint` desde viem 2.12.0 hasta 2.58.4 ([fuente](https://github.com/wevm/viem/blob/viem%402.58.0/src/utils/unit/parseUnits.ts)). No hace falta cast ni helper: `parseUnits(userInput, 6)` compila con `string`. Si ves un cast con el template literal `` `${number}` `` en el repo, es ruido — el parametro es `string` liso.
 
-```typescript
-// Opcion 1: helper local (recomendado para inputs del usuario)
-import { parseUnits as viemParseUnits } from 'viem'
+### Pero `parseUnits` redondea, no rechaza decimales de mas
 
-export function parseUSDC(value: string): bigint {
-  return viemParseUnits(value as `${number}`, 6)
-}
+Con 6 decimales, `'10.1234567'` **no lanza**: redondea half-up (digito 7 >= 5 → carry) a `10_123_457n`; con `'10.1234564'` trunca a `10_123_456n`. En un deposito o withdraw el monto ejecutado no es el que el usuario escribio (por encima si el 7º digito es >= 5, por debajo si no). La validacion real es el schema Zod (seccion Zod abajo), no el parser ([fuente](https://github.com/wevm/viem/blob/viem%402.57.16/src/utils/unit/Value.ts#L117)).
 
-// Opcion 2: validar + cast con Zod (mejor: valida formato antes)
-import { z } from 'zod'
-import { parseUnits } from 'viem'
+Comportamiento del `Value.from` en el pin 2.57.16:
 
-const usdcInput = z.string().regex(/^\d+(\.\d{1,6})?$/)
-const safe = usdcInput.parse(userInput) as `${number}`
-const raw = parseUnits(safe, 6)
-```
+| Input | Resultado |
+|---|---|
+| `''`, `'.'`, `'-'`, `'-.'` | `InvalidDecimalNumberError` (regex estricta) |
+| `'-1.5'` | `-1_500_000n` — negativo **si** se acepta: rechazarlo en el schema, no en el parser |
+| `'10.1234567'` | `10_123_457n` (redondeo, no error) |
+| `'1e6'`, `'0x10'` | `InvalidDecimalNumberError` |
 
-El cast es seguro despues de validar con regex/Zod — si el string no matchea ` `${number}` ` runtime, viem lanza `InvalidDecimalNumberError` igualmente.
+Sustenta miles de jugadores concurrentes porque el rechazo ocurre en el borde (WS/API) antes de tocar el contrato: un amount mal formado nunca llega a una tx que gaste gas.
 
 ### Wagmi v2 (`useBalance` sin campo `formatted`)
 
@@ -163,6 +162,19 @@ return <span>{data ? formatUSDC(data.value) : '—'}</span>
 ```
 
 > **Nota wagmi v3**: v3.7.7 existe pero **CryptoDuels NO migra** — tanto-widget requiere wagmi v2 (pin `wagmi: ^2` en `package.json`). Los hooks Tempo DeFi (Tempo Zone) como `useDepositStatus`/`useWaitForTempoBlock` son irrelevantes para CryptoDuels (no usamos Tempo). Money patterns (formatUnits/parseUnits) viven en viem, no en wagmi — son independientes del versionado de wagmi.
+
+### Leer amounts on-chain (event logs) — y que falta en el pin
+
+Los amounts de `Deposited`/`Withdrawn`/`DuelResolved` son `bigint`. Cuatro cosas de viem afectan directamente esa lectura:
+
+| Comportamiento | Version | Estado en el repo (2.57.16) | Impacto CryptoDuels |
+|---|---|---|---|
+| Filtros `args` con JS `number` nunca matchean un `bigint` decodificado (`===` estricto) | fix en [2.57.17](https://github.com/wevm/viem/releases/tag/viem%402.57.17) / [#5428](https://github.com/wevm/viem/pull/5428) | **NO incluido** | Filtrar con `bigint` (`{ player: address, amount: 1_000_000n }`) o los logs `Deposited` vuelven vacios → balance off-chain desincronizado del on-chain |
+| `getLogs({ blockRange })` + `iterateLogs`: pide en paginas de N bloques y **parte a la mitad** el rango que el RPC rechaza | [2.57.18](https://github.com/wevm/viem/releases/tag/viem%402.57.18) / [#5447](https://github.com/wevm/viem/pull/5447) | **NO incluido** | El backfill de `Deposited` en boot del worker deja de necesitar chunking manual contra los limites de rango de los RPC de Ronin |
+| `waitForTransactionReceipt({ signal })` aborta la espera con la razon del signal | [2.57.18](https://github.com/wevm/viem/releases/tag/viem%402.57.18) / [#5443](https://github.com/wevm/viem/pull/5443) | **NO incluido** | En `SIGTERM`, abortar los waits de withdraw/deposit en vez de retener el drain del worker |
+| `sendTransactionSync`/`writeContractSync` reintenta cuando el nodo acepto la tx pero corto la espera (`eth_sendRawTransactionSync` code 4) | [2.57.15](https://github.com/wevm/viem/releases/tag/viem%402.57.15) / [#5377](https://github.com/wevm/viem/pull/5377) | **incluido** | Evita liberar el nonce y reenviar un withdraw ya aceptado — doble salida de fondos |
+
+Regla practica: al tocar cualquier lectura de amounts por logs, escribir el filtro como `bigint` explicito. El bump a `2.57.18`+ es la unica via para `blockRange`/`signal`; mientras el pin no suba, el chunking manual de `getLogs` sigue siendo obligatorio (ver `on-chain-event-listener`).
 
 ### Fee Calculation (TypeScript)
 
@@ -220,18 +232,21 @@ const balanceBigInt = BigInt(data.balance) // Reconstruir para operaciones
 
 **Regla API**: TODO campo BigInt se serializa como `string`. El cliente lo reconstruye con `BigInt()`.
 
-### Replacer global (WS messages y respuestas masivas)
+### Replacer global para WS (aspiracional)
 
-Cuando un objeto tiene multiples campos BigInt (ej: WS game state), usar replacer es mas ergonomico que `.toString()` manual en cada campo:
-
-```typescript
-// apps/worker/src/ws/serializer.ts — reutilizar en todos los ws.send()
-export const bigintReplacer = (_k: string, v: unknown): unknown =>
-  typeof v === 'bigint' ? v.toString() : v
-
-// Uso
-ws.send(JSON.stringify(gameState, bigintReplacer))
-```
+> **Estado (2026-11-18): NO implementado.** El archivo `apps/worker/src/ws/serializer.ts` no existe (es el serializador de ordenamiento de mensajes, `apps/worker/src/ws/message-serializer.ts`, que no toca serializacion JSON). Las respuestas WS actuales usan `ServerMessage` (type seguro, sin campos BigInt — todos los amounts se formatean a string antes de construir el payload, ver `formatUsdc` en `packages/shared/src/lib/format.ts`).
+>
+> Cuando se necesite un replacer centralizado para objetos con multiples BigInt, el patron seria:
+>
+> ```typescript
+> export const bigintReplacer = (_k: string, v: unknown): unknown =>
+>   typeof v === 'bigint' ? v.toString() : v
+>
+> // Uso en ws.send():
+> ws.send(JSON.stringify(gameState, bigintReplacer))
+> ```
+>
+> No implementarlo hasta que se tenga un caso real: el coste de mantenimiento supera el beneficio si los payloads siempre pasan por formatters explicitos.
 
 ### JSON.rawJSON() — ES2026 (futuro nativo)
 
@@ -406,8 +421,8 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 5. **String in JSON** — BigInt no es serializable. Siempre `.toString()` en API boundary
 6. **6 decimales USDC** — `parseUnits(x, 6)`, `formatUnits(x, 6)`. NUNCA hardcodear 18 (eso es ETH)
 7. **Nunca mezclar BigInt y Number** — `bigint + number` lanza `TypeError`. Convertir explicitamente con `BigInt(n)`
-8. **Validar antes de cast** — `parseUnits` espera ` `${number}` `. Si tu input es `string`, validar con Zod/regex y luego castear
-9. **Replacer para WS / multi-field** — si hay varios BigInt en el objeto, usar `bigintReplacer` centralizado; `.toString()` manual es propenso a omisiones
+8. **Validar antes de parsear** — `parseUnits` acepta `string` pero **redondea** los decimales que sobren. El regex Zod (`^\d+(\.\d{1,6})?$`) es lo que impide que un monto con 7 decimales o negativo llegue al contrato
+9. **Serializacion WS multi-field** — aspiracional: si hay varios BigInt en el objeto, un `bigintReplacer` centralizado evita omisiones; actualmente los amounts se formatean con `formatUsdc` antes de construir los `ServerMessage` (sin campos BigInt)
 
 ## Future Watch
 
@@ -415,7 +430,8 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 |------|----------------|--------|
 | ECMAScript Decimal proposal (TC39) | **Stage 1** — base IEEE 754 Decimal128. NO esta en ES2026 | Vigilar pero NO migrar — BigInt sigue siendo la opcion correcta para CryptoDuels (representamos enteros, no decimales arbitrarios) |
 | `JSON.rawJSON()` (TC39) | **Stage 4** — parte de ES2026. Chrome/Firefox OK. Safari pendiente (2026-05) | NO usar aun en prod — Safari blocker. Revisar Q4 2026. Patron `.toString()` sigue siendo el correcto |
-| viem 3.0 | No anunciado a 2026-10. v2.57.17 latest estable ([release](https://github.com/wevm/viem/releases/tag/viem%402.57.17)) | Sin accion |
+| viem 3.0 | Pre-release en el tag `next` (`3.0.0-next.15`); `latest` sigue en 2.58.4 ([npm dist-tags](https://registry.npmjs.org/viem)) | Sin accion — no migrar hasta que `latest` sea 3.x y hardhat-viem/rocketh/tanto-wagmi lo soporten |
+| viem 2.58.x | Minor de rendimiento (ABI encode/decode, event logs, RLP, hex utils, formatters, request batching) + parches 2.58.1–3 sin money impact ([release 2.58.0](https://github.com/wevm/viem/releases/tag/viem%402.58.0), [releases](https://github.com/wevm/viem/releases)) | Bump candidato; el bloqueante real sigue siendo 2.57.18 (blockRange/signal) y 2.57.17 (fix de filtros bigint). La decision del bump es de otra tarea — esta skill solo documenta el pin exacto 2.57.16 |
 | Wagmi v3 | **v3.7.7 release (2026-08) pero NO usar** — tanto-widget requiere v2. Pin `wagmi: ^2` (`apps/web/package.json`). Hooks Tempo (`useDepositStatus`, `useWaitForTempoBlock`) irrelevantes para CryptoDuels | No migrar — esperar tanto-widget compat con v3. Money patterns en viem, no afectados |
 | USDC nativo en Ronin (no CCIP) | No anunciado | Si llega, reemplazar address — el patron BigInt/6-dec no cambia |
 

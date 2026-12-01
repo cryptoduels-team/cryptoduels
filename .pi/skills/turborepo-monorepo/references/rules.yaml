@@ -1,47 +1,76 @@
 # Reglas verificables — Skill: turborepo-monorepo
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Sincronizado 2026-11-24 con Turborepo 2.11.13 upstream / pin del repo ^2.11.10 (canary 2.11.14; sin breaking en 2.11.x).
 
 rules:
   - id: turborepo-monorepo/version-turbo
     type: version
     target: "**/package.json"
-    expect: "turbo@^2.10.13"
-    description: "Root package.json must pin Turborepo ^2.10.13"
+    expect: "turbo@^2.11.10"
+    description: "Root package.json must pin Turborepo ^2.11.10 (repo pin; upstream latest 2.11.13 satisfies the range)"
     severity: error
 
   - id: turborepo-monorepo/config-turbo-json
     type: config
     target: "turbo.json"
     expect: 'https://turbo.build/schema.json'
-    description: "turbo.json must exist with correct schema URL (turbo.build/schema.json)"
+    description: "turbo.json must exist with correct schema URL (turbo.build/schema.json — still the served schema, docs live on turborepo.dev)"
     severity: error
 
   - id: turborepo-monorepo/config-pnpm-workspace
     type: config
     target: "pnpm-workspace.yaml"
-    expect: 'apps/*'
-    description: "pnpm-workspace.yaml must include apps/*, packages/*, and contracts"
+    expect: 'apps/\*'
+    description: "pnpm-workspace.yaml must include apps/*, packages/*, contracts, specs and subgraph"
+    severity: error
+
+  - id: turborepo-monorepo/pnpm-workspace-subgraph
+    type: config
+    target: "pnpm-workspace.yaml"
+    expect: 'subgraph'
+    description: "pnpm-workspace.yaml must include the subgraph workspace (@cryptoduels/subgraph)"
+    severity: error
+
+  - id: turborepo-monorepo/pnpm-workspace-specs
+    type: config
+    target: "pnpm-workspace.yaml"
+    expect: 'specs'
+    description: "pnpm-workspace.yaml must include the specs workspace (@cryptoduels/specs, BDD harness)"
     severity: error
 
   - id: turborepo-monorepo/anti-pattern-barrel-imports
     type: anti-pattern
     target: "packages/shared/src/**/*.ts"
     expect: "from \"@cryptoduels/shared\""
-    description: "packages/shared must NOT export barrel imports — import from specific source file"
+    description: "packages/shared must NOT export barrel imports — import from the exports-map subpath"
     severity: error
 
-  - id: turborepo-monorepo/anti-pattern-barrel-index
+  - id: turborepo-monorepo/anti-pattern-src-subpath
     type: anti-pattern
+    target: "apps/**/*.ts"
+    expect: "from '@cryptoduels/shared/src/"
+    description: "The shared exports map does not expose src/ — imports must use @cryptoduels/shared/<types|constants|schemas|...>/<file>"
+    severity: error
+
+  - id: turborepo-monorepo/shared-index-stub
+    type: config
     target: "packages/shared/src/index.ts"
-    expect: "export"
-    description: "packages/shared must not have barrel index.ts re-exporting everything"
+    expect: '^export \{\};$'
+    description: "packages/shared/src/index.ts must stay a stub (export {};) — it exists only for main resolution, never to re-export"
+    severity: error
+
+  - id: turborepo-monorepo/shared-exports-dist
+    type: config
+    target: "packages/shared/package.json"
+    expect: './dist/index.js'
+    description: "packages/shared ships compiled dist/ (tsc -b), which is why build.dependsOn ^build is mandatory"
     severity: error
 
   - id: turborepo-monorepo/task-build-depends
     type: config
     target: "turbo.json"
-    expect: '"dependsOn": ["^build"]'
+    expect: '\^build'
     description: "build task must depend on ^build for topological dependency resolution"
     severity: error
 
@@ -62,29 +91,43 @@ rules:
   - id: turborepo-monorepo/shared-workspace-dep
     type: config
     target: "apps/web/package.json"
-    expect: '"@cryptoduels/shared": "workspace:*"'
+    expect: '"@cryptoduels/shared": "workspace:\*"'
     description: "web package.json must reference @cryptoduels/shared as workspace:*"
     severity: error
 
   - id: turborepo-monorepo/shared-workspace-dep-worker
     type: config
     target: "apps/worker/package.json"
-    expect: '"@cryptoduels/shared": "workspace:*"'
+    expect: '"@cryptoduels/shared": "workspace:\*"'
     description: "worker package.json must reference @cryptoduels/shared as workspace:*"
     severity: error
 
   - id: turborepo-monorepo/anti-env-in-cache
-    type: anti-pattern
+    type: note
     target: "turbo.json"
     expect: "OPERATOR_PRIVATE_KEY"
-    description: "NEVER put secrets like OPERATOR_PRIVATE_KEY in globalEnv or inputs in turbo.json"
+    description: "NEVER put secrets like OPERATOR_PRIVATE_KEY in globalEnv or in a task's env/inputs (they feed the cache key). passThroughEnv/globalPassThroughEnv are safe — they never enter the cache key. 2026-11-19 verify: el grep línea a línea marcó 6 matches, TODOS en arrays passThroughEnv → falso positivo estructural; un regex line-oriented no puede distinguir en qué array JSON vive un item. Verificado de forma estructural (parse JSON): 0 ocurrencias en globalEnv/env/inputs. La verificación mecánica requiere un checker estructural (parser JSON + validación de secciones) — follow-up fuera de este run; no re-marcar matches de passThroughEnv como VIOLATION"
+    severity: info
+
+  - id: turborepo-monorepo/railway-iac-dockerfile
+    type: config
+    target: ".railway/railway.ts"
+    expect: "DOCKERFILE"
+    description: "Railway IaC lives in .railway/railway.ts (defineRailway) with the DOCKERFILE builder, not railway.json/Railpack"
+    severity: error
+
+  - id: turborepo-monorepo/railway-dockerfile-turbo-filter
+    type: config
+    target: "apps/worker/Dockerfile"
+    expect: "turbo build --filter worker"
+    description: "The worker image must build via turbo so shared (dist/) is built first — a bare pnpm --filter worker build leaves unresolved imports"
     severity: error
 
   - id: turborepo-monorepo/anti-root-directory
     type: n/a
     target: "packages/shared/**/*.ts"
     expect: "rootDirectory"
-    description: "N/A: railway.json was replaced by .railway/railway.ts (Railpack builder). rootDirectory anti-pattern documented in railway-general-knowledge skill."
+    description: "N/A: railway.json was replaced by .railway/railway.ts (defineRailway IaC, DOCKERFILE builder). rootDirectory anti-pattern documented in railway-general-knowledge skill."
     severity: error
 
   - id: turborepo-monorepo/anti-commit-turbo
@@ -94,11 +137,11 @@ rules:
     description: ".turbo/ directory must be in .gitignore"
     severity: warn
 
-  # railway-env-mode dropped 2026-08-30: there is no railway.toml in the repo, and
-  # the live Railway config (root railway.json, RAILPACK builder) builds with
-  # "pnpm install && pnpm --filter worker build" — it never invokes the turbo CLI,
-  # so the --env-mode=loose constraint does not apply. Platform-side guidance lives
-  # in the railway-general-knowledge skill (SKILL.md §4 Railpack, references/rules.yaml).
+  # railway-env-mode dropped 2026-08-30 and re-confirmed 2026-11-18: Railway runs
+  # `node --import ... apps/worker/dist/index.js` as start command and builds from
+  # apps/worker/Dockerfile. The turbo CLI only runs inside the Docker build, where
+  # Railway injects no variables, so --env-mode=loose has no surface here.
+  # Platform-side guidance lives in the railway-general-knowledge skill.
 
 
   - id: turborepo-monorepo/pnpm-lockfile
@@ -111,6 +154,6 @@ rules:
   - id: turborepo-monorepo/pnpm-workspace-contracts
     type: config
     target: "pnpm-workspace.yaml"
-    expect: '"contracts"'
+    expect: 'contracts'
     description: "pnpm-workspace.yaml must include contracts in packages list"
     severity: error

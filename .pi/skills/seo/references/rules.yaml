@@ -6,9 +6,9 @@ rules:
   # --- VERSION rules ---
   - id: seo/nextjs-metadata-api
     type: config
-    target: "apps/web/app/layout.tsx"
+    target: "apps/web/src/shared/lib/site-metadata.ts"
     expect: "metadataBase"
-    description: Root layout must set metadataBase for OG image URLs to resolve correctly
+    description: Root layout exports `metadata = rootMetadata`; metadataBase lives in site-metadata.ts (single source of truth for SITE_URL). Root layout itself only re-exports it.
     severity: error
 
   - id: seo/spatial-metadata
@@ -21,8 +21,8 @@ rules:
   - id: seo/nextjs-security-floor
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.3.8"
-    description: "Minimum Next.js version is 16.3.8 — 16.3.3 fixed unauthenticated RCEs (GHSA-p293-qw3h-jr36 Windows, GHSA-2xp9-vwfh-vxw4 AVIF); 16.3.6 fixed RCE in next/og ImageResponse (GHSA-vcvr-r3jv-pc5j); 16.3.8 patches 7 advisories disclosed 2026-09-30 (GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv). Required before any OG image or image optimization assets"
+    expect: "next@^16.4.5"
+    description: "Minimum Next.js version is 16.4.5 (project pin). 16.4.5 is itself the fix for GHSA-vc7v-qv4w-wrv8 (cache leak across root params in nested 'use cache') and GHSA-mfr8-8qww-v76h (info disclosure via unstable_cache + 'use cache'), the two newest advisories as of 2026-11-17; no advisory is open against 16.4.5. 16.4.6 (2026-11-09) is a bugfix backport with no security content, so bumping is optional. Historical floors: 16.3.3 (AVIF/Windows RCE), 16.3.6 (next/og ImageResponse RCE GHSA-vcvr-r3jv-pc5j), 16.3.8 (7 advisories, 2026-09-30). Required before any OG image or image optimization assets"
     severity: warn
 
   # --- ANTI-PATTERN rules ---
@@ -51,7 +51,7 @@ rules:
     type: anti-pattern
     target: "apps/web/app/layout.tsx"
     expect: "WalletShell|@sky-mavis/tanto"
-    description: "Wallet/Web3 providers must NOT load on landing — separate (public)/ and (app)/ layouts"
+    description: "Wallet/Web3 providers must NOT load on static SEO pages — provider split: bare `app/layout.tsx` (server HTML only) vs `app/(interactive)/(app)/layout.tsx` (WalletShell, WsShell, AppShell)"
     severity: error
 
   - id: seo/no-static-sitemap
@@ -61,6 +61,13 @@ rules:
     expectedAbsent: true
     description: "Static sitemap.xml file banned — use programmatic sitemap.ts with MetadataRoute.Sitemap"
     severity: warn
+
+  - id: seo/no-build-time-lastmod
+    type: anti-pattern
+    target: "apps/web/app/sitemap.ts"
+    expect: "lastModified: new Date()"
+    description: "Do not emit the build timestamp as lastmod — Google only uses <lastmod> when it is verifiably accurate (https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap); omit the field or derive it from a real content-change date"
+    severity: error
 
   # --- PATTERN rules ---
   - id: seo/app-layout-noindex
@@ -73,8 +80,8 @@ rules:
   - id: seo/json-ld-in-server-components
     type: pattern
     target: "apps/web/app/layout.tsx"
-    expect: "application/ld+json"
-    description: Structured data must be rendered in Server Components as JSON-LD (layout.tsx renders <script type="application/ld+json"> via json-ld.ts)
+    expect: "application/ld\\+json"
+    description: "Structured data must be rendered in Server Components as JSON-LD (layout.tsx renders <script type=\"application/ld+json\"> via json-ld.ts). (El '+' sin escapar era un cuantificador regex — nunca casaba con el literal.)"
     severity: warn
 
   - id: seo/single-h1-per-page

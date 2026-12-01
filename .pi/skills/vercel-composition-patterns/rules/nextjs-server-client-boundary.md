@@ -7,7 +7,7 @@ tags: nextjs, server-components, client-components, composition, app-router
 
 ## Composicion Server/Client en Next.js 16
 
-En Next.js 16.2 con App Router, los componentes son Server Components por
+En Next.js 16.4 con App Router, los componentes son Server Components por
 defecto. Solo agregar `'use client'` cuando se necesita interactividad
 (estado, efectos, browser APIs). La composicion correcta reduce el bundle
 de JavaScript enviado al cliente.

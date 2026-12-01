@@ -1,20 +1,21 @@
 # Reglas verificables — Skill: ws-protocol
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Verificado contra apps/worker/src/ws/** + packages/shared/src/types/ws-error-codes.ts: 2026-11-17
 
 rules:
   - id: ws-protocol/ws-server-config
     type: config
     target: "apps/worker/src/ws/**/*.ts"
     expect: "perMessageDeflate: false"
-    description: WebSocket server MUST disable perMessageDeflate to prevent CRIME compression attacks
+    description: WebSocket server MUST disable perMessageDeflate to prevent CRIME compression attacks (OWASP WS Security Cheat Sheet).
     severity: error
 
   - id: ws-protocol/max-payload
     type: config
     target: "apps/worker/src/ws/**/*.ts"
     expect: "maxPayload"
-    description: WebSocket server MUST set maxPayload for DoS protection (recommended 4096 for ~200 byte game messages)
+    description: WebSocket server MUST set maxPayload for DoS protection (issued 4 * 1024 — control JSON only, game messages are ~200 bytes).
     severity: error
 
   - id: ws-protocol/no-server-mode
@@ -28,96 +29,132 @@ rules:
     type: pattern
     target: "apps/worker/src/ws/server.ts"
     expect: "allowedOrigins"
-    description: Upgrade handler MUST validate Origin against an explicit allow-list to prevent CSWSH
+    description: Upgrade handler MUST validate Origin against an explicit allow-list (isAllowedOrigin) to prevent CSWSH, and MUST reject a missing Origin.
     severity: error
 
   - id: ws-protocol/auth-timeout
     type: config
     target: "apps/worker/src/ws/**/*.ts"
     expect: "4001"
-    description: Unauthenticated connections MUST timeout at 10s and close with code 4001 (AUTH_FAILED)
+    description: Unauthenticated connections MUST timeout at 10s and close with code 4001 (CLOSE_CODES.AUTH_FAILED).
     severity: error
 
   - id: ws-protocol/close-codes-custom
     type: pattern
+    target: "apps/worker/src/ws/close-codes.ts"
+    expect: "CLOSE_CODES"
+    description: Custom close codes MUST use 4000-4999 range (4001=AUTH_FAILED, 4002=SESSION_REPLACED, 4003=RATE_LIMITED, 4004=HEARTBEAT_TIMEOUT, 4008=POLICY_VIOLATION, 4009=SERVER_SHUTDOWN, 4010=AUTH_EXPIRED). close-codes.ts is the source of truth; SKILL.md must mirror it.
+    severity: error
+
+  - id: ws-protocol/ws-error-code-registry
+    type: pattern
     target: "apps/worker/src/ws/**/*.ts"
-    expect: "4002"
-    description: Custom close codes MUST use 4000-4999 range (4001=AUTH_FAILED, 4002=SESSION_REPLACED, 4003=RATE_LIMITED, 4008=POLICY_VIOLATION, 4009=SERVER_SHUTDOWN, 4010=AUTH_EXPIRED)
-    severity: warn
+    expect: "WsErrorCode|sendError"
+    description: Error envelopes MUST use WsErrorCode (packages/shared/src/types/ws-error-codes.ts), never ad-hoc string codes. 4008 is POLICY_VIOLATION as a close code and HEARTBEAT_TIMEOUT as an error code — different namespaces.
+    severity: error
 
   - id: ws-protocol/heartbeat-interval
     type: config
-    target: "apps/worker/src/ws/**/*.ts"
+    target: "apps/worker/src/ws/heartbeat.ts"
     expect: "30_000"
-    description: Heartbeat ping MUST fire every 30 seconds; 1 missed pong → terminate()
-    severity: warn
+    description: Heartbeat is SERVER-initiated at the protocol level every 30s (ws.ping). Not a client JSON ping, not a 60s timeout.
+    severity: error
+
+  - id: ws-protocol/heartbeat-close-code
+    type: pattern
+    target: "apps/worker/src/ws/heartbeat.ts"
+    expect: "HEARTBEAT_TIMEOUT"
+    description: Missed pong MUST send close(4004, 'heartbeat timeout') and then terminate() after 1s (HEARTBEAT_TERM_DELAY_MS = 1_000). Never close 4008 for heartbeat.
+    severity: error
+
+  - id: ws-protocol/no-client-json-ping
+    type: anti-pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "literal\\(['\"]ping['\"]\\)"
+    description: No application-level ping message type. The heartbeat is a protocol-level ws.ping(); a JSON ping does not reset isAlive and the server closes with 4004.
+    severity: error
+
+  - id: ws-protocol/invalid-message-not-disconnect
+    type: pattern
+    target: "apps/worker/src/ws/handlers.ts"
+    expect: "INVALID_MESSAGE"
+    description: Schema failures answer with the INVALID_MESSAGE envelope and bump rateLimitViolations; the socket closes with 4003 only at MAX_VIOLATIONS (3). Never close 4003 on the first invalid payload.
+    severity: error
 
   - id: ws-protocol/safe-parse-validation
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "safeParse"
-    description: All inbound WS messages MUST be validated with Zod safeParse, never .parse() which throws
+    description: All inbound WS messages MUST be validated with Zod safeParse, never .parse() which throws.
     severity: error
 
   - id: ws-protocol/readystate-check
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "readyState"
-    description: "ws.send() MUST be guarded by readyState check — reject if not OPEN. Pattern: verify readyState before send."
+    description: "ws.send() MUST be guarded by a readyState check — reject if not OPEN. Pattern: verify readyState before send."
     severity: error
 
   - id: ws-protocol/ws-dep-version
     type: version
     target: "apps/worker/package.json"
-    expect: "ws@>=8.22.2"
-    description: ws dependency MUST be >=8.22.2 (pinned ^8.22.2 in repo — latest 8.22.2 available).
-    severity: warn
+    expect: "ws@>=8.23.0"
+    description: HARD FLOOR ws >=8.23.0. ws >=8.0.0 <8.23.0 is vulnerable to a memory-exhaustion DoS via Ping floods (auto Pongs buffered while the peer pauses reads; GHSA-37g9-w4hg-h9qr, High, CVSS 7.5). The repo pin is the exact string "8.22.2", inside that window. Latest stable 8.23.0 (2026-11-12), no breaking changes. Sources https://github.com/websockets/ws/releases/tag/8.23.0 and https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr
+    severity: error
+
 
   - id: ws-protocol/zod-dep-version
     type: version
     target: "apps/worker/package.json"
-    expect: "zod@>=4.6.6"
-    description: Zod dependency SHOULD be >=4.6.6 to patch CVE-2023-54404 (uncontrolled resource consumption on arrays without .max()); current pin ^4.6 is potentially vulnerable (resolved to 4.6.0-4.6.5).
+    expect: "zod@>=4.6.7"
+    description: Zod pin must track latest stable (^4.6.7 == latest). NOTE — CVE-2023-54404 is REJECTED at the CNA (https://cveawg.mitre.org/api/cve/CVE-2023-54404). Never cite it.
     severity: warn
 
-  - id: ws-protocol/zod-cve-array-max
+  - id: ws-protocol/zod-array-max
     type: note
     target: "apps/worker/src/ws/**/*.ts"
     expect: "z\\.array\\(.*\\)\\.max\\("
-    description: No z.array() exists in the WS layer yet. When arrays are introduced in Zod schemas, .max() length constraint MUST be included to prevent CVE-2023-54404 memory exhaustion. Forward guard.
+    description: No z.array() in the WS layer today. Any new z.array()/z.tuple() in a WS schema MUST carry a length cap (.max()) — memory hygiene, not a CVE.
     severity: warn
 
   - id: ws-protocol/session-map
     type: pattern
     target: "apps/worker/src/ws/sessions.ts"
     expect: "SessionManager"
-    description: Player session map MUST implement register/remove/notifyPlayer for 1-session-per-address enforcement
-    severity: warn
+    description: Player session map MUST implement register/remove/notifyPlayer for 1-session-per-address enforcement (previous socket closed with 4002).
+    severity: error
 
   - id: ws-protocol/error-handler-first
     type: pattern
     target: "apps/worker/src/ws/server.ts"
     expect: "\\.on\\('error'"
-    description: Error handler MUST be registered FIRST on each socket — without it, errors crash the process
+    description: Error handler MUST be registered FIRST on each socket — without it, errors crash the process.
     severity: error
 
   - id: ws-protocol/message-validation-schema
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "discriminatedUnion"
-    description: Message validation MUST use Zod discriminatedUnion on the 'type' field for O(1) routing
+    description: Message validation MUST use Zod discriminatedUnion on the 'type' field for O(1) routing.
     severity: warn
 
   - id: ws-protocol/siwe-nonce-server-generated
     type: pattern
     target: "apps/worker/src/ws/server.ts"
     expect: "nonceManager\\.generate"
-    description: SIWE nonce MUST be server-generated via siwe.generateNonce(), never client-side
+    description: SIWE nonce MUST be server-generated via nonceManager.generate(), never client-side.
     severity: error
 
   - id: ws-protocol/no-auth-in-query-string
     type: anti-pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "\\?token\\="
-    description: Auth tokens MUST NOT be passed in WS query string — use SIWE as first post-connect message
+    description: "Auth tokens MUST NOT be passed in the WS query string — use SIWE as the first post-connect message (OWASP WS Cheat Sheet — tokens in URLs leak into access logs)."
     severity: error
+
+  - id: ws-protocol/no-subprotocol-claim
+    type: note
+    target: "apps/worker/src/ws/server.ts"
+    expect: "protocols"
+    description: Sec-WebSocket-Protocol is NOT implemented today (no 'protocols' option in the WebSocketServer constructor). Do not document it as an active defense layer; if adopted, declare it in the constructor — handleUpgrade takes no protocol list.
+    severity: warn

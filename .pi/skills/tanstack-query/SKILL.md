@@ -6,121 +6,109 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
-> Actualizado 2026-11-10: `@tanstack/react-query` latest **5.107.1**; proyecto `^5.103.1` [verified] https://registry.npmjs.org/@tanstack/react-query. Breaking desde 5.102.0: se elimino la propiedad experimental `promise` de los query results y los hooks `experimental_beforeQuery`/`experimental_afterQuery`, y se quito `NoInfer` de los tipos de retorno de `useQuery` [verified] CHANGELOG #11221 #11233 #11245 en https://github.com/TanStack/query. 5.105.0-5.105.3 corrige que los static queries sin data se quedaran huerfanos tras invalidate/reset (relevante para queries de config con staleTime 0) [verified] #12497; 5.105.2 excluye `status` de los filtros de `isMutating`/`useIsMutating` (solo cuenta `pending`) y `shallowEqualObjects` compara solo own keys [verified] #12480 #10777; 5.105.1 excluye `fetchStatus` de `isFetching`/`useIsFetching` [verified] #12390; 5.107.0 fija timestamp estable en errores de `select` para evitar infinite render loops con React 19/React Compiler [verified] #12540.
-
-> Verificado: 2026-11-10. Proyecto usa `@tanstack/react-query@^5.103.1` (latest: **v5.107.1**). Peer deps: `react ^18 || ^19`.
+> **Verificado 2026-11-23**: `@tanstack/react-query` latest **5.108.4** (release 2026-11-23); proyecto `^5.107.1` [verified] https://registry.npmjs.org/-/package/@tanstack/react-query/dist-tags + https://github.com/TanStack/query/releases. 5.108.1→5.108.4 es **patch-only, sin breaking changes nuevos** (la única novedad de tipos: `queryClient.infiniteQuery` ya exige `getNextPageParam` — ver Pagination).
 >
-> **No hay v6 para React**. `@tanstack/solid-query` v6.0.0-rc.1 (pre-release, 2026-08-28) trae breaking changes SOLO de Solid: `data` no-optional en query results, `mutateAsync` eliminado (`mutate` devuelve promise), API `create*` eliminada (solo `use*`), requiere solid-js >= 2.0. Sin impacto en react-query — su línea estable sigue en v5. ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Fsolid-query%406.0.0-rc.1))
+> **Deprecaciones vigentes** (caducan en el próximo major): `fetchQuery`, `prefetchQuery`, `fetchInfiniteQuery`, `prefetchInfiniteQuery` y `ensureQueryData` → `queryClient.query()` / `queryClient.infiniteQuery()` (verificado en los `.d.ts` publicados de `query-core@5.108.0`) https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.108.0.tgz. `ensureQueryData` tiene reemplazo de semántica exacta: `queryClient.query({ ...options, staleTime: "static" })`.
 >
-> **5.103.3**: sync-only — `query-core@5.103.3` reports "No changes"; `react-query` patch: fix codemods build script (`#11647`). ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Freact-query%405.103.3))
-> **5.104.0**: build tooling — `query-core` pasa a Vite 8 (`#11650`). Sin cambios de API ni runtime. ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Freact-query%405.104.0))
-
-**5.105.x** (2026-10-28 ~):
-- **5.105.0 – 5.105.3**: `query-core` fix — static queries sin `data` ya no se quedan huerfanos tras `invalidate`/`reset`. Antes, al invalidar un query sin dato (ej: `enabled: false` → `true`, o queries de config con `staleTime: 0`), el query se desmontaba sin actualizar su estado, generando UI inconsistente. 5.105.1: `fetchStatus` excluido de `isFetching`/`useIsFetching` (PR #12390). 5.105.2: `isMutating`/`useIsMutating` solo cuenta `status: "pending"` (ignora `error`/`success`), `shallowEqualObjects` compara solo own keys (PR #12480, #10777). [fuente](https://github.com/TanStack/query/pull/12497, #12390, #12480, #10777)
-
-**5.106.x** (2026-11 ~):
-- Sin cambios de API relevantes para CryptoDuels. bump de deps. [fuente](https://github.com/TanStack/query/releases)
-
-**5.107.0** (2026-11 ~):
-- `query-core` fix — timestamp estable en errores de `select` para evitar infinite render loops cuando React 19 + React Compiler re-renderizan el selector. Relevante para CryptoDuels: queries con `select` que derivan valor de estado (ej: formateo de USDC) ya no causan loops en strict mode. [fuente](https://github.com/TanStack/query/pull/12540)
-
-**5.107.1**: version minima stable actual. ([fuente](https://github.com/TanStack/query/releases))
-
----
-
-**5.104.1 – 5.104.5** (2026-10-19): release simultáneo de todos los paquetes TanStack.
-- `query-core@5.104.1` — **Fix: "use supplied options for optimistic fetches" (#12131)**. Impacto moderado para CryptoDuels: los optimistic fetches ahora respetan las options originales del query (staleTime, networkMode, etc.) en lugar de usar valores por defecto. Corrige un comportamiento donde las opciones del query se perdían al hacer fetch optimista tras invalidate — relevante para los flujos de withdraw/deposit con optimistic updates que dependen de staleTime corto (5s) para refetch inmediato tras invalidate.
-- `react-query@5.104.1` — **Fix: "recompute mutation state snapshots" (#12117)**. Corrección de consistencia de estado: `mutation.state` se vuelve a calcular correctamente tras actualizaciones, evitando snapshots stale en `useMutationState` y `mutation.variables`. Impacto bajo — CryptoDuels usa `mutation.variables` en deposit/withdraw UI para mostrar estado pending.
-- Los paquetes restantes (`query-cursor-based-pagination`, `query-persist-client-core`, `query-devtools`, `solid-query`, `svelte-query`, `vue-query`) solo tienen bumps de deps y changelog. ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Freact-query%405.104.1))
+> **Breaking desde 5.102.0** [verified] #11221 #11233 #11245: se eliminó la propiedad experimental `promise` de los query results, los hooks `experimental_beforeQuery`/`experimental_afterQuery`, y `NoInfer` de los tipos de retorno de `useQuery`.
 >
-> **v5.100**: `retryOnMount` acepta callback `(query) => boolean`. Mutation callbacks firma cambiada: `onMutate` recibe `(variables, context)`, `onError`/`onSuccess`/`onSettled` reciben `(data/error, variables, onMutateResult, context)` — 4 args.
-> **v5.100.14**: Fix `do not go into optimistic fetching state when not subscribed` (#10759).
-> **v5.101**: `environmentManager` como API pública — reemplaza deprecated `isServer` export.
-> **v5.101.3**: Performance special case for arrays in `partialMatchKey`.
-> **v5.102.0** [BREAKING-DEPRECATION]: `queryClient.prefetchQuery()` / `fetchQuery()` / `prefetchInfiniteQuery()` / `fetchInfiniteQuery()` **DEPRECATED** → usar `queryClient.query()` / `queryClient.infiniteQuery()`. `usePrefetchQuery` y `usePrefetchInfiniteQuery` actualizados internamente. Removed `promise` property de query results. Removed `experimental_beforeQuery` / `experimental_afterQuery`.
-> **v5.102.1**: Type hydration input como `Partial<DehydratedState>`.
-> **v5.102.2**: Export `MutationCacheConfig` y `QueryCacheConfig`.
-> **v5.102.4**: Avoid scheduling stale timeouts for disabled query observers (#11293).
-> **v5.102.7 / v5.102.8** (2026-08-27): fixes exclusivamente de preact-query — propagación de errores falsy al error boundary (#11309) y `useQueries` unsubscribed idle (#11315). Las entradas de react-query en ambos releases son dependency bumps sin cambios.
-> **5.104.5** (2026-10-19): sin cambios adicionales sobre 5.104.1 — release simultáneo de los mismos fixes (#12131, #12117) en la línea 5.104.x. ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Freact-query%405.104.5))
-
-**v5.103.2** (2026-09-21): fix(query-core) ignore stale query removals — `QueryCache.remove()` ya no destruye instancias stale / emite removed events cuando el query pasado no es la instancia cached actual. PR [#11524](https://github.com/TanStack/query/pull/11524). Relevante para races donde un query es reemplazado antes de que removal complete — común en Wagmi v2 coordination cuando queries refetch mientras son invalidados.
-> Latest stable: **5.107.1**. ([fuente](https://github.com/TanStack/query/releases))
+> **Fixes que sí importan en este repo**: 5.104.1 los optimistic fetches respetan las options del query (staleTime corto en withdraw/deposit) #12131; 5.105.0-5.105.3 los static queries sin data ya no quedan huérfanos tras `invalidate`/`reset` (queries de config con `staleTime: 0`) #12497; 5.107.0 fija timestamp estable en errores de `select` y corta los infinite render loops con React 19 + React Compiler #12540.
+>
+> `@tanstack/react-query-devtools` sigue anclado en `^5.103.1` — el caret resuelve a 5.108.4, no hay desalineación real (no entra en el bundle de producción). **Novedad 5.108.2** [verified] https://github.com/TanStack/query/blob/main/packages/query-devtools/CHANGELOG.md: devtools abandona goober por una hoja de estilos estática (funciona con CSP que bloquea `<style>` inline; `styleNonce` queda **deprecado**) y añade la opción `trustedTypesPolicy` para páginas con `require-trusted-types-for 'script'` (#12643). Aplica en CryptoDuels: `proxy.ts` añade directivas de Trusted Types a la CSP y `shared/providers/TrustedTypesProvider.tsx` monta la policy — si devtools deja de renderizar en desarrollo con Trusted Types activo, se pasa `trustedTypesPolicy`. Peer deps: `react ^18 || ^19`. **No hay v6 para React**: `@tanstack/solid-query` v6 (pre-release) es exclusivo de Solid. Changelog detallado 5.100→5.108: `references/version-history.md`.
 
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files upfront. Only load when the specific topic is needed:
 > - `references/optimistic-updates.md` — load only when implementing optimistic updates with rollback
 > - `references/advanced-patterns.md` — load only when implementing server-side prefetching, WS→Query sync, or infinite scroll
+> - `references/version-history.md` — load only when auditando una versión concreta, un fix upstream o un upgrade
+> - `references/api-recipes.md` — load only for Suspense queries, `useQueries` + `combine`, `useMutationState`, paginación por cursor o error boundary
+> - `references/setup-nextjs.md` — load only when tocando el singleton `QueryClient`, el provider o el query key factory
+> - `references/dependency-security.md` — load only when evaluando añadir un paquete `@tanstack/*` o auditando la dependencia
+>
+> Si cambias versiones o patrones de esta skill, sincroniza `references/rules.yaml` en el mismo commit.
 
 ## Setup — Next.js 16 App Router
 
-### Singleton QueryClient
+El código ya existe; no lo reescribas: `apps/web/src/shared/lib/query-client.ts` (defaults + singleton por
+navegador), `apps/web/src/shared/lib/get-query-client.ts` (variante por request con `cache()` de React) y
+`apps/web/src/shared/providers/QueryProvider.tsx` (`QueryClientProvider` + devtools solo en development).
+
+Defaults del singleton: `staleTime: 60_000`, `gcTime: 5 * 60_000`, `retry: 2`, `refetchOnWindowFocus: false`.
+
+> **Rename v5**: `cacheTime` → `gcTime` ([guia de migracion](https://raw.githubusercontent.com/TanStack/query/main/docs/framework/react/guides/migrating-to-v5.md)). Pasar `cacheTime` en v5 no falla: TS lo rechaza si el objeto está tipado, y en runtime se ignora, así que el GC queda en el default de 5 min sin que nadie lo note.
+>
+> `environmentManager.isServer()` (v5.101+) sigue siendo la vía pública en lugar de `typeof window === "undefined"`; `isServer` continúa exportado pero es el alias legacy (verificado en `query-core@5.108.0`).
+
+Detalle: `references/setup-nextjs.md`
+
+## Render Optimizations con React Compiler activo
+
+Esta es la parte que más impacta a CryptoDuels: el lobby re-renderiza con cada evento WS, y TanStack
+Query aplica tres optimizaciones automáticas que el React Compiler **no** sustituye. Fuente primaria:
+https://raw.githubusercontent.com/TanStack/query/main/docs/framework/react/guides/render-optimizations.md
+(no existe una guía dedicada de React Compiler en Query).
+
+| Optimización | Regla operativa en este repo |
+|---|---|
+| **structural sharing** (default `true`) | El `queryFn` debe devolver datos JSON-compatible. `BigInt` rompe la comparación → USDC siempre como `string` (ya es invariante de `AGENTS.md`). |
+| **identidad referencial** | El objeto top-level de `useQuery` **no** es estable entre renders; `data` y `error` sí lo son mientras no cambien. Depende de `data` en `useEffect`/deps, nunca del resultado completo. |
+| **tracked properties** (`Proxy`) | Solo re-renderiza por las props que el componente realmente lee. Rest destructuring lo desactiva (ver abajo). |
+
+### Rest destructuring mata el tracking
 
 ```ts
-// lib/query-client.ts
-import { QueryClient, environmentManager } from "@tanstack/react-query";
+// MAL — desactiva tracked properties: se re-renderiza por TODO cambio, incluso isFetching
+const { data, ...rest } = useQuery(balanceOptions);
 
-function makeQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        staleTime: 60 * 1000,
-        cacheTime: 5 * 60 * 1000,
-        retry: 2,
-        refetchOnWindowFocus: false,
-      },
-    },
-  });
-}
-
-let browserQueryClient: QueryClient | undefined;
-export function getQueryClient() {
-  if (environmentManager.isServer()) return makeQueryClient();
-  if (!browserQueryClient) browserQueryClient = makeQueryClient();
-  return browserQueryClient;
-}
+// BIEN
+const query = useQuery(balanceOptions); // se lee query.data / query.isPending puntualmente
 ```
 
-### Provider
+El `get` trap del Proxy solo se dispara al acceder a la propiedad; el rest destructuring las enumera
+todas y suscribe el componente al resultado completo. Guard: regla `no-rest-destructuring` de
+`@tanstack/eslint-plugin-query` ([doc](https://raw.githubusercontent.com/TanStack/query/main/docs/eslint/no-rest-destructuring.md)).
+**El plugin no está instalado en este repo** — si se añade, se hace vía `evaluate-dependency`.
 
-```tsx
-// app/providers.tsx
-"use client";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { getQueryClient } from "@/lib/query-client";
+> Coste real: cada evento WS del worker (`DUEL_RESOLVED`, `MATCH_FOUND`) hace `invalidateQueries` y
+> dispara refetch en todas las pestañas conectadas. Sin tracked properties, cada componente que
+> destructura el resultado completo re-renderiza aunque solo pinte `data`; con miles de conexiones
+> por instancia eso se convierte en trabajo de React proporcional al número de queries vivas, no al
+> de datos que cambiaron.
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  const queryClient = getQueryClient();
-  return (
-    <QueryClientProvider client={queryClient}>
-      {children}
-      {process.env.NODE_ENV === "development" && <ReactQueryDevtools />}
-    </QueryClientProvider>
-  );
-}
+### `select` y React Compiler
+
+`select` solo se re-ejecuta si (a) cambia la referencia de la función o (b) cambia `data`. La doc
+oficial recomienda `useCallback` — **aquí es inválido** (React Compiler activo, `useCallback`
+rechazado). Opciones legales en CryptoDuels, en orden de preferencia:
+
+```ts
+// 1) Referencia estable a nivel de módulo — garantía explícita, no depende del compiler
+const selectUsdc = (raw: string) => formatUnits(BigInt(raw), 6);
+export const useUsdcBalance = (address: string) =>
+  useQuery({ ...balanceOptions(address), select: selectUsdc });
+
+// 2) select inline — el compiler memoiza el closure, pero no lo tomes como contrato
 ```
+
+Nunca metas `select` que cree objetos nuevos sin memoizar: si `select` devuelve `{ a, b }` en cada
+llamada, `data` cambia de referencia y arrastra re-renders (y con structural sharing activo, se
+compara estructuralmente en cada refetch).
+
+> Precedente: 5.107.0 fijó un timestamp estable en errores de `select` justo para cortar infinite
+> render loops con React 19 + React Compiler (#12540). 5.108.3 amplió la familia: #12649 corta render
+> loops cuando placeholder data o un selector producen un resultado nuevo cada render, y #12575
+> mantiene el placeholder memoizado cuando `select` lo mapea a `undefined` con `keepPreviousData`
+> (el query ya no oscila entre `pending` y `success`). Fue un bug de la librería, no del proyecto;
+> el patrón de arriba sigue siendo la vía sana.
 
 ## Query Key Factory
 
-```ts
-// lib/query-keys.ts
-export const queryKeys = {
-  wallet: {
-    all: ["wallet"] as const,
-    balance: (address: string) => ["wallet", "balance", address] as const,
-    escrow: (address: string) => ["wallet", "escrow", address] as const,
-  },
-  duels: {
-    all: ["duels"] as const,
-    active: (address: string) => ["duels", "active", address] as const,
-    detail: (duelId: string) => ["duels", "detail", duelId] as const,
-  },
-  config: {
-    feeTiers: () => ["config", "fee-tiers"] as const,
-  },
-} as const;
-```
+`apps/web/src/shared/lib/query-keys.ts` (alias `@/shared/lib/query-keys`) es la única fuente de keys. Forma
+canónica `[dominio, recurso, ...params]`, con la identidad siempre dentro (address, duelId):
+`wallet.balance(address)` → `["wallet", "balance", address]`, `duels.detail(duelId)` → `["duels", "detail", duelId]`.
+
+Detalle: `references/setup-nextjs.md`
 
 ## staleTime por Dominio
 
@@ -147,6 +135,8 @@ export const usdcBalanceOptions = (address: string) =>
 // Uso: const { data } = useQuery(usdcBalanceOptions(address))
 ```
 
+> **Estado real del repo (2026-11-17)**: `apps/web/src/shared/lib/query-options.ts` solo exporta `staleTimes` — todavía no hay factories con `queryOptions()`. El patrón es el objetivo, no código existente: si escribes una factory nueva, vive ahí y toma el `staleTime` de `staleTimes`, que ya está cubierto por tests.
+
 ### useQuery — polling condicional
 
 ```ts
@@ -161,6 +151,7 @@ export function useDuelStatus(duelId: string | null) {
     },
   });
 }
+```
 
 ### retryOnMount — re-fetch por condición (v5.100+)
 
@@ -169,116 +160,73 @@ export function useDuelDetail(duelId: string) {
   return useQuery({
     queryKey: queryKeys.duels.detail(duelId),
     queryFn: () => fetchDuelDetail(duelId),
-    retryOnMount: (query) => query.state.dataStatus === "invalidated",
+    retryOnMount: (query) => query.state.isInvalidated,
   });
 }
+```
 
-> `retryOnMount: true` re-fetch siempre al mount. `retryOnMount: false` nunca. `retryOnMount: (query) => boolean` condicional — útil cuando dato puede estar stale pero no invalidado (ej: tab switch).
+> `retryOnMount: true` re-fetch siempre al mount. `retryOnMount: false` nunca. `retryOnMount: (query) => boolean` condicional — útil cuando dato puede estar stale pero no invalidado (ej: tab switch). `QueryState` en v5 no expone `dataStatus` (era de v4); el flag booleano es `state.isInvalidated` (verificado en `query-core@5.108.0`).
 
 ## Mutations
 
-### Optimistic update con rollback
+Secuencia obligatoria del patrón optimista: `cancelQueries` → snapshot en `onMutate` → `setQueryData` optimista →
+rollback en `onError` desde `context` → `invalidateQueries` en `onSettled` (siempre, success o error). USDC se
+opera como string BigInt, nunca `number`.
 
-```ts
-return useMutation({
-  mutationFn: (amountUsdc: string) => executeWithdraw(address, amountUsdc),
-  onMutate: async (amountUsdc) => {
-    await queryClient.cancelQueries({ queryKey: queryKeys.wallet.escrow(address) });
-    const previousEscrow = queryClient.getQueryData(queryKeys.wallet.escrow(address));
-    if (previousEscrow) {
-      queryClient.setQueryData(queryKeys.wallet.escrow(address),
-        (BigInt(previousEscrow) - BigInt(amountUsdc)).toString());
-    }
-    return { previousEscrow };
-  },
-  // onError(error, variables, onMutateResult, context) — 4 args (v5.100+)
-  onError: (_err, _vars, _onMutateResult, context) => {
-    if (context?.previousEscrow)
-      queryClient.setQueryData(queryKeys.wallet.escrow(address), context.previousEscrow);
-  },
-  onSettled: () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.wallet.escrow(address) });
-  },
-});
-```
+> **Firma v5.100+**: `onMutate(variables, context)`; `onError`/`onSuccess`/`onSettled` reciben 4-5 args con
+> `onMutateResult` y `context` (`MutationFunctionContext`, incluye `client`). El `context` de 4º argumento es lo
+> que hace posible el rollback — la firma vieja de 2-3 args ya no aplica.
+>
+> **Cuándo usar cache-level**: si el dato se muestra en múltiples lugares (header + modal + historial), va con
+> `onMutate`/`onError`. Si se muestra en 1 lugar, `mutation.variables` + `isPending` directo.
+>
+> **Nunca optimizar** datos del chain que otro jugador puede cambiar (escrow ajeno, resultado de duelo).
 
-> **Cuándo usar**: Si dato se muestra en múltiples lugares (header + modal + historial) → cache-level con `onMutate`/`onError`. Si se muestra en 1 lugar → `mutation.variables` + `isPending` directo.
+Detalle: `references/optimistic-updates.md` (withdraw + deposit completos con rollback)
 
 ## Server-Side Prefetching
 
-v5.102+: usar `queryClient.query()` (no `prefetchQuery`, deprecated). No await = streaming. Wrap in `<HydrationBoundary state={dehydrate(queryClient)}>`. Client uses same `queryOptions()` factory.
+v5.102+: `queryClient.query()` (no `prefetchQuery`, deprecated). Sin `await` = streaming. Envolver en
+`<HydrationBoundary state={dehydrate(queryClient)}>`; el cliente usa la misma factory `queryOptions()`.
 
-```ts
-// Server Component (Next.js 16 RSC)
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { getQueryClient } from "@/lib/query-client";
-import { usdcBalanceOptions } from "@/lib/query-options";
+> **Diferencia que rompe SSR si se ignora**: `prefetchQuery()` resolvía sin lanzar nunca; `queryClient.query()`
+> **rechaza** con el error del fetch. En fire-and-forget (`void`) eso es un unhandled rejection en cada request
+> fallido → `.catch(noop)` obligatorio, o `await` dentro de `try/catch`. Verificado en los JSDoc de
+> `query-core@5.108.0`: *"You can swallow errors with `.catch(noop)`"* https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.108.0.tgz
+>
+> **`ensureQueryData` tambien esta deprecado** → `queryClient.query({ ...options, staleTime: "static" })`.
+> `staleTime` acepta `number | "static"` desde esta línea (`StaleTime` en `query-core@5.108.0`): `"static"` marca
+> el dato como no-stale para siempre, que es exactamente la semántica vieja de `ensureQueryData`.
 
-async function WalletPage({ address }: { address: string }) {
-  const queryClient = getQueryClient();
-  void queryClient.query(usdcBalanceOptions(address)); // no await
-  return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <WalletContent address={address} />
-    </HydrationBoundary>
-  );
-}
-```
+> **Estado real del repo (2026-11-17)**: `wallet/page.tsx`, `lobby/page.tsx` y `history/page.tsx` siguen usando
+> `void queryClient.prefetchQuery({...})`. Funciona hoy (deprecado, no eliminado) pero se cae en el próximo major:
+> la migración es `void queryClient.query({...}).catch(noop)`. Además esas llamadas usan
+> `queryKey: ['wallet', 'balance']` sin address, que es justo el anti-pattern de la tabla de abajo — al migrar,
+> ambas cosas se arreglan en el mismo cambio.
 
-> **Nota**: `queryClient.query()` es el reemplazo directo de `prefetchQuery()`. Devuelve la misma `Promise<TData>` pero sin la palabra `prefetch` — el semántica es idéntica (cachea sin suspender). Para infinite queries: `queryClient.infiniteQuery()`.
+Detalle: `references/advanced-patterns.md`
 
 ## Suspense + React 19
 
-```ts
-export function useDuelSuspense(duelId: string) {
-  const { data } = useSuspenseQuery({
-    queryKey: queryKeys.duels.detail(duelId),
-    queryFn: () => fetchDuelStatus(duelId),
-    staleTime: 5_000,
-  });
-  return data; // siempre definido
-}
-```
-
-**Reglas**:
-- `useSuspenseQuery` requiere `<Suspense>` boundary arriba
-- NO acepta `enabled: false` — usar `useQuery` cuando dato puede no estar disponible
-- Pareja: `useSuspenseInfiniteQuery` y `useSuspenseQueries`
+`useSuspenseQuery` exige `<Suspense>` boundary arriba y devuelve `data` siempre definido, pero **no acepta
+`enabled: false`**: si el dato puede no estar disponible, `useQuery`. Parejas: `useSuspenseInfiniteQuery`,
+`useSuspenseQueries`.
 
 ## useQueries — combine (v5.100+)
 
-`useQueries` con `combine` para derivar valores compuestos sin render extra:
+`combine` recibe `UseQueryResult[]` y devuelve un valor derivado sin render extra — dashboard que compara al
+player con su oponente. No crear objetos nuevos sin memoizar, misma razón que `select`.
 
-```ts
-export function useDuelDashboard(playerAddress: string, opponentAddress: string) {
-  const queries = useQueries({
-    queries: [
-      { queryKey: queryKeys.duels.active(playerAddress), queryFn: () => fetchDuelActive(playerAddress) },
-      { queryKey: queryKeys.duels.active(opponentAddress), queryFn: () => fetchDuelActive(opponentAddress) },
-    ],
-    combine: (results) => ({
-      playerData: results[0],
-      opponentData: results[1],
-      matched: results.some((r) => r.data !== undefined),
-      loading: results.some((r) => r.isLoading),
-    }),
-  });
-  return queries;
-}
-
-> `combine` recibe array de `UseQueryResult[]` y devuelve valor derivado. Útil para dashboard queries que agrupan datos de múltiples players.
+> 5.108.3 (#12633) corrigió que `combine` devolviera un resultado stale calculado con las queries
+> anteriores cuando una de ellas se actualizaba antes del `setQueries` con las nuevas [verified]
+> https://github.com/TanStack/query/pull/12633
 
 ## useMutationState
 
-```ts
-export function usePendingDeposits(address: string) {
-  const variables = useMutationState({
-    filters: { mutationKey: ["deposit", address], status: "pending" },
-    select: (mutation) => mutation.state.variables as string,
-  });
-  return variables;
-}
-```
+`useMutationState({ filters: { mutationKey, status: "pending" }, select })` lee las variables de mutaciones en
+vuelo (deposit/withdraw pending) sin `useState` local duplicando el estado de la mutación.
+
+Detalle: `references/api-recipes.md`
 
 ## Wagmi v2 Coordination
 
@@ -299,53 +247,22 @@ Pass `onMessage` callback to WS hook — NEVER `useEffect` + `lastMessage`. On `
 
 ## Pagination
 
-### Infinite query — maxPages (v5.101+)
+`useInfiniteQuery` con `initialPageParam`, `getNextPageParam` y `maxPages: 3` (v5.101+). `getNextPageParam`
+devuelve `undefined` para terminar la lista (no `null`). Cursor, no número de página: el historial es estable
+ante inserts. `maxPages` descarta páginas viejas del cache automáticamente; aplanado con
+`data.pages.flatMap(p => p.items)`.
 
-Límite de páginas para evitar infinite scroll infinito.
-
-```ts
-export function useDuelHistory(address: string) {
-  return useInfiniteQuery({
-    queryKey: ["duels", "history", address] as const,
-    queryFn: ({ pageParam }) => fetchDuelHistory({ address, cursor: pageParam }),
-    initialPageParam: undefined,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-    maxPages: 3, // <-- mantiene en cache solo las últimas N páginas
-  });
-}
-```
-
-Flatten: `data.pages.flatMap(p => p.items)`. `maxPages` descarta páginas antiguas de cache automáticamente.
-
-### Infinite query — useSuspenseInfiniteQuery
-
-```ts
-export function useDuelHistorySuspense(address: string) {
-  const { data } = useSuspenseInfiniteQuery({
-    queryKey: ["duels", "history", address] as const,
-    queryFn: ({ pageParam }) => fetchDuelHistory({ address, cursor: pageParam }),
-    initialPageParam: undefined,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-    maxPages: 3,
-  });
-  return data; // siempre definido
-}
-```
+> **5.108.1 (#12636)**: `queryClient.infiniteQuery` ahora exige `getNextPageParam` en los tipos (también en los
+> métodos deprecated y `usePrefetchInfiniteQuery`): sin `pages`, una query stale puede refetchar varias páginas
+> cacheadas y necesita el callback. Reutiliza la misma `infiniteQueryOptions` que pasas a `useInfiniteQuery`
+> [verified] https://github.com/TanStack/query/pull/12636
 
 ## Error Handling
 
-```tsx
-<QueryErrorResetBoundary>
-  {({ reset }) => (
-    <div role="alert">
-      <p>Error cargando datos</p>
-      <button onClick={() => { reset(); retry(); }}>Reintentar</button>
-    </div>
-  )}
-</QueryErrorResetBoundary>
-```
+`QueryErrorResetBoundary` con un botón que hace `reset()` y `retry()`. En `retry`, el segundo argumento es
+`unknown`: hay que estrechar antes de leer `.status`.
 
-Retry config: `retry: (failureCount, error) => error.status < 500 ? false : failureCount < 2`
+Detalle: `references/api-recipes.md`
 
 ## Anti-Patterns
 
@@ -361,8 +278,12 @@ Retry config: `retry: (failureCount, error) => error.status < 500 ? false : fail
 | `setQueryData` sin `cancelQueries` | Cancelar antes de update optimista |
 | Wagmi + TanStack para mismo on-chain | Usar Wagmi; TanStack para off-chain |
 | `BigInt` raw en `queryFn` con Wagmi | Retornar `string` siempre |
-| `gcTime` en QueryClient config | `cacheTime` (v5 rename) |
-| `prefetchQuery` / `fetchQuery` | `queryClient.query()` (v5.102+) |
+| `cacheTime` en QueryClient config | `gcTime` (v5 renombró `cacheTime` → `gcTime`) |
+| `const { data, ...rest } = useQuery(...)` | Acceso puntual a `query.data` — el rest destructuring apaga tracked properties |
+| `select` que devuelve objeto nuevo sin memoizar | Referencia estable a nivel de módulo (no `useCallback`: React Compiler) |
+| `prefetchQuery` / `fetchQuery` / `ensureQueryData` | `queryClient.query()` / `queryClient.infiniteQuery()` — deprecados, se eliminan en el próximo major |
+| `void queryClient.query(...)` sin captura | `void queryClient.query(...).catch(noop)` (rechaza, a diferencia de `prefetchQuery`) |
+| `query.state.dataStatus` | `query.state.isInvalidated` (`dataStatus` no existe en v5) |
 
 ## Decision Tree
 
@@ -375,4 +296,14 @@ Retry config: `retry: (failureCount, error) => error.status < 500 ? false : fail
 ¿Wagmi hook ya existe? → Usarlo. No reimplementar.
 ```
 
-> Verificado: 2026-11-10 — @tanstack/react-query v5.107.1 latest (5.103.1 en proyecto); 5.107.0 fix: timestamp estable en errores de `select` #12540, relevante React 19/Compiler; 5.105.x: static queries huerfanos tras invalidate #12497, `isMutating` solo pending #12480, `shallowEqualObjects` own-keys #10777, `fetchStatus` excluido de `isFetching` #12390; 5.104.x: optimistic fetch options #12131, mutation state recompute #12117, Vite 8 build; no breaking changes recientes; no v6 para React; BigInt structuralSharing workaround confirmado.
+## Seguridad de la dependencia
+
+`CVE-2024-24558` (GHSA-997g-27x8-43rf, High 8.2) afecta solo a `@tanstack/react-query-next-experimental`
+(parcheado en `>=5.18.0`). **N/A en CryptoDuels**: usamos `@tanstack/react-query` directo con App Router; si
+alguien añade el paquete experimental, exige `>=5.18.0`.
+
+Detalle: `references/dependency-security.md`
+
+---
+
+> Verificado 2026-11-23 (detalle en la cabecera): latest **5.108.4**; nuevo en 5.108.x: `trustedTypesPolicy` en devtools (#12643) y `getNextPageParam` obligatorio en los tipos de `queryClient.infiniteQuery` (#12636); antes: `cacheTime`→`gcTime`, `dataStatus`→`isInvalidated`, deprecados `prefetchQuery`/`fetchQuery`/`infiniteQuery` variants/`ensureQueryData` → `query()`/`infiniteQuery()` con `staleTime: "static"`.

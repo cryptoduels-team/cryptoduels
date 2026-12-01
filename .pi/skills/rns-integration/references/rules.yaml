@@ -1,5 +1,5 @@
 # Reglas verificables — Skill: rns-integration
-# Format: v1
+# Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 
 rules:
@@ -11,11 +11,18 @@ rules:
     description: "tanto-widget ^0.0.5 — hooks useRnsName/useRnsAddress exportados"
     severity: error
 
+  - id: rns-integration/viem-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "viem@2.57.16"
+    description: "viem pin exacto (sin caret). Latest v2 = 2.58.0 (2026-11-17); subir es PR propio, no efecto de pnpm install"
+    severity: warn
+
   - id: rns-integration/wagmi-version
     type: version
     target: "apps/web/package.json"
-    expect: "wagmi@~2.x"
-    description: "wagmi ~2.x — peer dep de tanto-widget, useReadContracts batch"
+    expect: "wagmi@^2"
+    description: "wagmi ^2 (peer dep de tanto-widget, base de useReadContracts). wagmi v3 separa connectors"
     severity: error
 
   # --- Anti-patterns ---
@@ -29,8 +36,22 @@ rules:
   - id: rns-integration/no-infinity-staletime
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "staleTime.*Infinity"
-    description: "No usar staleTime: Infinity — nombres RNS expiran, usar max 24h"
+    expect: "staleTime.*Infinity|staleTime.*'static'"
+    description: "No usar staleTime Infinity ni su equivalente v5 'static' en queries propias de RNS — los nombres expiran, usar 24h. (Los hooks del widget lo fijan internamente; no es configurable.)"
+    severity: warn
+
+  - id: rns-integration/no-pending-blocktag
+    type: anti-pattern
+    target: "apps/web/**/*{rns,Rns}*.{ts,tsx}"
+    expect: "blockTag.*pending"
+    description: "No resolver nombres con blockTag 'pending' — las pre-confirmaciones Flashblocks (~250 ms) pueden desaparecer en un reorg; usar estado confirmado. https://docs.roninchain.com/developers/network/flashblocks"
+    severity: error
+
+  - id: rns-integration/no-use-rns-address-owner
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "namehash"
+    description: "useRnsAddress llama ownerOf(namehash(name)) sobre RNS Unified y devuelve el DUEÑO del NFT, no el registro addr(). Un dominio en venta (escrow) resuelve a la marketplace. Usar resolver addr(bytes32)."
     severity: warn
 
   - id: rns-integration/no-localstorage-rns-cache
@@ -48,6 +69,20 @@ rules:
     severity: warn
 
   # --- Pattern rules ---
+  - id: rns-integration/resolver-address-has-code
+    type: pattern
+    target: "apps/web/src/shared/lib/rns.ts"
+    expect: "@cryptoduels/shared/constants/addresses"
+    description: "El resolver RNS se lee del SSOT @cryptoduels/shared/constants/addresses (rnsResolver, con codigo verificado en ambas redes). Defecto de 0xa4cb3a48 sin codigo detectado 2026-11-17, corregido y verificado 2026-11-24. Fuente de las direcciones: https://docs.skymavis.com/ronin/rns/reference/deployments"
+    severity: error
+
+  - id: rns-integration/resolver-address-shared-constants
+    type: pattern
+    target: "apps/web/src/shared/lib/rns.ts"
+    expect: "ADDRESSES\\.mainnet\\.rnsResolver|ADDRESSES\\.saigon\\.rnsResolver"
+    description: "Direcciones y chainIds viven en packages/shared/src/constants/addresses.ts (invariante de repo); rns.ts importa de ahi y no hardcodea. Verificado contra el codigo 2026-11-24."
+    severity: warn
+
   - id: rns-integration/playername-component
     type: pattern
     target: "apps/web/src/shared/ui/PlayerName*"
@@ -65,8 +100,8 @@ rules:
   - id: rns-integration/rns-input-resolution
     type: pattern
     target: "apps/web/src/wallet/ui/RnsAddressInput*"
-    expect: "useRnsAddress"
-    description: "Input fields con .ron names deben usar useRnsAddress con debounce + chainId"
+    expect: "RNS_ADDR_ABI"
+    description: "Input fields con .ron names resuelven forward con useReadContract + RNS_ADDR_ABI (addr(bytes32)) de shared/lib/rns.ts con debounce + chainId — NO con useRnsAddress, que devuelve ownerOf del NFT (escrow en venta). ADR-0036: display-only."
     severity: warn
 
   - id: rns-integration/truncation-fallback
@@ -94,5 +129,12 @@ rules:
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "chainId.*CHAIN_ID|chainId.*2020|chainId.*202601"
-    description: "Todos los hooks RNS deben incluir chainId explicito — tanto-widget hooks requieren chainId"
+    description: "Todos los hooks RNS deben incluir chainId explicito. En la libreria es opcional (targetChainId ?? useChainId()); sin entrada de resolver para la chain conectada el hook devuelve undefined y el nombre queda en null silencioso."
     severity: error
+
+  - id: rns-integration/verified-date
+    type: config
+    target: ".pi/skills/rns-integration/SKILL.md"
+    expect: "verified: \"2026-11-24\""
+    description: "Ultima verificacion contra fuentes primarias: tanto-widget 0.0.5/0.0.6 (comparacion GitHub), viem 2.58.0, TanStack Query 5.102+ deprecaciones, Ronin network/flashblocks, drift codigo rns.ts/addresses.ts corregido"
+    severity: warn

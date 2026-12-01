@@ -1,6 +1,6 @@
 # CryptoDuels — Seguridad y Edge Cases
 
-> **Status: normative** · **Clase N** para invariantes y edge cases · Versión **1.1** · 2026-10-26
+> **Status: normative** · **Clase N** para invariantes y edge cases · Versión **1.3** · 2026-11-18
 >
 > La definición de producto (alcance, dinero, catálogo, estados) está en [`SPEC.md`](SPEC.md).
 > Aquí viven los invariantes formales y el comportamiento en casos límite. Si hay discrepancia
@@ -200,23 +200,20 @@ De los dos skill games (Chess, Pong), el ajedrez es donde la asistencia de motor
 2. **Detección post-partida**: ACPL, timing CV, correlación con Stockfish — flags cuando ACPL > 20 o correlation > 0.85
 3. **Flagging multi-partida**: score en Redis — escalación: monitoreo → restricción → suspensión → ban
 
-### Orphan games
-- Grace period para desconexiones — reconexión cancela forfeit (`INV-OrphanGraceCancelOnReconnect`)
-- **Ambos desconectados = gana quien tenga más reloj** (`INV-OrphanBothDisconnectedWinsByClock`). Fondos NUNCA confiscados.
+### Desconexiones
 
-  > **Cambio de regla (ADR-0029, 2026-10-26).** Antes resolvía como empate por acuerdo mutuo
-  > (`INV-OrphanBothDisconnectedDraw`, `apps/worker/src/chess/orphan-handler.ts:136-139` llama a
-  > `handleDrawOffer` + `handleDrawAccept`). Eso viola la regla de que ningún duelo termina en
-  > empate, y era un vector de colusión: dos cuentas coordinadas podían desconectarse a la vez para
-  > no perder.
-  >
-  > Bajo la regla nueva, «ambos desconectados» es **una posición de tablas más**, y se resuelve con
-  > el mismo criterio que las demás: gana quien tenga más tiempo en su reloj. La propiedad que
-  > importa se mantiene: desconectarse a propósito para forzar el desempate **consume reloj**, así
-  > que no es una salida gratis. Y a diferencia del azar, no convierte una derrota segura en un 50 %
-  > de victoria.
+**El reloj no se pausa (ADR-0038):** la desconexión consume el reloj del jugador en turno.
+Quien se cae, vuelve con esos segundos ya descontados; si su reloj llega a cero, el rival gana
+por timeout. Sin grace period, sin forfeit especial por desconectarse. Fondos NUNCA confiscados.
 
-Ver [CHESS-CONSTITUTION.md](../constitutions/CHESS-CONSTITUTION.md) para las 7 invariantes formales.
+  > **Historia (ADR-0029 → ADR-0038).** El handler de gracia original resolvía «ambos
+  > desconectados» como empate por acuerdo mutuo — vector de colusión (dos cuentas coordinadas
+  > podían desconectarse a la vez para no perder). ADR-0029 lo cambió a desempate; ADR-0038
+  > eliminó el handler entero (era código muerto: el WS server nunca lo armaba). Hoy no existe
+  > flujo especial de desconexión: el reloj corre, el timeout resuelve, y las tablas de la partida
+  > van al desempate por VRF. Desconectarse a propósito solo consume reloj propio.
+
+Ver [CHESS-CONSTITUTION.md](../constitutions/CHESS-CONSTITUTION.md) para las 5 invariantes formales.
 
 ---
 
@@ -309,15 +306,25 @@ Ver [GGA-rules.md](../../GGA-rules.md) §Seguridad para volume caps y key rotati
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa: invariantes de contrato, edge cases, modelo de confianza, anti-cheat, colusión, WS y operator wallet. |
+| 1.2 | 2026-11-18 | Alineación post-ADR-0036 tras la entrevista de docs v3: la «Superficie de intents y expiración» queda reescrita como **superficie de cola** — `enterQueue` bloquea el stake con TTL, `createDuelFromQueue` consume la pareja atómicamente con el `msg.value` del VRF pagado por quien firma (el worker no firma nada del flujo de duelo), `leaveQueue`/`releaseExpiredEntry` son las dos salidas de la entrada, y la clasificación se congela en `skillAtMatch`. Verificado contra `CryptoDuelsVaultQueue.sol`. |
+| 1.3 | 2026-11-18 | ADR-0038: «Orphan games» reescrita como «Desconexiones» — el reloj corre durante la desconexión (sin grace period); el handler de gracia era código muerto y se eliminó. La nota de historia ADR-0029→0038 reemplaza la que citaba `orphan-handler.ts`. |
 | 1.1 | 2026-10-26 | Añade **`INV-NoDraw`** como invariante de seguridad: ningún duelo termina con ganador nulo, con el mecanismo de desempate por juego y la razón económica. Corrige **`INV-OrphanBothDisconnectedDraw`**: ambos desconectados ya no resuelve como empate por acuerdo (era un vector de colusión) sino por la regla del reloj. Corrige **`INV-StructFieldsAlignment`**: el `struct Duel` tiene **12 campos** y la constante `DUEL_FIELD` cubre 8; los índices 8-11 (`drawSeed`, `drawSeedStored`, `feeBpsAtMatch`, `skillAtMatch`) quedan sin centinela, documentado como deuda. |
 
 ---
 
-## Superficie de intents y expiración (verificado 2026-11-01)
+## Superficie de cola y expiración (verificado 2026-11-18, ADR-0036)
 
-El camino de emparejamiento por intents añade superficie que este documento no cubría:
+El camino de emparejamiento por cola añade superficie que este documento cubre así:
 
-- `createDuelIntent(gameType, tierId)` bloquea el importe al crear el intent y emite `DuelIntentCreated` con su `expiresAt` (`INTENT_TTL`).
-- `joinDuel(intentId)` crea el duelo y emite `DuelIntentConsumed`; `cancelDuelIntent` y `expireDuelIntent` son la salida del dueño y la salida permissionless, con `DuelIntentCancelled` / `DuelIntentExpired`.
-- El estado `EXPIRED` del duelo y `expireDuel` permissionless ya están descritos arriba; el intent tiene su propio par de salidas, así que ninguna de las dos entidades puede quedarse sin camino de salida.
-- La clasificación del juego se congela al emparejar: `setSkillGameType` no reclasifica duelos vivos.
+- `enterQueue(gameType, tierId)` bloquea el importe del tier al entrar y crea una entrada con TTL:
+  una entrada sin pareja caduca sola y el stake vuelve íntegro al balance (sin comisión, sin
+  bounty — no hubo duelo ni servicio).
+- `createDuelFromQueue(p1, p2, gameType, tierId)` es permisionless y consume ambas marcas
+  atómicamente: una pareja no puede producir dos duelos. La firma la envía cualquiera de los dos
+  jugadores con el `msg.value` del VRF; el worker no firma nada del flujo de duelo.
+- `leaveQueue` y `releaseExpiredEntry(player)` son la salida del dueño y la salida permisionless de
+  la entrada de cola, así que la entrada nunca se queda sin camino de salida — ni en pausa.
+- El estado `EXPIRED` del duelo y `expireDuel` permisionless ya están descritos arriba; el duelo
+  jugado tiene su propio par de salidas, y cada entidad (entrada de cola, duelo) tiene el suyo.
+- La clasificación del juego se congela al emparejar: `setSkillGameType` no reclasifica duelos vivos
+  (la snapshot `skillAtMatch` viaja con el duelo).
