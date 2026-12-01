@@ -8,7 +8,7 @@ rules:
     type: pattern
     target: "contracts/contracts/*.sol"
     expect: "pragma solidity 0\\.8\\.38"
-    description: "The configured solc is 0.8.38 (evmVersion: prague, viaIR: true for 24576-byte EIP-170 limit) — every contract must match it. Latest compiler stable."
+    description: "The repo pins solc 0.8.38 (evmVersion: prague, viaIR: true for 24576-byte EIP-170 limit) — every contract must match it. Upstream stable is 0.8.39 (2026-11-19, storage corruption fix for recursive struct overwrite) — repo upgrade is pending, not yet applied."
     severity: error
 
   - id: add-game/hardhat-version
