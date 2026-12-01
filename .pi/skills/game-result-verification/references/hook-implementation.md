@@ -63,8 +63,8 @@ The `useDuelResultVerification` hook handles WS-first ordering (optimistic → v
 `finalized` is implemented in the production hook (grv-04). Post-Ronin L2 hardfork (2026-05-12), block times are 100-200ms, so 3-confirmation counters are not user-meaningful. The production hook compares the event's `blockNumber` against the safe head from `getBlock({ blockTag: 'safe' })` (2s `refetchInterval`) and transitions to `finalized` once that number passes.
 
 **What this pattern guarantees:**
-- The safe head comes from `getBlock({ blockTag: 'safe' })` — viem's `getBlockNumber` accepts a `blockTag` argument but silently ignores it, so `getBlock` is the call that actually reads the safe head
-- Transition from `verified` to `finalized` occurs only when `event.blockNumber <= safeBlock`
+- The safe head comes from `getBlock({ blockTag: 'safe' })` — viem's `getBlockNumber` does NOT take a `blockTag` in its parameters type (2.57.16: only `cacheTime`), so a `blockTag` there is a silent no-op that keeps reading `latest`; `getBlock` is the call that actually reads the safe head
+- Transition from `verified` to `finalized` occurs only when `event.blockNumber <= safeBlock` and `safeBlock > 0` (the code guards a `0n` safe head from a failed fetch)
 - **No drift:** the call site passes `blockTag: 'safe'` (`useDuelResultVerification.ts:168-176`), so rule `game-result-verification/safe-blocktag` is satisfied there — fix the call site, never this rule, only if that changes.
 
 See `on-chain-event-listener` skill for the full L2 finality model.

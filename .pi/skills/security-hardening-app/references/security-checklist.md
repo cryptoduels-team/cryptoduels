@@ -89,7 +89,7 @@ Full code examples: `references/security-examples.md`
 
 ## Verified 2026-11-17
 
-- **ws 8.23.0** (Nov 12: security fix). **GHSA-37g9-w4hg-h9qr** — Memory exhaustion DoS via unbounded automatic pong responses. Affects `>=8.0.0 <8.23.0`. **MITIGADO en CryptoDuels (2026-11-24): pin `^8.23.0` + `maxPendingAutoPongs: 10` en `ws/server.ts`** (default de la librería: 60). [Advisory](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr), [release](https://github.com/websockets/ws/releases/tag/8.23.0)
+- **ws 8.23.0** (Nov 12: security fix). **GHSA-37g9-w4hg-h9qr** — Memory exhaustion DoS via unbounded automatic pong responses. Affects `>=8.0.0 <8.23.0`. **MITIGADO en CryptoDuels (2026-11-19): pin `^8.23.0` + `maxPendingAutoPongs: 10` en `ws/server.ts`** (default de la librería: 60). [Advisory](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr), [release](https://github.com/websockets/ws/releases/tag/8.23.0)
 
 ## Verified 2026-10-06
 

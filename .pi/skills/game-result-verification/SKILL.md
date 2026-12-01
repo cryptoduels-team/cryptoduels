@@ -223,7 +223,7 @@ The production hook now implements `FINALIZED` (grv-04); only `TIMEOUT` remains 
         ┌──────▼───────┐
         │   VERIFIED   │  (show verified badge, seed from chain)
         └──────┬───────┘
-               │ 3+ confirmations
+               │ safe-head pass (getBlock blockTag safe, post-L2) — no raw block counts
         ┌──────▼───────┐
         │  FINALIZED   │  (balance updated, allow withdraw)
         └──────────────┘
@@ -237,7 +237,7 @@ The production hook now implements `FINALIZED` (grv-04); only `TIMEOUT` remains 
         └──────────────┘
 ```
 
-**Current implementation:** `apps/web/src/duels/hooks/useDuelResultVerification.ts` — uses states `pending | optimistic | verified | mismatch`. The `FINALIZED` and `TIMEOUT` states are planned extensions.
+**Current implementation:** `apps/web/src/duels/hooks/useDuelResultVerification.ts` — uses states `pending | optimistic | verified | finalized | mismatch` (`FINALIZED` implementado en grv-04; `TIMEOUT` sigue delegado al reaper).
 
 ---
 

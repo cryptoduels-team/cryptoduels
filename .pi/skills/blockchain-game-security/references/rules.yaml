@@ -77,7 +77,7 @@ rules:
     type: config
     target: "apps/worker/src/ws/server.ts"
     expect: "perMessageDeflate.*false"
-    description: "N/A: perMessageDeflate: false en server.ts:40 cubre toda la proteccion contra CRIME. clientMaxWindowBits solo relevante cuando perMessageDeflate=true."
+    description: "N/A: perMessageDeflate: false en server.ts:46 cubre toda la proteccion contra CRIME. clientMaxWindowBits solo relevante cuando perMessageDeflate=true."
     severity: info
 
   - id: blockchain-game-security/config/ws-rate-limit

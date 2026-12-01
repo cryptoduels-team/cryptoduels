@@ -24,7 +24,7 @@ Coverage = OK/(OK+Viol+NImpl+Drift); UNKNOWN y notas informativas fuera del deno
 ## Hallazgos abiertos
 
 - [ ] `ronin-waypoint-integration/privy-sdk-v3` (warn) — `apps/web/package.json` — NOT_IMPL esperada por diseño: regla condicional, `@privy-io/react-auth` no instalado hasta el flujo keyless post-MVP (ADR-0027). Se cierra cuando entre en apps/web.
-- [ ] `game-result-verification/safe-blocktag` (warn) — `references/rules.yaml` — nota de drift desactualizada: el código ya usa `getBlock({ blockTag: 'safe' })` (`apps/web/src/duels/hooks/useDuelResultVerification.ts:173`); actualizar la nota en el próximo ciclo (verify es read-only).
+- [x] `game-result-verification/safe-blocktag` (warn) — RESUELTO 2026-12-01 (R4-K): la nota de drift se corrigió en rules.yaml + SKILL.md + 2 references — el hook ya usa `getBlock({ blockTag: 'safe' })` (`useDuelResultVerification.ts:168-176`).
 - [ ] `usdc-erc20-approval-flows/simulate-before-write` (warn) — `apps/web/src/wallet/hooks/useDepositFlow.ts:233` — llm-eval UNKNOWN: la intención está implementada (`publicClient.simulateContract`) pero sin el hook `useSimulateContract` que cita la regla y con 1 instancia (G7 exige ≥3 para certeza); alinear la regla o documentar la equivalencia.
 
 ## Traspasado desde el run anterior (2026-11-24)

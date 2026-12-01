@@ -96,7 +96,7 @@ rules:
   - id: uups-proxy-patterns/hardhat-major
     type: pattern
     target: "contracts/package.json"
-    expect: "hardhat[^,]*[^0-9]3[.]"
+    expect: '"hardhat": "[^0-9]3[.]'
     description: "Hardhat 2 is EOL for upgrades: 2.30.0 is the last hardfork HH2 supports; project must stay on Hardhat 3.x"
     note: "pattern (grep-evaluable por check:rules): el campo hardhat de contracts/package.json debe empezar por ^3. HH2.30.0 = último hardfork soportado → migración oficial a HH3 (repo ya en ^3.21.2)."
     severity: error

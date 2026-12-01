@@ -38,7 +38,7 @@ Gates del run: `pnpm validate:skills` OK · `pnpm test:skills` 93/93 ·
 
 ## Hallazgos abiertos
 
-- [ ] `gsap-core/anti-pattern-mix-gsap-framer` (error) — `apps/web/src/landing/LiveActivityFeed.tsx:22` (import `motion/react`; montado en `app/(interactive)/page.tsx:39` dentro del tree GSAP) — decidir: actualizar la regla (regex `framer-motion` no matchea `motion/react`), ADR de excepción, o mover el componente fuera de la landing.
+- [x] `gsap-core/anti-pattern-mix-gsap-framer` (error) — RESUELTO 2026-12-01 (review enterprise): la regla duplicada de gsap-core (expect muerto `framer-motion`) se ELIMINÓ; gsap-react es owner único con expect `motion/react` correcto (`gsap-react/references/rules.yaml:20`). La violación real (`LiveActivityFeed.tsx:22`) queda cubierta por la regla del owner.
 - [ ] `gsap-react/anti-pattern-mix-gsap-framer` (error) — misma evidencia (`LiveActivityFeed.tsx:22`, dentro de `LandingSmoothProvider`) — misma decisión que gsap-core (mismo patrón, dos skills lo declaran).
 - [ ] `gsap-react/anti-pattern-useeffect-gsap` (error) — `apps/web/src/landing/LandingSmoothProvider.tsx:95-127` (`ScrollSmoother.create` en `useEffect`, cleanup manual completo) — conflicto entre skills: `gsap-scrolltrigger` documenta el useEffect rAF como load-bearing; decidir qué skill manda y alinear regla.
 - [x] `gsap-core` drift de claim (warn) — RESUELTO 2026-12-01 (R2): verificado que `ScrollReveal.tsx:4` y `StatsCounter.tsx:4` importan `gsap` estáticamente (registro de plugins en module scope); el claim de la skill se corrigió en el mismo review.

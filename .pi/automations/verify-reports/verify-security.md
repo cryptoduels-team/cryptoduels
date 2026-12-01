@@ -15,8 +15,8 @@ herramienta; `UNKNOWN` = no se puede comprobar mecánicamente.
 
 ## Tabla consolidada
 
-> **Columnas = run 2026-11-17; las correcciones inline del 2026-12-01 no están incorporadas.**
-> Leer la fila con su corrección inline, no solo la columna `Coverage`.
+> **Las columnas numéricas reflejan el run 2026-11-17; las correcciones inline marcadas `[STALE 2026-11-24]` (2026-12-01) no recalculan las columnas.**
+> Leer la fila junto con su corrección inline, no solo la columna `Coverage`.
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
@@ -122,7 +122,7 @@ comprobó contra el árbol real y no es un falso positivo.
 ## Gates de este run
 
 ```
-pnpm validate:skills  → 131 skills | 115 rules.yaml | 1924 reglas | 0 targets muertos → OK
+pnpm validate:skills  → 131 skills | 115 rules.yaml | 1924 reglas | 0 targets muertos → OK (salida del run 12-01 del refresh; el árbol final tras el review enterprise evalúa ~1930 reglas — la diferencia son reglas añadidas/retipeadas por el review, no drift)
 pnpm test:skills      → 93 tests, 93 pass, 0 fail
 pnpm lint             → biome check: no fixes applied
 pnpm check:rules      → evaluated 958 | stale 0 | unresolved 0 — OK (conteo del run 2026-12-01 del refresh; el review enterprise del mismo día evalúa 963 tras retipear 3 reglas config→pattern — la diferencia es de cobertura de gate, no de contenido)

@@ -59,7 +59,7 @@ rules:
     type: pattern
     target: "apps/worker/src/ws/server.ts"
     expect: "maxPendingAutoPongs[,: ]+10"
-    description: "MITIGADO 2026-11-24: ws ^8.23.0 + maxPendingAutoPongs: 10 en server.ts (DF.4 en server-dos-defense.test.ts lo verifica). GHSA-37g9-w4hg-h9qr cerrado en el repo."
+    description: "MITIGADO 2026-11-19 (commit 7cd517fc4): ws ^8.23.0 + maxPendingAutoPongs: 10 en server.ts (DF.4 en server-dos-defense.test.ts lo verifica). GHSA-37g9-w4hg-h9qr cerrado en el repo."
     severity: info
 
   # Rate Limiting

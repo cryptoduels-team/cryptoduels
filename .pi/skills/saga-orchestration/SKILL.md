@@ -58,7 +58,7 @@ metadata:
 
 ## 1. Catálogo de flujos
 
-CryptoDuels tiene **una saga orquestada** (el worker firma y coordina: `createDuel`) y **tres flujos observados** (el usuario o el path de VRF actúan on-chain, el worker solo reacciona).
+CryptoDuels tiene **una saga orquestada de notificación** (post-ADR-0036: el worker no firma; la firma `createDuel` vive en `operator/`) y **tres flujos observados** (el usuario o el path de VRF actúan on-chain, el worker solo reacciona).
 
 | Flujo | Tipo | Worker firma | Estado en Redis | Compensación |
 |-------|------|-------------|-----------------|--------------|
@@ -134,19 +134,22 @@ No hay compensación posible ni necesaria: los fondos están en el Vault y el ev
 
 El usuario llama `withdraw()` on-chain directamente. El worker escucha `Withdrawn` y reacciona. Ver sección 2.
 
-### 3c. Duel create + match — LA saga (5 pasos reales)
+### 3c. Duel create + match — LA saga (2 pasos reales, post-ADR-0036)
 
-Pasos en `apps/worker/src/ws/saga/create-duel-saga-steps.ts`; el orden de `steps[]` lo fija `create-duel-saga.ts`.
+Pasos en `apps/worker/src/ws/saga/create-duel-saga-steps.ts`; el array real es `create-duel-saga.ts:167-170`:
+
+```ts
+const steps = [createOnChainInDuelCheckStep(deps), createNotifyCommitStep(deps)];
+```
 
 | # | Step | Execute | Compensate |
 |---|------|---------|------------|
-| 1 | `notifyPlayers:match:pending` | WS `match:pending` best-effort (un throw se loguea y sigue) | — (`canRollback: false`) |
-| 2 | `checkOnChainInDuel` | Lee `vault.inDuel` de ambos **si está cableado** (opcional; ningún path de producción lo cablea — la autoridad es el revert del contrato) | — |
-| 3 | `acquireFencingToken` | `fencingToken.next('duel:p1:p2')` si hay token inyectado | — |
-| 4 | Notificación `match:commit_required` (post-ADR-0036, no firma) | Best-effort a ambos jugadores; un fallo de WS compensa | `clearDuelWithRetry` ambos → re-encolar → `duel:cancelled` → wideLog |
-| 5 | `onReceiptSuccess` | Materializa el duelo desde el receipt (`materialize-duel-from-receipt.ts`) | **Nunca**: el duelo está vivo; `EventProcessor` es la autoridad |
+| 1 | `checkOnChainInDuel` | Pre-flight best-effort: lee `vault.inDuel` de ambos si está cableado (la autoridad final es el revert on-chain del Vault) | — (`canRollback: false`) |
+| 2 | `notifyPlayers:match:commit_required` | Notificación best-effort a ambos jugadores con el commit-window (`PENDING_MATCH_TTL_MS`, ADR-0040) | `clearDuelWithRetry` ambos → re-encolar → `duel:cancelled` → wideLog |
 
-**Compensation order on failure at step N:** por orden de **dependencia**, no por inverso ciego. Con varios pasos que adquieren recursos, se deshace del último al primero (N−1 → … → 1); con un solo paso transaccional se restaura el estado previo en el orden en que queda consistente. En CryptoDuels la norma es `docs/constitutions/WS-SAGA-CONSTITUTION.md` (INV-Compensation): la saga implementada tiene **un** paso transaccional (`createDuel`) y su compensación es `clear inDuel → re-encolar → notificar → log`, porque invertirla rompería INV-NotifyOrdering. La garantía la pina `create-duel-saga.property.test.ts::INV-Compensation`, no un grep.
+Retirados por ADR-0036 (ya no existen en el código): `notifyPlayers:match:pending` (bot-consent-settlement-fix S2 lo eliminó — INV-MonotonicMatchPhase prohíbe pending→searching y `create-duel-saga.property.test.ts:130` verifica 0 emits), `acquireFencingToken` y `onReceiptSuccess` (la firma `createDuel` vive hoy en `operator/`, con nonce queue + RBF — la saga no firma ni materializa receipts).
+
+**Compensation order on failure at step N:** por orden de **dependencia**, no por inverso ciego. Con varios pasos que adquieren recursos, se deshace del último al primero (N−1 → … → 1); con un solo paso transaccional se restaura el estado previo en el orden en que queda consistente. En CryptoDuels la norma es `docs/constitutions/WS-SAGA-CONSTITUTION.md` (INV-Compensation): la saga implementada es notificación best-effort (2 pasos, sin firma on-chain desde ADR-0036) y su compensación es `clear inDuel → re-encolar → notificar → log`, porque invertirla rompería INV-NotifyOrdering. La garantía la pina `create-duel-saga.property.test.ts::INV-Compensation`, no un grep.
 
 **REGLA:** la compensación solo corre si el receipt **no** confirma un duelo vivo (`checkReceiptBeforeCompensate` → `receiptConfirmsNoCompensation`). Si el RPC no responde, **no se compensa**: se escala y la reconciliación resuelve. Compensar por encima de un `createDuel` exitoso dejaría dos potes escrowed para un solo duelo.
 
@@ -172,7 +175,7 @@ CryptoDuels usa **orchestrator** (coordinador central) para el alta del duelo.
 | Crash recovery | Una clave Redis por saga | Estado disperso |
 | Mejor para | Orden estricto entre pasos | Desacoplar servicios |
 
-**Por qué orchestrator:** el orden importa (el WS `match:pending` precede al `createDuel`, INV-NotifyOrdering) y la compensación necesita ver ambos jugadores a la vez. El worker corre **varias instancias**: lo que coordina entre ellas no es el orquestador sino el lock por duelo (`duels/duel-lock.ts`) y el pub/sub de Redis. El estado persistido de la saga es **auditoría**, no un plan de reanudación automática (§10).
+**Por qué orchestrator:** el orden importa (INV-NotifyOrdering: `duel:cancelled` después de las notificaciones de commit) y la compensación necesita ver ambos jugadores a la vez. El worker corre **varias instancias**: lo que coordina entre ellas no es el orquestador sino el lock por duelo (`duels/duel-lock.ts`) y el pub/sub de Redis. El estado persistido de la saga es **auditoría**, no un plan de reanudación automática (§10).
 
 ---
 
@@ -232,7 +235,7 @@ return results[0][1] === 1 ? 'claimed' : 'already-claimed';
 Sin Redis (o si Redis falla) cae a un Set en memoria de 10 000 claves que evicta la mitad más vieja: ventana rodante, no ledger — la cadena es la autoridad. Un claim hecho con Redis caído **no** está en el Set, por eso el Set en memoria se consulta primero.
 
 **Reglas por step:**
-- `createDuel`: si ya existe `txHash`, receipt-check antes de compensar (§3c)
+- Compensación: si un evento on-chain ya registró el duelo, receipt-check antes de compensar (hoy la saga no envía tx) (§3c)
 - `onReceiptSuccess`: el duelo se materializa por `duelId`; reprocesar es inocuo
 - `resolveDuel` (fuera de la saga): `duel-lock.ts` toma el lock por duelo y el contrato revierte un segundo resolve
 - Reintento tras crash: el `eventKey` se libera con `removeProcessedSafe` **solo** en el path de fallo de la saga, para que el reintento pueda volver a entrar
@@ -469,7 +472,7 @@ logger.error('saga:dlq:enqueued', { sagaId, failedStep, irreversible });
 | **Effect `Workflow`/`DurableQueue`/`ClusterWorkflowEngine`** (4.1.x) | Mismo runtime que ya se usa (Effect 4.1.4), sin servidor extra, durable defers nativos ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)) | Obliga a mover el alto del duelo a la API de workflows y a un storage persistente (ADR-0009 dice Redis) |
 
 **Decisión CryptoDuels (2026-04, sigue vigente):** custom + Redis, estado por saga con TTL 24h. Razones:
-- El flujo es corto (5 pasos, una tx) y su recuperación real ya la hacen `EventProcessor` + `duel-reaper` + `orphan-duel-keeper`: al replay le sobra superficie
+- El flujo es corto (2 pasos de notificación, sin tx desde ADR-0036) y su recuperación real ya la hacen `EventProcessor` + `duel-reaper` + `orphan-duel-keeper`: al replay le sobra superficie
 - Los steps on-chain dominan la latencia (~3-5s) — el overhead de un motor durable no se paga
 - Equipo pequeño: cada servicio extra es una superficie operacional más
 
@@ -514,7 +517,7 @@ logger.error('saga:dlq:enqueued', { sagaId, failedStep, irreversible });
 | `state-machine-patterns` | Duel status transitions; `vrf-request-machine.ts` para la espera del seed |
 | `idempotency-patterns` | Cada step debe ser idempotente; el claim es el `SADD`, no un `SISMEMBER` previo (§6) |
 | `operator-wallet-management` | `createDuel` sale por la nonce queue y el path de gas del operator (floor de prioridad 20 gwei, `enforceOperatorGasCaps`); la compensación **no** manda tx (solo `clearDuel` local), así que no consume nonce |
-| `concurrency-patterns` | Mutex por jugador en el join de matchmaking y `FencingToken` en el step 3; el lock por duelo (`duel-lock.ts`) vive en el path de resolución |
+| `concurrency-patterns` | Mutex por jugador en el join de matchmaking y Los steps no adquieren fencing token (el paso de firma vive en `operator/`, que tiene su propia vía de fence); el lock por duelo (`duel-lock.ts`) vive en el path de resolución |
 | `resilience-patterns` | Breaker propio (`infra/effect-circuit-breaker.ts`, 3 fallos / 30s) y drain del shutdown; mismo pin `effect 4.1.4` (>= piso 4.1.3) |
 | `event-driven-architecture` | Bus tipado; observer flows y el productor del outbox (misma semántica de dedup) |
 | `duel-state-recovery` | Reconciliación tras reinicio: checkpoint + `EventProcessor`, no el estado de saga |
