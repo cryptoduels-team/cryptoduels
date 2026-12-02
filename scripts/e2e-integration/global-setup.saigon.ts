@@ -16,7 +16,11 @@ import { privateKeyToAccount } from 'viem/accounts';
 // pnpm workspace member so the alias does not resolve here. Verified empirically.
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses';
 import { writeSaigonEnv } from './lib/saigon-env';
-import { assertOperatorRole, recoverStuckFixtures } from './lib/saigon-preflight-recovery';
+import {
+  assertOperatorRole,
+  recoverStuckFixtures,
+  recoverStuckQueueEntries,
+} from './lib/saigon-preflight-recovery';
 import {
   clearPidFile,
   ensurePortFree,
@@ -102,6 +106,14 @@ function assertAddressMatch(
   }
 }
 
+function readPk(pkVarName: string): `0x${string}` {
+  const pk = assertEnvVar(pkVarName);
+  if (!pk.startsWith('0x') || pk.length !== 66) {
+    throw new Error(`${pkVarName} must be a 0x-prefixed 32-byte hex string (66 chars).`);
+  }
+  return pk as `0x${string}`;
+}
+
 function deriveAddress(pkVarName: string): Address {
   const pk = assertEnvVar(pkVarName);
   if (!pk.startsWith('0x') || pk.length !== 66) {
@@ -169,6 +181,9 @@ export default async function globalSetupSaigon(): Promise<void> {
     for (const name of REQUIRED_PRIVATE_KEYS) {
       assertEnvVar(name);
     }
+    const operatorPk = readPk('PRIVATE_KEY_OPERATOR');
+    const playerAPk = readPk('PRIVATE_KEY_PLAYER_A');
+    const playerBPk = readPk('PRIVATE_KEY_PLAYER_B');
     const operatorAddress = deriveAddress('PRIVATE_KEY_OPERATOR');
     const playerAAddress = deriveAddress('PRIVATE_KEY_PLAYER_A');
     const playerBAddress = deriveAddress('PRIVATE_KEY_PLAYER_B');
@@ -264,7 +279,6 @@ export default async function globalSetupSaigon(): Promise<void> {
       `[globalSetup.saigon] pre-flight OK · operator=${formatUnits(operatorRon, 18)} RON · A=${formatUnits(playerAUsdc, 6)} USDC + ${formatUnits(playerARon, 18)} RON · B=${formatUnits(playerBUsdc, 6)} USDC + ${formatUnits(playerBRon, 18)} RON · operator has OPERATOR_ROLE`,
     );
 
-    const operatorPk = assertEnvVar('PRIVATE_KEY_OPERATOR');
 
     // 3b. Self-healing: free fixture players left `inDuel` by a dropped/late VRF
     // callback from a prior run, else createDuel reverts PlayerInDuel and poisons
@@ -276,7 +290,19 @@ export default async function globalSetupSaigon(): Promise<void> {
       rpcUrl,
       vault: vaultAddress,
       playerAddresses: [playerAAddress, playerBAddress],
-      log: (m) => console.log(`[globalSetup.saigon] recovery: ${m}`),
+      log: (m: string) => console.log(`[globalSetup.saigon] recovery: ${m}`),
+    });
+
+    // 3c. KG-5 preflight: sweep live queue entries left by any prior run —
+    // an escrowed entry shifts every later balance-window assertion (v18:
+    // loser delta 0n, W2 +1M phantom return inside the window).
+    await recoverStuckQueueEntries({
+      publicClient: client,
+      playerPks: [playerAPk, playerBPk],
+      chainId: SAIGON_CHAIN_ID,
+      rpcUrl,
+      vault: vaultAddress,
+      log: (m: string) => console.log(`[globalSetup.saigon] queue-cleanup: ${m}`),
     });
 
     // 4. Write `.env.integration.saigon` + hydrate process.env. Env contract

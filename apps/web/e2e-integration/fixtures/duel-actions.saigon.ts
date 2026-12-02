@@ -44,7 +44,7 @@ function buildSaigonWalletClient(pk: Hex) {
   });
 }
 
-async function assertReceiptSuccess(hash: Hex, operation: string): Promise<TransactionReceipt> {
+export async function assertReceiptSuccess(hash: Hex, operation: string): Promise<TransactionReceipt> {
   const receipt = await saigonPublicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') {
     throw new Error(
@@ -67,7 +67,7 @@ async function assertReceiptSuccess(hash: Hex, operation: string): Promise<Trans
  * not revert (the coordinator only checks msg.value != 0) — the keeper would
  * eat the difference, which is why the buffer is not optional.
  */
-async function estimateVrfFeeSaigon(): Promise<bigint> {
+export async function estimateVrfFeeSaigon(): Promise<bigint> {
   const vault = getSaigonAddresses().vault;
   const fallbackFee = (await saigonPublicClient.readContract({
     address: vault,

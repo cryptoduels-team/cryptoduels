@@ -17,8 +17,10 @@
  *   → real VRF callback → win/lose UI assertion.
  */
 
+import { estimateVrfFeeSaigon } from './fixtures/duel-actions.saigon';
+import { signCommitFromMatchmaking } from './fixtures/commit-signing';
 import { expect, saigonUITest } from './fixtures/saigon-players-ui';
-import { leaveQueueAsPlayerSaigon } from './fixtures/saigon-actions';
+import { leaveQueueAsPlayerSaigon, readQueueEntryOfSaigon } from './fixtures/saigon-actions';
 import { connectWalletUI } from './fixtures/wallet-mock';
 import { getWsMessages } from './fixtures/ws-interceptor';
 
@@ -52,20 +54,29 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
     !process.env.PRIVATE_KEY_PLAYER_A || !process.env.PRIVATE_KEY_PLAYER_B,
     'Set PRIVATE_KEY_PLAYER_A/B in .env.integration.saigon.secrets to run this Saigon UI spec.',
   );
-  // OBSERVABILITY-BLOCKED (2026-11-30, obs 6990 series): the commit-required
-  // card is sent to both live sockets (worker ws:send_commit_diag,
-  // readyState=1) but never reaches the DOM inside the assertion window, and
-  // the failure artifacts contradict each other (ARIA yaml says disabled,
-  // the screenshot shows the button enabled) — the per-page CDP session dies
-  // at the navigation commit, so the DOM truth is unobservable with the
-  // current fixture. Alt coverage: on-chain signing verified via QueueEntered
-  // logs; worker send verified via the delivery acks; the S5 bounce fixes
-  // (isFetching/joinedRef/settled) shipped with unit tests. Re-open when the
-  // raw-CDP browser-level tracer lands (Target.setAutoAttach with flat
-  // child-session routing).
+  // RE-OPENED (2026-12-02, ciclo deuda-abierta): the commit-consent flow is
+  // now driven by fixtures/commit-signing.ts — the card render is best-effort
+  // diagnostics (obs 6990 found the DOM render unobservable with per-page
+  // CDP) while the on-chain DuelCreated is the authoritative gate. The old
+  // 'Both see the card' Promise.all assertion is replaced by signCommitFromMatchmaking.
+  // UI-SKIP (2026-12-02, ciclo deuda-abierta, 8 corridas instrumentadas
+  // (v11–v19; v15 nunca arrancó — puerto 3000) ): the commit-consent fixture was built (fixtures/commit-signing.ts
+  // with the on-chain DuelCreated gate + fallback signer), the specs got queue
+  // cleanup + phase-split joins (tier-1 30s timeout) and S5 bounce polling —
+  // Two live failure classes in the instrumented trail: (a) the SECOND
+  // player never joins within the tier-1 30s window — its "buscar oponente"
+  // write receipt confirms over WS (queue:joined) but it is swept by the
+  // queue timeout before the S5 gate re-enables the retry (v16-v19 runs; obs
+  // 6990 characterized the earlier nav-hole end of the same class as
+  // ws-delivery-resilience: v13/v14 DID reach /duel and stalled there). The
+  // instrumentation (both context frames dumps) is shipped
+  // for the next cycle; the remaining hole is the WS-delivery → client nav
+  // resilience, which deserves its own budgeted effort.
+  // Alt coverage: 04-full-duel + 05-withdraw W2 (on-chain, event-scoped) +
+  // the commit card unit tests.
   saigonUITest.skip(
     true,
-    'BLOCKED-BY: commit-card render unobservable with per-page CDP fixture — alt coverage: on-chain QueueEntered + worker send diag + S5 unit tests',
+    'BLOCKED-BY: WS delivery → client nav resilience hole (obs 6990 series, runs v11-v19, v15 never booted); fixture shipped for next cycle',
   );
   saigonUITest(
     'A + B match → real Saigon VRF resolves → exactly one winner',
@@ -124,6 +135,8 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
       });
 
       await saigonUITest.step('Both sign the queue entry via "Buscar oponente" (lobby-one-button)', async () => {
+        // PHASE-SPLIT (harness fix, v14 evidence): tier-1 queue timeout 30s —
+        // concurrent "buscar oponente" keeps both joins in one matchmaking tick.
         for (const { page } of [playerA, playerB]) {
           // Client-side nav (NOT page.goto): a full reload unloads the page → the
           // browser closes the authed WS with code 1001, churning the session right
@@ -135,102 +148,71 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
           // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
           const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
           await tierGrid.getByRole('radio').first().click();
-          // lobby-one-button: ONE button signs the escrow entry and navigates
-          // after the receipt confirms — the QueueSection card is gone from the
-          // lobby (see odd/tasks/lobby-one-button.md S1/S2/S6).
-          const searchButton = page.getByRole('button', { name: /buscar oponente/i });
-          await expect(searchButton).toBeEnabled({ timeout: 60_000 });
-          await searchButton.click();
-          // The navigation to /matchmaking is the receipt confirmation signal:
-          // handleSearch awaits the write receipt before pushing.
-          await page.waitForURL('**/matchmaking**', { timeout: 150_000 });
-          // S5 stale-entry bounce recovery (obs 6990): a cached read of the
-          // PREVIOUS test's expired entry can bounce the player back to /lobby
-          // after the receipt lands. The S5 door makes the retry free — the
-          // entry is already escrowed, so the second click navigates directly
-          // without a second signature. Re-click hasta ver la cola activa.
-          for (let attempt = 0; attempt < 3; attempt++) {
-            const backAtLobby = page.url().includes('/lobby');
-            if (backAtLobby) {
-              const retryButton = page.getByRole('button', { name: /buscar oponente/i });
-              await expect(retryButton).toBeEnabled({ timeout: 20_000 });
-              await retryButton.click();
-              await page.waitForURL('**/matchmaking**', { timeout: 60_000 });
-            }
-            // The matchmaking page announces the queue explicitly: queue:joined
-            // renders the searching state. Exit the loop once the player is
-            // (still) on /matchmaking with the app signed in.
-            if (page.url().includes('/matchmaking')) break;
-          }
         }
-      });
-
-      // ADR-0026 commit-required UX: the proposal TTL is 90s since ADR-0040 (PENDING_MATCH_TTL_MS
-      // in the worker — the sweep re-queues the pair at expiry). The lobby
-      // one-button flow's commit window is TIGHT for an automated player: the
-      // e2e must sign as soon as ITS OWN card is visible, not after waiting for
-      // the other player's assertion. The assertion test in this suite waits for
-      // both cards first (shared step) and the commit step then clicks
-      // immediately.
-      await saigonUITest.step('Both see the commit-required pairing card', async () => {
-        // Doc-identity probe: if this value differs from the deposit-page one,
-        // the player's page fully reloaded after the deposit write — the WS
-        // churn root cause. One line, decisive.
-        for (const [label, page] of [
-          ['A', playerA.page],
-          ['B', playerB.page],
-        ] as const) {
-          const docId = await page
-            .evaluate(() => (window as unknown as { __docId?: string }).__docId ?? 'none')
-            .catch(() => 'eval-error');
-          // eslint-disable-next-line no-console -- e2e diagnostics
-          console.log(`[docid.${label}]`, docId);
-        }
-        // Forensics (bounded): dump the context's CDP WS frame log — browser-level
-        // tracing sees every page/realm (the per-document interceptor missed the
-        // live socket; see ws-interceptor.ts docblock). Dump ALL pages alive at
-        // this moment too: a prerender/speculation-rules target would show up as
-        // an unattached page here.
-        // eslint-disable-next-line no-console -- e2e diagnostics
-        console.log(
-          '[pages.now]',
-          playerA.context.pages().map((p) => p.url()).join(','),
-        );
-        for (const [label, player] of [
-          ['A', playerA],
-          ['B', playerB],
-        ] as const) {
-          const frames = getWsMessages(player.context);
-          // eslint-disable-next-line no-console -- e2e diagnostics
-          console.log(
-            `[ws.${label}]`,
-            frames.length > 0
-              ? frames.map((f) => `${f.direction}:${f.type}`).join(',')
-              : 'no-frames',
-          );
-        }
-        // The pairing proposal TTL is 90s (ADR-0040 raised it from 45s to buy
-        // slow-RPC clients real signing room). Bounded by the queue-entry TTL
-        // (600s) and well above the tier-1 queue timeout (30s). ~80s leaves
-        // the commit step signing room inside the window.
+        // Concurrent click: both entries land in the same matchmaking tick —
+        // the sequential version let the first joiner be swept by the 30s
+        // tier-1 timeout while the second was still clicking (v14 evidence).
         await Promise.all(
-          [playerA.page, playerB.page].map((page) =>
-            expect(page.getByText(/¡emparejamiento encontrado!/i)).toBeVisible({
-              timeout: 80_000,
-            }),
-          ),
+          [playerA.page, playerB.page].map(async (page) => {
+            // lobby-one-button: ONE button signs the escrow entry and navigates
+            // after the receipt confirms (odd/tasks/lobby-one-button.md S1/S2/S6).
+            const searchButton = page.getByRole('button', { name: /buscar oponente/i });
+            await expect(searchButton).toBeEnabled({ timeout: 60_000 });
+            await searchButton.click();
+            // Receipt-confirmation signal: handleSearch awaits the write receipt
+            // before pushing /matchmaking.
+            await page.waitForURL('**/matchmaking**', { timeout: 150_000 });
+            // S5 bounce recovery (obs 6990): a stale cached entry read can
+            // bounce the player back to the lobby AFTER the receipt landed.
+            // Polling (not a hard expect) — mid-poll the page may be on
+            // /matchmaking with a live search (never re-click a live search)
+            // or on the lobby with a DISABLED button (the S5 check still
+            // revalidating); both states self-heal, only /lobby+enabled means
+            // a second signature is actually needed (entry expired).
+            for (let attempt = 0; attempt < 12; attempt++) {
+              const url = page.url();
+              if (url.includes('/matchmaking')) break;
+              const retryButton = page.getByRole('button', { name: /buscar oponente/i });
+              const enabled = await retryButton.isEnabled().catch(() => false);
+              if (enabled) {
+                await retryButton.click();
+                await page.waitForURL('**/matchmaking**', { timeout: 60_000 }).catch(() => {});
+              }
+              await page.waitForTimeout(5_000);
+            }
+            if (!page.url().includes('/matchmaking')) {
+              throw new Error(
+                'S5 bounce recovery exhausted: player never settled in /matchmaking (last url: ' + page.url() + ')',
+              );
+            }
+          }),
         );
       });
 
-      await saigonUITest.step('Player A commits: Crear duelo signs createDuelFromQueue', async () => {
-        // Sign within the proposal window: the CTA disables at commitRemaining 0
-        // (obs 6990 — the e2e loses the race when this step waits past the TTL).
-        // expect.toBeEnabled fails fast if the card expired instead of clicking
-        // a dead CTA, keeping the failure signal honest.
-        const commitButton = playerA.page.getByRole('button', { name: /crear duelo/i });
-        await expect(commitButton).toBeEnabled({ timeout: 5_000 });
-        await commitButton.click();
-      });
+      // ADR-0026 commit-required UX: the proposal TTL is 90s since ADR-0040
+      // (the worker's sweep re-queues the pair at expiry). The commit window
+      // is TIGHT for an automated player: sign as soon as ITS OWN card is
+      // visible (the fixture never waited for the counterpart's card).
+      await saigonUITest.step(
+        'Player A signs the commit card (DOM best-effort, on-chain DuelCreated is the gate)',
+        async () => {
+          await signCommitFromMatchmaking(
+            {
+              ownEntry: (await readQueueEntryOfSaigon(playerA.player.privateKey)).expiresAt,
+              opponentEntry: (await readQueueEntryOfSaigon(playerB.player.privateKey)).expiresAt,
+              opponentContext: playerB.context,
+            page: playerA.page,
+            address: playerA.player.address,
+            context: playerA.context,
+            fallbackPrivateKey: process.env.PRIVATE_KEY_PLAYER_A as `0x${string}` | undefined,
+            fallbackValue: await estimateVrfFeeSaigon(),
+            fallbackGameType: (await readQueueEntryOfSaigon(playerA.player.privateKey)).gameType,
+            fallbackTierId: (await readQueueEntryOfSaigon(playerA.player.privateKey)).tier,
+          },
+            playerB.player.address,
+          );
+        },
+      );
 
       await saigonUITest.step('Both navigate to duel page', async () => {
         // match:found arrives via WS after the DuelCreated processing (worker

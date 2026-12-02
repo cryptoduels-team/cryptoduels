@@ -12,7 +12,7 @@
  *   debits or skips a safeTransfer must fail here before reaching production.
  */
 
-import { type Address, createWalletClient, formatUnits, type Hex, http, nonceManager } from 'viem';
+import { type Address, type HttpTransport, type WalletClient, createWalletClient, formatUnits, type Hex, http, nonceManager } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { erc20Abi, vaultBalancesAbi, vaultDepositAbi, vaultWithdrawAbi } from './chain-abis';
 import { VAULT_QUEUE_READ_FRAGMENTS, VAULT_QUEUE_WRITE_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
@@ -24,7 +24,11 @@ import {
   saigonPublicClient,
 } from './chain-helpers.saigon';
 
-function buildSaigonWalletClient(pk: Hex) {
+export function buildSaigonWalletClient(
+  pk: Hex,
+): WalletClient<HttpTransport, typeof SAIGON_CHAIN_DEF, ReturnType<typeof privateKeyToAccount>> {
+  // Explicit generics (portable annotation): the inferred viem type refs
+  // token-module internals TS2883 cannot name from a declaration file.
   // Attach viem's nonceManager: the Saigon public RPC is load-balanced, so a
   // per-tx getTransactionCount('latest') can hit a node lagging the just-mined
   // approve and return a stale (too-low) nonce — the deposit then reverts with
@@ -327,7 +331,27 @@ export async function leaveQueueAsPlayerSaigon(privateKey: Hex): Promise<void> {
     // the on-chain entry settling). NoQueueEntry at mining time means the goal
     // (clean queue) is already achieved — exit cleanly, never rethrow.
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('NoQueueEntry')) return;
+    // 0xf91a8a88 = NoQueueEntry(address) — the viem error string only carries
+    // the raw selector (the queue ABI fragment lacks the custom errors), so
+    // match BOTH the decoded name and the selector.
+    if (msg.includes('NoQueueEntry') || msg.includes('0xf91a8a88')) return;
     throw err;
   }
+}
+
+/** Reads the caller's own queue entry (expiresAt used for the pairing-precondition
+ * gate of the commit-signing fallback — jueces R1 M4). Assumes the caller's
+ * wallet already exists (the UI flow always signed an entry before here). */
+export async function readQueueEntryOfSaigon(
+  privateKey: Hex,
+): Promise<{ expiresAt: bigint; tier: number; gameType: number }> {
+  const { vault } = getSaigonAddresses();
+  const account = privateKeyToAccount(privateKey, { nonceManager });
+  const entry = (await saigonPublicClient.readContract({
+    address: vault,
+    abi: VAULT_QUEUE_READ_FRAGMENTS,
+    functionName: 'queueEntryOf',
+    args: [account.address],
+  })) as unknown as readonly [bigint, bigint, number, number];
+  return { expiresAt: entry[1], tier: entry[2], gameType: entry[3] };
 }
