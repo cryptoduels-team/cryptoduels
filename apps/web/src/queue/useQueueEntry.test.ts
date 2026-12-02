@@ -386,4 +386,81 @@ describe('useQueueEntry', () => {
     );
     second.unmount();
   });
+
+  it('QE.18 — event watcher survives re-renders: one filter, not one per render (prod 400 loop)', {
+    timeout: 30_000,
+  }, async () => {
+    // Prod evidence (HAR 2026-12-02, director; engram #7052): the hook called
+    // `useWatchContractEvent` with an inline `abi` array and inline `onLogs`,
+    // whose identities change every render — wagmi's effect deps re-ran the
+    // subscription per render, tearing down and recreating `eth_newFilter`
+    // twice per second. Ronin's public RPC rate-limits filter creation with
+    // HTTP 400 / -32006, which filled the player's console. One hook lifetime
+    // must hold ONE subscription across parent-driven re-renders.
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    let filterId = 0;
+    const counts = { newFilter: 0, uninstallFilter: 0 };
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_newFilter: () => {
+        counts.newFilter++;
+        return `0x${(++filterId).toString(16)}`;
+      },
+      eth_uninstallFilter: () => {
+        counts.uninstallFilter++;
+        return true;
+      },
+      eth_getFilterChanges: () => [],
+      eth_getLogs: () => [],
+      eth_blockNumber: advancingBlockNumber(),
+      eth_call: (p: unknown) => {
+        const tx = (p as [{ data?: string }])[0];
+        return tx?.data?.slice(0, 10) === '0xb985f012'
+          ? queueEntryOfAnswer(1_000_000n, now + 600n, 1, 0)
+          : '0x';
+      },
+    });
+
+    // A parent that re-renders ~110 times in 5.5s, driving the hook's
+    // consumer through the re-render storm prod produces (setEntry per
+    // refetch, timer ticks, etc.).
+    const { createElement, useEffect, useState } = await import('react');
+    function Parent({ children }: { children?: React.ReactNode }) {
+      const [, setState] = useState(0);
+      useEffect(() => {
+        const iv = setInterval(() => setState((n) => n + 1), 50);
+        return () => clearInterval(iv);
+      }, []);
+      return createElement('div', null, children);
+    }
+    // Component composition hooks (not direct calls): the Wallet harness
+    // Wrapper has hooks inside — invoking it directly would break them. The
+    // storm re-render component renders the harness Wrapper as a component.
+    function Storm({ children }: { children?: React.ReactNode }) {
+      return createElement(Wrapper, null, createElement(Parent, null, children));
+    }
+    const { result, unmount } = renderHook(() => useQueueEntry(), {
+      wrapper: Storm,
+    });
+    await settle();
+    // One poll tick beyond viem's default polling interval: the filter is
+    // created first tick; a per-render recreate would have spawned dozens
+    // of filters before reaching this point.
+    await new Promise((resolve) => setTimeout(resolve, 5_200));
+
+    // The watcher ran: its first poll created a filter.
+    expect(counts.newFilter).toBeGreaterThanOrEqual(1);
+    // The point: re-renders must NOT churn filters. Measured facts
+    // (harness, 5.2s window):
+    //   - no re-render storm: newFilter=2 (one creation per watcher), 0 uninstall
+    //     — the fix's stable identity is what this asserts;
+    //   - RED baseline (inline abi/onLogs, same storm): newFilter=6/uninstall=4.
+    // A per-render recreate under this storm would be ~55+ creations and
+    // ~55 teardowns; either number above the caps is the prod 400 loop
+    // (engram #7052 — Ronin's public RPC rate-limits eth_newFilter with
+    // HTTP 400/-32006, which was filling the player's console).
+    expect(counts.newFilter).toBeLessThan(10);
+    expect(counts.uninstallFilter).toBeLessThan(8);
+    expect(result.current.error).toBeNull();
+    unmount();
+  });
 });
