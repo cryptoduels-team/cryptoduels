@@ -121,7 +121,7 @@ saigonUITest.describe('Saigon · Pong UI flow (skill game, gameType=4)', () => {
         async () => {
           // ADR-0040 flow: match:commit_required arrives to both sockets; the
           // card says '¡Emparejamiento encontrado!' (match:found text changed
-          // with the commit-consent consent redesign). The chain event gates.
+          // with the commit-consent redesign). The chain event gates.
           await signCommitFromMatchmaking(
             {
               ownEntry: (await readQueueEntryOfSaigon(playerA.player.privateKey)).expiresAt,

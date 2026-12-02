@@ -189,13 +189,10 @@ saigonUITest.describe('F2-P0 Saigon RED-3 · two-player match (UI)', () => {
         );
       });
 
-      // ADR-0026 commit-required UX: the proposal TTL is 90s since ADR-0040 (PENDING_MATCH_TTL_MS
-      // in the worker — the sweep re-queues the pair at expiry). The lobby
-      // one-button flow's commit window is TIGHT for an automated player: the
-      // e2e must sign as soon as ITS OWN card is visible, not after waiting for
-      // the other player's assertion. The assertion test in this suite waits for
-      // both cards first (shared step) and the commit step then clicks
-      // immediately.
+      // ADR-0026 commit-required UX: the proposal TTL is 90s since ADR-0040
+      // (the worker's sweep re-queues the pair at expiry). The commit window
+      // is TIGHT for an automated player: sign as soon as ITS OWN card is
+      // visible (the fixture never waited for the counterpart's card).
       await saigonUITest.step(
         'Player A signs the commit card (DOM best-effort, on-chain DuelCreated is the gate)',
         async () => {

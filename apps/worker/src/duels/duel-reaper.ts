@@ -94,6 +94,7 @@ export class DuelReaper {
     this.interval.unref();
     // Keep single-line: wrapping crosses the 400-LoC F3-G7 gate, and the
     // disable must stay adjacent to the mutated call (alters a log line).
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('reaper:started', {
       intervalMs: this.config.reaperIntervalMs,
       instantTimeoutMs: this.config.reaperInstantTimeoutMs,
