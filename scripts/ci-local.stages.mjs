@@ -118,6 +118,17 @@ export const STAGES = Object.freeze(
       skipIf: null,
     },
     {
+      // Env doc-surface gates (incident #557 class): every env var read in
+      // source is documented, and every documented URL-list parses. runGate
+      // measures nothing → error (JD-A-1806-2 finding 2), so a wrong-cwd run
+      // cannot look green.
+      name: 'env-sync',
+      cwd: '.',
+      cmd: 'node --test scripts/check-env-sync.test.mjs && node scripts/check-env-sync.mjs && node scripts/check-env-format.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
       // The alert contract only protects anything while the gate runs it: a
       // renamed log action would otherwise stay green forever.
       name: 'alerts',

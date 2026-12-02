@@ -1,11 +1,21 @@
-# Env sync gate — ensures .env.example files document all vars used in source code.
+# Env gates — documentation surface vs source code.
 #
-# WHY this exists:
-#   Incident #557: Railway deploy broke because .env.example had stale/missing
-#   placeholders. This CI check prevents drift between source code process.env
-#   reads and the .env.example documentation files.
+# Two checks run here (order is meaningless to correctness: both run every
+# time thanks to `if: always()`):
+#   1. check-env-sync — every env var READ in source is DOCUMENTED in the
+#      matching .env.example. WHY it exists: incident #557 — a Railway deploy
+#      broke because .env.example had stale/missing placeholders; this check
+#      prevents that drift class.
+#   2. check-env-format — every comma-separated URL LIST var documented in
+#      .env.example parses and uses a scheme the runtime accepts (KG-B,
+#      PR #1806 R4-K). Honest scope (re-judgment JD finding A-1): this
+#      validates the DOCUMENTED placeholder only. The value ops sets in the
+#      Railway/Vercel dashboard is not CI-readable — a typo there is caught
+#      by the client's fail-soft drop, not by this gate.
 #
-# Trigger: pull_request to main, when worker or web source changes.
+# Trigger is schedule-only by repo policy (`check-workflow-triggers` forbids
+# PR/push triggers): a bad documented value lives on main for at most ~4 days
+# until the next cron tick, or until someone runs `pnpm check:env-format`.
 
 name: Env Sync
 
@@ -30,9 +40,6 @@ jobs:
     name: Env Sync Check
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Enabled on PRs 2026-10-25, in the same change that fixed it: it had been
-    # failing on eight undocumented variables. Trigger is filtered by paths: to
-    # the env.example files and the source dirs, so it only runs when relevant.
 
     steps:
       - name: Checkout
@@ -45,5 +52,13 @@ jobs:
         with:
           node-version-file: 'package.json'
 
+      # if: always() on BOTH steps: one run must surface every failure class,
+      # not force a second cron round-trip (JD-B-001: a failed first step
+      # silently skipped the second).
       - name: Check env sync
+        if: always()
         run: node scripts/check-env-sync.mjs
+
+      - name: Check env format (URL lists)
+        if: always()
+        run: node scripts/check-env-format.mjs
