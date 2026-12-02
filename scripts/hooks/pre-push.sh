@@ -203,8 +203,8 @@ else
   gate_skip type-check "pnpm not on PATH"
 fi
 
-# Quota-policy gate (JD-A-001): a re-added PR/push trigger spent ~1,050
-# billed min in Nov — fail-open without node, as the other local gates.
+# Quota-policy gate (JD-A-001): schedule-only CI — re-adding a pull_request/push
+# trigger spent ~1,050 billed min in November. Fail-open without node.
 if command -v node &>/dev/null; then
   gate_batch_add workflow-triggers node scripts/check-workflow-triggers.mjs
 else

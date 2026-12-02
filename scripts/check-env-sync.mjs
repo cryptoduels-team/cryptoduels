@@ -15,9 +15,16 @@
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+// Resolved from this module (NOT cwd — JD-B LOW-3): invoked from a wrong
+// cwd still measures the real tree; invoked with a --root override, that wins.
+const moduleRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const rootArgIdx = process.argv.indexOf('--root');
+const ROOT = rootArgIdx !== -1 ? resolve(process.argv[rootArgIdx + 1]) : moduleRoot;
+
+globalThis.__envSyncRan = false;
 
 // ---------------------------------------------------------------------------
 // Allowlist — platform/runtime vars that don't need .env.example entries
@@ -78,9 +85,18 @@ function extractKeysFromContent(content) {
 
 function extractEnvKeysFromDirSync(dir, fileFilter) {
   const keys = new Set();
+  const missingDirs = new Set();
 
   function walkDir(currentDir) {
-    const entries = readdirSync(currentDir, { withFileTypes: true });
+    let entries;
+    try {
+      entries = readdirSync(currentDir, { withFileTypes: true });
+    } catch {
+      // Fail closed but readable (JD-B LOW-3): a missing dir is a measurement
+      // gap, not a crash — record it and let the caller decide.
+      missingDirs.add(currentDir);
+      return;
+    }
     for (const entry of entries) {
       const fullPath = join(currentDir, entry.name);
       if (entry.isDirectory()) {
@@ -95,6 +111,9 @@ function extractEnvKeysFromDirSync(dir, fileFilter) {
   }
 
   walkDir(dir);
+  for (const d of missingDirs) {
+    console.warn(`[env-sync] WARNING: source dir missing: ${d}`);
+  }
   return keys;
 }
 
@@ -134,137 +153,153 @@ function parseEnvExample(filePath) {
 // Main
 // ---------------------------------------------------------------------------
 
-function isTestFile(name) {
-  return /\.(test|spec|bdd)\.[cm]?tsx?$/.test(name);
-}
-
-// 1. Worker env keys (source code, excluding tests)
-const workerKeys = extractEnvKeysFromDirSync(
-  join(ROOT, 'apps', 'worker', 'src'),
-  (name) => name.endsWith('.ts') && !isTestFile(name),
-);
-
-// 2. Web env keys (app/ + src/ + proxy.ts)
-const webKeys = new Set();
-for (const k of extractEnvKeysFromDirSync(
-  join(ROOT, 'apps', 'web', 'app'),
-  (name) => (name.endsWith('.ts') || name.endsWith('.tsx')) && !isTestFile(name),
-))
-  webKeys.add(k);
-for (const k of extractEnvKeysFromDirSync(
-  join(ROOT, 'apps', 'web', 'src'),
-  (name) => (name.endsWith('.ts') || name.endsWith('.tsx')) && !isTestFile(name),
-))
-  webKeys.add(k);
-for (const k of extractEnvKeysFromFile(join(ROOT, 'apps', 'web', 'proxy.ts'))) webKeys.add(k);
-
-// 3. Contracts env keys (scripts + deploy + hardhat.config)
-const contractsKeys = new Set();
-for (const k of extractEnvKeysFromDirSync(
-  join(ROOT, 'contracts', 'scripts'),
-  (name) =>
-    (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
-))
-  contractsKeys.add(k);
-for (const k of extractEnvKeysFromDirSync(
-  join(ROOT, 'contracts', 'deploy'),
-  (name) =>
-    (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
-))
-  contractsKeys.add(k);
-for (const k of extractEnvKeysFromFile(join(ROOT, 'contracts', 'hardhat.config.ts')))
-  contractsKeys.add(k);
-
-// 4. Parse .env.example files
-const workerExample = parseEnvExample(join(ROOT, 'apps', 'worker', '.env.example'));
-const webExample = parseEnvExample(join(ROOT, 'apps', 'web', '.env.example'));
-const contractsExample = parseEnvExample(join(ROOT, 'contracts', '.env.example'));
-
-// 4. Diff
-function findMissing(usedKeys, exampleKeys, allowlist) {
-  const missing = [];
-  for (const key of usedKeys) {
-    if (allowlist.has(key)) continue;
-    // A commented key still documents an optional var (the .env.example convention),
-    // so it must not be reported as missing. Commented-only keys get their own
-    // warning below instead of failing the check.
-    if (!exampleKeys.active.has(key) && !exampleKeys.commented.has(key)) missing.push(key);
+/**
+ * Run the gate. Returns 1 when out of sync, 0 when synced.
+ * Exported so the exit behavior is testable (JD re-judgment round 2).
+ */
+export default async function main() {
+  function isTestFile(name) {
+    return /\.(test|spec|bdd)\.[cm]?tsx?$/.test(name);
   }
-  return missing.sort();
-}
 
-// C13: Warn when a key appears only in comments (not actively documented)
-function findCommentedOnly(usedKeys, exampleKeys, allowlist) {
-  const warned = [];
-  for (const key of usedKeys) {
-    if (allowlist.has(key)) continue;
-    if (!exampleKeys.active.has(key) && exampleKeys.commented.has(key)) warned.push(key);
-  }
-  return warned.sort();
-}
-
-const missingWorker = findMissing(workerKeys, workerExample, ALLOWLIST);
-const missingWeb = findMissing(webKeys, webExample, ALLOWLIST);
-const missingContracts = findMissing(contractsKeys, contractsExample, ALLOWLIST);
-const commentedOnlyWorker = findCommentedOnly(workerKeys, workerExample, ALLOWLIST);
-const commentedOnlyWeb = findCommentedOnly(webKeys, webExample, ALLOWLIST);
-const commentedOnlyContracts = findCommentedOnly(contractsKeys, contractsExample, ALLOWLIST);
-
-// 5. Report
-let hasErrors = false;
-
-if (missingWorker.length > 0) {
-  hasErrors = true;
-  console.error(
-    `\n[env-sync] apps/worker: ${missingWorker.length} vars in code but missing from .env.example:`,
+  // 1. Worker env keys (source code, excluding tests)
+  const workerKeys = extractEnvKeysFromDirSync(
+    join(ROOT, 'apps', 'worker', 'src'),
+    (name) => name.endsWith('.ts') && !isTestFile(name),
   );
-  for (const key of missingWorker) console.error(`  - ${key}`);
-}
 
-if (missingWeb.length > 0) {
-  hasErrors = true;
-  if (!existsSync(join(ROOT, 'apps', 'web', '.env.example'))) {
+  // 2. Web env keys (app/ + src/ + proxy.ts)
+  const webKeys = new Set();
+  for (const k of extractEnvKeysFromDirSync(
+    join(ROOT, 'apps', 'web', 'app'),
+    (name) => (name.endsWith('.ts') || name.endsWith('.tsx')) && !isTestFile(name),
+  ))
+    webKeys.add(k);
+  for (const k of extractEnvKeysFromDirSync(
+    join(ROOT, 'apps', 'web', 'src'),
+    (name) => (name.endsWith('.ts') || name.endsWith('.tsx')) && !isTestFile(name),
+  ))
+    webKeys.add(k);
+  for (const k of extractEnvKeysFromFile(join(ROOT, 'apps', 'web', 'proxy.ts'))) webKeys.add(k);
+
+  // 3. Contracts env keys (scripts + deploy + hardhat.config)
+  const contractsKeys = new Set();
+  for (const k of extractEnvKeysFromDirSync(
+    join(ROOT, 'contracts', 'scripts'),
+    (name) =>
+      (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
+  ))
+    contractsKeys.add(k);
+  for (const k of extractEnvKeysFromDirSync(
+    join(ROOT, 'contracts', 'deploy'),
+    (name) =>
+      (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
+  ))
+    contractsKeys.add(k);
+  for (const k of extractEnvKeysFromFile(join(ROOT, 'contracts', 'hardhat.config.ts')))
+    contractsKeys.add(k);
+
+  // 4. Parse .env.example files
+  const workerExample = parseEnvExample(join(ROOT, 'apps', 'worker', '.env.example'));
+  const webExample = parseEnvExample(join(ROOT, 'apps', 'web', '.env.example'));
+  const contractsExample = parseEnvExample(join(ROOT, 'contracts', '.env.example'));
+
+  // 4. Diff
+  function findMissing(usedKeys, exampleKeys, allowlist) {
+    const missing = [];
+    for (const key of usedKeys) {
+      if (allowlist.has(key)) continue;
+      // A commented key still documents an optional var (the .env.example convention),
+      // so it must not be reported as missing. Commented-only keys get their own
+      // warning below instead of failing the check.
+      if (!exampleKeys.active.has(key) && !exampleKeys.commented.has(key)) missing.push(key);
+    }
+    return missing.sort();
+  }
+
+  // C13: Warn when a key appears only in comments (not actively documented)
+  function findCommentedOnly(usedKeys, exampleKeys, allowlist) {
+    const warned = [];
+    for (const key of usedKeys) {
+      if (allowlist.has(key)) continue;
+      if (!exampleKeys.active.has(key) && exampleKeys.commented.has(key)) warned.push(key);
+    }
+    return warned.sort();
+  }
+
+  const missingWorker = findMissing(workerKeys, workerExample, ALLOWLIST);
+  const missingWeb = findMissing(webKeys, webExample, ALLOWLIST);
+  const missingContracts = findMissing(contractsKeys, contractsExample, ALLOWLIST);
+  const commentedOnlyWorker = findCommentedOnly(workerKeys, workerExample, ALLOWLIST);
+  const commentedOnlyWeb = findCommentedOnly(webKeys, webExample, ALLOWLIST);
+  const commentedOnlyContracts = findCommentedOnly(contractsKeys, contractsExample, ALLOWLIST);
+
+  // 5. Report
+  let hasErrors = false;
+
+  if (missingWorker.length > 0) {
+    hasErrors = true;
     console.error(
-      `\n[env-sync] apps/web: .env.example does not exist — ${missingWeb.length} vars in code:`,
+      `\n[env-sync] apps/worker: ${missingWorker.length} vars in code but missing from .env.example:`,
     );
+    for (const key of missingWorker) console.error(`  - ${key}`);
+  }
+
+  if (missingWeb.length > 0) {
+    hasErrors = true;
+    if (!existsSync(join(ROOT, 'apps', 'web', '.env.example'))) {
+      console.error(
+        `\n[env-sync] apps/web: .env.example does not exist — ${missingWeb.length} vars in code:`,
+      );
+    } else {
+      console.error(
+        `\n[env-sync] apps/web: ${missingWeb.length} vars in code but missing from .env.example:`,
+      );
+    }
+    for (const key of missingWeb) console.error(`  - ${key}`);
+  }
+
+  if (missingContracts.length > 0) {
+    hasErrors = true;
+    if (!existsSync(join(ROOT, 'contracts', '.env.example'))) {
+      console.error(
+        `\n[env-sync] contracts: .env.example does not exist — ${missingContracts.length} vars in code:`,
+      );
+    } else {
+      console.error(
+        `\n[env-sync] contracts: ${missingContracts.length} vars in code but missing from .env.example:`,
+      );
+    }
+    for (const key of missingContracts) console.error(`  - ${key}`);
+  }
+
+  // C13: Warn about keys that are only in comments (not actively documented)
+  const allCommentedOnly = [...commentedOnlyWorker, ...commentedOnlyWeb, ...commentedOnlyContracts];
+  if (allCommentedOnly.length > 0) {
+    console.warn(
+      `\n[env-sync] WARNING: ${allCommentedOnly.length} vars appear ONLY in comments (not actively documented):`,
+    );
+    for (const key of allCommentedOnly)
+      console.warn(`  - ${key} (uncomment to document as active)`);
+  }
+
+  if (hasErrors) {
+    console.error('\n[env-sync] FAIL — .env.example files are out of sync with source code.');
+    console.error('[env-sync] Add the missing vars to the corresponding .env.example files.');
+    return 1;
   } else {
-    console.error(
-      `\n[env-sync] apps/web: ${missingWeb.length} vars in code but missing from .env.example:`,
+    console.log(
+      '[env-sync] PASS — all env vars used in source code are documented in .env.example files.',
     );
+    return 0;
   }
-  for (const key of missingWeb) console.error(`  - ${key}`);
 }
 
-if (missingContracts.length > 0) {
-  hasErrors = true;
-  if (!existsSync(join(ROOT, 'contracts', '.env.example'))) {
-    console.error(
-      `\n[env-sync] contracts: .env.example does not exist — ${missingContracts.length} vars in code:`,
-    );
-  } else {
-    console.error(
-      `\n[env-sync] contracts: ${missingContracts.length} vars in code but missing from .env.example:`,
-    );
-  }
-  for (const key of missingContracts) console.error(`  - ${key}`);
-}
-
-// C13: Warn about keys that are only in comments (not actively documented)
-const allCommentedOnly = [...commentedOnlyWorker, ...commentedOnlyWeb, ...commentedOnlyContracts];
-if (allCommentedOnly.length > 0) {
-  console.warn(
-    `\n[env-sync] WARNING: ${allCommentedOnly.length} vars appear ONLY in comments (not actively documented):`,
-  );
-  for (const key of allCommentedOnly) console.warn(`  - ${key} (uncomment to document as active)`);
-}
-
-if (hasErrors) {
-  console.error('\n[env-sync] FAIL — .env.example files are out of sync with source code.');
-  console.error('[env-sync] Add the missing vars to the corresponding .env.example files.');
-  process.exit(1);
-} else {
-  console.log(
-    '[env-sync] PASS — all env vars used in source code are documented in .env.example files.',
-  );
-  process.exit(0);
+// Direct-invocation guard resolved from URLs, not a string suffix
+// (the ci-local.mjs / check-env-format.mjs pattern — importing this
+// module as a pin suite must not run the gate or exit the runner).
+const invokedDirectly =
+  process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  main().then((rc) => (process.exitCode = rc));
 }

@@ -124,6 +124,14 @@ const EXPECTED_STAGES = [
     fallbackCmd: null,
   },
   {
+    name: 'env-sync',
+    cwd: '.',
+    cmd: 'node --test scripts/check-env-sync.test.mjs && node scripts/check-env-sync.mjs && node scripts/check-env-format.mjs',
+    linux: false,
+    group: null,
+    fallbackCmd: null,
+  },
+  {
     name: 'alerts',
     cwd: '.',
     cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
