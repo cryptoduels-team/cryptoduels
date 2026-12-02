@@ -88,6 +88,42 @@ export const vaultWithdrawAbi = [
 
 export const vaultDuelAbi = [
   {
+    // ADR-0036 queue path — stake escrow from internal balance, TTL 10 min.
+    inputs: [
+      { name: 'gameType', type: 'uint8' },
+      { name: 'tierId', type: 'uint8' },
+    ],
+    name: 'enterQueue',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    // ADR-0036: the PLAYER creates the duel once both entries wait for the
+    // same tier/game; msg.value is the randomness fee forwarded to the
+    // coordinator (refund addressed to the caller at resolve time).
+    inputs: [
+      { name: 'p1', type: 'address' },
+      { name: 'p2', type: 'address' },
+      { name: 'gameType', type: 'uint8' },
+      { name: 'tierId', type: 'uint8' },
+    ],
+    name: 'createDuelFromQueue',
+    outputs: [{ name: 'duelId', type: 'uint256' }],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
+    // Floor fee used when the live estimate is unavailable — the e2e fixture
+    // sends max(estimate, vrfFeeFallback) × safety margin, mirroring
+    // scripts/e2e/duel-saigon.ts funding logic.
+    inputs: [],
+    name: 'vrfFeeFallback',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [
       { name: 'p1', type: 'address' },
       { name: 'p2', type: 'address' },

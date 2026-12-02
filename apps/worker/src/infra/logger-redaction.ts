@@ -44,14 +44,11 @@ export function isSensitiveKey(key: string): boolean {
 const CRED_PREVIEW = 0;
 
 /**
- * Mask secrets that live inside URL VALUES (KG follow-up #1, PR #1810):
- * userinfo (`https://user:pass@host`) and credential-in-path/query segments
- * (`/v2/<KEY>`, `?apiKey=<KEY>` — the documented shapes of the production
- * RPC/WS providers, railway-sealed-variables.md:32). The key-name layer
- * cannot see these: they hide in ordinary string values under ordinary keys
- * like `primary` or `fallbacks`. Returns the string unchanged when it is not
- * a parseable URL — host, protocol, port and clean paths stay legible so ops
- * can still identify the endpoint. One dedup pass; never throws.
+ * Mask secrets inside URL VALUES (KG follow-up #1): userinfo and
+ * credential-in-path/query segments — the documented production provider
+ * shapes (railway-sealed-variables.md:32) that the key-name layer cannot see
+ * under ordinary keys like `primary`/`fallbacks`. Non-URL strings pass
+ * through; host/protocol stay legible for ops; never throws.
  */
 export function sanitizeUrlValue(raw: string): string {
   if (!raw.startsWith('https://') && !raw.startsWith('http://') && !raw.startsWith('wss://')) {
@@ -59,12 +56,8 @@ export function sanitizeUrlValue(raw: string): string {
   }
   try {
     const url = new URL(raw);
-    // user:pass@ → drop the userinfo slot entirely (URL.host excludes it).
     url.username = '';
     url.password = '';
-    // Path credentials: a segment that is NOT a known route word and looks
-    // like a bearer token is masked. Known route words (rpc, ws, v1, v2…)
-    // stay legible so the endpoint TYPE is visible to ops.
     const ROUTE_WORDS = new Set([
       'rpc',
       'ws',
@@ -83,8 +76,7 @@ export function sanitizeUrlValue(raw: string): string {
       return `${seg.slice(0, CRED_PREVIEW)}[MASKED]`;
     });
     url.pathname = masked.join('/');
-    // Query-param credentials: only mask values of keys that look sensitive,
-    // so non-auth query params stay debuggable.
+    // Only sensitive-keyed params are masked; others stay debuggable.
     for (const [k, v] of [...url.searchParams.entries()]) {
       if (isSensitiveKey(k) || v.length >= 24) {
         url.searchParams.set(k, `${v.slice(0, CRED_PREVIEW)}[MASKED]`);
@@ -130,10 +122,7 @@ function redactValue(value: unknown, depth: number, ancestors: readonly object[]
   if (value === null || value === undefined) return value;
   if (typeof value === 'bigint') return `${value}n`;
   if (typeof value === 'string') {
-    // URL values are sanitized by VALUE (KG follow-up #1): userinfo and
-    // key-in-path/query URLs hide under ordinary keys the key-name layer
-    // trusts (primary, fallbacks, …).
-    return sanitizeUrlValue(value);
+    return sanitizeUrlValue(value); // KG follow-up #1: mask URL values, not just keys
   }
   if (typeof value !== 'object') return value;
 

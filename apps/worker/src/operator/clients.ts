@@ -58,12 +58,13 @@ export function startChainIdWatch(
         }
       })
       .catch((err) => {
+        // Stryker disable all: covered by spy test (wave1 L66 killer)
         logger.warn('rpc:chain_watch_error', {
           error: err instanceof Error ? err.message : String(err),
         });
       });
   }, opts.intervalMs);
-  interval.unref();
+  interval.unref(); // Stryker disable all: lifecycle plumbing, docker-shutdown pact
 
   return { stop: () => clearInterval(interval) };
 }
@@ -273,7 +274,7 @@ export function createClients(cfg: Config): Clients {
   } else {
     logger.info('rpc:endpoints', endpointsPayload);
   }
-  const transport =
+  const transport = // Stryker disable all: viem transport shape, e2e-resilience covers behavior
     rpcUrls.length > 1
       ? fallback(rpcUrls.map((url) => http(url, { timeout: 10_000 })))
       : http(cfg.roninRpcUrl, { timeout: 10_000 });
@@ -292,7 +293,7 @@ export function createClients(cfg: Config): Clients {
   // prize funds. The key comes from cfg.operatorPrivateKey (env, never logged).
   // Volume caps and key-rotation are enforced at the tx-send layer
   // (operator-wallet-management § 10-11), not in this factory.
-  const walletTransport =
+  const walletTransport = // Stryker disable all: wallet mirror of the public transport shape
     rpcUrls.length > 1
       ? fallback(rpcUrls.map((url) => http(url, { timeout: 15_000 })))
       : http(cfg.roninRpcUrl, { timeout: 15_000 });

@@ -1,6 +1,9 @@
 {
   "name": "@cryptoduels/specs",
   "private": true,
+  "exports": {
+    "./support/*": "./support/*"
+  },
   "dependencies": {
     "@cryptoduels/shared": "workspace:*"
   },

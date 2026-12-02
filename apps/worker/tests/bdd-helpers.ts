@@ -1,10 +1,10 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import type { Redis } from 'ioredis';
-import type { Log } from 'viem';
 import {
   createMockConfig,
   TestableSiweVerifier,
-} from '../../../specs/support/bdd-auth-fixtures.js';
+} from '@cryptoduels/specs/support/bdd-auth-fixtures.js';
+import type { Redis } from 'ioredis';
+import type { Log } from 'viem';
 import { NonceManager } from '../src/auth/nonce.js';
 import type { Config } from '../src/config.js';
 import { systemClock } from '../src/duels/adapters/system-clock.js';
@@ -261,7 +261,7 @@ export function bootBDDWorker(): BDDWorker {
 
 // ── BDD Auth SIWE helper ─────────────────────────────────────────────
 
-import type { BDDAuthHelper } from '../../../specs/support/bdd-auth-state.js';
+import type { BDDAuthHelper } from '@cryptoduels/specs/support/bdd-auth-state.js';
 
 export function bootBDDAuthHelper(): BDDAuthHelper {
   const redis = createBDDMockRedis();

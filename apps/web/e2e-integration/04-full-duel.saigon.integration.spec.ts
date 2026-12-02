@@ -30,7 +30,7 @@ import { parseUnits } from 'viem';
 import { getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
 import {
   assertWinnerLegitimate,
-  createDuelAsOperatorSaigon,
+  createDuelFromQueueAsPlayerSaigon,
   waitForDuelResolvedSaigon,
 } from './fixtures/duel-actions.saigon';
 import {
@@ -81,8 +81,9 @@ saigonTest.describe('F2-P0 Saigon RED-4 · full duel lifecycle (real VRF)', () =
       // 2. Create the duel and capture its mining block so the event scan and
       // the post-resolve delta reads can be block-pinned (idempotent against
       // any other VRF callback completing concurrently on this vault).
-      const { duelId, createdBlock } = await createDuelAsOperatorSaigon({
-        operatorPk: operator.privateKey,
+      const { duelId, createdBlock } = await createDuelFromQueueAsPlayerSaigon({
+        p1Pk: playerA.privateKey,
+        p2Pk: playerB.privateKey,
         p1: playerA.address,
         p2: playerB.address,
         gameType: GAME_COINFLIP,
