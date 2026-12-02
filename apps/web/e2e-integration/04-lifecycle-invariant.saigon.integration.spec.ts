@@ -24,7 +24,7 @@ import { assertInvariantPreservedSince, captureInvariantSnapshot } from './fixtu
 import { estimateVrfFeeSaigon } from './fixtures/duel-actions.saigon';
 import { signCommitFromMatchmaking } from './fixtures/commit-signing';
 import { expect, saigonUITest } from './fixtures/saigon-players-ui';
-import { leaveQueueAsPlayerSaigon } from './fixtures/saigon-actions';
+import { leaveQueueAsPlayerSaigon, readQueueEntryOfSaigon } from './fixtures/saigon-actions';
 import { connectWalletUI } from './fixtures/wallet-mock';
 
 // Tier 1 is read from the product table through the shared fixture. This file used to
@@ -61,10 +61,13 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
   // v11–v19): the commit-consent fixture was built (fixtures/commit-signing.ts
   // with the on-chain DuelCreated gate + fallback signer), the specs got queue
   // cleanup + phase-split joins (tier-1 30s timeout) and S5 bounce polling —
-  // and the flow still stops past /matchmaking under load: the counterpart's
-  // receipt confirms and its WS joins, but its client navigation never lands
-  // inside the window (v19 frames + waitForURL evidence; same class obs 6990
-  // characterized as ws-delivery-resilience). The instrumentation is shipped
+  // Two live failure classes in the instrumented trail: (a) the SECOND
+  // player never joins within the tier-1 30s window — its "buscar oponente"
+  // write receipt confirms over WS (queue:joined) but it is swept by the
+  // queue timeout before the S5 gate re-enables the retry (v16-v19 runs; obs
+  // 6990 characterized the earlier nav-hole end of the same class as
+  // ws-delivery-resilience: v13/v14 DID reach /duel and stalled there). The
+  // instrumentation (both context frames dumps) is shipped
   // for the next cycle; the remaining hole is the WS-delivery → client nav
   // resilience, which deserves its own budgeted effort.
   // Alt coverage: 04-full-duel + 05-withdraw W2 (on-chain, event-scoped) +
@@ -128,6 +131,9 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
         // render of the card is only best-effort observable).
         await signCommitFromMatchmaking(
           {
+            ownEntry: await readQueueEntryOfSaigon(playerA.player.privateKey),
+            opponentEntry: await readQueueEntryOfSaigon(playerB.player.privateKey),
+            opponentContext: playerB.context,
             page: playerA.page,
             address: playerA.player.address,
             context: playerA.context,

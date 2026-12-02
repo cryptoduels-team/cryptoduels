@@ -55,7 +55,13 @@ export async function signCommitFromMatchmaking(
     page: Page;
     address: Address;
     context?: import('@playwright/test').BrowserContext;
-    /** Fallback signer — used ONLY when the card DOM never renders. */
+    /** Pairing precondition: BOTH entries live, else the fallback reverts. */
+    opponentEntry?: bigint;
+    opponentContext?: import('@playwright/test').BrowserContext;
+    ownEntry?: bigint;
+    /** Fallback signer — used ONLY when the card DOM never renders AND both
+     * queue entries are live (the fallback reverts NotReady otherwise and
+     * blames the chain for what a dissolved pairing caused — jueces R1 M4). */
     fallbackPrivateKey?: Hex;
     /** VRF fee as msg.value for the fallback path (estimateVrfFeeSaigon). */
     fallbackValue?: bigint;
@@ -82,25 +88,31 @@ export async function signCommitFromMatchmaking(
     const msg = err instanceof Error ? err.message : String(err);
     // eslint-disable-next-line no-console -- e2e diagnostics
     console.log(`[commit-card] DOM render not asserted (${msg.slice(0, 120)}) — chain is the gate`);
-    // WS-frame forensics for the timeout path: the obs 6990 hunt proved this
-    // line is where a wrong assumption hides (card sent over WS vs card
-    // rendered). Dumping the CDP buffer turns the next failure into evidence.
-    if (creator.context) {
-      const frames = getWsMessages(creator.context);
+    // WS-frame forensics for the timeout path — BOTH contexts (jueces R1
+    // H2: creator-only frames cannot distinguish "opponent never joined"
+    // from a delivery hole; that gap produced a mis-attributed debt row).
+    for (const [label, ctx] of [
+      ['creator', creator.context],
+      ['opponent', creator.opponentContext],
+    ] as const) {
+      if (!ctx) continue;
+      const frames = getWsMessages(ctx);
       // eslint-disable-next-line no-console -- e2e diagnostics
       console.log(
-        `[commit-card] ws frames: ${frames.map((f) => `${f.direction}:${f.type}`).join(',') || 'none'}`,
+        `[commit-card.${label}] ws frames: ${frames.map((f) => `${f.direction}:${f.type}`).join(',') || 'none'}`,
       );
     }
     // 1b. Fallback signer (documented degradation, prints loudly): when the
-    // card DOM never renders, signing from the UI is impossible — but the
-    // BUSINESS flow (pairing → duel) can still proceed exactly as a player
-    // would from a second tab: a direct on-chain createDuelFromQueue with the
-    // SAME first-creator-wins semantics. This keeps the spec testing the duel
-    // lifecycle instead of a fixture rendering bug; the degradation is
-    // printed so the run honestly reports it (obs 6990 residual — the DOM
-    // render observability is tracked as its own debt row).
-    if (creator.fallbackPrivateKey && creator.fallbackValue !== undefined) {
+    // card DOM never renders AND the pairing provably exists on-chain (both
+    // caller-provided entries live — jueces R1 M4: an unconditional fallback
+    // fires even after a queue timeout dissolved the pairing, reverts, and
+    // blames the chain). Gate: ownEntry/opponentEntry expiry seconds > now.
+    if (
+      creator.fallbackPrivateKey &&
+      creator.fallbackValue !== undefined &&
+      (creator.ownEntry ?? 0n) > BigInt(Math.floor(Date.now() / 1000)) &&
+      (creator.opponentEntry ?? 0n) > BigInt(Math.floor(Date.now() / 1000))
+    ) {
       // eslint-disable-next-line no-console -- e2e diagnostics
       console.log('[commit-card] FALLBACK: signing createDuelFromQueue directly on-chain');
       const [{ assertReceiptSuccess }, { buildSaigonWalletClient }] = await Promise.all([
