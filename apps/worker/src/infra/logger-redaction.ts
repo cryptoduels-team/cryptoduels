@@ -40,6 +40,62 @@ export function isSensitiveKey(key: string): boolean {
   return false;
 }
 
+/** Number of leading chars of a credential segment kept for ops legibility. */
+const CRED_PREVIEW = 0;
+
+/**
+ * Mask secrets that live inside URL VALUES (KG follow-up #1, PR #1810):
+ * userinfo (`https://user:pass@host`) and credential-in-path/query segments
+ * (`/v2/<KEY>`, `?apiKey=<KEY>` — the documented shapes of the production
+ * RPC/WS providers, railway-sealed-variables.md:32). The key-name layer
+ * cannot see these: they hide in ordinary string values under ordinary keys
+ * like `primary` or `fallbacks`. Returns the string unchanged when it is not
+ * a parseable URL — host, protocol, port and clean paths stay legible so ops
+ * can still identify the endpoint. One dedup pass; never throws.
+ */
+export function sanitizeUrlValue(raw: string): string {
+  if (!raw.startsWith('https://') && !raw.startsWith('http://') && !raw.startsWith('wss://')) {
+    return raw;
+  }
+  try {
+    const url = new URL(raw);
+    // user:pass@ → drop the userinfo slot entirely (URL.host excludes it).
+    url.username = '';
+    url.password = '';
+    // Path credentials: a segment that is NOT a known route word and looks
+    // like a bearer token is masked. Known route words (rpc, ws, v1, v2…)
+    // stay legible so the endpoint TYPE is visible to ops.
+    const ROUTE_WORDS = new Set([
+      'rpc',
+      'ws',
+      'jsonrpc',
+      'v1',
+      'v2',
+      'v3',
+      'testnet',
+      'mainnet',
+      'saigon',
+      'ronin',
+    ]);
+    const segments = url.pathname.split('/');
+    const masked = segments.map((seg, i) => {
+      if (i === 0 || seg.length === 0 || ROUTE_WORDS.has(seg.toLowerCase())) return seg;
+      return `${seg.slice(0, CRED_PREVIEW)}[MASKED]`;
+    });
+    url.pathname = masked.join('/');
+    // Query-param credentials: only mask values of keys that look sensitive,
+    // so non-auth query params stay debuggable.
+    for (const [k, v] of [...url.searchParams.entries()]) {
+      if (isSensitiveKey(k) || v.length >= 24) {
+        url.searchParams.set(k, `${v.slice(0, CRED_PREVIEW)}[MASKED]`);
+      }
+    }
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
 /**
  * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
  * BigInt values are stringified with an `n` suffix ("123n") so JSON
@@ -73,6 +129,12 @@ function redactValue(value: unknown, depth: number, ancestors: readonly object[]
 
   if (value === null || value === undefined) return value;
   if (typeof value === 'bigint') return `${value}n`;
+  if (typeof value === 'string') {
+    // URL values are sanitized by VALUE (KG follow-up #1): userinfo and
+    // key-in-path/query URLs hide under ordinary keys the key-name layer
+    // trusts (primary, fallbacks, …).
+    return sanitizeUrlValue(value);
+  }
   if (typeof value !== 'object') return value;
 
   const ref = value as object;
