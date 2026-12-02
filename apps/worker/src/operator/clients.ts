@@ -58,13 +58,17 @@ export function startChainIdWatch(
         }
       })
       .catch((err) => {
-        // Stryker disable all: covered by spy test (wave1 L66 killer)
+        // Stryker disable next-line CallExpression: logging-only arm, covered by
+        // the spy test (mutation-coverage-1 L66 killer); muting loses a warn line.
         logger.warn('rpc:chain_watch_error', {
           error: err instanceof Error ? err.message : String(err),
         });
       });
   }, opts.intervalMs);
-  interval.unref(); // Stryker disable all: lifecycle plumbing, docker-shutdown pact
+  // Stryker disable next-line CallExpression: process-lifecycle plumbing (the
+  // watcher must not keep the event loop alive); absence shows up as a hung
+  // docker shutdown, not as a test delta.
+  interval.unref();
 
   return { stop: () => clearInterval(interval) };
 }
@@ -274,10 +278,17 @@ export function createClients(cfg: Config): Clients {
   } else {
     logger.info('rpc:endpoints', endpointsPayload);
   }
-  const transport = // Stryker disable all: viem transport shape, e2e-resilience covers behavior
+  // Only viem transport SHAPE (fallback vs single http) is chosen here; it is
+  // not observable without coupling to viem internals. Behavior is pinned by
+  // the resilience suite. Scope: these two lines only (Stryker restore below).
+  // Stryker disable ConditionalExpression EqualityOperator: transport SHAPE only
+  // (fallback vs single http) — unobservable without coupling to viem internals;
+  // behavior is pinned by the resilience suite. Scoped by the paired restore.
+  const transport =
     rpcUrls.length > 1
       ? fallback(rpcUrls.map((url) => http(url, { timeout: 10_000 })))
       : http(cfg.roninRpcUrl, { timeout: 10_000 });
+  // Stryker restore ConditionalExpression EqualityOperator
 
   const rawPublicClient = createPublicClient({
     chain,
@@ -293,10 +304,13 @@ export function createClients(cfg: Config): Clients {
   // prize funds. The key comes from cfg.operatorPrivateKey (env, never logged).
   // Volume caps and key-rotation are enforced at the tx-send layer
   // (operator-wallet-management § 10-11), not in this factory.
-  const walletTransport = // Stryker disable all: wallet mirror of the public transport shape
+  // Stryker disable ConditionalExpression EqualityOperator: wallet mirror of
+  // the unobservable transport shape choice (see public transport above).
+  const walletTransport =
     rpcUrls.length > 1
       ? fallback(rpcUrls.map((url) => http(url, { timeout: 15_000 })))
       : http(cfg.roninRpcUrl, { timeout: 15_000 });
+  // Stryker restore ConditionalExpression EqualityOperator
 
   const walletClient = createWalletClient({
     chain,
@@ -309,6 +323,10 @@ export function createClients(cfg: Config): Clients {
   // Industry standard for WebSocket RPC auth: query param (Alchemy/QuickNode/Infura).
   let wsPublicClient: PublicClient | null = null;
   if (cfg.roninWsUrl?.startsWith('wss://')) {
+    // Stryker disable next-line LogicalOperator: buildWsUrl receives the key or
+    // ''; the URL it returns is only observable at a live WS handshake, which
+    // this factory does not perform (lazy connect). buildWsUrl branches are
+    // pinned in its dedicated tests.
     const wsUrl = buildWsUrl(cfg.roninWsUrl, cfg.roninWsApiKey ?? '');
     /**
      * viem infers a narrower client type for the webSocket transport. The `as

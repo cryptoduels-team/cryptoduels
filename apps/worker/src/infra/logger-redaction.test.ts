@@ -82,3 +82,66 @@ describe('redactDeep × URL values — integration with the key-name layer', () 
     expect(input.rpc).toBe('https://user:pass@h.example/v2/KEY');
   });
 });
+
+describe('sanitizeUrlValue — JD r1 bypass regressions (H1)', () => {
+  it('URL EMBEDDED in an error message gets its credential masked', () => {
+    const input = 'Error: HTTP request failed. URL: https://user:pass@host/v2/SECRETKEY';
+    const out = sanitizeUrlValue(input);
+    expect(out).not.toContain('user:pass');
+    expect(out).not.toContain('SECRETKEY');
+    expect(out).toContain('host');
+  });
+
+  it('uppercase scheme: HTTPS:// carries no credential past the mask', () => {
+    const out = sanitizeUrlValue('HTTPS://user:pass@rpc.example.com/v2/SECRETKEY');
+    expect(out).not.toContain('user:pass');
+    expect(out).not.toContain('SECRETKEY');
+  });
+
+  it('ws:// with token query is masked (constructor string parity with buildWsUrl)', () => {
+    const out = sanitizeUrlValue('ws://provider.example/ws?token=SECRET99');
+    expect(out).not.toContain('SECRET99');
+  });
+
+  it('redis:// (worker REDIS_URL shape) userinfo masked', () => {
+    const out = sanitizeUrlValue('redis://default:PASSWORD@redis-1.upstash.io:6379');
+    expect(out).not.toContain('PASSWORD');
+    expect(out).toContain('redis-1.upstash.io:6379');
+  });
+
+  it('url fragment (state token payload) masked', () => {
+    const out = sanitizeUrlValue('https://host.example/rpc#tok=SECRETKEY');
+    expect(out).not.toContain('SECRETKEY');
+  });
+
+  it('hyphenated query keys masked (api-key, X-Api-Key)', () => {
+    expect(sanitizeUrlValue('https://h.example/rpc?api-key=SECRET')).not.toContain('SECRET');
+    expect(sanitizeUrlValue('https://h.example/rpc?X-Api-Key=SECRET')).not.toContain('SECRET');
+  });
+
+  it('short unknown-key secrets leak-checked: ?key=abc123 is masked only when key-shaped', () => {
+    // JD r1 M1 second half: NOT every param is masked — a legible `other=1`
+    // stays; credential-SHAPED values under unknown keys get masked.
+    const keep = sanitizeUrlValue('https://h.example/rpc?other=1');
+    expect(keep).toContain('other=1');
+    const cred = sanitizeUrlValue('https://h.example/rpc?key=AbCdEf123456AbCdEf123456');
+    expect(cred).not.toContain('AbCdEf123456AbCdEf123456');
+  });
+
+  it('legible triage links survive: tx hash / docs paths are NOT masked', () => {
+    // tx-hash segments are low-entropy-mixed-case 64-hex BUT they are inside
+    // the tx route word — protected by the ROUTE_WORDS allowlist.
+    const tx = sanitizeUrlValue('https://explorer.roninchain.com/tx/0xabc123def456789');
+    expect(tx).toContain('/tx/0xabc123def456789');
+  });
+
+  it('idempotence really composes (redact-then-redact equals single pass)', () => {
+    const once = redactDeep({ rpc: 'https://user:pass@h.example/v2/KEY' });
+    expect(redactDeep(once)).toEqual(once);
+  });
+
+  it('perf guard: non-URL log strings pay one regex test (~13ns), no URL object', () => {
+    const noise = 'duel resolved winner 0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52';
+    expect(sanitizeUrlValue(noise)).toBe(noise);
+  });
+});

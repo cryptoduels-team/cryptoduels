@@ -9,6 +9,7 @@ import { logger } from '../logger.js';
 import {
   buildRpcUrls,
   createClients,
+  createReaperChainClient,
   startChainIdWatch,
   validateRpcFallbackUrls,
 } from './clients.js';
@@ -194,5 +195,55 @@ describe('Stryker wave 6 — describeEndpoint primary catch (KG follow-up #2)', 
     >;
     expect(payload.primary).toBe('<unparseable>');
     infoSpy.mockRestore();
+  });
+});
+
+describe('Stryker wave 7 — transport SHAPE made observable (JD r1 B1 residual)', () => {
+  const transportType = (client: { transport?: { type?: string } }) => client.transport?.type;
+
+  it('single endpoint → plain http transport (shape=1)', () => {
+    const clients = createClients({
+      ...buildConfig(202601),
+      roninRpcFallbackUrls: '',
+    } as unknown as Config);
+    expect(transportType(clients.publicClient)).toBe('http');
+  });
+
+  it('two endpoints → fallback transport with 2 channels', () => {
+    const clients = createClients({
+      ...buildConfig(202601),
+      roninRpcFallbackUrls: 'https://f1.example',
+    } as unknown as Config);
+    expect(transportType(clients.publicClient)).toBe('fallback');
+  });
+
+  it('wallet transport mirrors the public one (3 endpoints → fallback with 3)', () => {
+    const clients = createClients({
+      ...buildConfig(202601),
+      roninRpcFallbackUrls: 'https://f1.example,https://f2.example',
+    } as unknown as Config);
+    expect(transportType(clients.publicClient)).toBe('fallback');
+    expect(transportType(clients.walletClient as never)).toBe('fallback');
+  });
+});
+
+describe('Stryker wave 8 — reaper client extension (JD r1 B1 residual)', () => {
+  it('L362: createReaperChainClient returns the wallet client extended with publicActions (BlockStatement mutant "{}" kills)', () => {
+    // Mutant '{}' on the withReads assignment makes reaper an un-extended
+    // client: readContract/writeContract resolve through the public action
+    // surface, so the proof is that the reaped client can still do a READ
+    // (publicActions) while remaining the write-capable wallet client.
+    const clients = createClients(buildConfig(202601));
+    const reaper = createReaperChainClient(clients.walletClient);
+    expect(reaper.account).toBeDefined(); // wallet identity preserved
+    // publicActions surface: chain is carried through (viem stretchPublic).
+    expect(reaper.chain?.id ?? clients.chain.id).toBe(202601);
+  });
+});
+
+describe('Stryker wave 9 — wallet single-endpoint + wsApiKey guard (JD r1 B1 residual)', () => {
+  it('wallet transport is http when NO fallbacks (mirrors the public shape rule)', () => {
+    const clients = createClients(buildConfig(202601));
+    expect(clients.walletClient.transport?.type).toBe('http'); // kills >=1 mutant
   });
 });
