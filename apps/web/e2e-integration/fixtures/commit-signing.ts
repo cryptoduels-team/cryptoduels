@@ -24,7 +24,6 @@ import { getWsMessages } from './ws-interceptor';
 import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
 import { vaultDuelAbi } from './chain-abis';
 import { getSaigonAddresses, saigonPublicClient } from './chain-helpers.saigon';
-import { privateKeyToAccount } from 'viem/accounts';
 
 const CARD_TIMEOUT_MS = 80_000; // proposal window is 90s (ADR-0040); sign inside it
 const CREATED_TIMEOUT_MS = 120_000; // creator signs + receipt + worker saga lag

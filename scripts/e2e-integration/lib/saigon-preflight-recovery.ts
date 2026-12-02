@@ -283,9 +283,6 @@ export async function recoverStuckFixtures(deps: RecoverStuckFixturesDeps): Prom
   log('recovery complete — all fixtures freed');
 }
 
-
-
-
 /** Deps for the KG-5 queue sweep: each player signs their OWN leaveQueue. */
 export interface RecoverStuckQueueEntriesDeps {
   readonly publicClient: PublicClient;

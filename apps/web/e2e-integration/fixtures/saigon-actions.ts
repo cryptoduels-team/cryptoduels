@@ -342,7 +342,9 @@ export async function leaveQueueAsPlayerSaigon(privateKey: Hex): Promise<void> {
 /** Reads the caller's own queue entry (expiresAt used for the pairing-precondition
  * gate of the commit-signing fallback — jueces R1 M4). Assumes the caller's
  * wallet already exists (the UI flow always signed an entry before here). */
-export async function readQueueEntryOfSaigon(privateKey: Hex): Promise<bigint> {
+export async function readQueueEntryOfSaigon(
+  privateKey: Hex,
+): Promise<{ expiresAt: bigint; tier: number; gameType: number }> {
   const { vault } = getSaigonAddresses();
   const account = privateKeyToAccount(privateKey, { nonceManager });
   const entry = (await saigonPublicClient.readContract({
@@ -351,5 +353,5 @@ export async function readQueueEntryOfSaigon(privateKey: Hex): Promise<bigint> {
     functionName: 'queueEntryOf',
     args: [account.address],
   })) as unknown as readonly [bigint, bigint, number, number];
-  return entry[1]; // expiresAt
+  return { expiresAt: entry[1], tier: entry[2], gameType: entry[3] };
 }

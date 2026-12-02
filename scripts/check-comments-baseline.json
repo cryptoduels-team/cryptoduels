@@ -74,8 +74,8 @@
       "why": "D+R 2026-12-01: the client-tier comments pin why NEXT_PUBLIC_APP_VERSION/GIT_SHA exist (server envs never reach the browser bundle) — the inlining contract lives in next.config, invisible from here."
     },
     "apps/worker/src/operator/clients.ts": {
-      "max": 37,
-      "why": "JD r1 B1 (KG-followups): scoped Stryker disable/restore pairs (each line is the justification record of an unobservable mutant) + canonical boot-line contract + wave7-9 transport/reaper kills documenting viem shape observability."
+      "max": 34,
+      "why": "JD r2: measured count 34 — the gate uses max(mergeBase, override) and merge-base already carries the post-#1811 growth; pinned to the real number so any NEW line fires."
     },
     "apps/worker/src/infra/logger-redaction.ts": {
       "max": 15,

@@ -57,8 +57,8 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
     !process.env.PRIVATE_KEY_PLAYER_A || !process.env.PRIVATE_KEY_PLAYER_B,
     'Set PRIVATE_KEY_PLAYER_A/B in .env.integration.saigon.secrets to run this Saigon UI spec.',
   );
-  // UI-SKIP (2026-12-02, ciclo deuda-abierta, 9 corridas instrumentadas
-  // v11–v19): the commit-consent fixture was built (fixtures/commit-signing.ts
+  // UI-SKIP (2026-12-02, ciclo deuda-abierta, 8 corridas instrumentadas
+  // (v11–v19; v15 nunca arrancó — puerto 3000) ): the commit-consent fixture was built (fixtures/commit-signing.ts
   // with the on-chain DuelCreated gate + fallback signer), the specs got queue
   // cleanup + phase-split joins (tier-1 30s timeout) and S5 bounce polling —
   // Two live failure classes in the instrumented trail: (a) the SECOND
@@ -74,7 +74,7 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
   // the commit card unit tests.
   saigonUITest.skip(
     true,
-    'BLOCKED-BY: WS delivery → client nav resilience hole (obs 6990 series, runs v11-v19); fixture shipped for next cycle',
+    'BLOCKED-BY: WS delivery → client nav resilience hole (obs 6990 series, runs v11-v19, v15 never booted); fixture shipped for next cycle',
   );
   saigonUITest(
     'full duel + invariant holds + winner withdraws + invariant still holds',
@@ -131,16 +131,16 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
         // render of the card is only best-effort observable).
         await signCommitFromMatchmaking(
           {
-            ownEntry: await readQueueEntryOfSaigon(playerA.player.privateKey),
-            opponentEntry: await readQueueEntryOfSaigon(playerB.player.privateKey),
+            ownEntry: (await readQueueEntryOfSaigon(playerA.player.privateKey)).expiresAt,
+            opponentEntry: (await readQueueEntryOfSaigon(playerB.player.privateKey)).expiresAt,
             opponentContext: playerB.context,
             page: playerA.page,
             address: playerA.player.address,
             context: playerA.context,
             fallbackPrivateKey: process.env.PRIVATE_KEY_PLAYER_A as `0x${string}` | undefined,
             fallbackValue: await estimateVrfFeeSaigon(),
-            fallbackGameType: 0,
-            fallbackTierId: 1,
+            fallbackGameType: (await readQueueEntryOfSaigon(playerA.player.privateKey)).gameType,
+            fallbackTierId: (await readQueueEntryOfSaigon(playerA.player.privateKey)).tier,
           },
         playerB.player.address,
         );

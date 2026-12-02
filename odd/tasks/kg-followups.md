@@ -24,7 +24,7 @@ S3: "la migración de fixtures e2e ya planificada (fixtures e2e Saigon a createD
 ## Deuda abierta del ciclo (JD r1, jueces A+B)
 
 - **UI e2e Saigon 100% dark (M3, ambos jueces)**: los 3 specs UI (03/12/06) están skip por el consent flow ADR-0040 no manejado por el fixture. La cobertura alt existe SOLO para el path on-chain (04-full-duel + 05-withdraw W2); el flujo UI de commit-consent y el skill game (Pong) NO tienen cobertura e2e ejecutable. Re-open condition: fixture de UI que firme el commit card (un solo fixture reabre los 3). Tracking: esta fila.
-- **Stryker global list** (JD-B-002): el gate 100% vale para clients.ts en run scopeado; la lista COMPLETA del config sigue ~77% (112 survived). Es el estado pre-existente del resto de archivos (12 en mutate) — no es regresión de este ciclo. Fila abierta: subir el resto incrementalmente.
+- **Stryker global list** (JD-B-002): el gate 100% vale para clients.ts en run scopeado; MEDICIÓN ACTUAL (2026-12-02, archivo /tmp/stryker-global.log — no reproducible del árbol): 79.06 sobre 1280 mutantes, break 76
 
 ## Deuda abierta del ciclo deuda-abierta (jueces R1, 2026-12-02)
 
