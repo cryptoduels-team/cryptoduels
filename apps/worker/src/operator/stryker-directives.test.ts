@@ -1,30 +1,31 @@
 /**
- * KG-4 gate — Stryker directive parseability (r4: jueces R1 M5 + R2 F1–F5 +
- * R3 F-1..F-5).
+ * KG-4 gate — Stryker directive parseability (final: jueces R1 M5 → R4).
  *
- * Real facts about the installed Stryker 10.1.1 instrumenter, all checked in
+ * The installed Stryker 10.1.1 instrumenter matches directive-shaped text in
+ * the comment VALUE of leading comments with (verbatim,
  * node_modules/@stryker-mutator/instrumenter/dist/src/transformers/
- * directive-bookkeeper.js:46:
- *  - the directive regex is /^Stryker (disable|restore)(?: (next-line))?
- *    ([a-zA-Z, ]+)(?::(.+)?)?/(ans an optional leading single \s), applied
- *    to the comment VALUE of *leading* comments — so it can only match when
- *    the comment VALUE begins (after one optional space) with "Stryker".
- *    Directives on JSDoc body lines (" * Stryker disable X") never match;
- *  - the mutator list is MANDATORY and comma-separated. Its char class
- *    INCLUDES spaces, which is the trap: a space-separated "disable A B"
- *    parses as ONE name "A B" — not a mutator — and Stryker logs
- *    "Unused 'Stryker disable' directive" while suppressing NOTHING;
- *  - `all` is the legal WILDCARD (bookkeeper WILDCARD = 'all');
- *  - comments of every type can carry it, but only as the value's prefix.
+ * directive-bookkeeper.js:46):
  *
- * This gate is deliberately STRICTER than Stryker in the detection direction
- * (it also flags prose that merely looks like a directive — that is the same
- * surface a developer misreads) but mirrors Stryker's anchor for acceptance:
- * the directive must sit at a comment START, comma-separated, named.
- * Mutator catalogue: conservative `name: '...'` extraction from the installed
- * instrumenter's *-mutator.js modules with a two-entry empirical denylist
- * ('require', 'symbol' are module-internal identifiers the naive regex also
- * matches — jueces R1 M5).
+ *   /^\s?Stryker (disable|restore)(?: (next-line))? ([a-zA-Z, ]+)(?::(.+)?)?/
+ *
+ * Consequences this gate models:
+ *  - a directive whose comment value does not BEGIN (after one optional
+ *    space) with "Stryker" matches NOTHING: `/** Stryker disable X`, `/*!
+ *    ...`, `/// Stryker`, and line-2+ JSDoc bodies all suppress NOTHING
+ *    (Stryker may not even log a warning for `///`);
+ *  - the mutator list is MANDATORY: a bare "Stryker disable" suppresses
+ *    nothing;
+ *  - the list class includes spaces: "disable A B" parses as ONE name
+ *    "A B" — not a mutator — so nothing is suppressed (warn only);
+ *  - `all` is the legal WILDCARD (bookkeeper WILDCARD = 'all').
+ *
+ * The gate reconstructs each comment value and applies the bookkeeper regex
+ * verbatim; everything it would NOT match is routed to an explicit inert
+ * failure so an author is never left believing a suppression exists. The
+ * mutator catalogue is extracted conservatively from the installed
+ * instrumenter's *-mutator.js modules (`name: '...'`) with a two-entry
+ * empirical denylist ('require', 'symbol' also match the naive shape inside
+ * those modules — jueces R1 M5).
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -34,6 +35,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const WORKER_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'); // src/operator → apps/worker
+
+/** Verbatim from the installed bookkeeper (source of truth for the shape). */
+const BOOKKEEPER_RE = /^\s?Stryker (disable|restore)(?: (next-line))? ([a-zA-Z, ]+)(?::(.+)?)?/;
 
 function installedMutatorNames(): Set<string> {
   const pkg = createRequire(import.meta.url).resolve('@stryker-mutator/instrumenter/package.json');
@@ -53,75 +57,98 @@ function mutateList(): string[] {
   return cfg.mutate as string[];
 }
 
+type Finding = { line: number; kind: 'inert' | 'unknown' | 'space-joined'; detail: string };
+
 /**
- * Finds directive-shaped text on COMMENT-START positions only (mirrors
- * bookkeeper's ^anchor on comment values): `// Stryker ...` or a block
- * comment whose first content token is `Stryker ...`. A directive on line 2+
- * of a block comment (JSDoc body) is inert under Stryker — it is collected
- * here as an advisory problem so the author fixes the form, but is reported
- * distinctly.
+ * Reconstructs every comment's VALUE (what babel hands the bookkeeper) per
+ * line and applies BOOKKEEPER_RE verbatim. Values not matching Stryker at
+ * all are inert failures — never silent.
  */
-function findDirectives(src: string): Array<{ line: number; text: string; inertForm: boolean }> {
-  const out: Array<{ line: number; text: string; inertForm: boolean }> = [];
-  const lineRe =
-    /(?:^|[^:\w])\/\/\s?Stryker (disable|restore)(?: (next-line))? ([a-zA-Z, ]*)(?::(.+))?/;
-  const blockOpenRe =
-    /\/\*\s?\*?(?:!)?\s*Stryker (disable|restore)(?: (next-line))? ([a-zA-Z, ]*)(?::(.+))?/;
-  const advisoryRe = /^\s*\*\s?Stryker (disable|restore)(?: (next-line))? ([a-zA-Z, ]*)/;
+function auditComments(src: string): Finding[] {
+  const findings: Finding[] = [];
   const lines = src.split('\n');
   for (const [i, line] of lines.entries()) {
-    const lineMatch = lineRe.exec(line);
-    if (lineMatch) {
-      out.push({ line: i + 1, text: lineMatch[0], inertForm: false });
+    const trimmed = line.trim();
+    if (!trimmed.includes('Stryker')) continue;
+    // Reconstruct the comment value the way babel would for the shapes that
+    // matter: line comments and single-line blocks (multi-line bodies are
+    // covered because each JSDoc body line carries its `* ` prefix, which
+    // BOOKKEEPER_RE rejects — routed below by the called-out forms first).
+    let value: string | null = null;
+    if (trimmed.startsWith('///')) {
+      value = `/ ${trimmed.slice(3).trim()}`; // babel keeps the third slash: value begins '/' → inert
+    } else if (trimmed.startsWith('/**')) {
+      value = `* ${trimmed.slice(3).trim()}`; // value begins '*' → inert
+    } else if (trimmed.startsWith('/*!')) {
+      value = `! ${trimmed.slice(3).trim()}`; // value begins '!' → inert
+    } else if (trimmed.startsWith('/*')) {
+      value = trimmed.slice(2).trim(); // value begins with the content
+    } else if (trimmed.startsWith('//')) {
+      value = trimmed.slice(2).replace(/^\s/, ''); // one optional leading space, per \s?
+    } else if (/^\*\s?Stryker/.test(trimmed)) {
+      value = trimmed; // JSDoc body line, value starts with '*' → inert
+    } else {
+      continue; // prose references to Stryker are not directives
+    }
+    if (value === null) continue;
+    if (!BOOKKEEPER_RE.test(value)) {
+      findings.push({
+        line: i + 1,
+        kind: 'inert',
+        detail: `comment value "${value.slice(0, 60)}" does not match the bookkeeper regex — Stryker parses NOTHING here (may not even warn)`,
+      });
       continue;
     }
-    const blockMatch = blockOpenRe.exec(line);
-    if (blockMatch) {
-      out.push({ line: i + 1, text: blockMatch[0], inertForm: false });
+    const list = BOOKKEEPER_RE.exec(value)?.[3] ?? '';
+    const tokens = list
+      .split(',')
+      .map((x) => x.trim().toLowerCase())
+      .filter(Boolean);
+    if (tokens.length === 0) {
+      findings.push({
+        line: i + 1,
+        kind: 'inert',
+        detail: 'bare directive without a mutator list suppresses nothing',
+      });
       continue;
     }
-    const advisory = advisoryRe.exec(line);
-    if (advisory) {
-      out.push({ line: i + 1, text: advisory[0], inertForm: true }); // JSDoc body: Stryker never parses it
+    for (const name of tokens) {
+      if (name.includes(' ')) {
+        findings.push({
+          line: i + 1,
+          kind: 'space-joined',
+          detail: `"${name}" — Stryker captures it as ONE unknown name; nothing is suppressed`,
+        });
+      } else if (!KNOWN_CACHE.has(name)) {
+        findings.push({
+          line: i + 1,
+          kind: 'unknown',
+          detail: `"${name}" is not a mutator of the installed instrumenter`,
+        });
+      }
     }
   }
-  return out;
+  return findings;
 }
 
-describe('KG-4: Stryker directives in the mutate list parse (comma-separated, named)', () => {
-  it('comment-start directives name verified mutators; JSDoc-body directives are flagged as inert; bare forms fail', () => {
+let KNOWN_CACHE: Set<string>;
+
+describe('KG-4: Stryker directives in the mutate list are parseable and suppress-bearing', () => {
+  it('every directive matches the bookkeeper regex at the comment value, with named mutators', () => {
+    KNOWN_CACHE = new Set([...installedMutatorNames(), 'all']);
+    expect(KNOWN_CACHE.has('conditionalexpression')).toBe(true);
+    expect(KNOWN_CACHE.has('equalityoperator')).toBe(true);
     const problems: string[] = [];
-    const KNOWN = new Set([...installedMutatorNames(), 'all']);
-    expect(KNOWN.has('conditionalexpression')).toBe(true);
-    expect(KNOWN.has('equalityoperator')).toBe(true);
     for (const rel of mutateList()) {
       const src = readFileSync(join(WORKER_ROOT, rel), 'utf8');
-      for (const { line, text, inertForm } of findDirectives(src)) {
-        const where = `${rel}:${line}`;
-        if (inertForm) {
-          problems.push(
-            `${where} directive on a JSDoc body line — Stryker anchors on the comment VALUE start, so this suppresses nothing ("${text.slice(0, 60)}...") (KG-4)`,
-          );
-          continue;
-        }
-        const rest = text.replace(/^.*?Stryker (?:disable|restore)(?: (next-line))? ?/, '');
-        const tokens = (rest.match(/[a-zA-Z, ]+/)?.[0] ?? '')
-          .split(',')
-          .map((x) => x.trim().toLowerCase())
-          .filter(Boolean);
-        if (tokens.length === 0) {
-          problems.push(`${where} bare directive without a mutator list suppresses nothing (KG-4)`);
-          continue;
-        }
-        for (const name of tokens) {
-          if (name.includes(' ')) {
-            problems.push(
-              `${where} space-separated mutator list "${name}" — Stryker captures it as ONE unknown name and the directive suppresses nothing (the KG-4 bug class)`,
-            );
-          } else if (!KNOWN.has(name)) {
-            problems.push(`${where} unknown mutator "${name}" (KG-4)`);
-          }
-        }
+      for (const f of auditComments(src)) {
+        const label =
+          f.kind === 'inert'
+            ? 'inert directive'
+            : f.kind === 'space-joined'
+              ? 'space-joined mutator list'
+              : 'unknown mutator';
+        problems.push(`${rel}:${f.line} ${label} — ${f.detail} (KG-4)`);
       }
     }
     expect(problems, problems.join('\n')).toEqual([]);

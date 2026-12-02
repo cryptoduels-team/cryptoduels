@@ -92,8 +92,8 @@ export class DuelReaper {
     if (this.interval) return;
     this.interval = setInterval(() => void this.tick(), this.config.reaperIntervalMs);
     this.interval.unref();
-    // Keep single-line: wrapping crosses the 400-LoC F3-G7 gate, and the
-    // disable must stay adjacent to the mutated call (alters a log line).
+    // Keep single-line: the directive must stay adjacent to the mutated call
+    // (this one alters a log line only).
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('reaper:started', {
       intervalMs: this.config.reaperIntervalMs,
