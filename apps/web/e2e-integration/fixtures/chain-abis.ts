@@ -137,9 +137,8 @@ export const vaultDuelAbi = [
     type: 'function',
   },
   {
-    // Floor fee used when the live estimate is unavailable — the e2e fixture
-    // sends max(estimate, vrfFeeFallback) × safety margin, mirroring
-    // scripts/e2e/duel-saigon.ts funding logic.
+    // Fee floor (Admin slot 17): the e2e fixture sends fallbackFee × 1.2 —
+    // the unused RON is refunded by the coordinator at fulfillment.
     inputs: [],
     name: 'vrfFeeFallback',
     outputs: [{ name: '', type: 'uint256' }],

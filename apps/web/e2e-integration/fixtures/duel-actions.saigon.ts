@@ -58,15 +58,14 @@ async function assertReceiptSuccess(hash: Hex, operation: string): Promise<Trans
 /**
  * Compute the `msg.value` for a queue-path chance-game duel on Saigon.
  *
- * ADR-0034: the deployed Saigon coordinator is SELF-OPERATED (deployments/saigon/
- * VRFCoordinator.json), not the Sky Mavis beacon the old fixture estimated
- * against. The authoritative fee answer lives in the vault itself: read
- * `vrfFeeFallback()` (Admin slot 17, bounded [0.001, 1] RON) and add the same
- * +20% buffer the vault's own fee estimator applies — the vault refunds the
- * unused portion to the caller at resolution (DuelResolved refund), so
- * overpaying slightly is what keeps the request servable through basefee
- * spikes; underpaying silently strands the request (the vault's
- * estimateRequestRandomFee analog reverts, ADR-0033 settle ladder catches it).
+ * ADR-0034: the deployed Saigon coordinator is SELF-OPERATED — the fee floor
+ * is the vault's own `vrfFeeFallback()` (Admin slot 17, bounded [0.001, 1]
+ * RON), the same number scripts/e2e/duel-saigon.ts funds against. The +20%
+ * buffer covers basefee drift between quote and inclusion: the coordinator
+ * refunds the unused RON to the fee sender at fulfillment
+ * (RandomSeedFulfilled.refundAmount), so overpaying is safe; underpaying does
+ * not revert (the coordinator only checks msg.value != 0) — the keeper would
+ * eat the difference, which is why the buffer is not optional.
  */
 async function estimateVrfFeeSaigon(): Promise<bigint> {
   const vault = getSaigonAddresses().vault;
@@ -98,16 +97,19 @@ export async function createDuelFromQueueAsPlayerSaigon(args: {
   gameType: number;
   tierId: number;
   value?: bigint;
+  /** Block anchor for balance-window deltas: max(all deposit blocks). */
+  anchorBlock?: bigint;
 }): Promise<{ duelId: bigint; txHash: Hex; createdBlock: bigint; preQueueBlock: bigint }> {
   const { vault } = getSaigonAddresses();
   const player1 = buildSaigonWalletClient(args.p1Pk);
   const player2 = buildSaigonWalletClient(args.p2Pk);
   // Block-pinned anchor BEFORE any escrow moves — the queue path escrows in
-  // enterQueue (not inside the create tx like the retired operator action),
-  // so block-pinned delta reads must start here, not at createdBlock-1.
-  const preQueueBlock = await saigonPublicClient.getBlockNumber();
+  // enterQueue (not inside the create tx like the retired operator action).
+  // Callers pass anchorBlock (max of their deposit blocks) when they need the
+  // window to include every deposit: getBlockNumber() on a load-balanced RPC
+  // can lag behind the node that served the deposit receipts (JD r1 fix).
+  const preQueueBlock = args.anchorBlock ?? (await saigonPublicClient.getBlockNumber());
 
-  // Both entries must be live for isReadyFor() at createDuelFromQueue.
   // Both entries must be live for isReadyFor() at createDuelFromQueue.
   // A leftover LIVE entry (from a failed previous run within the TTL) reverts
   // enterQueue with AlreadyQueued — leave first (returns the stake; the
@@ -119,7 +121,10 @@ export async function createDuelFromQueueAsPlayerSaigon(args: {
       functionName: 'queueEntryOf',
       args: [client.account.address],
     })) as readonly [amount: bigint, expiresAt: bigint, tier: number, gameType: number];
-    if (entry[1] > BigInt(Math.floor(Date.now() / 1000))) {
+    // leaveQueue is never pausable and settles BOTH live and expired entries
+    // (JD r1 M4: comparing against the runner clock races chain time). The
+    // only guard needed is "entry exists at all" (NoQueueEntry otherwise).
+    if (entry[1] !== 0n) {
       const leaveHash = await client.writeContract({
         address: vault,
         abi: vaultDuelAbi,
