@@ -72,6 +72,10 @@
     "packages/shared/src/lib/env-context.ts": {
       "max": 5,
       "why": "D+R 2026-12-01: the client-tier comments pin why NEXT_PUBLIC_APP_VERSION/GIT_SHA exist (server envs never reach the browser bundle) — the inlining contract lives in next.config, invisible from here."
+    },
+    "apps/worker/src/operator/clients.ts": {
+      "max": 22,
+      "why": "JD residual fix (PR 1807 R4-K): validateRpcFallbackUrls boot-check carries the decision record that the worker has NO runtime scheme filter (JD-A2-003) and the canonical rpc:endpoints boot line contract; base merges + the combined comment density of the new guards."
     }
   }
 }

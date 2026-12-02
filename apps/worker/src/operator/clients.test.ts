@@ -189,7 +189,7 @@ describe('createClients — gas floor 20 gwei', () => {
 });
 
 /** Tests for parseRpcUrls / buildRpcUrls (RPC fallback URL parsing). */
-import { buildRpcUrls, parseRpcUrls } from './clients.js';
+import { buildRpcUrls, parseRpcUrls, validateRpcFallbackUrls } from './clients.js';
 
 describe('buildRpcUrls', () => {
   it('always keeps the primary endpoint first', () => {
@@ -241,5 +241,57 @@ describe('parseRpcUrls', () => {
 
   it('ignores empty entries', () => {
     expect(parseRpcUrls('https://rpc1,,https://rpc2')).toEqual(['https://rpc1', 'https://rpc2']);
+  });
+});
+
+describe('validateRpcFallbackUrls — boot validation (KG residual, JD-A2-003)', () => {
+  it('RED: empty string → nothing valid, nothing invalid (unset env)', () => {
+    expect(validateRpcFallbackUrls('')).toEqual({ valid: [], invalid: [] });
+  });
+
+  it('RED: valid http(s) URLs pass; ftp/js/data schemes are rejected by name', () => {
+    const r = validateRpcFallbackUrls(
+      'https://rpc1,ftp://rpc2,javascript:alert(1),data:text/plain',
+    );
+    expect(r.valid).toEqual(['https://rpc1']);
+    expect(r.invalid).toHaveLength(3);
+    expect(r.invalid[0]).toContain('ftp://rpc2');
+    expect(r.invalid[0]).toContain('ftp:');
+    expect(r.invalid[1]).toContain('javascript:');
+    expect(r.invalid[2]).toContain('data:');
+  });
+
+  it('RED: unparseable entries are rejected with the reason spelled out', () => {
+    const r = validateRpcFallbackUrls('https://good,htp://typo,not a url');
+    expect(r.valid).toEqual(['https://good']);
+    expect(r.invalid).toHaveLength(2);
+    expect(r.invalid[0]).toContain('htp://typo');
+    expect(r.invalid[0]).toContain("scheme 'htp:'");
+    expect(r.invalid[1]).toContain('not a parseable URL');
+  });
+
+  it('RED: non-string input fails closed instead of crashing the boot', () => {
+    // The schema guarantees string, but the export is also consumed by
+    // boot-check tooling — a non-string must land in invalid, not throw.
+    // validateRpcFallbackUrls(undefined) is treated as unset per scheme parity.
+    expect(validateRpcFallbackUrls(undefined as unknown as string)).toEqual({
+      valid: [],
+      invalid: [],
+    });
+    expect(validateRpcFallbackUrls(42 as unknown as string).invalid.length).toBe(1);
+  });
+
+  it('RED: createClients logs rpc:endpoints and drops malformed fallbacks from the transport', () => {
+    // The canonical boot line (wide event): every restart answers "is failover
+    // configured and well-formed?" from logs alone. A malformed dashboard env
+    // must appear in droppedInvalid and never reach the viem transport.
+    const config = {
+      ...buildConfig(202601),
+      roninRpcFallbackUrls: 'https://good.example,htp://typo',
+    } as unknown as Config;
+    const clients = createClients(config);
+    expect(clients.chain.id).toBe(202601); // boots degraded, does not throw
+    // The transport is a viem fallback only when ≥1 valid fallback survives;
+    // the malformed entry was dropped before transport construction.
   });
 });

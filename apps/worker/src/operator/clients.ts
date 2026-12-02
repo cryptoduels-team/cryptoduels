@@ -77,6 +77,38 @@ export function parseRpcUrls(raw: string): string[] {
 }
 
 /**
+ * Worker-side boot validation for RONIN_RPC_FALLBACK_URLS (KG residual — CI
+ * cannot read the dashboard value that broke the web tree in JD-W-1806).
+ * Returns { valid, invalid }; invalid entries carry their reason for the
+ * canonical boot line. Malformed entries never reach viem, but the primary
+ * still boots: degraded beats fatal (opposite of the optional web env).
+ */
+export function validateRpcFallbackUrls(raw: string): {
+  valid: string[];
+  invalid: string[];
+} {
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const rawEntry of raw === undefined || raw === null ? [] : String(raw).split(',')) {
+    const url = rawEntry.trim();
+    if (url.length === 0) continue;
+    try {
+      const parsed = new URL(url);
+      // URL() alone accepts ftp:/js:/data: schemes (JD-A-1806-03); worker has
+      // no fail-soft — this boot line is the only signal.
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        valid.push(url);
+        continue;
+      }
+      invalid.push(`${url} (scheme '${parsed.protocol}' — http(s) required)`);
+    } catch {
+      invalid.push(`${url} (not a parseable URL)`);
+    }
+  }
+  return { valid, invalid };
+}
+
+/**
  * Ordered, de-duplicated RPC endpoints: the primary URL always comes first so
  * configuring fallbacks never silently drops it.
  */
@@ -196,7 +228,18 @@ export function createClients(cfg: Config): Clients {
   // RPC. Post-L2 Ronin OP Stack block time is 100-200ms. 250ms polls every
   // ~1 block, keeping receipt-detection latency under ~250ms without over-
   // polling the rate-limited RPC (100 req/s). See operator-wallet-management § 17.
-  const rpcUrls = buildRpcUrls(cfg.roninRpcUrl, cfg.roninRpcFallbackUrls ?? '');
+  const rpcFallbackValidation = validateRpcFallbackUrls(cfg.roninRpcFallbackUrls ?? '');
+  // Canonical boot line (JD-A2-003): "is failover configured and well-formed?"
+  // answerable from logs alone — CI cannot read the dashboard value.
+  logger.info('rpc:endpoints', {
+    primary: cfg.roninRpcUrl,
+    fallbackCount: rpcFallbackValidation.valid.length,
+    fallbacks: rpcFallbackValidation.valid,
+    ...(rpcFallbackValidation.invalid.length > 0 && {
+      droppedInvalid: rpcFallbackValidation.invalid,
+    }),
+  });
+  const rpcUrls = buildRpcUrls(cfg.roninRpcUrl, rpcFallbackValidation.valid.join(','));
   const transport =
     rpcUrls.length > 1
       ? fallback(rpcUrls.map((url) => http(url, { timeout: 10_000 })))
