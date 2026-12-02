@@ -85,10 +85,19 @@ export function parseRpcUrls(raw: string): string[] {
  */
 export function validateRpcFallbackUrls(raw: string): {
   valid: string[];
-  invalid: string[];
+  invalid: { url: string; host: string; reason: string }[];
 } {
   const valid: string[] = [];
-  const invalid: string[] = [];
+  const invalid: { url: string; host: string; reason: string }[] = [];
+  // invalid entries keep the host (never the credential/path — JD-B-001) and
+  // a TYPED reason the boot line prints verbatim (JD-A-201: re-parsing a
+  // formatted string misreported userinfo as "unparseable").
+  const pushInvalid = (host: string, reason: string) =>
+    invalid.push({
+      url: `https://${host || '<no-host>'}`, // host-only (JD-A-203)
+      host: host || '<no-host>',
+      reason,
+    });
   for (const rawEntry of raw === undefined || raw === null ? [] : String(raw).split(',')) {
     const url = rawEntry.trim();
     if (url.length === 0) continue;
@@ -96,16 +105,17 @@ export function validateRpcFallbackUrls(raw: string): {
       const parsed = new URL(url);
       // URL() accepts ftp:/js:/data: + userinfo (JD-A-1806-03, leak guard).
       if (parsed.username || parsed.password) {
-        invalid.push(`${url} (credentials in URL userinfo)`);
+        // host-only even on the exported surface (JD-A-203).
+        pushInvalid(parsed.host, 'credentials in URL userinfo');
         continue;
       }
       if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
         valid.push(url);
         continue;
       }
-      invalid.push(`${url} (scheme '${parsed.protocol}' — http(s) required)`);
+      pushInvalid(parsed.host, `scheme '${parsed.protocol}' — http(s) required`);
     } catch {
-      invalid.push(`${url} (not a parseable URL)`);
+      pushInvalid('', 'not a parseable URL');
     }
   }
   return { valid, invalid };
@@ -242,17 +252,20 @@ export function createClients(cfg: Config): Clients {
       return '<unparseable>';
     }
   };
-  const droppedInvalid = rpcFallbackValidation.invalid.map((entry) => {
-    // Keep the reason, strip everything credential-bearing.
-    const scheme = entry.match(/'([^']+)' /)?.[1] ?? 'unparseable';
-    const host = entry.split(' ')[0];
-    return `${describeEndpoint(host)} (${scheme})`;
-  });
+  const droppedInvalid = rpcFallbackValidation.invalid.map(
+    (entry) => `${entry.host} (${entry.reason})`,
+  );
   const endpointsPayload = {
     primary: describeEndpoint(cfg.roninRpcUrl),
     fallbackCount: Math.max(rpcUrls.length - 1, 0),
     fallbacks: rpcUrls.slice(1).map(describeEndpoint),
-    ws: cfg.roninWsUrl ? (cfg.roninWsUrl.startsWith('wss://') ? 'wss' : 'dropped-invalid') : 'off',
+    ws: cfg.roninWsUrl
+      ? cfg.roninWsUrl.startsWith('wss://')
+        ? cfg.roninWsApiKey
+          ? 'wss'
+          : 'wss-no-key'
+        : 'dropped-invalid'
+      : 'off',
     ...(droppedInvalid.length > 0 && { droppedInvalid }),
   };
   if (droppedInvalid.length > 0) {

@@ -15,7 +15,7 @@
 
 import { parseGwei } from 'viem';
 import { nonceManager } from 'viem/accounts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
 import {
@@ -256,19 +256,32 @@ describe('validateRpcFallbackUrls — boot validation (KG residual, JD-A2-003)',
     );
     expect(r.valid).toEqual(['https://rpc1']);
     expect(r.invalid).toHaveLength(3);
-    expect(r.invalid[0]).toContain('ftp://rpc2');
-    expect(r.invalid[0]).toContain('ftp:');
-    expect(r.invalid[1]).toContain('javascript:');
-    expect(r.invalid[2]).toContain('data:');
+    expect(r.invalid[0]).toMatchObject({ host: 'rpc2', reason: expect.stringContaining('ftp:') });
+    expect(r.invalid[1].reason).toContain('javascript:');
+    expect(r.invalid[2].reason).toContain('data:');
+    // sandboxed schemes have no host — the "<no-host>" keeps rows distinct
+    expect(r.invalid[1].host).toBe('<no-host>');
   });
 
   it('RED: unparseable entries are rejected with the reason spelled out', () => {
     const r = validateRpcFallbackUrls('https://good,htp://typo,not a url');
     expect(r.valid).toEqual(['https://good']);
     expect(r.invalid).toHaveLength(2);
-    expect(r.invalid[0]).toContain('htp://typo');
-    expect(r.invalid[0]).toContain("scheme 'htp:'");
-    expect(r.invalid[1]).toContain('not a parseable URL');
+    expect(r.invalid[0]).toMatchObject({
+      host: 'typo',
+      reason: expect.stringContaining("scheme 'htp:'"),
+    });
+    expect(r.invalid[1]).toMatchObject({ host: '<no-host>', reason: 'not a parseable URL' });
+  });
+
+  it('JD-A-203: userinfo entries carry the HOST, never the credential', () => {
+    const r = validateRpcFallbackUrls('https://user:pass@rpc.example');
+    expect(r.invalid).toHaveLength(1);
+    expect(r.invalid[0]).toMatchObject({
+      host: 'rpc.example',
+      reason: 'credentials in URL userinfo',
+    });
+    expect(JSON.stringify(r.invalid)).not.toContain('user:pass');
   });
 
   it('RED: non-string input fails closed instead of crashing the boot', () => {
@@ -301,11 +314,22 @@ describe('validateRpcFallbackUrls — boot validation (KG residual, JD-A2-003)',
     expect(payload.primary).toBe('primary.example'); // no path, no key
     expect(payload.fallbacks).toEqual(['good.example']);
     expect(payload.droppedInvalid).toBeDefined();
-    expect(JSON.stringify(payload.droppedInvalid)).not.toContain('SECRETKEY');
     expect(JSON.stringify(payload.droppedInvalid)).not.toContain('htp://typo');
     expect(infoSpy.mock.calls.find(([action]) => action === 'rpc:endpoints')).toBeUndefined();
-    infoSpy.mockRestore();
-    warnSpy.mockRestore();
+  });
+
+  it('JD-A-202: a userinfo fallback is dropped with its credential never logged', () => {
+    const warnSpy = vi.spyOn(logger, 'warn');
+    const config = {
+      ...buildConfig(202601),
+      roninRpcFallbackUrls: 'https://user:pass@rpc.example',
+    } as unknown as Config;
+    createClients(config);
+    const warnCall = warnSpy.mock.calls.find(([action]) => action === 'rpc:endpoints');
+    expect(warnCall).toBeDefined(); // WARN escalation pins the userinfo branch
+    const payload = JSON.stringify(warnCall![1]);
+    expect(payload).not.toContain('user:pass'); // the credential itself
+    expect(payload).toContain('credentials in URL userinfo'); // typed reason
   });
 
   it('createClients logs rpc:endpoints at INFO with deduped effective failover (JD-B-003)', () => {
@@ -324,7 +348,11 @@ describe('validateRpcFallbackUrls — boot validation (KG residual, JD-A2-003)',
     const payload = call![1] as Record<string, unknown>;
     expect(payload.fallbackCount).toBe(0); // deduped against primary
     expect(payload.droppedInvalid).toBeUndefined();
+    expect(payload.ws).toBe('off'); // JD-A-204: ws state pinned
     expect(infoSpy.mock.calls.find(([action]) => action === 'operator:account')).toBeDefined();
-    infoSpy.mockRestore();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks(); // JD-A-205: a failing assert must not leak the spy
   });
 });
