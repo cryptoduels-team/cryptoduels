@@ -77,6 +77,51 @@ export function parseRpcUrls(raw: string): string[] {
 }
 
 /**
+ * Worker-side boot validation for RONIN_RPC_FALLBACK_URLS (KG residual — CI
+ * cannot read the dashboard value that broke the web tree in JD-W-1806).
+ * Returns { valid, invalid }; invalid entries carry their reason for the
+ * canonical boot line. Malformed entries never reach viem, but the primary
+ * still boots: degraded beats fatal (opposite of the optional web env).
+ */
+export function validateRpcFallbackUrls(raw: string): {
+  valid: string[];
+  invalid: { url: string; host: string; reason: string }[];
+} {
+  const valid: string[] = [];
+  const invalid: { url: string; host: string; reason: string }[] = [];
+  // invalid entries keep the host (never the credential/path — JD-B-001) and
+  // a TYPED reason the boot line prints verbatim (JD-A-201: re-parsing a
+  // formatted string misreported userinfo as "unparseable").
+  const pushInvalid = (host: string, reason: string) =>
+    invalid.push({
+      url: `https://${host || '<no-host>'}`, // host-only (JD-A-203)
+      host: host || '<no-host>',
+      reason,
+    });
+  for (const rawEntry of raw === undefined || raw === null ? [] : String(raw).split(',')) {
+    const url = rawEntry.trim();
+    if (url.length === 0) continue;
+    try {
+      const parsed = new URL(url);
+      // URL() accepts ftp:/js:/data: + userinfo (JD-A-1806-03, leak guard).
+      if (parsed.username || parsed.password) {
+        // host-only even on the exported surface (JD-A-203).
+        pushInvalid(parsed.host, 'credentials in URL userinfo');
+        continue;
+      }
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        valid.push(url);
+        continue;
+      }
+      pushInvalid(parsed.host, `scheme '${parsed.protocol}' — http(s) required`);
+    } catch {
+      pushInvalid('', 'not a parseable URL');
+    }
+  }
+  return { valid, invalid };
+}
+
+/**
  * Ordered, de-duplicated RPC endpoints: the primary URL always comes first so
  * configuring fallbacks never silently drops it.
  */
@@ -196,7 +241,38 @@ export function createClients(cfg: Config): Clients {
   // RPC. Post-L2 Ronin OP Stack block time is 100-200ms. 250ms polls every
   // ~1 block, keeping receipt-detection latency under ~250ms without over-
   // polling the rate-limited RPC (100 req/s). See operator-wallet-management § 17.
-  const rpcUrls = buildRpcUrls(cfg.roninRpcUrl, cfg.roninRpcFallbackUrls ?? '');
+  const rpcFallbackValidation = validateRpcFallbackUrls(cfg.roninRpcFallbackUrls ?? '');
+  const rpcUrls = buildRpcUrls(cfg.roninRpcUrl, rpcFallbackValidation.valid.join(','));
+  // Canonical boot line (JD-A2-003): EFFECTIVE post-dedupe list (JD-B-003),
+  // host-only (JD-B-001: providers embed API keys in the path).
+  const describeEndpoint = (url: string): string => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return '<unparseable>';
+    }
+  };
+  const droppedInvalid = rpcFallbackValidation.invalid.map(
+    (entry) => `${entry.host} (${entry.reason})`,
+  );
+  const endpointsPayload = {
+    primary: describeEndpoint(cfg.roninRpcUrl),
+    fallbackCount: Math.max(rpcUrls.length - 1, 0),
+    fallbacks: rpcUrls.slice(1).map(describeEndpoint),
+    ws: cfg.roninWsUrl
+      ? cfg.roninWsUrl.startsWith('wss://')
+        ? cfg.roninWsApiKey
+          ? 'wss'
+          : 'wss-no-key'
+        : 'dropped-invalid'
+      : 'off',
+    ...(droppedInvalid.length > 0 && { droppedInvalid }),
+  };
+  if (droppedInvalid.length > 0) {
+    logger.warn('rpc:endpoints', endpointsPayload);
+  } else {
+    logger.info('rpc:endpoints', endpointsPayload);
+  }
   const transport =
     rpcUrls.length > 1
       ? fallback(rpcUrls.map((url) => http(url, { timeout: 10_000 })))

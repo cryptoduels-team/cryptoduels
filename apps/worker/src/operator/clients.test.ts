@@ -15,8 +15,9 @@
 
 import { parseGwei } from 'viem';
 import { nonceManager } from 'viem/accounts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
+import { logger } from '../logger.js';
 import {
   buildWsUrl,
   createClients,
@@ -189,7 +190,7 @@ describe('createClients — gas floor 20 gwei', () => {
 });
 
 /** Tests for parseRpcUrls / buildRpcUrls (RPC fallback URL parsing). */
-import { buildRpcUrls, parseRpcUrls } from './clients.js';
+import { buildRpcUrls, parseRpcUrls, validateRpcFallbackUrls } from './clients.js';
 
 describe('buildRpcUrls', () => {
   it('always keeps the primary endpoint first', () => {
@@ -241,5 +242,117 @@ describe('parseRpcUrls', () => {
 
   it('ignores empty entries', () => {
     expect(parseRpcUrls('https://rpc1,,https://rpc2')).toEqual(['https://rpc1', 'https://rpc2']);
+  });
+});
+
+describe('validateRpcFallbackUrls — boot validation (KG residual, JD-A2-003)', () => {
+  it('RED: empty string → nothing valid, nothing invalid (unset env)', () => {
+    expect(validateRpcFallbackUrls('')).toEqual({ valid: [], invalid: [] });
+  });
+
+  it('RED: valid http(s) URLs pass; ftp/js/data schemes are rejected by name', () => {
+    const r = validateRpcFallbackUrls(
+      'https://rpc1,ftp://rpc2,javascript:alert(1),data:text/plain',
+    );
+    expect(r.valid).toEqual(['https://rpc1']);
+    expect(r.invalid).toHaveLength(3);
+    expect(r.invalid[0]).toMatchObject({ host: 'rpc2', reason: expect.stringContaining('ftp:') });
+    expect(r.invalid[1].reason).toContain('javascript:');
+    expect(r.invalid[2].reason).toContain('data:');
+    // sandboxed schemes have no host — the "<no-host>" keeps rows distinct
+    expect(r.invalid[1].host).toBe('<no-host>');
+  });
+
+  it('RED: unparseable entries are rejected with the reason spelled out', () => {
+    const r = validateRpcFallbackUrls('https://good,htp://typo,not a url');
+    expect(r.valid).toEqual(['https://good']);
+    expect(r.invalid).toHaveLength(2);
+    expect(r.invalid[0]).toMatchObject({
+      host: 'typo',
+      reason: expect.stringContaining("scheme 'htp:'"),
+    });
+    expect(r.invalid[1]).toMatchObject({ host: '<no-host>', reason: 'not a parseable URL' });
+  });
+
+  it('JD-A-203: userinfo entries carry the HOST, never the credential', () => {
+    const r = validateRpcFallbackUrls('https://user:pass@rpc.example');
+    expect(r.invalid).toHaveLength(1);
+    expect(r.invalid[0]).toMatchObject({
+      host: 'rpc.example',
+      reason: 'credentials in URL userinfo',
+    });
+    expect(JSON.stringify(r.invalid)).not.toContain('user:pass');
+  });
+
+  it('RED: non-string input fails closed instead of crashing the boot', () => {
+    // The schema guarantees a string, but the export is test-visible: a
+    // non-string must land in invalid (number) or unset (undefined/null),
+    // never crash the boot.
+    expect(validateRpcFallbackUrls(undefined as unknown as string)).toEqual({
+      valid: [],
+      invalid: [],
+    });
+    expect(validateRpcFallbackUrls(42 as unknown as string).invalid.length).toBe(1);
+  });
+
+  it('createClients logs rpc:endpoints with droppedInvalid, host-only + warn level (JD-B-001/004)', () => {
+    // Pin the deliverable itself: the canonical boot line must carry the
+    // dropped entry, must NOT leak URL paths/credentials (host-only per the
+    // sealed-variables runbook), and must escalate to WARN when invalid>0 so
+    // severity-based alerting catches a typo'd dashboard value.
+    const infoSpy = vi.spyOn(logger, 'info');
+    const warnSpy = vi.spyOn(logger, 'warn');
+    const config = {
+      ...buildConfig(202601),
+      roninRpcUrl: 'https://primary.example/v2/SECRETKEY',
+      roninRpcFallbackUrls: 'https://good.example,htp://typo',
+    } as unknown as Config;
+    createClients(config);
+    const warnCall = warnSpy.mock.calls.find(([action]) => action === 'rpc:endpoints');
+    expect(warnCall).toBeDefined();
+    const payload = warnCall![1] as Record<string, unknown>;
+    expect(payload.primary).toBe('primary.example'); // no path, no key
+    expect(payload.fallbacks).toEqual(['good.example']);
+    expect(payload.droppedInvalid).toBeDefined();
+    expect(JSON.stringify(payload.droppedInvalid)).not.toContain('htp://typo');
+    expect(infoSpy.mock.calls.find(([action]) => action === 'rpc:endpoints')).toBeUndefined();
+  });
+
+  it('JD-A-202: a userinfo fallback is dropped with its credential never logged', () => {
+    const warnSpy = vi.spyOn(logger, 'warn');
+    const config = {
+      ...buildConfig(202601),
+      roninRpcFallbackUrls: 'https://user:pass@rpc.example',
+    } as unknown as Config;
+    createClients(config);
+    const warnCall = warnSpy.mock.calls.find(([action]) => action === 'rpc:endpoints');
+    expect(warnCall).toBeDefined(); // WARN escalation pins the userinfo branch
+    const payload = JSON.stringify(warnCall![1]);
+    expect(payload).not.toContain('user:pass'); // the credential itself
+    expect(payload).toContain('credentials in URL userinfo'); // typed reason
+  });
+
+  it('createClients logs rpc:endpoints at INFO with deduped effective failover (JD-B-003)', () => {
+    // fallback == primary must NOT be reported as failover: the line reflects
+    // the EFFECTIVE post-dedupe transport list, so a copy-paste operator who
+    // duplicates the primary reads fallbackCount 0 from logs.
+    const infoSpy = vi.spyOn(logger, 'info');
+    const config = {
+      ...buildConfig(202601),
+      roninRpcUrl: 'https://same.example',
+      roninRpcFallbackUrls: 'https://same.example,',
+    } as unknown as Config;
+    createClients(config);
+    const call = infoSpy.mock.calls.find(([action]) => action === 'rpc:endpoints');
+    expect(call).toBeDefined();
+    const payload = call![1] as Record<string, unknown>;
+    expect(payload.fallbackCount).toBe(0); // deduped against primary
+    expect(payload.droppedInvalid).toBeUndefined();
+    expect(payload.ws).toBe('off'); // JD-A-204: ws state pinned
+    expect(infoSpy.mock.calls.find(([action]) => action === 'operator:account')).toBeDefined();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks(); // JD-A-205: a failing assert must not leak the spy
   });
 });

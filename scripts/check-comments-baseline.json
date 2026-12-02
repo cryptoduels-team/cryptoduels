@@ -72,6 +72,10 @@
     "packages/shared/src/lib/env-context.ts": {
       "max": 5,
       "why": "D+R 2026-12-01: the client-tier comments pin why NEXT_PUBLIC_APP_VERSION/GIT_SHA exist (server envs never reach the browser bundle) — the inlining contract lives in next.config, invisible from here."
+    },
+    "apps/worker/src/operator/clients.ts": {
+      "max": 25,
+      "why": "JD2 round2 fix (PR boot-check): typed {url,host,reason} contract of validateRpcFallbackUrls + userinfo redaction + ws field carry the security decision records (JD-B-001 leak guard, JD-A-201 typed reasons, JD-A-203 host-only exported surface)."
     }
   }
 }
