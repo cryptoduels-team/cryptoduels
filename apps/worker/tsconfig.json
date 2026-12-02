@@ -12,7 +12,12 @@
     "sourceMap": true,
     "tsBuildInfoFile": "./dist/.tsbuildinfo"
   },
-  "references": [{ "path": "../../packages/shared" }],
+  // No project references: Stryker's sandbox copies this tsconfig verbatim and
+  // the vitest transform follows `references` relative to the sandbox dir
+  // (apps/worker/.stryker-tmp/sandbox-*), where '../../packages/shared' does
+  // not exist → TSCONFIG_ERROR kills the pre-dry-run (stryker.config note).
+  // The reference was inert outside the sandbox: build is tsup, type-check is
+  // plain tsc --noEmit, nobody runs tsc -b. Imports resolve via node_modules.
   "include": ["src/**/*.ts", "tests/**/*.ts", "test-support/**/*.ts", "scripts/**/*.ts"],
   "files": ["../../specs/support/bdd-auth-fixtures.ts", "../../specs/support/bdd-auth-state.ts"],
   "exclude": ["node_modules", "dist"]

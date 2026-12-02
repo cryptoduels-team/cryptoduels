@@ -32,12 +32,93 @@ const EXACT_KEYS = new Set(['siweNonce', 'message', 'rawMessage']);
 
 /** Returns true when `key` is considered sensitive. */
 export function isSensitiveKey(key: string): boolean {
-  const lower = key.toLowerCase();
+  // JD r1 M1: hyphenated/underscored compound keys (api-key, X-Api-Key,
+  // refresh_token) must match the same suffix set as their flat forms.
+  const lower = key.toLowerCase().replaceAll('-', '').replaceAll('_', '');
   if (EXACT_KEYS.has(key)) return true;
   for (const pat of SUFFIX_PATTERNS) {
     if (lower.includes(pat)) return true;
   }
   return false;
+}
+
+/**
+ * Mask secrets inside URL-LIKE substrings (KG follow-up #1, hardened per JD
+ * r1 of the KG-followups cycle): a URL can be EMBEDDED in an error message
+ * (viem HttpRequestError strings carry the failing URL inside the message),
+ * and the scheme set must cover the credential-bearing constructor strings
+ * this repo runs (https/http/wss/ws + redis/rediss/postgres). Scheme match is
+ * case-insensitive (RFC 3986). Non-URL strings pass through untouched; host
+ * stays legible; never throws. Mask segments that LOOK like credentials
+ * (hex/base64-ish ≥ 20 chars or mixed-case ≥ 20) instead of every non-route
+ * segment, so logged tx/docs links stay triage-readable (JD-M1).
+ */
+const URL_CRED_RE = /(?:https?|wss?|rediss?|postgres):\/\/[^\s<>"']+/gi;
+// Credential-shaped segment: ≥19 [A-Za-z0-9_-] chars that is NOT pure evidence
+// (0x-prefixed hex of address/tx length is logged evidence — kept readable).
+const CRED_SHAPE_RE = /^[A-Za-z0-9_-]{19,}$/;
+const EVIDENCE_SHAPE_RE = /^0x[0-9a-fA-F]{40,64}$/;
+const ROUTE_WORDS = new Set([
+  'rpc',
+  'ws',
+  'jsonrpc',
+  'v1',
+  'v2',
+  'v3',
+  'testnet',
+  'mainnet',
+  'saigon',
+  'ronin',
+  'tx',
+  'txs',
+  'block',
+  'address',
+  'token',
+  'api',
+]);
+
+function sanitizeOneUrl(urlText: string): string {
+  try {
+    const url = new URL(urlText);
+    url.username = '';
+    url.password = '';
+    url.hash = url.hash ? '[MASKED]' : '';
+    const segments = url.pathname.split('/');
+    const masked = segments.map((seg, i) => {
+      if (i === 0 || seg.length === 0 || ROUTE_WORDS.has(seg.toLowerCase())) return seg;
+      // 0x-hex 40/64 = addresses/tx hashes: logged evidence, stay readable.
+      if (EVIDENCE_SHAPE_RE.test(seg)) return seg;
+      if (!CRED_SHAPE_RE.test(seg)) return seg;
+      return '[MASKED]';
+    });
+    url.pathname = masked.join('/');
+    // Sensitive-keyed params are masked always; long credential-shaped values
+    // under unknown keys are masked too (defense in depth — the key name is
+    // the caller's choice, the value shape is the credential's).
+    for (const [k, v] of [...url.searchParams.entries()]) {
+      const normalized = k.toLowerCase().replaceAll('-', '').replaceAll('_', '');
+      if (SUFFIX_PATTERNS.some((pat) => normalized.includes(pat)) || CRED_SHAPE_RE.test(v)) {
+        url.searchParams.set(k, '[MASKED]');
+      }
+    }
+    return url.toString();
+  } catch {
+    return '[MASKED]';
+  }
+}
+
+export function sanitizeUrlValue(raw: string): string {
+  URL_CRED_RE.lastIndex = 0;
+  if (!URL_CRED_RE.test(raw)) return raw;
+  URL_CRED_RE.lastIndex = 0;
+  return raw.replace(URL_CRED_RE, (match) => {
+    // Error strings wrap URLs in punctuation: "(https://host/v2/KEY)" — the
+    // regex swallows the trailing ")"/","/";" into the last path segment,
+    // which breaks the shape test and leaves the credential intact (JD r2).
+    const stripped = match.replace(/[).,;:!?]+$/, '');
+    const tail = match.slice(stripped.length);
+    return sanitizeOneUrl(stripped) + tail;
+  });
 }
 
 /**
@@ -73,6 +154,9 @@ function redactValue(value: unknown, depth: number, ancestors: readonly object[]
 
   if (value === null || value === undefined) return value;
   if (typeof value === 'bigint') return `${value}n`;
+  if (typeof value === 'string') {
+    return sanitizeUrlValue(value); // KG follow-up #1: mask URL values, not just keys
+  }
   if (typeof value !== 'object') return value;
 
   const ref = value as object;

@@ -76,6 +76,10 @@
     "apps/worker/src/operator/clients.ts": {
       "max": 25,
       "why": "JD2 round2 fix (PR boot-check): typed {url,host,reason} contract of validateRpcFallbackUrls + userinfo redaction + ws field carry the security decision records (JD-B-001 leak guard, JD-A-201 typed reasons, JD-A-203 host-only exported surface)."
+    },
+    "apps/worker/src/infra/logger-redaction.ts": {
+      "max": 5,
+      "why": "sanitizeUrlValue (KG follow-up #1): one decision record line pinning that URL VALUES are masked, not just keys (JD follow-up of PR 1810)."
     }
   }
 }

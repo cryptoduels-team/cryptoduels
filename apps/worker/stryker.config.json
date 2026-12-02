@@ -5,6 +5,8 @@
   "testRunner": "vitest",
   "reporters": ["html", "clear-text", "progress"],
   "coverageAnalysis": "perTest",
+  "_tsconfigFile_rationale": "Stryker 10.1.1 imports the TypeScript compiler API (ts.parseConfigFileTextToJson) that TS 7 (native Go) no longer exports - stryker-js#6111/#6110 open. Under nodeLinker=hoisted a packageExtensions TS6 alias cannot coexist with the workspace TS7 as 'typescript'], so tsconfigFile points at a sentinel name: TSConfigPreprocessor skips the sandbox rewrite when the file is not in project.files (node_modules/@stryker-mutator/core/dist/src/sandbox/ts-config-preprocessor.js:41-44). The vitest runner strips types without checking, so the sandbox keeps the unmodified tsconfig; the project tsconfig carries no references (verificado), so nothing else resolves through it.",
+  "tsconfigFile": "no-tsconfig-rewrite-ts7-6111",
   "mutate": [
     "src/matchmaking/queue.ts",
     "src/matchmaking/redis-queue.ts",
@@ -16,7 +18,8 @@
     "src/events/listener.ts",
     "src/ws/server.ts",
     "src/duels/vrf-fee-estimator.ts",
-    "src/duels/seed-courier.ts"
+    "src/duels/seed-courier.ts",
+    "src/operator/clients.ts"
   ],
   "mutator": {
     "excludedMutations": ["StringLiteral", "ObjectLiteral"]

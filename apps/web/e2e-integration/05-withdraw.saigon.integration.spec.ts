@@ -21,7 +21,7 @@ import { parseUnits } from 'viem';
 import { getSaigonUsdcBalance, getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
 import {
   assertWinnerLegitimate,
-  createDuelAsOperatorSaigon,
+  createDuelFromQueueAsPlayerSaigon,
   waitForDuelResolvedSaigon,
 } from './fixtures/duel-actions.saigon';
 import {
@@ -116,8 +116,9 @@ saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {
       // 2. Create the duel — its mining block bounds the event scan and the
       // post-resolve delta reads.
       // react-doctor-disable-next-line react-doctor/server-sequential-independent-await -- createDuel depends on both deposits being mined on-chain (effect dependency the linter can't see)
-      const { duelId, createdBlock } = await createDuelAsOperatorSaigon({
-        operatorPk: operator.privateKey,
+      const { duelId, createdBlock } = await createDuelFromQueueAsPlayerSaigon({
+        p1Pk: playerA.privateKey,
+        p2Pk: playerB.privateKey,
         p1: playerA.address,
         p2: playerB.address,
         gameType: GAME_COINFLIP,

@@ -1,8 +1,8 @@
 /**
  * Duel-lifecycle actions for Saigon E2E tests — extracted from saigon-actions.ts
  * to keep that file under the 400-LoC ceiling. This module owns:
- *   - VRF fee estimation (against the canonical Ronin coordinator)
- *   - createDuel as operator (with block-pinned receipt)
+ *   - VRF fee floor from the vault (vrfFeeFallback — ADR-0034 self-operated)
+ *   - createDuelFromQueue as player (ADR-0036 — operator path retired)
  *   - DuelResolved event polling (with block-pinned event match)
  *   - winner legitimacy assertion (fund-safety guard)
  *
@@ -30,38 +30,13 @@ import {
   saigonPublicClient,
 } from './chain-helpers.saigon';
 
-// Ronin VRF coordinator (Saigon) — docs.roninchain.com/developers/tools/vrf.
-const VRF_COORDINATOR_SAIGON = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312' as const;
-const VRF_CALLBACK_GAS_LIMIT = 500_000n; // matches CryptoDuelsVault constant
 const VRF_FEE_BUFFER_BPS = 2000n; // +20% over estimated fee to absorb basefee jitter
-const ESTIMATE_FEE_ABI = [
-  {
-    type: 'function',
-    name: 'estimateRequestRandomFee',
-    stateMutability: 'view',
-    inputs: [
-      { name: '_callbackGasLimit', type: 'uint256' },
-      { name: '_gasPrice', type: 'uint256' },
-    ],
-    outputs: [{ type: 'uint256' }],
-  },
-] as const;
-const VRF_OFFSET_ABI = [
-  {
-    type: 'function',
-    name: 'vrfGasPriceOffset',
-    stateMutability: 'view',
-    inputs: [],
-    outputs: [{ type: 'uint256' }],
-  },
-] as const;
 
 function buildSaigonWalletClient(pk: Hex) {
-  // Same nonceManager rationale as saigon-actions.ts: the operator signs
-  // createDuel txs that accumulate across specs on the load-balanced RPC, so it
-  // is exposed to the same stale-nonce flake. Keep all Saigon wallet clients
-  // symmetric — viem keys the manager by (address, chainId), so the operator
-  // and players are tracked independently.
+  // Same nonceManager rationale as saigon-actions.ts: players sign
+  // enterQueue/createDuelFromQueue txs that accumulate across specs on the
+  // load-balanced RPC, so they are exposed to the same stale-nonce flake. viem
+  // keys the manager by (address, chainId), so players are tracked independently.
   return createWalletClient({
     account: privateKeyToAccount(pk, { nonceManager }),
     chain: SAIGON_CHAIN_DEF,
@@ -81,84 +56,111 @@ async function assertReceiptSuccess(hash: Hex, operation: string): Promise<Trans
 }
 
 /**
- * Compute the exact `msg.value` required for a chance-game `createDuel` on Saigon.
+ * Compute the `msg.value` for a queue-path chance-game duel on Saigon.
  *
- * Calls `VRFCoordinator.estimateRequestRandomFee(callbackGasLimit, gasPrice)` and
- * adds a +20% buffer to absorb basefee variation between estimate and tx
- * inclusion. Without this, the coordinator silently drops the request (callback
- * never fires) because the value cannot cover `gasPrice * (callback + 500_000)`
- * plus the 0.01 USD service charge — Ronin VRF docs.
- *
- * The previous hardcoded values (0.01 RON, 0.05 RON) were 15× and 3× short
- * respectively at offset=30 gwei: real estimate ≈ 0.15 RON. See engram
- * `discovery/sky-mavis-vrf-saigon-outage` for the diagnosis history.
+ * ADR-0034: the deployed Saigon coordinator is SELF-OPERATED — the fee floor
+ * is the vault's own `vrfFeeFallback()` (Admin slot 17, bounded [0.001, 1]
+ * RON), the same number scripts/e2e/duel-saigon.ts funds against. The +20%
+ * buffer covers basefee drift between quote and inclusion: the coordinator
+ * refunds the unused RON to the fee sender at fulfillment
+ * (RandomSeedFulfilled.refundAmount), so overpaying is safe; underpaying does
+ * not revert (the coordinator only checks msg.value != 0) — the keeper would
+ * eat the difference, which is why the buffer is not optional.
  */
 async function estimateVrfFeeSaigon(): Promise<bigint> {
   const vault = getSaigonAddresses().vault;
-  const head = await saigonPublicClient.getBlock();
-  const baseFee = head.baseFeePerGas ?? 0n;
-  const offset = (await saigonPublicClient.readContract({
+  const fallbackFee = (await saigonPublicClient.readContract({
     address: vault,
-    abi: VRF_OFFSET_ABI,
-    functionName: 'vrfGasPriceOffset',
+    abi: vaultDuelAbi,
+    functionName: 'vrfFeeFallback',
   })) as bigint;
-  const gasPrice = baseFee + offset;
-  const estimate = (await saigonPublicClient.readContract({
-    address: VRF_COORDINATOR_SAIGON,
-    abi: ESTIMATE_FEE_ABI,
-    functionName: 'estimateRequestRandomFee',
-    args: [VRF_CALLBACK_GAS_LIMIT, gasPrice],
-  })) as bigint;
-  if (estimate === 0n) {
+  if (fallbackFee === 0n) {
     throw new Error(
-      `estimateRequestRandomFee returned 0 for coordinator ${VRF_COORDINATOR_SAIGON} ` +
-        `(gasPrice=${gasPrice} wei). Coordinator may be broken, replaced, or not monitored ` +
-        `by the Sky Mavis VRF oracle backend. Verify against docs.roninchain.com/developers/tools/vrf.`,
+      'vrfFeeFallback() returned 0 on the Saigon vault — misconfigured admin slot 17; ' +
+        'run scripts/set-vrf-fee-fallback.ts before any chance-duel e2e.',
     );
   }
-  return estimate + (estimate * VRF_FEE_BUFFER_BPS) / 10_000n;
+  return fallbackFee + (fallbackFee * VRF_FEE_BUFFER_BPS) / 10_000n;
 }
 
 /**
- * Operator creates a duel between p1 and p2 on Saigon. Returns the duelId from
- * the `DuelCreated` event, the tx hash, and the block where the tx mined.
- *
- * @param value RON forwarded as VRF fulfillment fee. If omitted, the value is
- *   computed dynamically via `estimateRequestRandomFee` + 20% buffer — this is
- *   the safe default. Pass an explicit value only to test underpayment paths.
- * @security Operator-only action that escrows both players' USDC (OPERATOR_ROLE
- *   on-chain). Test-harness usage only — signs with the env operator key. The
- *   receipt status is asserted (`assertReceiptSuccess`) so a reverted createDuel
- *   surfaces loudly rather than proceeding against a non-existent duel.
+ * Queue-path duel creation on Saigon (ADR-0036) — the WORKING creation route
+ * since `disableOperatorDuelCreation()` locked the operator path (tx
+ * 0x3ee16093, irreversible; odd/tasks/queue-entry-payments.md L10). Mirrors
+ * scripts/e2e/duel-saigon.ts, the harness that passes on main.
  */
-export async function createDuelAsOperatorSaigon(args: {
-  operatorPk: Hex;
+export async function createDuelFromQueueAsPlayerSaigon(args: {
+  p1Pk: Hex;
+  p2Pk: Hex;
   p1: Address;
   p2: Address;
   gameType: number;
   tierId: number;
   value?: bigint;
-}): Promise<{ duelId: bigint; txHash: Hex; createdBlock: bigint }> {
+  /** Block anchor for balance-window deltas: max(all deposit blocks). */
+  anchorBlock?: bigint;
+}): Promise<{ duelId: bigint; txHash: Hex; createdBlock: bigint; preQueueBlock: bigint }> {
   const { vault } = getSaigonAddresses();
-  const walletClient = buildSaigonWalletClient(args.operatorPk);
-  const value = args.value ?? (await estimateVrfFeeSaigon());
+  const player1 = buildSaigonWalletClient(args.p1Pk);
+  const player2 = buildSaigonWalletClient(args.p2Pk);
+  // Block-pinned anchor BEFORE any escrow moves — the queue path escrows in
+  // enterQueue (not inside the create tx like the retired operator action).
+  // Callers pass anchorBlock (max of their deposit blocks) when they need the
+  // window to include every deposit: getBlockNumber() on a load-balanced RPC
+  // can lag behind the node that served the deposit receipts (JD r1 fix).
+  const preQueueBlock = args.anchorBlock ?? (await saigonPublicClient.getBlockNumber());
 
-  const txHash = await walletClient.writeContract({
+  // Both entries must be live for isReadyFor() at createDuelFromQueue.
+  // A leftover LIVE entry (from a failed previous run within the TTL) reverts
+  // enterQueue with AlreadyQueued — leave first (returns the stake; the
+  // never-pausable exit). Expired entries are settled inside enterQueue.
+  for (const client of [player1, player2]) {
+    const entry = (await saigonPublicClient.readContract({
+      address: vault,
+      abi: vaultDuelAbi,
+      functionName: 'queueEntryOf',
+      args: [client.account.address],
+    })) as readonly [amount: bigint, expiresAt: bigint, tier: number, gameType: number];
+    // leaveQueue is never pausable and settles BOTH live and expired entries
+    // (JD r1 M4: comparing against the runner clock races chain time). The
+    // only guard needed is "entry exists at all" (NoQueueEntry otherwise).
+    if (entry[1] !== 0n) {
+      const leaveHash = await client.writeContract({
+        address: vault,
+        abi: vaultDuelAbi,
+        functionName: 'leaveQueue',
+      });
+      await assertReceiptSuccess(leaveHash, `leaveQueue stale @${client.account.address}`);
+    }
+  }
+  for (const client of [player1, player2]) {
+    const joinHash = await client.writeContract({
+      address: vault,
+      abi: vaultDuelAbi,
+      functionName: "enterQueue",
+      args: [args.gameType, args.tierId],
+    });
+    await assertReceiptSuccess(joinHash, `enterQueue @${client.account.address}`);
+  }
+
+  // Player 1 creates the duel; the VRF fee travels as msg.value (ADR-0036 D3).
+  const value = args.value ?? (await estimateVrfFeeSaigon());
+  const txHash = await player1.writeContract({
     address: vault,
     abi: vaultDuelAbi,
-    functionName: 'createDuel',
+    functionName: "createDuelFromQueue",
     args: [args.p1, args.p2, args.gameType, args.tierId],
     value,
   });
-  // Single receipt wait: assertReceiptSuccess already awaited it for status,
-  // so reuse the same receipt for the block number AND the event logs below
-  // (no redundant second waitForTransactionReceipt round-trip).
-  const receipt = await assertReceiptSuccess(txHash, 'createDuel(p1, p2, gameType, tierId)');
+  const receipt = await assertReceiptSuccess(
+    txHash,
+    "createDuelFromQueue(p1, p2, gameType, tierId)",
+  );
   const createdBlock = receipt.blockNumber;
 
   const events = parseEventLogs({
     abi: vaultDuelAbi,
-    eventName: 'DuelCreated',
+    eventName: "DuelCreated",
     logs: receipt.logs,
   });
   const created = events.find(
@@ -168,10 +170,11 @@ export async function createDuelAsOperatorSaigon(args: {
       e.args.player2?.toLowerCase() === args.p2.toLowerCase(),
   );
   if (!created?.args.duelId) {
-    throw new Error('DuelCreated event not found in createDuel receipt');
+    throw new Error("DuelCreated event not found in createDuelFromQueue receipt");
   }
-  return { duelId: created.args.duelId, txHash, createdBlock };
+  return { duelId: created.args.duelId, txHash, createdBlock, preQueueBlock };
 }
+
 
 /**
  * Polls Saigon for a `DuelResolved` event matching `duelId`. Returns the event

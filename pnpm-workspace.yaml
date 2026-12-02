@@ -179,7 +179,10 @@ overrides:
   # the same-topic minimatch advisory for this chain. Re-verified with the subgraph
   # build and its test suite.
   "glob@11.1.0": "^14.0.2"
-  "minimatch": ">=11.0.1"
+  # GHSA-cf2h-pxjq-68xw (high): minimatch 11.0.x quadratic compile rule; the
+  # previous floor >=11.0.1 let 11.0.3 (apps__web>@serwist/next>glob) stay
+  # unpatched. Raised to the patched release.
+  "minimatch": ">=11.0.7"
   # GHSA-v56q-mh7h-f735 + GHSA-wf6x-7x77-mvgw + GHSA-xvcm-6775-5m9r (high):
   # prototype pollution + DoS. Single union selector because overlap
   # precedence is undocumented (pnpm.io/settings/dependency-resolution).

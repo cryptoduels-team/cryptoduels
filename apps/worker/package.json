@@ -52,6 +52,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cryptoduels/specs": "workspace:*",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^22.20.5",

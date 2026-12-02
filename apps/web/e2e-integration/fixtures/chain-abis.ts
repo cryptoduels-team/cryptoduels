@@ -88,6 +88,64 @@ export const vaultWithdrawAbi = [
 
 export const vaultDuelAbi = [
   {
+    // ADR-0036 queue path — stake escrow from internal balance, TTL 10 min.
+    inputs: [
+      { name: 'gameType', type: 'uint8' },
+      { name: 'tierId', type: 'uint8' },
+    ],
+    name: 'enterQueue',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    // ADR-0036: the PLAYER creates the duel once both entries wait for the
+    // same tier/game; msg.value is the randomness fee forwarded to the
+    // coordinator (refund addressed to the caller at resolve time).
+    inputs: [
+      { name: 'p1', type: 'address' },
+      { name: 'p2', type: 'address' },
+      { name: 'gameType', type: 'uint8' },
+      { name: 'tierId', type: 'uint8' },
+    ],
+    name: 'createDuelFromQueue',
+    outputs: [{ name: 'duelId', type: 'uint256' }],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
+    // ADR-0036 queue read used by the fixture to clear leftover entries from
+    // a previous failed run (leaveQueue if live; expired entries are settled
+    // inside enterQueue itself).
+    inputs: [{ name: 'player', type: 'address' }],
+    name: 'queueEntryOf',
+    outputs: [
+      { name: 'amount', type: 'uint96' },
+      { name: 'expiresAt', type: 'uint64' },
+      { name: 'tier', type: 'uint8' },
+      { name: 'gameType', type: 'uint8' },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    // Never pausable (ADR-0036): returns the stake to the internal balance.
+    inputs: [],
+    name: 'leaveQueue',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    // Fee floor (Admin slot 17): the e2e fixture sends fallbackFee × 1.2 —
+    // the unused RON is refunded by the coordinator at fulfillment.
+    inputs: [],
+    name: 'vrfFeeFallback',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [
       { name: 'p1', type: 'address' },
       { name: 'p2', type: 'address' },
