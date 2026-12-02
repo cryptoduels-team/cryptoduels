@@ -98,7 +98,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   private readonly candidateBatchK: number;
   private readonly ratingSource: ((address: string) => Promise<number | undefined>) | null;
   private readonly sweepNotifier: SweepNotifierHolder;
-  private readonly botOffer:
+  private botOffer:
     | ((address: string, tier: number, gameType: GameType | undefined) => void)
     | undefined;
 
@@ -117,6 +117,11 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   /** Late wiring seam: sessions are created after the runtime (bootstrap.ts). */
   setSweepNotifier(notifyPlayer: SweepNotifier): void {
     this.sweepNotifier.setSweepNotifier(notifyPlayer);
+  }
+
+  /** Late wiring seam: the bot offer resolves after config validation. */
+  setBotOffer(offer: NonNullable<RedisMatchmakingQueueConfig['botOffer']>): void {
+    this.botOffer = offer;
   }
 
   async addPlayer(

@@ -39,11 +39,9 @@ import { stopAllBulkheads } from './infra/bulkhead.js';
 import { disconnectRedis } from './infra/redis.js';
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
-import { offerBot } from './matchmaking/bot-offer.js';
-import { isBotDisabledByRecovery } from './matchmaking/bot-recovery.js';
 import { wireExhaustionHandler } from './matchmaking/exhaustion-wiring.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
-import { wireSweepNotifier } from './matchmaking/sweep-notifier.js';
+import { makeSweepBotOffer, wireSweepNotifier } from './matchmaking/sweep-notifier.js';
 import { createClients, createReaperChainClient } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { createShutdownHandler } from './shutdown.js';
@@ -124,12 +122,6 @@ export async function main(): Promise<void> {
   } = createWorkerRuntime({
     redis,
     nonceQueue,
-    botOffer: config.botEnabled
-      ? (address, tier, gameType) => {
-          if (isBotDisabledByRecovery()) return;
-          sessions.notifyPlayer(address as `0x${string}`, offerBot(address, tier, gameType));
-        }
-      : undefined,
   });
 
   // ── WS resume tokens ──────────────────────────────────────────────
@@ -147,7 +139,7 @@ export async function main(): Promise<void> {
   const siweVerifier = new SiweVerifier(nonceManager, config);
 
   // H2: sweep → queue:timeout (sweep-notifier.ts); in-memory queue skipped.
-  wireSweepNotifier(matchmaking, sessions);
+  wireSweepNotifier(matchmaking, sessions, makeSweepBotOffer(config.botEnabled, sessions));
   wireExhaustionHandler(matchmaking, sessions);
   const duelState = new DuelStateManager({ redis });
   // ELO: skill duels only, best-effort in the store; no Redis = no ratings.
@@ -170,7 +162,6 @@ export async function main(): Promise<void> {
 
   const duelCreator = new DuelCreator(vaultAdapter, randomnessAdapter, clock, config);
 
-  // ── Draw-seed service (shared by chess + pong) ───────────────────
   const drawSeedService: DrawSeedService = new DrawSeedServiceImpl({
     duelCreator,
     duelState,
@@ -178,7 +169,6 @@ export async function main(): Promise<void> {
     cfg: config,
   });
 
-  // ── Chess subsystem ───────────────────────────────────────────────
   const { chessManager, chessBot, clockTicker, engineDetectionDrain } = bootstrapChess({
     config,
     bus,
@@ -186,10 +176,8 @@ export async function main(): Promise<void> {
     redis,
   });
 
-  // ── Pong subsystem ────────────────────────────────────────────────
   const pong = createPongBootstrap({ bus, duelCreator, duelState, drawSeedService });
 
-  // ── Health server ─────────────────────────────────────────────────
   const { healthServer, pauseController } = bootstrapHealthServer({
     config,
     publicClient: clients.publicClient,
@@ -200,7 +188,6 @@ export async function main(): Promise<void> {
   });
   await healthServer.listen(config.port);
 
-  // ── Event processing ──────────────────────────────────────────────
   const deliveryManager = new DeliveryManager(sessions);
   const eventProcessor = new EventProcessor(
     duelState,
@@ -266,8 +253,8 @@ export async function main(): Promise<void> {
   const chessResolver = new ChessResolver(duelCreator, duelState, drawSeedService);
   chessResolver.start(bus);
 
-  // @security Settlement consensus (permissionless skill-duel settlement, T2/T3): wiring lives in
-  // config/settlement.ts (env-audits precedent) — bootstrap only makes the call.
+  // Start only after replay: permissionless settlement must not sign against
+  // reconstructed-partial state (details in config/settlement.ts).
   const settlement = createSettlementController({
     clients,
     nonceQueue,
@@ -279,8 +266,7 @@ export async function main(): Promise<void> {
     duelCreator,
   });
 
-  // @security The pong resolver settles duels on-chain via DuelCreator. Starting BEFORE
-  // replay would cause the same nonce desync as chess.
+  // Same replay-ordering as chess: a pre-replay start desyncs nonces.
   pong.resolver.start(bus);
 
   // ── WS server ─────────────────────────────────────────────────────

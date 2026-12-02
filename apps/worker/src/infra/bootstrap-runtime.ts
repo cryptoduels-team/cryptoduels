@@ -8,7 +8,6 @@
  * scattered ternaries.
  */
 
-import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { FencingToken } from '../concurrency/fencing-token.js';
 import { logger } from '../logger.js';
@@ -45,10 +44,8 @@ export interface WorkerRuntime {
 export function createWorkerRuntime(deps: {
   readonly redis: Redis | null;
   readonly nonceQueue: NonceQueue;
-  /** Constitution #8 sweep offer gate — injected from validated bot config. */
-  readonly botOffer?: (address: string, tier: number, gameType: GameType | undefined) => void;
 }): WorkerRuntime {
-  const { redis, nonceQueue, botOffer } = deps;
+  const { redis, nonceQueue } = deps;
 
   if (redis) {
     const volumeCap = new VolumeCap(redis);
@@ -77,7 +74,6 @@ export function createWorkerRuntime(deps: {
         // failing read falls back to 1500. ratingStore is defined whenever
         // redis is (same ternary guard).
         ratingSource: ratingStore?.ratingSource,
-        botOffer,
       })
     : new MatchmakingQueue();
 
