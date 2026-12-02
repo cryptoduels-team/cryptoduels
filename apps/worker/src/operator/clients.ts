@@ -94,8 +94,11 @@ export function validateRpcFallbackUrls(raw: string): {
     if (url.length === 0) continue;
     try {
       const parsed = new URL(url);
-      // URL() alone accepts ftp:/js:/data: schemes (JD-A-1806-03); worker has
-      // no fail-soft — this boot line is the only signal.
+      // URL() accepts ftp:/js:/data: + userinfo (JD-A-1806-03, leak guard).
+      if (parsed.username || parsed.password) {
+        invalid.push(`${url} (credentials in URL userinfo)`);
+        continue;
+      }
       if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
         valid.push(url);
         continue;
@@ -229,17 +232,34 @@ export function createClients(cfg: Config): Clients {
   // ~1 block, keeping receipt-detection latency under ~250ms without over-
   // polling the rate-limited RPC (100 req/s). See operator-wallet-management § 17.
   const rpcFallbackValidation = validateRpcFallbackUrls(cfg.roninRpcFallbackUrls ?? '');
-  // Canonical boot line (JD-A2-003): "is failover configured and well-formed?"
-  // answerable from logs alone — CI cannot read the dashboard value.
-  logger.info('rpc:endpoints', {
-    primary: cfg.roninRpcUrl,
-    fallbackCount: rpcFallbackValidation.valid.length,
-    fallbacks: rpcFallbackValidation.valid,
-    ...(rpcFallbackValidation.invalid.length > 0 && {
-      droppedInvalid: rpcFallbackValidation.invalid,
-    }),
-  });
   const rpcUrls = buildRpcUrls(cfg.roninRpcUrl, rpcFallbackValidation.valid.join(','));
+  // Canonical boot line (JD-A2-003): EFFECTIVE post-dedupe list (JD-B-003),
+  // host-only (JD-B-001: providers embed API keys in the path).
+  const describeEndpoint = (url: string): string => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return '<unparseable>';
+    }
+  };
+  const droppedInvalid = rpcFallbackValidation.invalid.map((entry) => {
+    // Keep the reason, strip everything credential-bearing.
+    const scheme = entry.match(/'([^']+)' /)?.[1] ?? 'unparseable';
+    const host = entry.split(' ')[0];
+    return `${describeEndpoint(host)} (${scheme})`;
+  });
+  const endpointsPayload = {
+    primary: describeEndpoint(cfg.roninRpcUrl),
+    fallbackCount: Math.max(rpcUrls.length - 1, 0),
+    fallbacks: rpcUrls.slice(1).map(describeEndpoint),
+    ws: cfg.roninWsUrl ? (cfg.roninWsUrl.startsWith('wss://') ? 'wss' : 'dropped-invalid') : 'off',
+    ...(droppedInvalid.length > 0 && { droppedInvalid }),
+  };
+  if (droppedInvalid.length > 0) {
+    logger.warn('rpc:endpoints', endpointsPayload);
+  } else {
+    logger.info('rpc:endpoints', endpointsPayload);
+  }
   const transport =
     rpcUrls.length > 1
       ? fallback(rpcUrls.map((url) => http(url, { timeout: 10_000 })))

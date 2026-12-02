@@ -15,8 +15,9 @@
 
 import { parseGwei } from 'viem';
 import { nonceManager } from 'viem/accounts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
+import { logger } from '../logger.js';
 import {
   buildWsUrl,
   createClients,
@@ -271,9 +272,9 @@ describe('validateRpcFallbackUrls — boot validation (KG residual, JD-A2-003)',
   });
 
   it('RED: non-string input fails closed instead of crashing the boot', () => {
-    // The schema guarantees string, but the export is also consumed by
-    // boot-check tooling — a non-string must land in invalid, not throw.
-    // validateRpcFallbackUrls(undefined) is treated as unset per scheme parity.
+    // The schema guarantees a string, but the export is test-visible: a
+    // non-string must land in invalid (number) or unset (undefined/null),
+    // never crash the boot.
     expect(validateRpcFallbackUrls(undefined as unknown as string)).toEqual({
       valid: [],
       invalid: [],
@@ -281,17 +282,49 @@ describe('validateRpcFallbackUrls — boot validation (KG residual, JD-A2-003)',
     expect(validateRpcFallbackUrls(42 as unknown as string).invalid.length).toBe(1);
   });
 
-  it('RED: createClients logs rpc:endpoints and drops malformed fallbacks from the transport', () => {
-    // The canonical boot line (wide event): every restart answers "is failover
-    // configured and well-formed?" from logs alone. A malformed dashboard env
-    // must appear in droppedInvalid and never reach the viem transport.
+  it('createClients logs rpc:endpoints with droppedInvalid, host-only + warn level (JD-B-001/004)', () => {
+    // Pin the deliverable itself: the canonical boot line must carry the
+    // dropped entry, must NOT leak URL paths/credentials (host-only per the
+    // sealed-variables runbook), and must escalate to WARN when invalid>0 so
+    // severity-based alerting catches a typo'd dashboard value.
+    const infoSpy = vi.spyOn(logger, 'info');
+    const warnSpy = vi.spyOn(logger, 'warn');
     const config = {
       ...buildConfig(202601),
+      roninRpcUrl: 'https://primary.example/v2/SECRETKEY',
       roninRpcFallbackUrls: 'https://good.example,htp://typo',
     } as unknown as Config;
-    const clients = createClients(config);
-    expect(clients.chain.id).toBe(202601); // boots degraded, does not throw
-    // The transport is a viem fallback only when ≥1 valid fallback survives;
-    // the malformed entry was dropped before transport construction.
+    createClients(config);
+    const warnCall = warnSpy.mock.calls.find(([action]) => action === 'rpc:endpoints');
+    expect(warnCall).toBeDefined();
+    const payload = warnCall![1] as Record<string, unknown>;
+    expect(payload.primary).toBe('primary.example'); // no path, no key
+    expect(payload.fallbacks).toEqual(['good.example']);
+    expect(payload.droppedInvalid).toBeDefined();
+    expect(JSON.stringify(payload.droppedInvalid)).not.toContain('SECRETKEY');
+    expect(JSON.stringify(payload.droppedInvalid)).not.toContain('htp://typo');
+    expect(infoSpy.mock.calls.find(([action]) => action === 'rpc:endpoints')).toBeUndefined();
+    infoSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
+  it('createClients logs rpc:endpoints at INFO with deduped effective failover (JD-B-003)', () => {
+    // fallback == primary must NOT be reported as failover: the line reflects
+    // the EFFECTIVE post-dedupe transport list, so a copy-paste operator who
+    // duplicates the primary reads fallbackCount 0 from logs.
+    const infoSpy = vi.spyOn(logger, 'info');
+    const config = {
+      ...buildConfig(202601),
+      roninRpcUrl: 'https://same.example',
+      roninRpcFallbackUrls: 'https://same.example,',
+    } as unknown as Config;
+    createClients(config);
+    const call = infoSpy.mock.calls.find(([action]) => action === 'rpc:endpoints');
+    expect(call).toBeDefined();
+    const payload = call![1] as Record<string, unknown>;
+    expect(payload.fallbackCount).toBe(0); // deduped against primary
+    expect(payload.droppedInvalid).toBeUndefined();
+    expect(infoSpy.mock.calls.find(([action]) => action === 'operator:account')).toBeDefined();
+    infoSpy.mockRestore();
   });
 });

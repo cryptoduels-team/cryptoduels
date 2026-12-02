@@ -75,7 +75,7 @@
     },
     "apps/worker/src/operator/clients.ts": {
       "max": 22,
-      "why": "JD residual fix (PR 1807 R4-K): validateRpcFallbackUrls boot-check carries the decision record that the worker has NO runtime scheme filter (JD-A2-003) and the canonical rpc:endpoints boot line contract; base merges + the combined comment density of the new guards."
+      "why": "JD2 round1 fix (PR boot-check): decreased to the true decision records — validateRpcFallbackUrls scheme+userinfo guard (worker has no downstream fail-soft; boot line is the only signal) and the canonical rpc:endpoints line derived post-dedupe host-only (JD-B-001/003)."
     }
   }
 }
