@@ -2,6 +2,8 @@
   "version": 1,
   "knipVersion": "6.44.1",
   "issues": [
+    "binaries|scripts/e2e-integration/start-frontend.saigon.mjs|netstat",
+    "binaries|scripts/e2e-integration/start-frontend.saigon.mjs|wmic",
     "dependencies|apps/worker/package.json|jose",
     "dependencies|packages/shared/package.json|nanoid",
     "devDependencies|package.json|@commitlint/cli",
@@ -47,8 +49,6 @@
     "types|apps/worker/src/ws/schemas.ts|ValidatedDuelChoose",
     "types|apps/worker/src/ws/schemas.ts|ValidatedQueueJoin",
     "types|apps/worker/tests/bdd-helpers.ts|FakeSocket",
-    "types|apps/worker/tests/bdd-helpers.ts|FakeSocketMessage",
-    "binaries|scripts/e2e-integration/start-frontend.saigon.mjs|netstat",
-    "binaries|scripts/e2e-integration/start-frontend.saigon.mjs|wmic"
+    "types|apps/worker/tests/bdd-helpers.ts|FakeSocketMessage"
   ]
 }
