@@ -54,7 +54,10 @@ export function isSensitiveKey(key: string): boolean {
  * segment, so logged tx/docs links stay triage-readable (JD-M1).
  */
 const URL_CRED_RE = /(?:https?|wss?|rediss?|postgres):\/\/[^\s<>"']+/gi;
-const CRED_SHAPE_RE = /^(?=.*[0-9-])(?=.*[a-zA-Z_-])[A-Za-z0-9_-]{19,}$|^secret|^key/i;
+// Credential-shaped segment: ≥19 [A-Za-z0-9_-] chars that is NOT pure evidence
+// (0x-prefixed hex of address/tx length is logged evidence — kept readable).
+const CRED_SHAPE_RE = /^[A-Za-z0-9_-]{19,}$/;
+const EVIDENCE_SHAPE_RE = /^0x[0-9a-fA-F]{40,64}$/;
 const ROUTE_WORDS = new Set([
   'rpc',
   'ws',
@@ -83,8 +86,8 @@ function sanitizeOneUrl(urlText: string): string {
     const segments = url.pathname.split('/');
     const masked = segments.map((seg, i) => {
       if (i === 0 || seg.length === 0 || ROUTE_WORDS.has(seg.toLowerCase())) return seg;
-      // Hex-like low-mixed segments (tx hashes, addresses) are evidence, not
-      // credentials — keep readable. Mixed ≥20 or numeric-dominant ≥20 = cred.
+      // 0x-hex 40/64 = addresses/tx hashes: logged evidence, stay readable.
+      if (EVIDENCE_SHAPE_RE.test(seg)) return seg;
       if (!CRED_SHAPE_RE.test(seg)) return seg;
       return '[MASKED]';
     });
@@ -108,7 +111,14 @@ export function sanitizeUrlValue(raw: string): string {
   URL_CRED_RE.lastIndex = 0;
   if (!URL_CRED_RE.test(raw)) return raw;
   URL_CRED_RE.lastIndex = 0;
-  return raw.replace(URL_CRED_RE, (match) => sanitizeOneUrl(match));
+  return raw.replace(URL_CRED_RE, (match) => {
+    // Error strings wrap URLs in punctuation: "(https://host/v2/KEY)" — the
+    // regex swallows the trailing ")"/","/";" into the last path segment,
+    // which breaks the shape test and leaves the credential intact (JD r2).
+    const stripped = match.replace(/[).,;:!?]+$/, '');
+    const tail = match.slice(stripped.length);
+    return sanitizeOneUrl(stripped) + tail;
+  });
 }
 
 /**

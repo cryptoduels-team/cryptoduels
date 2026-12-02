@@ -24,8 +24,10 @@ describe('sanitizeUrlValue — URL values with credentials (KG follow-up #1)', (
     // Production providers put the key in the path (Alchemy /v2/<KEY>,
     // dRPC <KEY> path, QuickNode token path). Mask the credential segment,
     // keep the route shape so ops can still tell which endpoint type it was.
-    const result = sanitizeUrlValue('https://lb.republic.crypto/v2/SECRETKEY123');
-    expect(result).not.toContain('SECRETKEY123');
+    const result = sanitizeUrlValue(
+      'https://lb.republic.crypto/v2/SECRETKEY1234567890ABCD1234567890ABCD1234567890ABCD',
+    );
+    expect(result).not.toContain('SECRETKEY1234567890ABCD1234567890ABCD');
     expect(result).toContain('/v2/');
     expect(result.startsWith('https://lb.republic.crypto')).toBe(true);
   });
@@ -60,12 +62,12 @@ describe('sanitizeUrlValue — URL values with credentials (KG follow-up #1)', (
 describe('redactDeep × URL values — integration with the key-name layer', () => {
   it('URLs are sanitized at any nesting depth (string values, not just keys)', () => {
     const input = {
-      config: { rpc: 'https://user:pass@rpc.example.com/v2/SECRETKEY' },
+      config: { rpc: 'https://user:pass@rpc.example.com/v2/SECRETKEY1234567890ABCD1234567890ABCD' },
       fallbacks: ['https://good.example/rpc', 'wss://host.example/ws?apiKey=WSCRED9xZq'],
     };
     const output = redactDeep(input) as Record<string, unknown>;
     expect(JSON.stringify(output)).not.toContain('user:pass');
-    expect(JSON.stringify(output)).not.toContain('SECRETKEY');
+    expect(JSON.stringify(output)).not.toContain('SECRETKEY1234567890ABCD');
     expect(JSON.stringify(output)).not.toContain('WSCRED9xZq');
     expect(JSON.stringify(output)).toContain('rpc.example.com');
     expect(JSON.stringify(output)).toContain('good.example');
@@ -85,17 +87,20 @@ describe('redactDeep × URL values — integration with the key-name layer', () 
 
 describe('sanitizeUrlValue — JD r1 bypass regressions (H1)', () => {
   it('URL EMBEDDED in an error message gets its credential masked', () => {
-    const input = 'Error: HTTP request failed. URL: https://user:pass@host/v2/SECRETKEY';
+    const input =
+      'Error: HTTP request failed. URL: https://user:pass@host/v2/SECRETKEY1234567890ABCD1234567890ABCD';
     const out = sanitizeUrlValue(input);
     expect(out).not.toContain('user:pass');
-    expect(out).not.toContain('SECRETKEY');
+    expect(out).not.toContain('SECRETKEY1234567890ABCD');
     expect(out).toContain('host');
   });
 
   it('uppercase scheme: HTTPS:// carries no credential past the mask', () => {
-    const out = sanitizeUrlValue('HTTPS://user:pass@rpc.example.com/v2/SECRETKEY');
+    const out = sanitizeUrlValue(
+      'HTTPS://user:pass@rpc.example.com/v2/SECRETKEY1234567890ABCD1234567890ABCD',
+    );
     expect(out).not.toContain('user:pass');
-    expect(out).not.toContain('SECRETKEY');
+    expect(out).not.toContain('SECRETKEY1234567890ABCD');
   });
 
   it('ws:// with token query is masked (constructor string parity with buildWsUrl)', () => {
@@ -110,8 +115,8 @@ describe('sanitizeUrlValue — JD r1 bypass regressions (H1)', () => {
   });
 
   it('url fragment (state token payload) masked', () => {
-    const out = sanitizeUrlValue('https://host.example/rpc#tok=SECRETKEY');
-    expect(out).not.toContain('SECRETKEY');
+    const out = sanitizeUrlValue('https://host.example/rpc#tok=SECRETKEY1234567890ABCD');
+    expect(out).not.toContain('SECRETKEY1234567890ABCD');
   });
 
   it('hyphenated query keys masked (api-key, X-Api-Key)', () => {
@@ -143,5 +148,35 @@ describe('sanitizeUrlValue — JD r1 bypass regressions (H1)', () => {
   it('perf guard: non-URL log strings pay one regex test (~13ns), no URL object', () => {
     const noise = 'duel resolved winner 0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52';
     expect(sanitizeUrlValue(noise)).toBe(noise);
+  });
+});
+
+describe('sanitizeUrlValue — JD r2 residuals', () => {
+  it('URL followed by prose punctuation still masks the path credential', () => {
+    for (const wrap of [
+      '(https://host.example/v2/AbCdEf1234567890123456)',
+      'https://rpc.example.com/v2/AbCdEf1234567890123456, retrying',
+      'see https://h.example/v2/AbCdEf1234567890123456; giving up.',
+    ]) {
+      const out = sanitizeUrlValue(wrap);
+      expect(out).not.toContain('AbCdEf1234567890123456');
+    }
+  });
+
+  it('letter-only keys ≥20 chars are masked (no digit requirement)', () => {
+    const out = sanitizeUrlValue('https://api.example.com/v2/AbCdEfGhIjKlMnOpQrStUvWx');
+    expect(out).not.toContain('AbCdEfGhIjKlMnOpQrStUvWx');
+  });
+
+  it('REAL tx hashes (0x + 66 chars) stay readable for triage', () => {
+    const hash = '0x9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b';
+    const out = sanitizeUrlValue('https://explorer.roninchain.com/tx/' + hash);
+    expect(out).toContain(hash);
+  });
+
+  it('0x-address segments (40 hex) stay readable too', () => {
+    const addr = '0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52';
+    const out = sanitizeUrlValue('https://explorer.roninchain.com/address/' + addr);
+    expect(out).toContain(addr);
   });
 });

@@ -228,16 +228,16 @@ describe('Stryker wave 7 — transport SHAPE made observable (JD r1 B1 residual)
 });
 
 describe('Stryker wave 8 — reaper client extension (JD r1 B1 residual)', () => {
-  it('L362: createReaperChainClient returns the wallet client extended with publicActions (BlockStatement mutant "{}" kills)', () => {
-    // Mutant '{}' on the withReads assignment makes reaper an un-extended
-    // client: readContract/writeContract resolve through the public action
-    // surface, so the proof is that the reaped client can still do a READ
-    // (publicActions) while remaining the write-capable wallet client.
+  it('L362: createReaperChainClient keeps the wallet identity and the public read surface', () => {
+    // The BlockStatement mutant on withReads makes reaper an un-extended
+    // wallet client: 'account' would still exist, but the public read actions
+    // (extend(publicActions)) would not. A missing extension surfaces as a
+    // missing 'readContract' on the runtime object — the hard evidence.
     const clients = createClients(buildConfig(202601));
     const reaper = createReaperChainClient(clients.walletClient);
     expect(reaper.account).toBeDefined(); // wallet identity preserved
-    // publicActions surface: chain is carried through (viem stretchPublic).
-    expect(reaper.chain?.id ?? clients.chain.id).toBe(202601);
+    expect(typeof (reaper as unknown as Record<string, unknown>).readContract).toBe('function');
+    expect(clients.walletClient.chain?.id).toBe(202601);
   });
 });
 

@@ -239,7 +239,7 @@ export function createClients(cfg: Config): Clients {
   const chain = selectChain(cfg.chainId);
   const operatorAccount = privateKeyToAccount(cfg.operatorPrivateKey, { nonceManager });
 
-  // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
+  // Stryker disable next-line CallExpression: logging-only — no behavioral change
   logger.info('operator:account', { address: operatorAccount.address });
 
   // pollingInterval controls how often waitForTransactionReceipt re-queries the
@@ -278,17 +278,12 @@ export function createClients(cfg: Config): Clients {
   } else {
     logger.info('rpc:endpoints', endpointsPayload);
   }
-  // Only viem transport SHAPE (fallback vs single http) is chosen here; it is
-  // not observable without coupling to viem internals. Behavior is pinned by
-  // the resilience suite. Scope: these two lines only (Stryker restore below).
-  // Stryker disable ConditionalExpression EqualityOperator: transport SHAPE only
-  // (fallback vs single http) — unobservable without coupling to viem internals;
-  // behavior is pinned by the resilience suite. Scoped by the paired restore.
+  // Transport shape (fallback vs single http) is pinned by the mutation
+  // suites via the viem type discriminator (clients.mutation-coverage-2).
   const transport =
     rpcUrls.length > 1
       ? fallback(rpcUrls.map((url) => http(url, { timeout: 10_000 })))
       : http(cfg.roninRpcUrl, { timeout: 10_000 });
-  // Stryker restore ConditionalExpression EqualityOperator
 
   const rawPublicClient = createPublicClient({
     chain,
@@ -304,13 +299,11 @@ export function createClients(cfg: Config): Clients {
   // prize funds. The key comes from cfg.operatorPrivateKey (env, never logged).
   // Volume caps and key-rotation are enforced at the tx-send layer
   // (operator-wallet-management § 10-11), not in this factory.
-  // Stryker disable ConditionalExpression EqualityOperator: wallet mirror of
-  // the unobservable transport shape choice (see public transport above).
+  // Wallet transport mirrors the public shape choice (pinned same way).
   const walletTransport =
     rpcUrls.length > 1
       ? fallback(rpcUrls.map((url) => http(url, { timeout: 15_000 })))
       : http(cfg.roninRpcUrl, { timeout: 15_000 });
-  // Stryker restore ConditionalExpression EqualityOperator
 
   const walletClient = createWalletClient({
     chain,
