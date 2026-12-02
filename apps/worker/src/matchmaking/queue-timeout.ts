@@ -182,6 +182,7 @@ export async function expireStaleQueueEntries(
   gameType: GameType | undefined,
   tierUsdc: number,
   notifyPlayer?: (address: string, message: ServerMessage) => void,
+  botOffer?: (address: string, tier: number, gameType: GameType | undefined) => void,
 ): Promise<void> {
   const queueKey = QUEUE_KEY(tierUsdc, gameType);
   const timeoutMs = getQueueTimeout(tierUsdc) * 1000;
@@ -211,6 +212,7 @@ export async function expireStaleQueueEntries(
       payload: { tier: tierUsdc, gameType },
     };
     notifyPlayer?.(addr, msg);
+    botOffer?.(addr, tierUsdc, gameType);
     logger.debug('mm:expired_stale_entry', { address: addr, tier: tierUsdc });
   }
 }

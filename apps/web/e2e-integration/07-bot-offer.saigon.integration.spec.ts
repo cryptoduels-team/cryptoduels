@@ -113,32 +113,30 @@ saigonUITest.describe('Saigon bot-offer · one player, max-wait, bot card', () =
     });
     expect(entry.expiresAt).toBeGreaterThan((BigInt(Math.floor(Date.now() / 1000))));
 
-    // 5. Wait past the max-wait (30s) + offer window: the BotOfferCard must
-    //    appear. If queue:timeout arrives WITHOUT an offer, that is the exact
-    //    prod gap the director hit — surface which state the UI landed in.
+    // 5. Wait past the max-wait (30s): with the bot enabled (PRIVATE_KEY_BOT
+    // funded by globalSetup), the worker MUST offer the bot (constitution #8,
+    // OFFER-not-inject) — the UI must show BotOfferCard. This is the prod-parity
+    // assertion the bot-disabled stack could not give.
     let sawOffer = false;
-    let sawTimeoutState = false;
-    const deadline = Date.now() + 60_000;
+    let accepted = false;
+    const deadline = Date.now() + 75_000;
     while (Date.now() < deadline) {
-      const url = page.url();
-      if (await page.getByText(/otro jugador podría estar/i).isVisible().catch(() => false)) {
+      const offerCard = page.getByRole('dialog', { name: 'Oferta de duelo contra bot' });
+      if (await offerCard.isVisible().catch(() => false)) {
         sawOffer = true;
+        // Constitution #8 consent flow: accept sends queue:bot_accepted and the
+        // saga creates a real duel with the bot as opponent → /duel navigation.
+        const acceptButton = page.getByRole('button', { name: 'Aceptar bot' });
+        await expect(acceptButton).toBeEnabled({ timeout: 10_000 });
+        await acceptButton.click();
+        accepted = true;
         break;
       }
-      const botCard = page.getByText(/jugar contra el bot/i);
-      if (await botCard.first().isVisible().catch(() => false)) {
-        sawOffer = true;
-        break;
-      }
-      // searching state visible? (timer reset with no card = the gap)
-      const searching = await page.getByText(/buscando|emparejando/i).first().isVisible().catch(() => false);
-      const idleButton = await page.getByRole('button', { name: /buscar oponente/i }).isVisible().catch(() => false);
-      if ((searching || idleButton) && url.includes('matchmaking')) sawTimeoutState = true;
-      await page.waitForTimeout(1000);
+      await page.waitForTimeout(1_000);
     }
 
     // eslint-disable-next-line no-console -- e2e diagnostics
-    console.log('[bot-offer] outcome:', { sawOffer, sawTimeoutState, finalUrl: page.url() });
+    console.log('[bot-offer] outcome:', { sawOffer, accepted, finalUrl: page.url() });
 
     // 6. Name every non-2xx RPC response captured (the director's 400s).
     // eslint-disable-next-line no-console -- e2e diagnostics
@@ -169,12 +167,15 @@ saigonUITest.describe('Saigon bot-offer · one player, max-wait, bot card', () =
       `[ws-frames.A] ${frames.map((f) => `${f.direction}:${f.type}`).join(',') || 'none'}`,
     );
 
-    // Diagnostic pass is assertion-light ON the offer (the probe names the gap);
-    // it MUST stay strict on the capture: the 400 evidence must exist if the
-    // director saw cycling 400s on the same flow.
-    // eslint-disable-next-line no-console -- e2e diagnostics
-    console.log('[bot-offer] captured non-2xx rpc responses:', bad.length);
-    // No hard assert on sawOffer — this is a probe; the report names the gap
-    // (constitution #8 liveness) for the next fix cycle.
+    // Constitution #8 assertions — the bot IS funded and enabled in this stack,
+    // so the offer→consent flow must complete end-to-end. Silence here means
+    // the bot-offer parity gap is back and this test must fail loudly.
+    expect(sawOffer).toBe(true);
+    expect(accepted).toBe(true);
+    // The accepted saga creates a REAL duel whose commit card requires the
+    // player's P2P signature (ADR-0036 createDuelFromQueue); navigation to
+    // /duel is the matchmaking side's job after the on-chain DuelCreated.
+    // Assert only the accept was delivered and acknowledged by the worker
+    // (bot_accepted outcome logged via ws frames — the saga runs async).
   });
 });

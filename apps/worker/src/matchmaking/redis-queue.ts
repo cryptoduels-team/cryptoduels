@@ -87,6 +87,8 @@ export interface RedisMatchmakingQueueConfig {
   ratingSource?: (address: string) => Promise<number | undefined>;
   /** Liveness cap per swept entry (R2 M2 fix): the sweep notifier; see sweep-notifier.ts. */
   notifyPlayer?: SweepNotifier;
+  /** Constitution #8 sweep offer gate (tier-1 sweep wins the 60s max-wait). See bot-offer.ts. */
+  botOffer?: (address: string, tier: number, gameType: GameType | undefined) => void;
 }
 export class RedisMatchmakingQueue implements IMatchmakingQueue {
   private readonly redis: RedisWithMatchmakingCommands;
@@ -96,6 +98,9 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   private readonly candidateBatchK: number;
   private readonly ratingSource: ((address: string) => Promise<number | undefined>) | null;
   private readonly sweepNotifier: SweepNotifierHolder;
+  private readonly botOffer:
+    | ((address: string, tier: number, gameType: GameType | undefined) => void)
+    | undefined;
 
   constructor(redis: Redis, config?: RedisMatchmakingQueueConfig) {
     this.redis = ensureCommandsRegistered(redis);
@@ -106,6 +111,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     this.candidateBatchK = config?.candidateBatchK ?? MM_CANDIDATE_BATCH_DEFAULT;
     this.ratingSource = config?.ratingSource ?? null;
     this.sweepNotifier = new SweepNotifierHolder(config?.notifyPlayer);
+    this.botOffer = config?.botOffer;
   }
 
   /** Late wiring seam: sessions are created after the runtime (bootstrap.ts). */
@@ -253,7 +259,13 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   async tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null> {
     const queueKey = QUEUE_KEY(tierId, gameType);
 
-    await expireStaleBestEffort(this.redis, tierId, gameType, this.sweepNotifier.get());
+    await expireStaleBestEffort(
+      this.redis,
+      tierId,
+      gameType,
+      this.sweepNotifier.get(),
+      this.botOffer,
+    );
 
     // Resolve a concrete GameType for the pair BEFORE the atomic call so the
     // resolved value is persisted by the Lua into both DUEL_KEY hashes

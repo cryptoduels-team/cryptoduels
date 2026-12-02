@@ -28,6 +28,8 @@ export interface SaigonEnvParams {
   readonly workerPort: number;
   readonly bridgePortA: number;
   readonly bridgePortB: number;
+  /** Bot address when PRIVATE_KEY_BOT was provided; undefined = bot disabled. */
+  readonly botAddress?: string;
 }
 
 export function buildSaigonEnvLines(p: SaigonEnvParams): string[] {
@@ -74,6 +76,12 @@ export function buildSaigonEnvLines(p: SaigonEnvParams): string[] {
     // double-guarded against production in the verifier. Parity (#1707).
     'SIWE_VERBOSE_AUTH_LOG=true',
     `WORKER_LOG_FILE=${workerLogFile}`,
+    '',
+    // Matchmaking bot (constitution #8: OFFER, never inject). Enabled only
+    // when PRIVATE_KEY_BOT was provided to globalSetup; the bot pk reaches
+    // the worker via spawn env: option (memory-only, same as operator).
+    `BOT_ENABLED=${p.botAddress ? 'true' : 'false'}`,
+    ...(p.botAddress ? [`BOT_ADDRESS=${p.botAddress}`] : []),
     '',
     '# Wallet bridges (Saigon ports, distinct from hardhat 8901/8902)',
     `WALLET_BRIDGE_PORT_A=${p.bridgePortA}`,

@@ -16,6 +16,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 // pnpm workspace member so the alias does not resolve here. Verified empirically.
 import { ADDRESSES } from '../../packages/shared/src/constants/addresses';
 import { writeSaigonEnv } from './lib/saigon-env';
+import { fundBot } from './lib/bot-funding';
 import {
   assertOperatorRole,
   recoverStuckFixtures,
@@ -305,6 +306,28 @@ export default async function globalSetupSaigon(): Promise<void> {
       log: (m: string) => console.log(`[globalSetup.saigon] queue-cleanup: ${m}`),
     });
 
+    // 3d. Bot funding (constitution #8 parity): when PRIVATE_KEY_BOT is set,
+    // derive its address, top up RON from the operator and escrow the tier-1
+    // stake — the bot must be able to SETTLE the pairing for an offer to fire.
+    const botPk = process.env.PRIVATE_KEY_BOT;
+    let botAddress: Address | undefined;
+    if (botPk?.startsWith('0x') && botPk.length === 66) {
+      botAddress = privateKeyToAccount(botPk as `0x${string}`).address;
+      await fundBot({
+        publicClient: client,
+        operatorPk: operatorPk,
+        botPk: botPk as `0x${string}`,
+        chainId: SAIGON_CHAIN_ID,
+        rpcUrl,
+        vault: vaultAddress,
+        usdc: usdcAddress,
+        log: (m: string) => console.log(`[globalSetup.saigon] bot: ${m}`),
+      });
+      console.log(`[globalSetup.saigon] bot = ${botAddress} (enabled)`);
+    } else {
+      console.log('[globalSetup.saigon] bot disabled — PRIVATE_KEY_BOT not set');
+    }
+
     // 4. Write `.env.integration.saigon` + hydrate process.env. Env contract
     // (incl. SIWE_DOMAINS fix + diagnostics) lives in lib/saigon-env.ts (unit-tested).
     writeSaigonEnv(
@@ -322,6 +345,7 @@ export default async function globalSetupSaigon(): Promise<void> {
         workerPort: WORKER_PORT,
         bridgePortA: BRIDGE_PORT_A,
         bridgePortB: BRIDGE_PORT_B,
+        botAddress,
       },
       ENV_OUT_PATH,
       ENV_TMP_PATH,
@@ -419,7 +443,13 @@ export default async function globalSetupSaigon(): Promise<void> {
         ['exec', 'tsx', `--env-file=${ENV_OUT_PATH}`, 'src/index.ts'],
         {
           cwd: workerDir,
-          env: { ...process.env, OPERATOR_PRIVATE_KEY: operatorPk },
+          env: {
+            ...process.env,
+            OPERATOR_PRIVATE_KEY: operatorPk,
+            // Bot pk reaches the worker memory-only, same trust chain as the
+            // operator key (env file is secret-free by design).
+            ...(botAddress !== undefined ? { BOT_PRIVATE_KEY: botPk as `0x${string}` } : {}),
+          },
         },
       );
       await waitForHttp(`http://localhost:${WORKER_PORT}/healthz`, 60_000);

@@ -140,6 +140,8 @@ async function main(): Promise<void> {
   // the address unconditionally caused wagmi to auto-detect a connected state
   // on mount, which then reconciled to disconnected (debugged 2026-05-07).
   let hasUserApproved = false;
+  // Monotonic nonce floor per bridge signer (see eth_sendTransaction retry).
+  let lastSignedNonce = -1;
 
   async function dispatch(method: string, params: unknown[]): Promise<unknown> {
     switch (method) {
@@ -205,22 +207,29 @@ async function main(): Promise<void> {
           );
         }
         // Deposit→search cascades three TXs in seconds against the load-
-        // balanced public RPC: a node that has not seen the previous TX yet
-        // serves a stale nonce and the node that has rejects the broadcast
-        // with 'lower than the current nonce' (v29 evidence). Retry with a
-        // fresh nonce read — the same refresh-retry the operator nonce queue
-        // does for prod (operator-wallet-management).
+        // balanced public RPC: nodes disagree on the account's pending nonce
+        // (repro .tmp/retry-probe.mjs: two consecutive 'pending' reads serve
+        // the SAME nonce while the first TX is still propagating), so the
+        // broadcast rejects with 'lower than the current nonce'. A repeat of
+        // the remote read can serve the same stale value forever — the fix is
+        // a monotonic local counter: read once, then never sign below the
+        // highest nonce this bridge has already used (the operator nonce-queue
+        // pattern, applied to the fixture).
+        const baseNonce = await publicClient.getTransactionCount({
+          address: account.address,
+          blockTag: 'pending',
+        });
+        let nonce = Math.max(baseNonce, lastSignedNonce + 1);
         let lastErr: unknown;
-        for (let attempt = 0; attempt < 4; attempt++) {
+        for (let attempt = 0; attempt < 5; attempt++) {
           if (attempt > 0) {
-            await new Promise((r) => setTimeout(r, 1_000 * attempt));
+            await new Promise((r) => setTimeout(r, 1_000));
+            nonce += 1; // skip the contested slot — it may still land later
           }
           try {
-            const nonce = await publicClient.getTransactionCount({
-              address: account.address,
-              blockTag: 'pending',
-            });
-            return await walletClient.sendTransaction({
+            // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
+            console.log(`[wallet-bridge:tx] attempt=${attempt} nonce=${nonce} to=${tx.to} gas=${tx.gas}`);
+            const hash = await walletClient.sendTransaction({
               account,
               to: tx.to ?? null,
               data: (tx as { data?: Hex }).data,
@@ -228,10 +237,16 @@ async function main(): Promise<void> {
               gas: tx.gas ? BigInt(tx.gas) : undefined,
               nonce,
             });
+            lastSignedNonce = nonce;
+            return hash;
           } catch (err) {
             lastErr = err;
             const msg = err instanceof Error ? err.message : String(err);
-            if (!msg.includes('lower than the current nonce')) throw err;
+            const staleNonce =
+              msg.includes('lower than the current nonce') ||
+              msg.includes('nonce too low') ||
+              msg.includes('Missing or invalid parameters');
+            if (!staleNonce) throw err;
           }
         }
         throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
@@ -306,7 +321,7 @@ async function main(): Promise<void> {
       // to the generic 'La transacción falló' — this names the real cause.
       if (req.method === 'eth_sendTransaction' || req.method === 'eth_estimateGas') {
         // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
-        console.log(`[wallet-bridge:err] ${req.method} → ${message.slice(0, 300)}`);
+        console.log(`[wallet-bridge:err] ${req.method} → ${message.slice(0, 800)}`);
       }
       return { jsonrpc: '2.0', id: req.id, error: { code: -32000, message } };
     }

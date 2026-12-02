@@ -39,6 +39,8 @@ import { stopAllBulkheads } from './infra/bulkhead.js';
 import { disconnectRedis } from './infra/redis.js';
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
+import { offerBot } from './matchmaking/bot-offer.js';
+import { isBotDisabledByRecovery } from './matchmaking/bot-recovery.js';
 import { wireExhaustionHandler } from './matchmaking/exhaustion-wiring.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
 import { wireSweepNotifier } from './matchmaking/sweep-notifier.js';
@@ -108,6 +110,8 @@ export async function main(): Promise<void> {
 
   const redis = await connectRedis({ redisUrl: config.redisUrl, nodeEnv: config.nodeEnv });
 
+  const sessions = new SessionManager();
+
   const {
     fencingToken,
     bus,
@@ -117,7 +121,16 @@ export async function main(): Promise<void> {
     playerMutex,
     compensationMonitor,
     stopDlqMonitor,
-  } = createWorkerRuntime({ redis, nonceQueue });
+  } = createWorkerRuntime({
+    redis,
+    nonceQueue,
+    botOffer: config.botEnabled
+      ? (address, tier, gameType) => {
+          if (isBotDisabledByRecovery()) return;
+          sessions.notifyPlayer(address as `0x${string}`, offerBot(address, tier, gameType));
+        }
+      : undefined,
+  });
 
   // ── WS resume tokens ──────────────────────────────────────────────
   const resumeTokenStore = redis ? createResumeTokenStore(redis) : undefined;
@@ -132,7 +145,7 @@ export async function main(): Promise<void> {
   const slowlogReporter = await bootstrapSlowlog(redis);
 
   const siweVerifier = new SiweVerifier(nonceManager, config);
-  const sessions = new SessionManager();
+
   // H2: sweep → queue:timeout (sweep-notifier.ts); in-memory queue skipped.
   wireSweepNotifier(matchmaking, sessions);
   wireExhaustionHandler(matchmaking, sessions);
