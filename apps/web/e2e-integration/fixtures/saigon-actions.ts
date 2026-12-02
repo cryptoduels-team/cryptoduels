@@ -352,6 +352,19 @@ export async function readQueueEntryOfSaigon(
     abi: VAULT_QUEUE_READ_FRAGMENTS,
     functionName: 'queueEntryOf',
     args: [account.address],
-  })) as unknown as readonly [bigint, bigint, number, number];
-  return { expiresAt: entry[1], tier: entry[2], gameType: entry[3] };
+  })) as unknown as
+    | readonly [bigint, bigint, number, number]
+    | { amount: bigint; expiresAt: bigint; tier: number; gameType: number };
+  // viem decodes a named struct tuple as either a positional array or an
+  // object keyed by component names (same shape guard as useQueueEntry's
+  // parse effect — a viem output-shape change fails loudly here, too).
+  const raw = entry as unknown as Record<string, unknown>;
+  const values: readonly unknown[] = Array.isArray(entry)
+    ? [BigInt(entry[0]), BigInt(entry[1]), Number(entry[2]), Number(entry[3])]
+    : [BigInt(raw.amount as bigint), BigInt(raw.expiresAt as bigint), Number(raw.tier), Number(raw.gameType)];
+  return {
+    expiresAt: values[1] as bigint,
+    tier: values[2] as number,
+    gameType: values[3] as number,
+  };
 }

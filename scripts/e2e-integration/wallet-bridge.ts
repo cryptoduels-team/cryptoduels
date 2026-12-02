@@ -204,14 +204,37 @@ async function main(): Promise<void> {
             `eth_sendTransaction tx.from=${tx.from} does not match bridge signer ${account.address}. The caller likely picked the wrong player.`,
           );
         }
-        const hash = await walletClient.sendTransaction({
-          account,
-          to: tx.to ?? null,
-          data: (tx as { data?: Hex }).data,
-          value: tx.value ? BigInt(tx.value) : undefined,
-          gas: tx.gas ? BigInt(tx.gas) : undefined,
-        });
-        return hash;
+        // Deposit→search cascades three TXs in seconds against the load-
+        // balanced public RPC: a node that has not seen the previous TX yet
+        // serves a stale nonce and the node that has rejects the broadcast
+        // with 'lower than the current nonce' (v29 evidence). Retry with a
+        // fresh nonce read — the same refresh-retry the operator nonce queue
+        // does for prod (operator-wallet-management).
+        let lastErr: unknown;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          if (attempt > 0) {
+            await new Promise((r) => setTimeout(r, 1_000 * attempt));
+          }
+          try {
+            const nonce = await publicClient.getTransactionCount({
+              address: account.address,
+              blockTag: 'pending',
+            });
+            return await walletClient.sendTransaction({
+              account,
+              to: tx.to ?? null,
+              data: (tx as { data?: Hex }).data,
+              value: tx.value ? BigInt(tx.value) : undefined,
+              gas: tx.gas ? BigInt(tx.gas) : undefined,
+              nonce,
+            });
+          } catch (err) {
+            lastErr = err;
+            const msg = err instanceof Error ? err.message : String(err);
+            if (!msg.includes('lower than the current nonce')) throw err;
+          }
+        }
+        throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
       }
       case 'personal_sign': {
         // EIP-1474 canonical order: [message, address]. The browser-side viem
@@ -279,6 +302,12 @@ async function main(): Promise<void> {
       return { jsonrpc: '2.0', id: req.id, result };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      // e2e diagnostics (07-bot-offer): the UI maps unexplained bridge errors
+      // to the generic 'La transacción falló' — this names the real cause.
+      if (req.method === 'eth_sendTransaction' || req.method === 'eth_estimateGas') {
+        // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
+        console.log(`[wallet-bridge:err] ${req.method} → ${message.slice(0, 300)}`);
+      }
       return { jsonrpc: '2.0', id: req.id, error: { code: -32000, message } };
     }
   }
