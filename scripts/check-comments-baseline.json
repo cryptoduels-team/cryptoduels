@@ -74,12 +74,12 @@
       "why": "D+R 2026-12-01: the client-tier comments pin why NEXT_PUBLIC_APP_VERSION/GIT_SHA exist (server envs never reach the browser bundle) — the inlining contract lives in next.config, invisible from here."
     },
     "apps/worker/src/operator/clients.ts": {
-      "max": 25,
-      "why": "JD2 round2 fix (PR boot-check): typed {url,host,reason} contract of validateRpcFallbackUrls + userinfo redaction + ws field carry the security decision records (JD-B-001 leak guard, JD-A-201 typed reasons, JD-A-203 host-only exported surface)."
+      "max": 37,
+      "why": "JD r1 B1 (KG-followups): scoped Stryker disable/restore pairs (each line is the justification record of an unobservable mutant) + canonical boot-line contract + wave7-9 transport/reaper kills documenting viem shape observability."
     },
     "apps/worker/src/infra/logger-redaction.ts": {
-      "max": 5,
-      "why": "sanitizeUrlValue (KG follow-up #1): one decision record line pinning that URL VALUES are masked, not just keys (JD follow-up of PR 1810)."
+      "max": 15,
+      "why": "sanitizeUrlValue hardened per JD r1 (KG-followups): scheme set + substring scan + hash + credential-shape heuristics carry the security decision records for the URL-value mask layer."
     }
   }
 }

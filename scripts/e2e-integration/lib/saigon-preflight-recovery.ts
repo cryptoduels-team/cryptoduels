@@ -97,6 +97,25 @@ const recoveryAbi = [
   },
   {
     type: 'function',
+    name: 'queueEntryOf',
+    stateMutability: 'view',
+    inputs: [{ type: 'address' }],
+    outputs: [
+      { name: 'amount', type: 'uint256' },
+      { name: 'expiresAt', type: 'uint64' },
+      { name: 'tier', type: 'uint8' },
+      { name: 'gameType', type: 'uint8' },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'leaveQueue',
+    stateMutability: 'nonpayable',
+    inputs: [],
+    outputs: [],
+  },
+  {
+    type: 'function',
     name: 'lastActiveDuelId',
     stateMutability: 'view',
     inputs: [{ type: 'address' }],
@@ -262,4 +281,67 @@ export async function recoverStuckFixtures(deps: RecoverStuckFixturesDeps): Prom
     throw new Error(`Players still inDuel after recovery: ${offenders.join(', ')} — investigate.`);
   }
   log('recovery complete — all fixtures freed');
+}
+
+
+
+
+/** Deps for the KG-5 queue sweep: each player signs their OWN leaveQueue. */
+export interface RecoverStuckQueueEntriesDeps {
+  readonly publicClient: PublicClient;
+  readonly playerPks: readonly Hex[];
+  readonly chainId: number;
+  readonly rpcUrl: string;
+  readonly vault: Address;
+  readonly log?: (msg: string) => void;
+}
+
+/**
+ * KG-5 preflight (saldo residual de cola): a live queue entry left by a prior
+ * UI run contaminates every later balance-window spec — enterQueue escrows the
+ * tier amount OUT of balances[player] (CryptoDuelsVaultQueue.sol:106) and the
+ * expired-entry release credits it back INSIDE the next spec's window (v18
+ * evidence: loser delta 0n, W2 +1M of phantom return flow). The preflight
+ * therefore leaves the queue EMPTY like it leaves the duel flags free:
+ * settle/remove any live entry before the run starts. leaveQueue acts on
+ * _queue[msg.sender] — EACH player signs their own exit — and settles live
+ * AND expired entries (VaultQueue.sol:125-131). NoQueueEntry (0xf91a8a88)
+ * means a concurrent release got there first — the goal is met.
+ */
+export async function recoverStuckQueueEntries(deps: RecoverStuckQueueEntriesDeps): Promise<void> {
+  const { publicClient, playerPks, chainId, rpcUrl, vault, log } = deps;
+  for (const pk of playerPks) {
+    const account = privateKeyToAccount(pk, { nonceManager });
+    const client = createWalletClient({
+      account,
+      chain: {
+        id: chainId,
+        name: 'saigon',
+        nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
+        rpcUrls: { default: { http: [rpcUrl] } },
+      },
+      transport: http(rpcUrl),
+    });
+    const entry = (await publicClient.readContract({
+      address: vault,
+      abi: recoveryAbi,
+      functionName: 'queueEntryOf' as never,
+      args: [account.address] as never,
+    } as never)) as readonly [bigint, bigint, number, number];
+    if (entry[1] === 0n) continue;
+    log?.(`live queue entry @${account.address} (tier ${entry[2]}, game ${entry[3]}) — leaving`);
+    try {
+      const hash = await client.writeContract({
+        address: vault,
+        abi: recoveryAbi,
+        functionName: 'leaveQueue' as never,
+        args: [] as never,
+      } as never);
+      await publicClient.waitForTransactionReceipt({ hash });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes('NoQueueEntry') || msg.includes('0xf91a8a88')) continue;
+      throw err;
+    }
+  }
 }

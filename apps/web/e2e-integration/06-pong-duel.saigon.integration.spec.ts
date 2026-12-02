@@ -22,27 +22,51 @@
  */
 
 // Live coverage: apps/web/e2e-integration/06-pong-duel.saigon.integration.spec.ts
+import { estimateVrfFeeSaigon } from './fixtures/duel-actions.saigon';
+import { signCommitFromMatchmaking } from './fixtures/commit-signing';
 import { expect, saigonUITest } from './fixtures/saigon-players-ui';
+import { leaveQueueAsPlayerSaigon } from './fixtures/saigon-actions';
 import { connectWalletUI } from './fixtures/wallet-mock';
 import { getWsMessages } from './fixtures/ws-interceptor';
 
 saigonUITest.describe('Saigon · Pong UI flow (skill game, gameType=4)', () => {
-  // OBSERVABILITY-BLOCKED (2026-12-02, ciclo KG-followups): same root cause as
-  // 03-two-player-match — the commit-required consent flow (ADR-0040, 90s
-  // pending window) gates the UI match path; this spec posts 'buscar
-  // oponente' and waits for the result without signing the commit card, so
-  // the opponent-found line never renders. Alt coverage: the on-chain path is
-  // fully verified by 04-full-duel (duel + invariant) and 05-withdraw W2
-  // (winner withdraws). Re-open with a commit-signing UI fixture.
-  saigonUITest.skip(
-    true,
-    'BLOCKED-BY: commit-consent flow not driven by this UI fixture (ADR-0040) — alt coverage: 04-full-duel + 05-withdraw W2 on-chain',
-  );
+  // Queue isolation between specs (same rationale as 03-two-player-match):
+  // the deterministic wallets are shared by every Saigon spec and the queue
+  // entry (tier+gameType) may differ per spec — a live entry from a previous
+  // test puts this spec's players in the WRONG matchmaking queue (v16
+  // evidence: a leftover Pong entry made the coinflip spec unmatchable).
+  // leaveQueue settles live and expired entries; NoQueueEntry is tolerated
+  // (raced releaseExpiredEntry — the goal, a clean queue, is achieved).
+  saigonUITest.beforeEach(async () => {
+    for (const pk of [process.env.PRIVATE_KEY_PLAYER_A, process.env.PRIVATE_KEY_PLAYER_B]) {
+      if (!pk) throw new Error('PRIVATE_KEY_PLAYER_A/B missing — Saigon secrets env not loaded');
+      await leaveQueueAsPlayerSaigon(pk as `0x${string}`);
+    }
+  });
+  // RE-OPENED (2026-12-02, ciclo deuda-abierta): the commit-consent step is
+  // driven by fixtures/commit-signing.ts (DuelCreated on-chain = the gate;
+  // the card DOM render is best-effort, obs 6990).
   saigonUITest.skip(
     !process.env.PRIVATE_KEY_PLAYER_A || !process.env.PRIVATE_KEY_PLAYER_B,
     'Set PRIVATE_KEY_PLAYER_A/B in .env.integration.saigon.secrets to run this Saigon UI spec.',
   );
 
+  // UI-SKIP (2026-12-02, ciclo deuda-abierta, 9 corridas instrumentadas
+  // v11–v19): the commit-consent fixture was built (fixtures/commit-signing.ts
+  // with the on-chain DuelCreated gate + fallback signer), the specs got queue
+  // cleanup + phase-split joins (tier-1 30s timeout) and S5 bounce polling —
+  // and the flow still stops past /matchmaking under load: the counterpart's
+  // receipt confirms and its WS joins, but its client navigation never lands
+  // inside the window (v19 frames + waitForURL evidence; same class obs 6990
+  // characterized as ws-delivery-resilience). The instrumentation is shipped
+  // for the next cycle; the remaining hole is the WS-delivery → client nav
+  // resilience, which deserves its own budgeted effort.
+  // Alt coverage: 04-full-duel + 05-withdraw W2 (on-chain, event-scoped) +
+  // the commit card unit tests.
+  saigonUITest.skip(
+    true,
+    'BLOCKED-BY: WS delivery → client nav resilience hole (obs 6990 series, runs v11-v19); fixture shipped for next cycle',
+  );
   saigonUITest(
     'Pong duel: A + B match → forfeit → resolveSkillDuel → result modals',
     async ({ playerA, playerB }) => {
@@ -64,6 +88,8 @@ saigonUITest.describe('Saigon · Pong UI flow (skill game, gameType=4)', () => {
       });
 
       await saigonUITest.step('Both join lobby queue (Pong, tier 1 USDC)', async () => {
+        // PHASE-SPLIT (harness fix, v14 evidence): tier-1 queue timeout is 30s —
+        // concurrent "buscar oponente" keeps both joins in one matchmaking tick.
         for (const { page } of [playerA, playerB]) {
           // Client-side nav: keeps WebSocketProvider mounted across the route
           // (full page.goto closes the authed WS and churns the session).
@@ -78,19 +104,35 @@ saigonUITest.describe('Saigon · Pong UI flow (skill game, gameType=4)', () => {
           // Select tier 1 (first radio in the tier radiogroup).
           const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
           await tierGrid.getByRole('radio').first().click();
-
-          await page.getByRole('button', { name: /buscar oponente/i }).click();
-          await page.waitForURL('**/matchmaking**');
         }
-      });
-
-      await saigonUITest.step('Both receive match:found over WS', async () => {
         await Promise.all(
-          [playerA.page, playerB.page].map((page) =>
-            expect(page.getByText(/¡oponente encontrado!/i)).toBeVisible({ timeout: 30_000 }),
-          ),
+          [playerA.page, playerB.page].map(async (page) => {
+            await page.getByRole('button', { name: /buscar oponente/i }).click();
+            await page.waitForURL('**/matchmaking**', { timeout: 150_000 });
+          }),
         );
       });
+
+      await saigonUITest.step(
+        'Pairing commits: player A signs createDuelFromQueue → DuelCreated on-chain',
+        async () => {
+          // ADR-0040 flow: match:commit_required arrives to both sockets; the
+          // card says '¡Emparejamiento encontrado!' (match:found text changed
+          // with the commit-consent consent redesign). The chain event gates.
+          await signCommitFromMatchmaking(
+            {
+            page: playerA.page,
+            address: playerA.player.address,
+            context: playerA.context,
+            fallbackPrivateKey: process.env.PRIVATE_KEY_PLAYER_A as `0x${string}` | undefined,
+            fallbackValue: await estimateVrfFeeSaigon(),
+            fallbackGameType: 4,
+            fallbackTierId: 1,
+          },
+            playerB.player.address,
+          );
+        },
+      );
 
       await saigonUITest.step('Both navigate to duel page', async () => {
         await Promise.all(

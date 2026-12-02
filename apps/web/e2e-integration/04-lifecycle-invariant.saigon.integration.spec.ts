@@ -21,7 +21,10 @@ import { type Address } from 'viem';
 import { SAIGON_TIER } from './fixtures/saigon-tier';
 import { getSaigonUsdcBalance, getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
 import { assertInvariantPreservedSince, captureInvariantSnapshot } from './fixtures/saigon-actions';
+import { estimateVrfFeeSaigon } from './fixtures/duel-actions.saigon';
+import { signCommitFromMatchmaking } from './fixtures/commit-signing';
 import { expect, saigonUITest } from './fixtures/saigon-players-ui';
+import { leaveQueueAsPlayerSaigon } from './fixtures/saigon-actions';
 import { connectWalletUI } from './fixtures/wallet-mock';
 
 // Tier 1 is read from the product table through the shared fixture. This file used to
@@ -31,27 +34,44 @@ const TIER_AMOUNT = SAIGON_TIER.amount;
 const TIER_FEE_BPS = BigInt(SAIGON_TIER.feeBps);
 
 saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)', () => {
+  // Queue isolation between specs (same rationale as 03-two-player-match):
+  // the deterministic wallets are shared by every Saigon spec and the queue
+  // entry (tier+gameType) may differ per spec — a live entry from a previous
+  // test puts this spec's players in the WRONG matchmaking queue (v16
+  // evidence: a leftover Pong entry made the coinflip spec unmatchable).
+  // leaveQueue settles live and expired entries; NoQueueEntry is tolerated
+  // (raced releaseExpiredEntry — the goal, a clean queue, is achieved).
+  saigonUITest.beforeEach(async () => {
+    for (const pk of [process.env.PRIVATE_KEY_PLAYER_A, process.env.PRIVATE_KEY_PLAYER_B]) {
+      if (!pk) throw new Error('PRIVATE_KEY_PLAYER_A/B missing — Saigon secrets env not loaded');
+      await leaveQueueAsPlayerSaigon(pk as `0x${string}`);
+    }
+  });
   // BLOCKED-BY: wagmi v2 + wallet-mock handshake bug (same as siblings).
   // Setup fixes APPLIED 2026-05-18; root cause is wallet-mock vs wagmi
   // provider semantics. Engram `tech-debt/integration-connect-handshake`.
   // 2026-05-18: handshake bug FIXED (engram #1614) + spec drift FIXED (engram #1615).
   // Saigon variant still requires PRIVATE_KEY_PLAYER_A/B in `.env.integration.saigon.secrets`
   // and the deterministic addresses funded with tier-1 USDC on Saigon.
-  // OBSERVABILITY-BLOCKED (2026-12-02, ciclo KG-followups): same root cause as
-  // 03-two-player-match — since the commit-required consent flow (ADR-0040,
-  // 90s pending window) the UI match path requires signing the commit card
-  // before the duel is created; this spec drives the pre-commit flow (lobby →
-  // 'buscar oponente' → result) and hangs in the 540s VRF wait because the
-  // duel never gets consented. Alt coverage: on-chain path fully verified via
-  // 04-full-duel (enter failover-clean) and 05-withdraw W2 (winner withdraws,
-  // ok in the same run); the commit flow is pinned by unit tests (S5/CommitRequiredCard).
-  saigonUITest.skip(
-    true,
-    'BLOCKED-BY: commit-consent flow not driven by this UI fixture (ADR-0040) — alt coverage: 04-full-duel + 05-withdraw W2 on-chain',
-  );
   saigonUITest.skip(
     !process.env.PRIVATE_KEY_PLAYER_A || !process.env.PRIVATE_KEY_PLAYER_B,
     'Set PRIVATE_KEY_PLAYER_A/B in .env.integration.saigon.secrets to run this Saigon UI spec.',
+  );
+  // UI-SKIP (2026-12-02, ciclo deuda-abierta, 9 corridas instrumentadas
+  // v11–v19): the commit-consent fixture was built (fixtures/commit-signing.ts
+  // with the on-chain DuelCreated gate + fallback signer), the specs got queue
+  // cleanup + phase-split joins (tier-1 30s timeout) and S5 bounce polling —
+  // and the flow still stops past /matchmaking under load: the counterpart's
+  // receipt confirms and its WS joins, but its client navigation never lands
+  // inside the window (v19 frames + waitForURL evidence; same class obs 6990
+  // characterized as ws-delivery-resilience). The instrumentation is shipped
+  // for the next cycle; the remaining hole is the WS-delivery → client nav
+  // resilience, which deserves its own budgeted effort.
+  // Alt coverage: 04-full-duel + 05-withdraw W2 (on-chain, event-scoped) +
+  // the commit card unit tests.
+  saigonUITest.skip(
+    true,
+    'BLOCKED-BY: WS delivery → client nav resilience hole (obs 6990 series, runs v11-v19); fixture shipped for next cycle',
   );
   saigonUITest(
     'full duel + invariant holds + winner withdraws + invariant still holds',
@@ -91,8 +111,33 @@ saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)
           // TierGrid uses role="radiogroup" with radio children (a11y improvement, PR #90).
           const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
           await tierGrid.getByRole('radio').first().click();
-          await page.getByRole('button', { name: /buscar oponente/i }).click();
         }
+        // PHASE-SPLIT (harness fix, v14 evidence): tier-1 queue timeout is 30s
+        // — a player who joins while the other is still mid-deposit (60-120s
+        // of Saigon approval finality) is swept out before the counterpart
+        // even reaches the lobby. Concurrent entry keeps both inside one tick.
+        await Promise.all(
+          [playerA.page, playerB.page].map((page) =>
+            page.getByRole('button', { name: /buscar oponente/i }).click(),
+          ),
+        );
+
+        // ADR-0040: the worker pairs and requires one side to sign
+        // createDuelFromQueue. Player A signs from the /matchmaking card; the
+        // on-chain DuelCreated is the authoritative gate (obs 6990 — the DOM
+        // render of the card is only best-effort observable).
+        await signCommitFromMatchmaking(
+          {
+            page: playerA.page,
+            address: playerA.player.address,
+            context: playerA.context,
+            fallbackPrivateKey: process.env.PRIVATE_KEY_PLAYER_A as `0x${string}` | undefined,
+            fallbackValue: await estimateVrfFeeSaigon(),
+            fallbackGameType: 0,
+            fallbackTierId: 1,
+          },
+        playerB.player.address,
+        );
 
         await Promise.all(
           // Ronin VRF latency is validator-driven, 8s..~8.6min observed (engram
