@@ -98,12 +98,36 @@ export async function createDuelFromQueueAsPlayerSaigon(args: {
   gameType: number;
   tierId: number;
   value?: bigint;
-}): Promise<{ duelId: bigint; txHash: Hex; createdBlock: bigint }> {
+}): Promise<{ duelId: bigint; txHash: Hex; createdBlock: bigint; preQueueBlock: bigint }> {
   const { vault } = getSaigonAddresses();
   const player1 = buildSaigonWalletClient(args.p1Pk);
   const player2 = buildSaigonWalletClient(args.p2Pk);
+  // Block-pinned anchor BEFORE any escrow moves — the queue path escrows in
+  // enterQueue (not inside the create tx like the retired operator action),
+  // so block-pinned delta reads must start here, not at createdBlock-1.
+  const preQueueBlock = await saigonPublicClient.getBlockNumber();
 
   // Both entries must be live for isReadyFor() at createDuelFromQueue.
+  // Both entries must be live for isReadyFor() at createDuelFromQueue.
+  // A leftover LIVE entry (from a failed previous run within the TTL) reverts
+  // enterQueue with AlreadyQueued — leave first (returns the stake; the
+  // never-pausable exit). Expired entries are settled inside enterQueue.
+  for (const client of [player1, player2]) {
+    const entry = (await saigonPublicClient.readContract({
+      address: vault,
+      abi: vaultDuelAbi,
+      functionName: 'queueEntryOf',
+      args: [client.account.address],
+    })) as readonly [amount: bigint, expiresAt: bigint, tier: number, gameType: number];
+    if (entry[1] > BigInt(Math.floor(Date.now() / 1000))) {
+      const leaveHash = await client.writeContract({
+        address: vault,
+        abi: vaultDuelAbi,
+        functionName: 'leaveQueue',
+      });
+      await assertReceiptSuccess(leaveHash, `leaveQueue stale @${client.account.address}`);
+    }
+  }
   for (const client of [player1, player2]) {
     const joinHash = await client.writeContract({
       address: vault,
@@ -143,7 +167,7 @@ export async function createDuelFromQueueAsPlayerSaigon(args: {
   if (!created?.args.duelId) {
     throw new Error("DuelCreated event not found in createDuelFromQueue receipt");
   }
-  return { duelId: created.args.duelId, txHash, createdBlock };
+  return { duelId: created.args.duelId, txHash, createdBlock, preQueueBlock };
 }
 
 
