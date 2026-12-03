@@ -8,12 +8,13 @@
  * fire when the bot can pair). globalSetup tops the bot up from the operator
  * wallet once, when `PRIVATE_KEY_BOT` is present in the secrets env.
  *
- * Idempotent: every transfer/deposit reads the current balance first and only
- * sends the missing amount; the deposit skips entirely when the vault balance
- * already covers one tier-1 entry. Chain-pinned to Saigon (chainId 202601).
+ * Idempotent: a fully funded stack (vault escrow at the tier-1 minimum)
+ * performs no transfers at all; a shortfall run tops up RON and the bot
+ * wallet first, sending only the MISSING amount (balance read first), so
+ * repeat runs never double-fund. Chain-pinned to Saigon (chainId 202601).
  */
 
-import type { Address, PublicClient } from 'viem';
+import type { Address, Hex, PublicClient } from 'viem';
 import { createWalletClient, formatUnits, http, nonceManager } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
@@ -61,8 +62,15 @@ const botFundingAbi = [
   },
 ] as const;
 
-/** ERC20 transfer — the operator funds the bot's wallet (setup-bot-wallet parity). */
+/** ERC20 surface the operator funds the bot's wallet through. */
 const botFundingTransferAbi = [
+  {
+    type: 'function',
+    name: 'balanceOf',
+    stateMutability: 'view',
+    inputs: [{ type: 'address' }],
+    outputs: [{ type: 'uint256' }],
+  },
   {
     type: 'function',
     name: 'transfer',
@@ -115,7 +123,20 @@ export async function fundBot(deps: FundBotDeps): Promise<void> {
     transport: http(rpcUrl),
   });
 
-  // 1. RON for gas (enterQueue + createDuelFromQueue carry the VRF fee).
+  // 1. Vault escrow is the gate: a fully funded stack performs no transfers
+  // at all (no RON, no wallet top-up, no approve, no deposit) on repeat runs.
+  const escrowed = (await publicClient.readContract({
+    address: vault,
+    abi: botFundingAbi,
+    functionName: 'balances',
+    args: [bot.address],
+  } as never)) as bigint;
+  if (escrowed >= MIN_BOT_VAULT_USDC) {
+    return;
+  }
+
+  // 2. Shortfall run: RON for gas (enterQueue + createDuelFromQueue carry the
+  // VRF fee). Balance read first: only the missing RON moves.
   const botRon = await publicClient.getBalance({ address: bot.address });
   if (botRon < BOT_RON_TARGET) {
     const need = BOT_RON_TARGET - botRon;
@@ -124,42 +145,50 @@ export async function fundBot(deps: FundBotDeps): Promise<void> {
     log?.(`bot topped up ${formatUnits(need, 18)} RON → ${bot.address}`);
   }
 
-  // 2. USDC to the bot's wallet (vault deposit transfers FROM the bot —
-  // matched to the canonical setup-bot-wallet.ts funding step).
-  const depositTopUp = 500_000_000n; // 500 USDC wallet balance, per setup-bot-wallet
-
-  // 3. Vault escrow: exact approve + deposit (approval flows skill).
-  const escrowed = (await publicClient.readContract({
-    address: vault,
-    abi: botFundingAbi,
-    functionName: 'balances',
+  // 3. USDC to the bot's wallet (vault deposit transfers FROM the bot —
+  // matched to the canonical setup-bot-wallet.ts funding step). Balance
+  // read first: only the MISSING amount moves.
+  const walletUsdc = (await publicClient.readContract({
+    address: usdc,
+    abi: botFundingTransferAbi,
+    functionName: 'balanceOf',
     args: [bot.address],
   } as never)) as bigint;
-  if (escrowed < MIN_BOT_VAULT_USDC) {
-    const need = MIN_BOT_VAULT_USDC - escrowed;
-    // Pre-step: move USDC operator → bot so the vault deposit can pull from it.
+  const transferTopUp = 500_000_000n; // 500 USDC wallet balance, per setup-bot-wallet
+  const transferNeed = walletUsdc < transferTopUp ? transferTopUp - walletUsdc : 0n;
+  if (transferNeed > 0n) {
     const transferHash = await operator.writeContract({
       address: usdc,
       abi: botFundingTransferAbi,
       functionName: 'transfer',
-      args: [bot.address, depositTopUp],
+      args: [bot.address, transferNeed],
     });
-    await publicClient.waitForTransactionReceipt({ hash: transferHash });
-    log?.(`bot wallet funded with ${formatUnits(depositTopUp, 6)} USDC`);
-    const approvalHash = await botWallet.writeContract({
-      address: usdc,
-      abi: botFundingAbi,
-      functionName: 'approve',
-      args: [vault, need],
-    });
-    await publicClient.waitForTransactionReceipt({ hash: approvalHash });
-    const depositHash = await botWallet.writeContract({
-      address: vault,
-      abi: botFundingAbi,
-      functionName: 'deposit',
-      args: [need],
-    });
-    const receipt = await publicClient.waitForTransactionReceipt({ hash: depositHash });
-    log?.(`bot deposit ${formatUnits(need, 6)} USDC → ${receipt.status}`);
+    const transferReceipt = await publicClient.waitForTransactionReceipt({ hash: transferHash });
+    if (transferReceipt.status !== 'success') {
+      throw new Error(`bot USDC transfer reverted (tx ${transferHash})`);
+    }
+    log?.(
+      `bot wallet funded with ${formatUnits(transferNeed, 6)} USDC (wallet was at ${formatUnits(walletUsdc, 6)})`,
+    );
   }
+  // 4. Exact approve + deposit to close the escrow gap (approval flows skill).
+  const depositNeed = MIN_BOT_VAULT_USDC - escrowed;
+  const approvalHash = await botWallet.writeContract({
+    address: usdc,
+    abi: botFundingAbi,
+    functionName: 'approve',
+    args: [vault, depositNeed],
+  });
+  await publicClient.waitForTransactionReceipt({ hash: approvalHash });
+  const depositHash = await botWallet.writeContract({
+    address: vault,
+    abi: botFundingAbi,
+    functionName: 'deposit',
+    args: [depositNeed],
+  });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash: depositHash });
+  if (receipt.status !== 'success') {
+    throw new Error(`bot vault deposit reverted (tx ${depositHash})`);
+  }
+  log?.(`bot deposit ${formatUnits(depositNeed, 6)} USDC → ${receipt.status}`);
 }

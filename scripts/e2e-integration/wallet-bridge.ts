@@ -214,7 +214,9 @@ async function main(): Promise<void> {
         // the remote read can serve the same stale value forever — the fix is
         // a monotonic local counter: read once, then never sign below the
         // highest nonce this bridge has already used (the operator nonce-queue
-        // pattern, applied to the fixture).
+        // pattern, applied to the fixture). Anything that is NOT a stale-nonce
+        // rejection (invalid params, reverts) fails fast — classifying it as
+        // stale would burn nonce slots on a shared signer.
         const baseNonce = await publicClient.getTransactionCount({
           address: account.address,
           blockTag: 'pending',
@@ -244,8 +246,7 @@ async function main(): Promise<void> {
             const msg = err instanceof Error ? err.message : String(err);
             const staleNonce =
               msg.includes('lower than the current nonce') ||
-              msg.includes('nonce too low') ||
-              msg.includes('Missing or invalid parameters');
+              msg.includes('nonce too low');
             if (!staleNonce) throw err;
           }
         }

@@ -92,8 +92,9 @@ export function installLogTee(envVar: string): void {
   const raw = process.env[envVar]?.trim();
   if (!raw) return;
 
-  const path = resolveTeePath(raw);
-  if (!path) return;
+  const resolved = resolveTeePath(raw);
+  if (!resolved) return;
+  const path: string = resolved;
 
   const origLog = console.log.bind(console);
   const origErr = console.error.bind(console);

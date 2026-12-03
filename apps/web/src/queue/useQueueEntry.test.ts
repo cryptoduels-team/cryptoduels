@@ -399,7 +399,7 @@ describe('useQueueEntry', () => {
     // must hold ONE subscription across parent-driven re-renders.
     const now = BigInt(Math.floor(Date.now() / 1000));
     let filterId = 0;
-    const counts = { newFilter: 0, uninstallFilter: 0 };
+    const counts = { newFilter: 0, uninstallFilter: 0, gfc: 0 };
     const { Wrapper, settle } = makeWalletWrapper({
       eth_newFilter: () => {
         counts.newFilter++;
@@ -409,7 +409,11 @@ describe('useQueueEntry', () => {
         counts.uninstallFilter++;
         return true;
       },
-      eth_getFilterChanges: () => [],
+      // Polls of the watcher's own filter: the liveness signal asserted below.
+      eth_getFilterChanges: () => {
+        counts.gfc++;
+        return [];
+      },
       eth_getLogs: () => [],
       eth_blockNumber: advancingBlockNumber(),
       eth_call: (p: unknown) => {
@@ -420,46 +424,53 @@ describe('useQueueEntry', () => {
       },
     });
 
-    // A parent that re-renders ~110 times in 5.5s, driving the hook's
-    // consumer through the re-render storm prod produces (setEntry per
-    // refetch, timer ticks, etc.).
+    // A storm that re-renders the hook ~110 times in 5.5 s, like prod
+    // (setEntry per refetch, timer ticks, etc.). The tick lives ABOVE the
+    // wallet Wrapper: a re-created Wrapper element is a fresh WalletContext
+    // value, which is what re-renders the hook — a re-rendered parent alone
+    // would not, because the hook's element is stable and React bails out.
     const { createElement, useEffect, useState } = await import('react');
-    function Parent({ children }: { children?: React.ReactNode }) {
-      const [, setState] = useState(0);
+    function Storm({ children }: { children?: React.ReactNode }) {
+      const [, setTick] = useState(0);
       useEffect(() => {
-        const iv = setInterval(() => setState((n) => n + 1), 50);
+        const iv = setInterval(() => setTick((t) => t + 1), 50);
         return () => clearInterval(iv);
       }, []);
-      return createElement('div', null, children);
-    }
-    // Component composition hooks (not direct calls): the Wallet harness
-    // Wrapper has hooks inside — invoking it directly would break them. The
-    // storm re-render component renders the harness Wrapper as a component.
-    function Storm({ children }: { children?: React.ReactNode }) {
-      return createElement(Wrapper, null, createElement(Parent, null, children));
+      return createElement(Wrapper, null, children);
     }
     const { result, unmount } = renderHook(() => useQueueEntry(), {
-      wrapper: Storm,
+      wrapper: (props: { children: React.ReactNode }) => createElement(Storm, null, props.children),
     });
     await settle();
-    // One poll tick beyond viem's default polling interval: the filter is
-    // created first tick; a per-render recreate would have spawned dozens
-    // of filters before reaching this point.
+    // Absorb cross-test filter retries: the harness answers every wagmi
+    // client from one module-level table, and viem's transport retries a
+    // failed `eth_newFilter` (unscripted in a prior test) with exponential
+    // backoff: +150/+450/+1050 ms cumulative from the first failure (default
+    // retryDelay 150, retryCount 3). The 350 ms grace absorbs the early
+    // retries only; late ones can still land, and the caps have zero
+    // headroom — latent flake, monitored by the suite. The reset below drops
+    // what landed before settle so the caps measure this hook's two
+    // watchers.
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    counts.newFilter = 0;
+    counts.uninstallFilter = 0;
+    counts.gfc = 0;
+    // One poll tick beyond viem's default 4 s polling interval: with fixed
+    // identity the effect ran once at mount, so the window sees zero filter
+    // churn across the ~100 re-renders. With the old inline identity the
+    // effect re-ran every render, recreating both filters per render.
+    // RED baseline (inline abi/onLogs, old storm, 3 hook renders):
+    // newFilter=6/uninstall=4 — already above both caps; with the storm now
+    // driving the hook, the same bug measured 84/84 in this window.
     await new Promise((resolve) => setTimeout(resolve, 5_200));
 
-    // The watcher ran: its first poll created a filter.
-    expect(counts.newFilter).toBeGreaterThanOrEqual(1);
-    // The point: re-renders must NOT churn filters. Measured facts
-    // (harness, 5.2s window):
-    //   - no re-render storm: newFilter=2 (one creation per watcher), 0 uninstall
-    //     — the fix's stable identity is what this asserts;
-    //   - RED baseline (inline abi/onLogs, same storm): newFilter=6/uninstall=4.
-    // A per-render recreate under this storm would be ~55+ creations and
-    // ~55 teardowns; either number above the caps is the prod 400 loop
-    // (engram #7052 — Ronin's public RPC rate-limits eth_newFilter with
-    // HTTP 400/-32006, which was filling the player's console).
-    expect(counts.newFilter).toBeLessThan(10);
-    expect(counts.uninstallFilter).toBeLessThan(8);
+    // FIXED IDENTITY — one filter per watcher lifetime, zero churn: at most
+    // one re-subscription per watcher (2) in the whole window, and no
+    // teardown, ever. Both watchers are alive: each polls its mount-time
+    // filter (viem's 4 s tick) against the harness answer during the window.
+    expect(counts.newFilter).toBeLessThanOrEqual(2);
+    expect(counts.uninstallFilter).toBe(0);
+    expect(counts.gfc).toBeGreaterThanOrEqual(2);
     expect(result.current.error).toBeNull();
     unmount();
   });
