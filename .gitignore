@@ -184,6 +184,11 @@ crytic-export/
 # Anclado a la raiz: no ignorar ningun otro dir rea-intelligence anidado.
 /odd/rea-intelligence/
 
+# REA research consolidada (2026-12-03): hallazgos, estudios, clones de fuente
+# y roadmap de ingenieria inversa. Sucedé a la exclusion de arriba; anclado a
+# la raiz para no ignorar codigo de producto anidado.
+/rea-research/
+
 # Pen design artifacts. Working files, not a source of truth for the code.
 # The handoff and the tokens live in code; keep these out of the repo and
 # share them out of band. Anchored rules on purpose: a bare "*.png" would
