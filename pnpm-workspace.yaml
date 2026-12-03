@@ -164,6 +164,10 @@ overrides:
   # "Surgical Transitive Updates with pnpm"). Verified with `graph codegen`,
   # `graph build` and the subgraph node tests before merging.
   "cross-spawn@>=7.0.0 <7.0.5": "^7.0.5" # GHSA-3xgq-45jj-v275 (high): ReDoS — same major
+  # CVE critical (Nov 2026): command injection on Windows when spawning .bat/.cmd
+  # (batch-file argument injection). Patched in 7.1.0 (the 7.0.6 installed via the
+  # selector above was still vulnerable). Floor raised to the patched release.
+  "cross-spawn@>=7.0.0 <7.1.0": "^7.1.2"
   "ejs@<3.1.10": "^3.1.10" # GHSA-ghr5-ch3p-vcr6 (moderate): pollution — same major
   # GHSA-5j98-mcp5-4vw2 / CVE-2025-64756 (high): glob CLI `--cmd` command
   # injection. Affected: `>=11.0.0 <11.1.0` (also `>=10.2.0 <10.5.0`); patched
@@ -181,8 +185,10 @@ overrides:
   "glob@11.1.0": "^14.0.2"
   # GHSA-cf2h-pxjq-68xw (high): minimatch 11.0.x quadratic compile rule; the
   # previous floor >=11.0.1 let 11.0.3 (apps__web>@serwist/next>glob) stay
-  # unpatched. Raised to the patched release.
-  "minimatch": ">=11.0.7"
+  # unpatched. Raised to the patched release. Raised to >=11.0.8 (2026-12-03):
+  # the escape() output-differential advisory (moderate) and the >=7.4.0 range
+  # of the quadratic-compile advisory both fix in 11.0.8.
+  "minimatch": ">=11.0.8"
   # GHSA-v56q-mh7h-f735 + GHSA-wf6x-7x77-mvgw + GHSA-xvcm-6775-5m9r (high):
   # prototype pollution + DoS. Single union selector because overlap
   # precedence is undocumented (pnpm.io/settings/dependency-resolution).
