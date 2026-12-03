@@ -421,6 +421,14 @@ it('loads data asynchronously', async () => {
 });
 ```
 
+### Harness de hooks con watchers: las tres formas de quedar verde sobre código roto
+
+Cuando el hook abre filtros RPC (`watchContractEvent`, `useWatchContractEvent`) y el test cuenta esas llamadas, el número es la aserción y el harness la puede falsear de tres maneras. Medido en `apps/web/src/queue/useQueueEntry.test.ts` (QE.18, PR #1814):
+
+1. **El cap se fija por debajo del RED baseline observado.** Todo cap o umbral nace del bug puesto: mide cuánto produce el defecto reintroducido a mano y escribe el cap por debajo, con margen; un número escrito antes de medir no puede fallar. Histórico de `apps/web/src/queue/useQueueEntry.test.ts` (QE.18): caps `<10`/`<8` sobre un RED medido de 6/4 — el test viejo pasaba con el bug reintroducido; el fix los apretó a `<=2`/`0`.
+2. **El «storm» tiene que re-renderizar el hook, no solo el padre.** Un padre que hace `setTick` y devuelve `children` sin más no re-renderiza nada: el elemento del hijo es referencialmente estable y React hace bailout (`useQueueEntry.test.ts:428-432`). El tick va **arriba** del provider cuyo *value* cambia (el `Wrapper` se re-crea), que es lo que arrastra al hook. Un test que dice «110 renders» y provoca uno es un test que no ejercita el path.
+3. **Los retries del transporte real sangran de un test al siguiente.** Con tablas de respuestas a scope de módulo, un `eth_newFilter` sin scriptear en un test anterior deja a viem reintentando con backoff y esas llamadas caen en la ventana del siguiente test (`apps/web/src/queue/useQueueEntry.test.ts`, QE.18). Dos salidas: grace ≥ backoff máximo del transporte real **y** reset de contadores tras el settle, o `retryCount` fijado en el transporte del harness. Los defaults instalados de viem (`retryDelay: 150`, `retryCount: 3`, backoff exponencial) ponen el ultimo retry a ~1050 ms del primer fallo: un grace de 350 ms (como el de QE.18) no cubre los retries tardíos y el cap `<=2` queda sin margen — es fragilidad latente documentada, no robustez; o sube el grace por encima del backoff actual, fija `retryCount: 0` en el transporte del harness, o asume el flake y monitorea. La aserción actual (`gfc >= 2` como liveness) sigue atrapando un watcher muerto aunque el flake aparezca.
+
 ## 6. TanStack Query
 
 ### Reusable test wrapper (`src/test/render-utils.tsx`)

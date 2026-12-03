@@ -414,6 +414,16 @@ const replacer = (_k: string, v: unknown) => typeof v === 'bigint' ? v.toString(
 JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 ```
 
+## Testing de dinero: harness e2e (bot-funding, wallet-bridge)
+
+Un harness de fondeo gasta dinero de testnet y es código de dinero: se valida como el producto.
+
+- **Balance primero, transferencia después — y solo el déficit.** `scripts/e2e-integration/lib/bot-funding.ts:128-136` lee `vault.balances(bot)` y sale sin tocar nada si ya está fondeado; `:140-146` topa solo el RON que falta y `:148-172` solo el USDC que falta. Una transferencia incondicional duplica el fondeo entre runs (el bug original del PR #1814).
+- **El gate es el escrow, no la wallet.** El early-return mira el balance del vault: es la condición que hace el harness idempotente en runs repetidos.
+- **Assert del receipt, no del log.** Los movimientos de valor (`:166-169` transfer, `:190-192` deposit) hacen `waitForTransactionReceipt` + `status !== 'success'` → `throw`. Un revert logueado deja el harness corriendo como si hubiera fondeado. Gap residual declarado: el `approve` exacto (`:176-182`) y el envío RON (`:143-144`) awaits el receipt pero aún no inspeccionan `status` — la regla es la norma; cubrirlas es el follow-up.
+- **Nonces: mismo principio.** `scripts/e2e-integration/wallet-bridge.ts:143-144` y `:210-229` no confían en el `pending` del RPC: leen una vez y firman por encima del nonce más alto ya usado (`Math.max(baseNonce, lastSignedNonce + 1)`), como la operator nonce queue.
+- **«Idempotente» en un docblock no es una prueba.** Si el comentario afirma una propiedad, el harness la ejercita (re-run verde sin ninguna transferencia) o el comentario se borra: la claim narrativa fue el finding, no el código.
+
 ## Key Principles
 
 1. **BigInt everywhere** — Desde Solidity uint256 hasta frontend display boundary

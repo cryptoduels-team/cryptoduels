@@ -113,7 +113,7 @@ Ese archivo es tambien donde viven **todos** los settings de pnpm 11+ (`nodeLink
     "test:run": "turbo run test:run",
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "turbo run test:e2e",
-    "type-check": "turbo run type-check && tsc --noEmit -p specs/tsconfig.json",
+    "type-check": "turbo run type-check && tsc --noEmit -p specs/tsconfig.json && tsc --noEmit -p scripts/e2e-integration/tsconfig.json",
     "deploy": "turbo deploy"
   },
   "devDependencies": { "turbo": "^2.11.10" }
@@ -121,6 +121,8 @@ Ese archivo es tambien donde viven **todos** los settings de pnpm 11+ (`nodeLink
 ```
 
 `lint` **no** pasa por turbo: es `biome check --error-on-warnings .` sobre el repo entero (un solo proceso, sin cache por workspace). `compile` tampoco existe como script raiz: se ejecuta con `pnpm --filter contracts compile`.
+
+> **Cada `tsconfig.json` fuera de los workspaces de turbo se cablea en este string en el mismo commit.** `turbo run type-check` solo ve workspaces de `pnpm-workspace.yaml`; un `tsconfig` añadido bajo `specs/` o `scripts/` que nadie pasa a `tsc -p` es config muerta: ningún gate lo lee, y si el path tampoco está en los `includes` de `biome.json`, el código bajo ella queda sin tipos ni lint (PR #1814: `scripts/e2e-integration/tsconfig.json` nació huérfano y por eso `bot-funding.ts` compilaba con un `Hex` sin importar — dos rondas de review lo cazaron antes que un gate). Fuente: `package.json:69` (`type-check`).
 
 **CRITICAL**: Always commit `pnpm-lock.yaml`. Turborepo uses the lockfile to compute dependency hashes. Missing lockfile = unpredictable cache behavior. `hooks-guard` bloquea la edicion manual del lockfile; CI instala con `--frozen-lockfile`.
 
