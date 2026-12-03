@@ -40,6 +40,14 @@ const QUEUE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   InvalidGameType: 'Tipo de juego no válido. Elige otro.',
 };
 
+/**
+ * Stale-nonce rejection (load-balanced RPC: the node that takes the broadcast
+ * already counted a previous TX that slower nodes had not served). Retryable —
+ * the tx never left the wallet, so the message must not read as a revert.
+ */
+const NONCE_STALE_MESSAGE =
+  'La red está sincronizando el estado de tu cuenta. Espera unos segundos e inténtalo de nuevo.';
+
 function hasCause(value: unknown): value is { cause?: unknown } {
   return typeof value === 'object' && value !== null && 'cause' in value;
 }
@@ -123,6 +131,10 @@ export function parseQueueError(err: unknown): string {
 
   for (const link of chain) {
     const msg = link.message;
+
+    if (msg.includes('lower than the current nonce')) {
+      return NONCE_STALE_MESSAGE;
+    }
 
     for (const [name, message] of Object.entries(QUEUE_ERROR_MESSAGES)) {
       if (msg.includes(name)) {

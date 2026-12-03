@@ -13,7 +13,12 @@
  * there, because sessions are created after the runtime.
  */
 
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import { offerBot } from './bot-offer.js';
+import { isBotDisabledByRecovery } from './bot-recovery.js';
+import type { RedisMatchmakingQueueConfig } from './redis-queue.js';
 
 export type SweepNotifier = (address: string, message: ServerMessage) => void;
 
@@ -40,18 +45,45 @@ export class SweepNotifierHolder {
  * Bootstrap wiring: attach the sweep notifier to the Redis queue (if the
  * runtime built one) so evicted players receive queue:timeout. Best-effort:
  * an in-memory queue has no async sweep, so it is skipped.
+ *
+ * Type contract: the Union keeps the compiler honest (GGA R2) — an in-memory
+ * queue simply has neither method and the runtime casts stay narrow.
  */
 export function wireSweepNotifier(
-  matchmaking: unknown,
+  matchmaking: SweepWireable | IMatchmakingQueue | null,
   sessions: { notifyPlayer(address: string, message: ServerMessage): void },
+  botOffer?: (address: string, tier: number, gameType: GameType | undefined) => void,
 ): void {
-  const queue = matchmaking as Partial<RedisMatchmakingQueue> | null;
-  if (queue === null || typeof queue.setSweepNotifier !== 'function') return;
-  queue.setSweepNotifier((address, message) => {
+  if (matchmaking === null) return;
+  const wireable = matchmaking as Partial<SweepWireable>;
+  if (botOffer !== undefined && typeof wireable.setBotOffer === 'function') {
+    (matchmaking as SweepWireable).setBotOffer(botOffer);
+  }
+  if (typeof wireable.setSweepNotifier !== 'function') return;
+  (matchmaking as SweepWireable).setSweepNotifier((address, message) => {
     sessions.notifyPlayer(address as `0x${string}`, message);
   });
 }
 
-interface RedisMatchmakingQueue {
+/** The late-wiring surface both queue implementations expose (bootstrap casts). */
+interface SweepWireable {
   setSweepNotifier(notifyPlayer: SweepNotifier): void;
+  setBotOffer(offer: NonNullable<RedisMatchmakingQueueConfig['botOffer']>): void;
+}
+
+/**
+ * Constitution #8 sweep offer callback factory: the sweep evicts a tier-1
+ * player (30s) before the 60s max-wait timer fires, so the sweep must OFFER
+ * the bot itself — never inject. Availability gates (`botEnabled` network
+ * gate + recovery self-heal disable) are the caller's validated config.
+ */
+export function makeSweepBotOffer(
+  botEnabled: boolean,
+  sessions: { notifyPlayer(address: string, message: ServerMessage): void },
+): NonNullable<RedisMatchmakingQueueConfig['botOffer']> | undefined {
+  if (!botEnabled) return undefined;
+  return (address, tier, gameType) => {
+    if (isBotDisabledByRecovery()) return;
+    sessions.notifyPlayer(address as `0x${string}`, offerBot(address, tier, gameType));
+  };
 }

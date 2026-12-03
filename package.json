@@ -66,7 +66,7 @@
     "check:internal-links": "node scripts/check-internal-links.mjs",
     "abi:snapshot": "node --import tsx scripts/check-abi-parity.ts --write",
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
-    "type-check": "turbo run type-check && tsc --noEmit -p specs/tsconfig.json",
+    "type-check": "turbo run type-check && tsc --noEmit -p specs/tsconfig.json && tsc --noEmit -p scripts/e2e-integration/tsconfig.json",
     "type-check:hooks": "tsc --noEmit -p .pi/tsconfig.json",
     "test:inspect": "pnpm --filter worker run test -- --inspect-brk",
     "bisect": "node scripts/bisect.mjs",

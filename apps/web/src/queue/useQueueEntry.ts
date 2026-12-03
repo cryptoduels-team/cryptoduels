@@ -5,12 +5,22 @@ import {
   VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
   VAULT_QUEUE_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useReadContract, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
 
-// ── Types ──────────────────────────────────────────────────────────────────
+// ── Types ──────────────────────────────────────────────────────────────
+
+/**
+ * Stable identity for both queue-event watchers: wagmi's effect deps include
+ * `abi`, so a per-render array recreates the filter subscription every render
+ * (prod 400 loop — QE.18). One module-level array serves both watchers.
+ */
+const QUEUE_EVENT_FRAGMENTS = [
+  VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
+  VAULT_QUEUE_LEFT_EVENT_FRAGMENT,
+] as const;
 
 export interface QueueEntryInfo {
   /** Amount locked (USDC units, 6 decimals). */
@@ -110,25 +120,28 @@ export function useQueueEntry() {
     }
   }, [address, entryRaw, readError]);
 
-  // Refetch when a queue event for this player lands. Both `QueueEntered` and
-  // `QueueLeft` can be emitted by another tab (or the permissionless
-  // releaseExpiredEntry). wagmi decodes the logs before the callback, so the
-  // player is read straight off `args`; a full decode failure arrives without
-  // a player and is skipped.
-  const refetchIfMine = (logs: { args?: { player?: `0x${string}` } }[]) => {
-    if (!address) return;
-    for (const log of logs) {
-      const player = log.args?.player;
-      if (player !== undefined && player.toLowerCase() === address.toLowerCase()) {
-        void refetch();
-        return;
+  // Refetch when a queue event for this player lands. Both events can be
+  // emitted by another tab (or the permissionless releaseExpiredEntry). wagmi
+  // decodes the logs before the callback, so the player is read straight off
+  // `args`; a full decode failure arrives without a player and is skipped.
+  // Memoized: inline identities recreated the filter per render (QE.18).
+  const refetchIfMine = useCallback(
+    (logs: { args?: { player?: `0x${string}` } }[]) => {
+      if (!address) return;
+      for (const log of logs) {
+        const player = log.args?.player;
+        if (player !== undefined && player.toLowerCase() === address.toLowerCase()) {
+          void refetch();
+          return;
+        }
       }
-    }
-  };
+    },
+    [address, refetch],
+  );
 
   useWatchContractEvent({
     address: VAULT_ADDRESS,
-    abi: [VAULT_QUEUE_ENTERED_EVENT_FRAGMENT],
+    abi: QUEUE_EVENT_FRAGMENTS,
     eventName: 'QueueEntered',
     chainId: CHAIN_ID,
     onLogs: refetchIfMine,
@@ -136,7 +149,7 @@ export function useQueueEntry() {
 
   useWatchContractEvent({
     address: VAULT_ADDRESS,
-    abi: [VAULT_QUEUE_LEFT_EVENT_FRAGMENT],
+    abi: QUEUE_EVENT_FRAGMENTS,
     eventName: 'QueueLeft',
     chainId: CHAIN_ID,
     onLogs: refetchIfMine,

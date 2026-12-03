@@ -160,6 +160,11 @@ it('deja el duelo pendiente y no paga si el operador revierte', async () => {
    `docs/escaped-defects.md` entrada 2, visto dos veces en el review de PR #1704 —
    `vrf-oracle.ts` devolvía `undefined` sin decir nada y `oracle-service.test.ts`
    saltaba la aserción de `estimateGas`.
+9. **Cap de contador por encima del RED baseline** → el umbral nace del bug puesto: se
+   mide cuántas veces ocurre el efecto con el defecto reintroducido y el cap se fija por
+   debajo, con margen. Un `toBeLessThan(10)` sobre un defecto que ya produce 6 no
+   puede fallar (`apps/web/src/queue/useQueueEntry.test.ts`, QE.18; las otras dos trampas
+   del mismo harness, en `react-component-testing` §5).
 
 ## 7. Referencias
 

@@ -386,4 +386,92 @@ describe('useQueueEntry', () => {
     );
     second.unmount();
   });
+
+  it('QE.18 — event watcher survives re-renders: one filter, not one per render (prod 400 loop)', {
+    timeout: 30_000,
+  }, async () => {
+    // Prod evidence (HAR 2026-12-02, director; engram #7052): the hook called
+    // `useWatchContractEvent` with an inline `abi` array and inline `onLogs`,
+    // whose identities change every render — wagmi's effect deps re-ran the
+    // subscription per render, tearing down and recreating `eth_newFilter`
+    // twice per second. Ronin's public RPC rate-limits filter creation with
+    // HTTP 400 / -32006, which filled the player's console. One hook lifetime
+    // must hold ONE subscription across parent-driven re-renders.
+    const now = BigInt(Math.floor(Date.now() / 1000));
+    let filterId = 0;
+    const counts = { newFilter: 0, uninstallFilter: 0, gfc: 0 };
+    const { Wrapper, settle } = makeWalletWrapper({
+      eth_newFilter: () => {
+        counts.newFilter++;
+        return `0x${(++filterId).toString(16)}`;
+      },
+      eth_uninstallFilter: () => {
+        counts.uninstallFilter++;
+        return true;
+      },
+      // Polls of the watcher's own filter: the liveness signal asserted below.
+      eth_getFilterChanges: () => {
+        counts.gfc++;
+        return [];
+      },
+      eth_getLogs: () => [],
+      eth_blockNumber: advancingBlockNumber(),
+      eth_call: (p: unknown) => {
+        const tx = (p as [{ data?: string }])[0];
+        return tx?.data?.slice(0, 10) === '0xb985f012'
+          ? queueEntryOfAnswer(1_000_000n, now + 600n, 1, 0)
+          : '0x';
+      },
+    });
+
+    // A storm that re-renders the hook ~110 times in 5.5 s, like prod
+    // (setEntry per refetch, timer ticks, etc.). The tick lives ABOVE the
+    // wallet Wrapper: a re-created Wrapper element is a fresh WalletContext
+    // value, which is what re-renders the hook — a re-rendered parent alone
+    // would not, because the hook's element is stable and React bails out.
+    const { createElement, useEffect, useState } = await import('react');
+    function Storm({ children }: { children?: React.ReactNode }) {
+      const [, setTick] = useState(0);
+      useEffect(() => {
+        const iv = setInterval(() => setTick((t) => t + 1), 50);
+        return () => clearInterval(iv);
+      }, []);
+      return createElement(Wrapper, null, children);
+    }
+    const { result, unmount } = renderHook(() => useQueueEntry(), {
+      wrapper: (props: { children: React.ReactNode }) => createElement(Storm, null, props.children),
+    });
+    await settle();
+    // Absorb cross-test filter retries: the harness answers every wagmi
+    // client from one module-level table, and viem's transport retries a
+    // failed `eth_newFilter` (unscripted in a prior test) with exponential
+    // backoff: +150/+450/+1050 ms cumulative from the first failure (default
+    // retryDelay 150, retryCount 3). The 350 ms grace absorbs the early
+    // retries only; late ones can still land, and the caps have zero
+    // headroom — latent flake, monitored by the suite. The reset below drops
+    // what landed before settle so the caps measure this hook's two
+    // watchers.
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    counts.newFilter = 0;
+    counts.uninstallFilter = 0;
+    counts.gfc = 0;
+    // One poll tick beyond viem's default 4 s polling interval: with fixed
+    // identity the effect ran once at mount, so the window sees zero filter
+    // churn across the ~100 re-renders. With the old inline identity the
+    // effect re-ran every render, recreating both filters per render.
+    // RED baseline (inline abi/onLogs, old storm, 3 hook renders):
+    // newFilter=6/uninstall=4 — already above both caps; with the storm now
+    // driving the hook, the same bug measured 84/84 in this window.
+    await new Promise((resolve) => setTimeout(resolve, 5_200));
+
+    // FIXED IDENTITY — one filter per watcher lifetime, zero churn: at most
+    // one re-subscription per watcher (2) in the whole window, and no
+    // teardown, ever. Both watchers are alive: each polls its mount-time
+    // filter (viem's 4 s tick) against the harness answer during the window.
+    expect(counts.newFilter).toBeLessThanOrEqual(2);
+    expect(counts.uninstallFilter).toBe(0);
+    expect(counts.gfc).toBeGreaterThanOrEqual(2);
+    expect(result.current.error).toBeNull();
+    unmount();
+  });
 });

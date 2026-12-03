@@ -1,10 +1,12 @@
 {
   "contract": "VRFCoordinator",
   "artifact": "contracts/deployments/saigon/VRFCoordinator.json",
-  "reason": "coordinator redeployed 2026-11-21 to 0x68c8ff697d99317a2f62ef96c4d33a8ab39e5776 with current source (ZeroRefundAddress guard live on the new contract, oracle key committed); source-artifact drift resolved. Vault rebind BLOCKED: current vault source compiles to 27288 deployed bytes, over the EIP-170 24576 limit — slimming refactor required before any vault upgrade (see PRE-MAINNET-CHECKLIST A25).",
-  "date": "2026-11-21",
+  "reason": "style-recast of the pk-not-on-curve guard (PR #1811 review r1): require-string replaced by the typed custom error PkNotOnCurve. Same validation, same revert point in setOracleKey — the source gains one error selector the live coordinator (deployed 2026-11-21) emits as a revert string instead. Behavior-identical; redeploying the coordinator for an error-name recast is disproportionate. Recorded as dated known-drift per the gate's own convention; the live face resolves the guard via require-string until the next indented redeploy carries the typed error.",
+  "date": "2026-12-03",
   "diff": {
-    "sourceOnly": [],
+    "sourceOnly": [
+      "0xb097aa50 PkNotOnCurve()"
+    ],
     "artifactOnly": []
   }
 }

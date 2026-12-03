@@ -140,6 +140,8 @@ async function main(): Promise<void> {
   // the address unconditionally caused wagmi to auto-detect a connected state
   // on mount, which then reconciled to disconnected (debugged 2026-05-07).
   let hasUserApproved = false;
+  // Monotonic nonce floor per bridge signer (see eth_sendTransaction retry).
+  let lastSignedNonce = -1;
 
   async function dispatch(method: string, params: unknown[]): Promise<unknown> {
     switch (method) {
@@ -204,14 +206,51 @@ async function main(): Promise<void> {
             `eth_sendTransaction tx.from=${tx.from} does not match bridge signer ${account.address}. The caller likely picked the wrong player.`,
           );
         }
-        const hash = await walletClient.sendTransaction({
-          account,
-          to: tx.to ?? null,
-          data: (tx as { data?: Hex }).data,
-          value: tx.value ? BigInt(tx.value) : undefined,
-          gas: tx.gas ? BigInt(tx.gas) : undefined,
+        // Deposit→search cascades three TXs in seconds against the load-
+        // balanced public RPC: nodes disagree on the account's pending nonce
+        // (repro .tmp/retry-probe.mjs: two consecutive 'pending' reads serve
+        // the SAME nonce while the first TX is still propagating), so the
+        // broadcast rejects with 'lower than the current nonce'. A repeat of
+        // the remote read can serve the same stale value forever — the fix is
+        // a monotonic local counter: read once, then never sign below the
+        // highest nonce this bridge has already used (the operator nonce-queue
+        // pattern, applied to the fixture). Anything that is NOT a stale-nonce
+        // rejection (invalid params, reverts) fails fast — classifying it as
+        // stale would burn nonce slots on a shared signer.
+        const baseNonce = await publicClient.getTransactionCount({
+          address: account.address,
+          blockTag: 'pending',
         });
-        return hash;
+        let nonce = Math.max(baseNonce, lastSignedNonce + 1);
+        let lastErr: unknown;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          if (attempt > 0) {
+            await new Promise((r) => setTimeout(r, 1_000));
+            nonce += 1; // skip the contested slot — it may still land later
+          }
+          try {
+            // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
+            console.log(`[wallet-bridge:tx] attempt=${attempt} nonce=${nonce} to=${tx.to} gas=${tx.gas}`);
+            const hash = await walletClient.sendTransaction({
+              account,
+              to: tx.to ?? null,
+              data: (tx as { data?: Hex }).data,
+              value: tx.value ? BigInt(tx.value) : undefined,
+              gas: tx.gas ? BigInt(tx.gas) : undefined,
+              nonce,
+            });
+            lastSignedNonce = nonce;
+            return hash;
+          } catch (err) {
+            lastErr = err;
+            const msg = err instanceof Error ? err.message : String(err);
+            const staleNonce =
+              msg.includes('lower than the current nonce') ||
+              msg.includes('nonce too low');
+            if (!staleNonce) throw err;
+          }
+        }
+        throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
       }
       case 'personal_sign': {
         // EIP-1474 canonical order: [message, address]. The browser-side viem
@@ -279,6 +318,12 @@ async function main(): Promise<void> {
       return { jsonrpc: '2.0', id: req.id, result };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
+      // e2e diagnostics (07-bot-offer): the UI maps unexplained bridge errors
+      // to the generic 'La transacción falló' — this names the real cause.
+      if (req.method === 'eth_sendTransaction' || req.method === 'eth_estimateGas') {
+        // biome-ignore lint/suspicious/noConsole: bridge is a CLI sidecar
+        console.log(`[wallet-bridge:err] ${req.method} → ${message.slice(0, 800)}`);
+      }
       return { jsonrpc: '2.0', id: req.id, error: { code: -32000, message } };
     }
   }

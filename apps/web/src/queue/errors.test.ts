@@ -46,6 +46,20 @@ describe('parseQueueError', () => {
     expect(parseQueueError(null)).toBe('La transacción falló. Inténtalo de nuevo.');
   });
 
+  it('QE.19 — a stale-nonce RPC rejection maps to the retryable sync message, not a revert', () => {
+    // Prod/e2e evidence (PR #1814): the bridge's sendTransaction against the
+    // load-balanced Saigon RPC rejected with 'Nonce provided for the
+    // transaction is lower than the current nonce' — the tx never left the
+    // wallet, so the wording must point at retry, not at a failed tx.
+    const err = wrapped(
+      'An unknown RPC error occurred.',
+      'Nonce provided for the transaction is lower than the current nonce of the account.',
+    );
+    expect(parseQueueError(err)).toBe(
+      'La red está sincronizando el estado de tu cuenta. Espera unos segundos e inténtalo de nuevo.',
+    );
+  });
+
   it('QE.5 — a self-referencing cause chain terminates', () => {
     const loop: Error & { cause?: unknown } = new Error('An unknown RPC error occurred.');
     loop.cause = loop;

@@ -247,6 +247,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0038-chess-disconnect-clock-no-grace.md](adr/0038-chess-disconnect-clock-no-grace.md) | **D** — la desconexión no pausa el reloj del ajedrez: sin gracia paralela; el handler muerto se elimina | 2026-11-18 |
 | [adr/0039-ci-speed-strategy.md](adr/0039-ci-speed-strategy.md) | **D** — una sola pasada instrumentada por paquete en ci:local; sin Bun ni shards (cuota congelada) | 2026-11-21 |
 | [adr/0040-pending-proposal-window-90s.md](adr/0040-pending-proposal-window-90s.md) | **D** — la ventana de firma del emparejamiento sube de 45 s a 90 s; sigue dentro del TTL de 600 s de la entrada on-chain | 2026-11-30 |
+| [adr/0041-deepsec-workspace-tree-validation.md](adr/0041-deepsec-workspace-tree-validation.md) | **D** — `.deepsec` acota sus overrides con techo y su árbol pasa por el gate del repo; un suelo `<8` sin techo dejaba re-floatar la major vulnerable | 2026-12-03 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -286,7 +287,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-11-29 |
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-12-01 |
 
 ## Templates — `docs/templates/`
 
