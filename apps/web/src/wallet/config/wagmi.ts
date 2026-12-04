@@ -48,7 +48,14 @@ export const REDIRECT_URL = resolveRedirectUrl(
 );
 
 /**
- * Saigon testnet with multicall3 disabled.
+ * Saigon testnet with multicall3 disabled and Flashblocks preconfirmations.
+ *
+ * The preconfirmationTime makes viem's clients default their block tag to
+ * 'pending' for reads — Ronin's sequencer emits partial blocks every ~250ms
+ * (docs.roninchain.com/developers/network/flashblocks), so players see their
+ * deposit/join state sub-second instead of waiting ~2s for a full block.
+ * Receipt waits (waitForTransactionReceipt for settlement) still resolve on
+ * the canonical block; only reads get faster.
  *
  * Kept OFF by prudence even though the contract now RESPONDS on Saigon
  * (aggregate3 probed 200 on 2026-12-01; the Feb 2026 post-OP-Stack outage the
@@ -58,10 +65,25 @@ export const REDIRECT_URL = resolveRedirectUrl(
  */
 const saigonNoMulticall = defineChain({
   ...saigon,
+  experimental_preconfirmationTime: 250,
   contracts: {
     ...saigon.contracts,
     multicall3: undefined,
   },
+});
+
+/**
+ * Ronin mainnet with Flashblocks preconfirmations.
+ *
+ * Verified live 2026-12-04: the public RPC resolves the 'pending' block tag
+ * against the sequencer's partial blocks (median cadence 296ms measured over
+ * 25 samples). experimental_preconfirmationTime makes reads default to
+ * 'pending' so deposit/join state renders sub-second; settlement receipt
+ * waits still resolve on the canonical block. (R12, rea-research.)
+ */
+const roninPreconf = defineChain({
+  ...ronin,
+  experimental_preconfirmationTime: 250,
 });
 
 /**
@@ -250,7 +272,7 @@ function createWagmiConfig() {
           },
         }
       : {}),
-    chains: [ronin, saigonNoMulticall],
+    chains: [roninPreconf, saigonNoMulticall],
   });
 }
 
