@@ -73,6 +73,18 @@
       ]
     },
     {
+      "name": "collusion-report",
+      "severity": "warning",
+      "why": "Pattern P-BW/P-BX (R21): repeated-pair detector flagged pairs worth human review. Not fund-loss: the risk is paying incentives on fabricated volume (SECURITY.md gating leaderboard/campaigns). severity=warning because detection is evidence, the human decides; fires only when a repeated pair crosses the review threshold so the inbox stays clean.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] == 'collusion:report' | summarize count() by bin(_time, 1h)",
+      "frequencyMinutes": 60,
+      "rangeMinutes": 1440,
+      "threshold": 0,
+      "comparison": "above",
+      "runbook": "docs/runbooks/collusion-review.md"
+    },
+    {
       "name": "operator-balance-low",
       "severity": "warning",
       "why": "The operator pays for its own gas; if it runs dry, fulfilments stop and chance duels fall to the fallback ladder. Expressed on duelsServable rather than a RON threshold so it does not go stale when gas moves, and measured against the calibration in docs/runbooks/vrf-fee-calibration.md. Requires the worker build that emits duelsServable to be deployed first: Axiom rejects a query on a field it has never ingested.",

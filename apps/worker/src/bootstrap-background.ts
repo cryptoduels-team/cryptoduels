@@ -15,6 +15,11 @@ import { OrphanDuelKeeper } from './duels/orphan-duel-keeper.js';
 import type { DuelStateManager } from './duels/state.js';
 import type { IMatchmakingQueue } from './infra/interfaces.js';
 import { logger } from './logger.js';
+import type { CollusionDetector } from './matchmaking/collusion-detector.js';
+import {
+  COLLUSION_REPORT_INTERVAL_MS,
+  startCollusionReporting,
+} from './matchmaking/collusion-report.js';
 import type { MatchmakingPauseController } from './matchmaking/pause-controller.js';
 import {
   createPendingMatchSweeper,
@@ -34,6 +39,8 @@ import type { SessionManager } from './ws/sessions.js';
 
 export interface BackgroundServiceHandles {
   duelReaper: DuelReaper;
+  /** P-BX collusion review feed (T1/ADR-0043); always present, fail-open. */
+  collusionReporter: { stop(): void };
   /** Expires duels the reaper never observed; null when disabled. */
   orphanKeeper: OrphanDuelKeeper | null;
   matchmakingTick: { start(): void; stop(): void } | null;
@@ -162,6 +169,16 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
   );
   balanceMonitor.start();
 
+  // P-BX collusion review feed (T1/ADR-0043): periodic collusion:report with
+  // the top repeated pairs — evidence for the human review ladder
+  // (docs/runbooks/collusion-review.md). Fail-open: a detector error degrades
+  // to a warn log, never a worker failure. Reads the detector owned by the
+  // queue the runtime actually paired with, so reports mirror reality.
+  const collusionReporter = startCollusionReporting(
+    { detector: (deps.matchmaking as unknown as { collusion: CollusionDetector }).collusion },
+    COLLUSION_REPORT_INTERVAL_MS,
+  );
+
   const stopPendingSweep = (): void => {
     if (pendingSweepInterval !== null) {
       clearInterval(pendingSweepInterval);
@@ -169,5 +186,12 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
     }
   };
 
-  return { duelReaper, orphanKeeper, matchmakingTick, balanceMonitor, stopPendingSweep };
+  return {
+    duelReaper,
+    collusionReporter,
+    orphanKeeper,
+    matchmakingTick,
+    balanceMonitor,
+    stopPendingSweep,
+  };
 }

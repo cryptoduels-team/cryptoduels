@@ -225,20 +225,23 @@ que no son un robo pero sí un abuso.
 
 | Ataque | Efecto | Estado |
 |---|---|---|
-| Auto-duelo (dos wallets propias) | Paga comisión a la plataforma sin mover riqueza neta. Sirve para farmear volumen, leaderboard o requisitos de campaña | **Sin mitigación** |
-| Lavado de volumen | Métricas y recompensas infladas | **Sin mitigación** |
-| Emparejamiento dirigido | Dos cuentas coordinadas se buscan para evitar rivales reales | **Sin mitigación** |
-| Multa-cuenta por IP/dispositivo | Evade límites por jugador | **Sin mitigación** |
+| Auto-duelo (dos wallets propias) | Paga comisión a la plataforma sin mover riqueza neta. Sirve para farmear volumen, leaderboard o requisitos de campaña | **Mitigación: detección (P-BW) + revisión humana (P-BX)** — el detector de colusión registra cada emparejamiento y marca pares repetidos en una ventana de 7 días (`collusion-detector.ts`); la revisión y el corte de incentivos son humanos (`docs/runbooks/collusion-review.md`) |
+| Lavado de volumen | Métricas y recompensas infladas | **Mitigación: detección (P-BW) + revisión humana (P-BX)** — mismo detector: el par que se fabrica volumen se repite, y la repetición es exactamente la señal |
+| Emparejamiento dirigido | Dos cuentas coordinadas se buscan para evitar rivales reales | **Mitigación: detección (P-BW) + revisión humana (P-BX)** — el emparejamiento dirigido ES la repetición; en ventanas largas el par dirigido es el más constante de la tabla |
+| Multi-cuenta por IP/dispositivo | Evade límites por jugador | **Sin mitigación** — la señal es de infraestructura (hashed-IP ledger por sesión), pendiente de decisión del director |
 
 Consecuencia normativa: **ningún programa de recompensas, leaderboard con premio o campaña de
 incentivos puede lanzarse mientras estas filas estén sin mitigación.** El riesgo no es la pérdida de
 fondos: es pagar incentivos por volumen fabricado.
 
-Deuda declarada (no bloquea el MVP de duelos, sí bloquea incentivos):
+Deuda declarada (no bloquea el MVP de duelos; bloquea incentivos hasta que su fila
+pase de «detección» a «mitigado de punta a punta con caso real juzgado»):
 
-- Señal de colusión por historial de emparejamientos repetidos entre la misma pareja de direcciones.
-- Señal por patrón temporal (ambas cuentas conectadas desde el mismo origen de red).
-- Revisión manual antes de pagar cualquier recompensa.
+- ~~Señal de colusión por historial de emparejamientos repetidos entre la misma pareja de direcciones~~ **Construido (T1, 2026-12-05)**: `apps/worker/src/matchmaking/collusion-detector.ts` (P-BW, ventana 7 días, cap 10k, best-effort) + reporte periódico `collusion:report` (P-BX) con alerta Axiom `collusion-report`.
+- Señal por patrón temporal (ambas cuentas conectadas desde el mismo origen de red) — **pendiente** (módulo de infra-
+  estructura, no matchmaking: bloqueado por la decisión de hashed-IP ledger del director).
+- Revisión manual antes de pagar cualquier recompensa — **norma vigente** (runbook `docs/runbooks/collusion-review.md`:
+  recomendación → segunda revisión → mayoría si difieren; el código emite evidencia, nunca sanciona).
 
 ## WebSocket Security
 

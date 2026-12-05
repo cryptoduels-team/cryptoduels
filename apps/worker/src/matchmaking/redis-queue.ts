@@ -41,6 +41,7 @@ import {
 } from '../config/matchmaking-window.js';
 import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import { createDetector, recordPairingBestEffort } from './collusion-detector.js';
 import {
   parseStoredGameType,
   pickRandomInstantGame,
@@ -49,6 +50,7 @@ import {
 import { expireStaleBestEffort, logMatchedTelemetry } from './match-telemetry.js';
 import { PENDING_KEY_PREFIX, PENDING_MATCH_TTL_MS } from './pending-match.js';
 import { PENDING_SWEEP_KEY } from './pending-sweep.js';
+import { sumQueueDepths } from './queue-depth-scan.js';
 import { clearAllMatchmakingKeys } from './redis-queue-clear.js';
 import {
   ensureCommandsRegistered,
@@ -64,7 +66,6 @@ import {
   PLAYER_KEY,
   PLAYER_KEY_PREFIX,
   PLAYER_KEY_TTL_SECONDS,
-  PREFIX,
   QUEUE_KEY,
   TIMEOUT_COUNTER_KEY_PREFIX,
 } from './redis-queue-keys.js';
@@ -98,6 +99,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   private readonly candidateBatchK: number;
   private readonly ratingSource: ((address: string) => Promise<number | undefined>) | null;
   private readonly sweepNotifier: SweepNotifierHolder;
+  private readonly collusion = createDetector();
   private botOffer:
     | ((address: string, tier: number, gameType: GameType | undefined) => void)
     | undefined;
@@ -316,6 +318,16 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       mateRating,
     });
 
+    // P-BW collusion telemetry (T1): record the pairing for the rolling
+    // detector. Best-effort — pairing never pays the detector's penalty.
+    recordPairingBestEffort(
+      this.collusion,
+      addr1 as `0x${string}`,
+      addr2 as `0x${string}`,
+      Date.now(),
+      logger,
+    );
+
     return {
       player1: addr1 as `0x${string}`,
       player2: addr2 as `0x${string}`,
@@ -361,28 +373,8 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   }
 
   async getTotalWaiting(): Promise<number> {
-    // Scan all queue keys and sum their ZCARDs
-    let total = 0;
-    let cursor = '0';
-    do {
-      const [nextCursor, keys] = await this.redis.scan(
-        cursor,
-        'MATCH',
-        `${PREFIX}:queue:*`,
-        'COUNT',
-        100,
-      );
-      cursor = nextCursor;
-      const pipeline = this.redis.pipeline();
-      for (const key of keys) pipeline.zcard(key);
-      const results = await pipeline.exec();
-      if (results) {
-        for (const [err, count] of results) {
-          if (!err && typeof count === 'number') total += count;
-        }
-      }
-    } while (cursor !== '0');
-    return total;
+    // SCAN loop lives in queue-depth-scan.ts (400-line cap, GGA 2026-12-05).
+    return sumQueueDepths(this.redis);
   }
 
   async getTotalInDuel(): Promise<number> {

@@ -84,7 +84,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 |---|---|
 | **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`REDIS-KEYSPACE`](product/REDIS-KEYSPACE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md), [`MOTION`](product/MOTION.md), [`security/code-freeze`](security/code-freeze.md), [`runbooks/ci-runners`](runbooks/ci-runners.md), y las 17 constituciones de [`constitutions/`](constitutions/) (clase derivada de la ruta) |
 | **F — Ficha técnica** | [`SKILL-VS-GAMBLING-MEMO`](product/SKILL-VS-GAMBLING-MEMO.md), [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md), [`HOOKS-INVENTORY`](HOOKS-INVENTORY.md), [`compliance`](compliance.md), [`dependencies`](dependencies.md), [`security/threat-model`](security/threat-model.md) |
-| **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md), y los 16 runbooks de incidente de [`runbooks/`](runbooks/) |
+| **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md), y los 17 runbooks de incidente de [`runbooks/`](runbooks/) |
 | **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables, clase derivada de la ruta |
 | **X — Registro** | [`security/slither-triage`](security/slither-triage.md), [`security/static-analysis-2026-10-20`](security/static-analysis-2026-10-20.md), [`verify-resolution-2026-09-30`](verify-resolution-2026-09-30.md), [`dead-code-backlog`](dead-code-backlog.md), [`escaped-defects`](escaped-defects.md), [`runbooks/ci-exit-code-channel`](runbooks/ci-exit-code-channel.md), [`runbooks/wsl-setup`](runbooks/wsl-setup.md) (retirado), [`NOTICE-alfred-dev`](NOTICE-alfred-dev.md) |
 | **T — Plantilla** | [`docs/templates/`](templates/) — 5 moldes, más [`runbooks/postmortem-template`](runbooks/postmortem-template.md) |
@@ -249,6 +249,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0040-pending-proposal-window-90s.md](adr/0040-pending-proposal-window-90s.md) | **D** — la ventana de firma del emparejamiento sube de 45 s a 90 s; sigue dentro del TTL de 600 s de la entrada on-chain | 2026-11-30 |
 | [adr/0041-deepsec-workspace-tree-validation.md](adr/0041-deepsec-workspace-tree-validation.md) | **D** — `.deepsec` acota sus overrides con techo y su árbol pasa por el gate del repo; un suelo `<8` sin techo dejaba re-floatar la major vulnerable | 2026-12-03 |
 | [adr/0042-keeper-railway-dedicated-service.md](adr/0042-keeper-railway-dedicated-service.md) | **D** — el keeper como segundo servicio Railway con clave propia (sin healthcheck, sin permisos de fondos); borra la clase de fallo sincronizado worker+keeper (R17) | 2026-12-05 |
+| [adr/0043-collusion-detection-human-review.md](adr/0043-collusion-detection-human-review.md) | **D** — la colusión se detecta por software (P-BW) y se sanciona por revisión humana (P-BX); el detector jamás toca el hot path ni el dinero | 2026-12-05 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -274,12 +275,13 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | **R** — Variables de Railway que van sealed | 2026-10-27 |
 | [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | **R** — Expiración de duelos (refund permissionless, ADR-0021/0037) | 2026-11-17 |
 | [runbooks/keeper-service.md](runbooks/keeper-service.md) | **R** — Servicio Railway del keeper (segundo servicio, ADR-0042): despliegue, chequeo post-deploy, rollback | 2026-12-05 |
+| [runbooks/collusion-review.md](runbooks/collusion-review.md) | **R** — Revisión de colusión (P-BW/P-BX): cómo juzgar pares marcados, escalera de revisión, calibración | 2026-12-05 |
 | [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-11-30 |
 | [runbooks/vercel-preview-domain.md](runbooks/vercel-preview-domain.md) | **R** — Dominio propio (`preview.cryptoduels.gg`) para los previews de Vercel, para que QA inicie sesión sin abrir el dominio de autenticación | 2026-11-15 |
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | **R** — Cache build de Vercel envenenada (stub pnpm) | 2026-10-27 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | **T** — Plantilla de postmortem | 2026-10-27 |
 | [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | **X** — Canal de exit codes en CI (gate que no puede fallar) | 2026-10-27 |
-| [runbooks/operator-wallet-custody.md](runbooks/operator-wallet-custody.md) | **R** — BOCETO: custodia, rotación con su ventana real y topes del operator wallet | 2026-11-16 |
+| [runbooks/operator-wallet-custody.md](runbooks/operator-wallet-custody.md) | **R** — Custodia del operator: rotación con ventana real, alertas duels-servibles + suelo absoluto de break-glass | 2026-12-05 |
 | [runbooks/alerts-axiom.md](runbooks/alerts-axiom.md) | **R** — crear y operar las cuatro alertas de producción y el pulso externo `/readyz` | 2026-11-16 |
 | [runbooks/vrf-fee-calibration.md](runbooks/vrf-fee-calibration.md) | **R** — medir el coste real del VRF y calibrar `vrfFeeFallback` sin riesgo | 2026-11-16 |
 | [runbooks/ci-runners.md](runbooks/ci-runners.md) | **N** — Política de runners de CI (schedule-only) | 2026-12-01 |
