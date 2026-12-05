@@ -88,3 +88,33 @@ test('F3-G7.10 — token growth still blocks (formatting carve-out is not a LoC 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('F3-G7.11 — pre-push mode: whitespace-only carve-out applies with a remote baseline', () => {
+  const compact = `${Array.from({ length: 190 }, (_, i) => `function f${i}() { return ${i}; }`).join('\n')}\n`;
+  const { dir, file } = initRepoOneFile(0, compact);
+  try {
+    const expanded =
+      Array.from({ length: 190 }, (_, i) => `function f${i}() {\n    return ${i};\n}`).join('\n') +
+      '\n';
+    writeFileSync(file, expanded);
+    execFileSync('git', ['add', '.'], { cwd: dir });
+    execFileSync('git', ['commit', '-qm', 'fmt'], { cwd: dir });
+    execFileSync('git', ['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main'], {
+      cwd: dir,
+    });
+    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD~1'], { cwd: dir });
+    const localSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: dir,
+      encoding: 'utf8',
+    }).trim();
+    const remoteSha = execFileSync('git', ['rev-parse', 'HEAD~1'], {
+      cwd: dir,
+      encoding: 'utf8',
+    }).trim();
+    // Silent pass: exit 0 (the bug was a crash in pre-push mode because the
+    // carve-out read the baseline text batch measure's non-existent .sha field).
+    const stdin = `refs/heads/main ${localSha} refs/heads/main ${remoteSha}${String.fromCharCode(10)}`;
+    execFileSync('node', [GATE], { cwd: dir, input: stdin, stdio: ['pipe', 'ignore', 'inherit'] });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

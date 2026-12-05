@@ -346,7 +346,7 @@ function evaluatePrePush(stdin) {
       // LoC crossed the cap but the TOKEN count did not grow, the change is
       // whitespace-only — reclassify as ok-with-note, not blocked.
       if (result.status === 'crossed-threshold' && baselineLoc !== null) {
-        const baseText = textAtSha(baselineMeasure.sha, path);
+        const baseText = textAtSha(baselineSha, path);
         const curText = textInWorkingTree(path);
         if (
           baseText !== null &&
