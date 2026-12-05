@@ -318,10 +318,16 @@ envs declaradas), pero Turborepo lo documenta como paso de migración temporal: 
 default y recomendado (advertencia de cache-poisoning en Loose); el destino es declarar
 `env`/`globalEnv` en `turbo.json`. [fuente: https://turborepo.dev/docs/crafting-your-repository/using-environment-variables]
 
-**Turborepo 2.11.13 (18-nov-2026)** — stable; sin breaking frente al pin `^2.11.10` del repo,
-nada que migrar. CVEs recientes **no alcanzan** al pin: CVE-2026-45772/45773 (RCE/CSRF del
-CLI) parcheadas en 2.9.14; CVE-2026-46508 solo afecta la extensión LSP de VS Code, no el CLI.
-[fuente: https://github.com/vercel/turborepo/releases] [fuente: https://nvd.nist.gov/vuln/detail/cve-2026-45772]
+### Servicio `keeper` — proceso sin puerto, sin healthcheck (ADR-0042)
+
+Segundo recurso del mismo `.railway/railway.ts` (`resources: [worker, keeper]`): Dockerfile.keeper
+propio + start con preload OTLP (Railway sobreescribe el CMD), **sin healthcheck a propósito** —
+un proceso sin puerto con healthcheck provoca redeploy infinito; `restartPolicyType ALWAYS` +
+líneas de arranque en Axiom cubren liveness. `KEEPER_PRIVATE_KEY: preserve()`, nunca la del
+operator (`expireDuel` es permissionless). Deploys **independientes por watchPatterns**, con una
+caveat: el keeper importa módulos del worker (`operator/abi`, `logger`, `duels/state`) que NO
+están en sus watchPatterns — tocarlos redeploya al worker mas no al keeper; coste conocido de
+ADR-0042, auditar tras cambios de esos módulos. Gate: `check-railway-iac.test.mjs`.
 
 ### Variante Config as Code (solo legacy, cutoff 2027-01-01)
 

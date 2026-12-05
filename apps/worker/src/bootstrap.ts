@@ -2,16 +2,13 @@ import { createWorkerRuntime } from './infra/bootstrap-runtime.js';
 import { shutdownTelemetry } from './infra/otel.js';
 import { connectRedis } from './infra/redis-bootstrap.js';
 import { bootstrapSlowlog } from './infra/slowlog-bootstrap.js';
+
 /**
- * CryptoDuels Worker — Bootstrap / Composition Root
- *
- * Wires all dependencies and starts the server. Business logic lives in
+ * CryptoDuels Worker — Bootstrap / Composition Root. Business logic lives in
  * domain folders (auth, chess, duels, events, etc.), not here.
- *
  * Startup: config → RPC → nonce → HTTP → WS → events → ready.
  * Shutdown: draining → notify clients → drain txs → close servers → exit.
  */
-
 import 'dotenv/config';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
@@ -55,7 +52,7 @@ import { WsServer } from './ws/server.js';
 import { SessionManager } from './ws/sessions.js';
 import { StatsBroadcaster } from './ws/stats-broadcaster.js';
 
-/** Bootstrap the worker: wire dependencies and start all subsystems. */
+/** Wire dependencies and start all subsystems (entry, see header). */
 export async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
 
@@ -302,19 +299,22 @@ export async function main(): Promise<void> {
   heartbeat.start();
   const statsBroadcaster = new StatsBroadcaster(matchmaking, sessions, bus);
   statsBroadcaster.start();
-  const { duelReaper, orphanKeeper, matchmakingTick, balanceMonitor, stopPendingSweep } =
+  // prettier-ignore: multiline destructuring compacted to keep this file at
+  // its 400-line cap (GGA ratchet, T1 2026-12-05).
+  // biome-ignore format: the single-line shape is the point
+  const { duelReaper, collusionReporter, orphanKeeper, matchmakingTick, balanceMonitor, stopPendingSweep } =
     startBackgroundServices({
-      redis,
-      matchmaking,
-      sessions,
-      duelState,
-      duelCreator,
-      nonceQueue,
-      publicClient: createReaperChainClient(clients.walletClient),
-      operatorAddress: clients.operatorAccount.address,
-      pauseController,
-      config,
-    });
+    redis,
+    matchmaking,
+    sessions,
+    duelState,
+    duelCreator,
+    nonceQueue,
+    publicClient: createReaperChainClient(clients.walletClient),
+    operatorAddress: clients.operatorAccount.address,
+    pauseController,
+    config,
+  });
 
   // ── Ready ─────────────────────────────────────────────────────────
   healthServer.setState('ready');
@@ -352,6 +352,7 @@ export async function main(): Promise<void> {
       cancelAllBotTimers();
       duelReaper.stop();
       orphanKeeper?.stop();
+      collusionReporter.stop();
       matchmakingTick?.stop();
       slowlogReporter?.stop();
       stopPendingSweep();

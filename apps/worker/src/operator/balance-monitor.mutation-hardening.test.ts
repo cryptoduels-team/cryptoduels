@@ -162,7 +162,7 @@ describe('Mutation hardening: balance-monitor', () => {
   // ── RPC fallback path: committedTier null vs set ───────────────────
 
   describe('RPC fallback: committedTier null vs set', () => {
-    it('RPC failure before first commit: returns HEALTHY (null ?? HEALTHY)', async () => {
+    it('RPC failure before first commit: returns UNKNOWN (blind ≠ healthy)', async () => {
       client = {
         getBalance: vi.fn().mockRejectedValue(new Error('ECONNRESET')),
       } as unknown as PublicClient;
@@ -172,8 +172,8 @@ describe('Mutation hardening: balance-monitor', () => {
       await vi.advanceTimersByTimeAsync(10_000);
       const result = await checkPromise;
 
-      // committedTier is null → ?? 'HEALTHY' kicks in
-      expect(result.tier).toBe('HEALTHY');
+      // committedTier is null → UNKNOWN: "cannot see" must not read "all good"
+      expect(result.tier).toBe('UNKNOWN');
       expect(result.matchmakingPaused).toBe(false);
       // Verify error is logged in catch block
       expect(logger.error).toHaveBeenCalledWith(

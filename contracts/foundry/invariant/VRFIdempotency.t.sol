@@ -57,7 +57,10 @@ contract VRFIdempotencyTest is VaultInvariantBase {
         for (uint256 i = 0; i < receiversRaw.length; i++) {
             bool seen = false;
             for (uint8 j = 0; j < uniqueCount; j++) {
-                if (receiversRaw[i] == uniqueReceivers[j]) { seen = true; break; }
+                if (receiversRaw[i] == uniqueReceivers[j]) {
+                    seen = true;
+                    break;
+                }
             }
             if (!seen) uniqueReceivers[uniqueCount++] = receiversRaw[i];
         }
@@ -73,10 +76,10 @@ contract VRFIdempotencyTest is VaultInvariantBase {
     function invariant_vrfResolvesToResolved() public view {
         uint256 totalDuels = vault.duelCounter();
         for (uint256 i = 1; i <= totalDuels; i++) {
-            (, , , , , CryptoDuelsVaultAdmin.DuelStatus status, , bytes32 vrfRequestHash, , , , ) = vault.duels(i);
+            (,,,,, CryptoDuelsVaultAdmin.DuelStatus status,, bytes32 vrfRequestHash,,,,) = vault.duels(i);
             if (vrfRequestHash != bytes32(0)) {
-                bool isResolved = status == CryptoDuelsVaultAdmin.DuelStatus.RESOLVED ||
-                                  status == CryptoDuelsVaultAdmin.DuelStatus.CANCELLED;
+                bool isResolved = status == CryptoDuelsVaultAdmin.DuelStatus.RESOLVED
+                    || status == CryptoDuelsVaultAdmin.DuelStatus.CANCELLED;
                 require(isResolved, "INV4b: duel has VRF request but is not resolved/cancelled");
             }
         }

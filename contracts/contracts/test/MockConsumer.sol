@@ -18,15 +18,12 @@ contract MockConsumer {
         coordinator = c;
     }
 
-    function requestRandomSeed(
-        uint256 callbackGasLimit,
-        uint256 gasPrice,
-        address consumer,
-        address refundAddress
-    ) external payable returns (bytes32) {
-        (bool success, bytes memory data) = address(coordinator).call{
-            value: msg.value
-        }(
+    function requestRandomSeed(uint256 callbackGasLimit, uint256 gasPrice, address consumer, address refundAddress)
+        external
+        payable
+        returns (bytes32)
+    {
+        (bool success, bytes memory data) = address(coordinator).call{value: msg.value}(
             abi.encodeWithSelector(
                 IVRFCoordinatorForConsumers.requestRandomSeed.selector,
                 callbackGasLimit,
@@ -47,10 +44,8 @@ contract MockConsumer {
 }
 
 interface IVRFCoordinatorForConsumers {
-    function requestRandomSeed(
-        uint256 callbackGasLimit,
-        uint256 gasPrice,
-        address consumer,
-        address refundAddress
-    ) external payable returns (bytes32);
+    function requestRandomSeed(uint256 callbackGasLimit, uint256 gasPrice, address consumer, address refundAddress)
+        external
+        payable
+        returns (bytes32);
 }

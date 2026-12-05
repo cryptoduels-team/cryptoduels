@@ -1,5 +1,5 @@
 ---
-Currency: 2026-11-14 (tres entradas del review de PR #1695)
+Currency: 2026-12-05 (cuarta entrada, del enterprise-review de PR #1819)
 ---
 
 # Registro: defectos que se escaparon del review
@@ -73,6 +73,20 @@ Formato de entrada:
 - **Punto ciego**: la suite cubría el prover, no la conversión al tipo del contrato.
 - **Regla**: invariante estructural del uWitness a 20 bytes, con caso contrario → implementada
   (`apps/worker/src/vrf/proof-args.test.ts`).
+
+### 4. Tres gates de la casa fallaban en verde
+
+- **Síntoma**: 2026-12-05, review de PR #1819 (local, no llegó a producción). El gate
+  `check-forge-fmt` daba PASS con `forge` ausente (rc=1 sin diffs parseables leía como verde);
+  el carve-out de `check-file-size` comparaba tokens contra el working tree en vez del commit;
+  `evaluateFallback` crasheaba con TypeError en su propio comando documentado.
+- **Causa raíz**: los gates son código — y su propio rama de fallo nunca se ejercitó.
+- **Punto ciego**: ninguno de los tres tenía un fixture que los pusiera en rojo por la rama
+  rota; el review los encontró solo porque un refuter trazó el flujo a mano.
+- **Regla**: un gate nuevo no cuenta hasta que se le ha visto fallar — todo gate aterriza con
+  branch fixtures que lo ponen en rojo por cada camino de fallo (herramienta ausente, ejecución
+  rota, entrada vacía). Implementada: forge-fmt via `check-forge-fmt.branches.test.mjs`,
+  carve-out via F3-G7.12/F3-G7.13 (dirty-tree whitewash), fallback via INT.2 (no-crash + shape).
 
 ## Cómo se usa
 

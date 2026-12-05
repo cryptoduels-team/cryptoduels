@@ -9,7 +9,73 @@ import { defineRailway, github, preserve, project, service } from "railway/iac";
 // real value in its encrypted variable store and this file never learns it.
 // Non-secret operational flags are literal. Rotate secrets in the Railway
 // dashboard/CLI; rotate them NOWHERE else.
+//
+// TWO SERVICES (ADR-0042): the worker and the orphan-duel keeper run as
+// separate Railway services. Rationale (R17 keeper-durable-operation): one
+// process means a worker outage takes down the sole chain sweeper with it —
+// the exact synchronized-failure class the keeper exists to prevent. The
+// keeper declares NO healthcheck on purpose: it listens on no port (a
+// long-lived process, not a server), and Railway treats services without a
+// healthcheck as healthy once started; its crash-loop is covered by
+// restartPolicyType ALWAYS + boot-log lines shipped to Axiom (OTLP),
+// verified per docs/runbooks/keeper-service.md.
 export const partial = "worker";
+
+const keeper = service("keeper", {
+  source: github("cryptoduels-team/cryptoduels"),
+  build: {
+    builder: 'DOCKERFILE',
+    dockerfilePath: 'apps/worker/Dockerfile.keeper',
+    watchPatterns: [
+      'apps/worker/Dockerfile.keeper',
+      'apps/worker/src/keeper-main.ts',
+      'apps/worker/src/duels/orphan-duel-keeper.ts',
+      'packages/shared/**',
+      'package.json',
+      'pnpm-lock.yaml',
+      'turbo.json',
+    ],
+  },
+  // Railway runs THIS command, not the image's CMD. The otel-bootstrap preload
+  // must be here too: without it the keeper boots clean and ships nothing to
+  // Axiom (same failure the worker had on 2026-11-11).
+  start: 'node --import ./apps/worker/dist/otel-bootstrap.js apps/worker/dist/keeper-main.js',
+  deploy: {
+    drainingSeconds: 30,
+    restartPolicyType: "ALWAYS",
+  },
+  // Subset of the worker's variables — the keeper reads the vault and the RPC
+  // only (see keeper-main.ts required()). KEEPER_PRIVATE_KEY is its own key,
+  // NEVER the operator's: expireDuel is permissionless, so the keeper needs no
+  // fund-moving permission and must not hold any (least privilege).
+  // DUEL_EXPIRATION_BLOCKS/ORPHAN_KEEPER_* default in env-schema.ts when the
+  // variable is absent — preserved here so the director can override per env
+  // without restarting the link between files.
+  variables: {
+    CHAIN_ID: preserve(),
+    DUEL_EXPIRATION_BLOCKS: preserve(),
+    KEEPER_PRIVATE_KEY: preserve(),
+    ORPHAN_KEEPER_INTERVAL_MS: preserve(),
+    ORPHAN_KEEPER_SCAN_WINDOW: preserve(),
+    RONIN_RPC_URL: preserve(),
+    VAULT_ADDRESS: preserve(),
+    // OTLP log shipping — same contract as the worker's (the endpoint is
+    // non-secret and stable; headers carry the Axiom ingest token).
+    OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://eu-central-1.aws.edge.axiom.co/v1/logs',
+    OTEL_EXPORTER_OTLP_LOGS_HEADERS: preserve(),
+    OTEL_RESOURCE_ATTRIBUTES: preserve(),
+    // Railway-injected context (the resource-attributes template references
+    // the commit SHA; the service name distinguishes keeper logs from worker
+    // logs in Axiom).
+    RAILWAY_ENVIRONMENT: preserve(),
+    RAILWAY_ENVIRONMENT_ID: preserve(),
+    RAILWAY_ENVIRONMENT_NAME: preserve(),
+    RAILWAY_PROJECT_ID: preserve(),
+    RAILWAY_PROJECT_NAME: preserve(),
+    RAILWAY_SERVICE_ID: preserve(),
+    RAILWAY_SERVICE_NAME: preserve(),
+  },
+});
 
 export default defineRailway(() => {
   const worker = service("worker", {
@@ -66,6 +132,9 @@ export default defineRailway(() => {
       // Secrets and environment-specific values — values live only in
       // Railway's encrypted store; `preserve()` keeps them out of git.
       ALLOWED_ORIGINS: preserve(),
+      ATTESTOR_PRIVATE_KEY: preserve(),
+      INTERNAL_RATE_LIMIT_SECRET: preserve(),
+      MM_WIDEN_CAP: preserve(),
       BOT_ADDRESS: preserve(),
       BOT_CONSENT_ENABLED: preserve(),
       BOT_ENABLED: preserve(),
@@ -86,6 +155,19 @@ export default defineRailway(() => {
       // references Railway's own `${RAILWAY_GIT_COMMIT_SHA}` template.
       OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://eu-central-1.aws.edge.axiom.co/v1/logs',
       OTEL_EXPORTER_OTLP_LOGS_HEADERS: preserve(),
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: preserve(),
+      OTEL_EXPORTER_OTLP_METRICS_HEADERS: preserve(),
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: preserve(),
+      OTEL_EXPORTER_OTLP_TRACES_HEADERS: preserve(),
+      // /metricsz + /slosz bearer — read at runtime (health/access.ts); its
+      // absence 404s the endpoints silently, so it must be IaC-owned (R1: a
+      // variable declared live but undeclared here gets destroyed on apply).
+      METRICS_TOKEN: preserve(),
+      // Keeper rollback/incident flag (runbook keeper-service.md §Rollback):
+      // flipped to false on the dashboard during an incident; IaC must not
+      // destroy it on the next apply (R1.13).
+      ORPHAN_KEEPER_ENABLED: preserve(),
+      RONIN_RPC_FALLBACK_URLS: preserve(),
       OTEL_RESOURCE_ATTRIBUTES: preserve(),
       RAILWAY_ENVIRONMENT: preserve(),
       RAILWAY_ENVIRONMENT_ID: preserve(),
@@ -110,10 +192,18 @@ export default defineRailway(() => {
       VRF_ADDRESS: preserve(),
       VRF_AUTO_FULFILL: preserve(),
       VRF_AUTO_FULFILL_QA: preserve(),
+      // Self-operated VRF oracle (ADR-0034): the keeper-operated oracle key +
+      // coordinator pair. All five are required together when the oracle is
+      // enabled; empty = oracle disabled (worker logs vrf_oracle_disabled).
+      VRF_COORDINATOR_ADDRESS: preserve(),
+      VRF_COORDINATOR_OWNER: preserve(),
+      VRF_ORACLE_KEY: preserve(),
+      VRF_ORACLE_PUBKEY_X: preserve(),
+      VRF_ORACLE_PUBKEY_Y: preserve(),
     },
   });
 
   return project("CryptoDuels", {
-    resources: [worker],
+    resources: [worker, keeper],
   });
 });

@@ -48,11 +48,7 @@ contract FFITests is Test {
 
         assertEq(result.length, 32, "typed FFI should emit a raw 32-byte topic");
         bytes32 topic = bytes32(result);
-        assertEq(
-            topic,
-            keccak256(abi.encodePacked("Transfer(address,address,uint256)")),
-            "event topic mismatch"
-        );
+        assertEq(topic, keccak256(abi.encodePacked("Transfer(address,address,uint256)")), "event topic mismatch");
         // The event selector is the leading 4 bytes of the topic.
         assertEq(bytes4(topic), hex"ddf252ad", "Transfer topic selector mismatch");
     }

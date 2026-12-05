@@ -83,10 +83,7 @@ contract VaultHandler is Test {
     /// @notice Join the queue, which moves the stake from `balances` into escrow
     ///         without creating a duel. This is the state the escrow identity has to
     ///         survive, and the state it was blind to before ADR-0037.
-    function enterQueue(uint256 tierId, uint256 gameType, uint256 actorSeed)
-        external
-        useActor(actorSeed)
-    {
+    function enterQueue(uint256 tierId, uint256 gameType, uint256 actorSeed) external useActor(actorSeed) {
         uint8 boundedTier = uint8(bound(tierId, 1, 5));
         uint256 amount = _tierAmount(boundedTier);
         if (amount == 0) return;
@@ -179,16 +176,19 @@ contract VaultHandler is Test {
      *      (eips.ethereum.org/EIPS/eip-1153); Solidity docs — Transient Storage
      *      (docs.soliditylang.org/en/v0.8.28/contracts.html).
      */
-    function reentryAttack(uint256 p1Seed, uint256 p2Seed, uint8 tierId,
-                          uint8 gameType, uint256 fulfillSeed) external useActor(p1Seed) {
-        (uint256 entryAmount, , ) = vault.tiers(uint8(bound(tierId, 0, 9)));
+    function reentryAttack(uint256 p1Seed, uint256 p2Seed, uint8 tierId, uint8 gameType, uint256 fulfillSeed)
+        external
+        useActor(p1Seed)
+    {
+        (uint256 entryAmount,,) = vault.tiers(uint8(bound(tierId, 0, 9)));
         uint256 bal = vault.balances(currentActor);
         if (bal < entryAmount * 2) return;
 
         address operator = address(this);
         vm.startPrank(operator);
-        vault.createDuel{value: VRF_FEE}(currentActor, actors[bound(p2Seed, 0, actors.length - 1)],
-                                         gameType, uint8(bound(tierId, 0, 9)));
+        vault.createDuel{value: VRF_FEE}(
+            currentActor, actors[bound(p2Seed, 0, actors.length - 1)], gameType, uint8(bound(tierId, 0, 9))
+        );
         vm.stopPrank();
 
         activeDuelCount++;
@@ -198,16 +198,14 @@ contract VaultHandler is Test {
         // Calling via address(this).call because fulfillVrfNext is external
         // and Solidity 0.8.28 doesn't allow direct external-to-external calls
         // within the same contract.
-        (bool ok,) = address(this).call(
-            abi.encodeWithSignature("fulfillVrfNext(uint256)", fulfillSeed)
-        );
+        (bool ok,) = address(this).call(abi.encodeWithSignature("fulfillVrfNext(uint256)", fulfillSeed));
         require(ok, "reentryAttack: fulfill failed");
     }
 
     // ============ Internal helpers ============
 
     function _tierAmount(uint8 tierId) internal view returns (uint256) {
-        (uint256 amount, , ) = vault.tiers(tierId);
+        (uint256 amount,,) = vault.tiers(tierId);
         return amount;
     }
 }

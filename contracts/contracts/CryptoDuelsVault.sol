@@ -23,30 +23,40 @@ import {CryptoDuelsVaultQueue} from "./CryptoDuelsVaultQueue.sol";
  *          refunds the pot minus the entry commission and the keeper bounty —
  *          never the full entry, because the commission is earned at match time.
  */
-contract CryptoDuelsVault is CryptoDuelsVaultQueue
-{
+contract CryptoDuelsVault is CryptoDuelsVaultQueue {
     using SafeERC20 for IERC20;
     using StorageSlot for bytes32;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
-    constructor(address _vrfCoordinator) CryptoDuelsVaultQueue(_vrfCoordinator) { _disableInitializers(); }
+    constructor(address _vrfCoordinator) CryptoDuelsVaultQueue(_vrfCoordinator) {
+        _disableInitializers();
+    }
 
     /// @notice One-shot V2 init for existing V1 proxies. Idempotent via `reinitializer(2)`. @dev admin-gated to close front-run window on non-atomic upgrade.
     function reinitializeV2() public reinitializer(2) onlyRole(DEFAULT_ADMIN_ROLE) {
-        uint256 old = vrfGasPriceOffset; vrfGasPriceOffset = 30 gwei;
+        uint256 old = vrfGasPriceOffset;
+        vrfGasPriceOffset = 30 gwei;
         _reentrancyGuardStorageSlot().getUint256Slot().value = 1;
         emit VrfGasPriceOffsetUpdated(old, 30 gwei);
     }
 
     /// @notice One-shot V4 init: seeds `emergencyTimeoutBlocks=300` if zero. Idempotent in value (preserves admin tuning).
     function reinitializeV4() public reinitializer(4) onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (emergencyTimeoutBlocks == 0) { emergencyTimeoutBlocks = 300; emit EmergencyTimeoutUpdated(0, 300, msg.sender); }
+        if (emergencyTimeoutBlocks == 0) {
+            emergencyTimeoutBlocks = 300;
+            emit EmergencyTimeoutUpdated(0, 300, msg.sender);
+        }
     }
 
     /// @notice One-shot V5 init: seeds `vrfFeeFallback` on legacy proxies. Bounds-check before zero-guard to catch misconfig even on fresh deploys (where initialize() already set it, triggering the guard's silent skip — but 0 arg must still revert).
     function reinitializeV5(uint256 initialFallback) public reinitializer(5) onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (initialFallback < MIN_VRF_FEE_FALLBACK || initialFallback > MAX_VRF_FEE_FALLBACK) revert FallbackOutOfRange(initialFallback, MIN_VRF_FEE_FALLBACK, MAX_VRF_FEE_FALLBACK);
-        if (vrfFeeFallback == 0) { vrfFeeFallback = initialFallback; emit VrfFeeFallbackUpdated(0, initialFallback, msg.sender); }
+        if (initialFallback < MIN_VRF_FEE_FALLBACK || initialFallback > MAX_VRF_FEE_FALLBACK) {
+            revert FallbackOutOfRange(initialFallback, MIN_VRF_FEE_FALLBACK, MAX_VRF_FEE_FALLBACK);
+        }
+        if (vrfFeeFallback == 0) {
+            vrfFeeFallback = initialFallback;
+            emit VrfFeeFallbackUpdated(0, initialFallback, msg.sender);
+        }
     }
 
     /// @notice One-shot V6 init: seeds `upgradeDelay=0` on legacy proxies. Timelock active-dual guard.
@@ -65,7 +75,10 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
     ///         The window is a player promise, not a gas budget: a live proxy retunes it
     ///         with `setDuelExpirationBlocks`, so this only seeds fresh deployments.
     function reinitializeV9() public reinitializer(9) onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (duelExpirationBlocks == 0) { duelExpirationBlocks = 450; emit DuelExpirationBlocksUpdated(0, 450, msg.sender); }
+        if (duelExpirationBlocks == 0) {
+            duelExpirationBlocks = 450;
+            emit DuelExpirationBlocksUpdated(0, 450, msg.sender);
+        }
     }
 
     /// @notice One-shot V12 init: seeds the refund bounty on a proxy deployed
@@ -79,7 +92,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
         }
     }
 
-    uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
+    uint256 private constant CANCEL_DELAY = 300; // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
 
     /// @notice Blocks between `announceFallback` and the target block whose hash
     ///         settles the duel. Short enough to resolve promptly, long enough
@@ -124,6 +137,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
         usdc.forceApprove(msg.sender, 0);
         emit Deposited(msg.sender, actualReceived);
     }
+
     /// @notice Withdraw USDC. NEVER paused — users must always access funds. @security CEI pattern, msg.sender-only target.
     /// @dev Any expired queue entry is settled first, so a player never has to know
     ///      the entry expired or call a cleanup function to get their stake back:
@@ -140,6 +154,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
         usdc.safeTransfer(msg.sender, amount);
         emit Withdrawn(msg.sender, amount);
     }
+
     /// @notice Cancel active duel after CANCEL_DELAY blocks. NEVER paused. @security participant-only, full escrow returned.
     /// @dev Instant (VRF) duels can NO LONGER be player-cancelled: once both
     ///      stakes are escrowed the duel settles — worst case the system
@@ -165,6 +180,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
         activeDuelCount--;
         emit DuelCancelled(duelId);
     }
+
     /// @notice Emergency cancel by operator for stuck duels past `emergencyTimeoutBlocks`. Not paused. @security operator-only, timeout guard.
     function emergencyCancel(uint256 duelId) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
@@ -307,7 +323,13 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
 
     // ─── Operator Functions ─────────────────────────────────────────────
     /// @notice Create a duel between two players. Requests VRF for chance games. @security escrow from internal balances, inDuel guard, atomic check.
-    function createDuel(address p1, address p2, uint8 gameType, uint8 tierId) external payable onlyRole(OPERATOR_ROLE) whenNotPaused nonReentrant {
+    function createDuel(address p1, address p2, uint8 gameType, uint8 tierId)
+        external
+        payable
+        onlyRole(OPERATOR_ROLE)
+        whenNotPaused
+        nonReentrant
+    {
         if (operatorDuelCreationDisabled) revert OperatorDuelCreationDisabledError();
         // Same rule every creation path enforces. Without it the operator could create
         // a duel for a game type no resolver knows, request randomness for it, and
@@ -324,11 +346,14 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
         if (balances[p2] < amount) revert InsufficientBalance(p2, amount, balances[p2]);
         if (inDuel[p1]) revert PlayerInDuel(p1);
         if (inDuel[p2]) revert PlayerInDuel(p2);
-        balances[p1] -= amount; balances[p2] -= amount;
-        inDuel[p1] = true; inDuel[p2] = true;
+        balances[p1] -= amount;
+        balances[p2] -= amount;
+        inDuel[p1] = true;
+        inDuel[p2] = true;
         totalEscrow += amount * 2;
         uint256 duelId = ++duelCounter;
-        lastActiveDuelId[p1] = duelId; lastActiveDuelId[p2] = duelId;
+        lastActiveDuelId[p1] = duelId;
+        lastActiveDuelId[p2] = duelId;
         bytes32 reqHash;
         // Frozen once, here, and read from the duel afterwards. Whether a duel needs
         // an oracle is a term of the match, not a setting.
@@ -340,10 +365,24 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
             reqHash = bytes32(0); // skill duels request lazily, only if their rules reach a draw path
         } else {
             uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
-            reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
+            reqHash =
+                _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
             vrfRequestToDuelId[reqHash] = duelId;
         }
-        duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash, drawSeed: 0, drawSeedStored: false, feeBpsAtMatch: tiers[tierId].feeBps, skillAtMatch: skill});
+        duels[duelId] = Duel({
+            player1: p1,
+            player2: p2,
+            amount: amount,
+            gameType: gameType,
+            tier: tierId,
+            status: DuelStatus.ACTIVE,
+            createdBlock: block.number,
+            vrfRequestHash: reqHash,
+            drawSeed: 0,
+            drawSeedStored: false,
+            feeBpsAtMatch: tiers[tierId].feeBps,
+            skillAtMatch: skill
+        });
         activeDuelCount++;
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
     }
@@ -391,5 +430,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
     function _authorizeUpgrade(address) internal override onlyRole(DEFAULT_ADMIN_ROLE) {}
 
     /// @notice Accept RON (VRF refunds). @security emit-only handler, no storage writes, no external calls.
-    receive() external payable { emit RonReceived(msg.sender, msg.value); }
+    receive() external payable {
+        emit RonReceived(msg.sender, msg.value);
+    }
 }

@@ -73,7 +73,7 @@ contract EscrowCompositionInvariantTest is VaultInvariantBase {
         uint256 openEntries;
         address[] memory actors = handler.getActors();
         for (uint256 i = 0; i < actors.length; i++) {
-            (uint96 amount, , , ) = raw.queueEntryOf(actors[i]);
+            (uint96 amount,,,) = raw.queueEntryOf(actors[i]);
             openEntries += amount;
         }
 

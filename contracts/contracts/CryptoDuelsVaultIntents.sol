@@ -21,8 +21,7 @@ import {CryptoDuelsVaultSkill} from "./CryptoDuelsVaultSkill.sol";
  *          executeUpgrade, blocked when activeDuelCount > 0 (7) expired duels
  *          refund without fee.
  */
-abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
-{
+abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill {
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor(address _vrfCoordinator) CryptoDuelsVaultSkill(_vrfCoordinator) {}
 
@@ -36,14 +35,12 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
     function _validateGameType(uint8 gameType) internal view {
         if (isSkillGameType[gameType]) return;
         if (
-            gameType != 0 &&  // CoinFlip
-            gameType != 1 &&  // Dice
-            gameType != 2 &&  // HigherLower
-            gameType != 5     // RockPaperScissors
+            gameType != 0 // CoinFlip
+                && gameType != 1 // Dice
+                && gameType != 2 // HigherLower
+                && gameType != 5 // RockPaperScissors
         ) {
             revert InvalidGameType(gameType);
         }
     }
-
-
 }

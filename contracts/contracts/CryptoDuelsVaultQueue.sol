@@ -37,11 +37,7 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
     // ─── Events ───────────────────────────────────────────────────────
 
     event QueueEntered(
-        address indexed player,
-        uint8 indexed gameType,
-        uint8 indexed tierId,
-        uint96 amount,
-        uint64 expiresAt
+        address indexed player, uint8 indexed gameType, uint8 indexed tierId, uint96 amount, uint64 expiresAt
     );
     event QueueLeft(address indexed player, uint96 amount);
     /// @notice A queue stake returned from escrow to `balances`. Emitted from the
@@ -107,12 +103,8 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         totalEscrow += amount;
 
         uint64 expiresAt = uint64(block.timestamp + QUEUE_TTL);
-        _queue[msg.sender] = QueueEntry({
-            amount: uint96(amount),
-            expiresAt: expiresAt,
-            tier: tierId,
-            gameType: gameType
-        });
+        _queue[msg.sender] =
+            QueueEntry({amount: uint96(amount), expiresAt: expiresAt, tier: tierId, gameType: gameType});
 
         emit QueueEntered(msg.sender, gameType, tierId, uint96(amount), expiresAt);
     }
@@ -228,13 +220,8 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
             if (msg.value != 0) revert RonNotAcceptedForSkillGames();
         } else {
             uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
-            reqHash = _requestRandomness(
-                msg.value,
-                VRF_CALLBACK_GAS_LIMIT,
-                gasPriceToFulfill,
-                address(this),
-                msg.sender
-            );
+            reqHash =
+                _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
         }
 
         duelId = ++duelCounter;
@@ -274,8 +261,7 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
     /// @dev The check `createDuel` will use to decide whether a pair may be built.
     function isReadyFor(address player, uint8 tierId, uint8 gameType) public view returns (bool) {
         QueueEntry memory entry = _queue[player];
-        return
-            entry.expiresAt > block.timestamp && entry.tier == tierId && entry.gameType == gameType;
+        return entry.expiresAt > block.timestamp && entry.tier == tierId && entry.gameType == gameType;
     }
 
     /// @dev Consume a player's entry once the duel exists: the stake has already
@@ -316,5 +302,4 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         QueueEntry storage entry = _queue[player];
         if (entry.expiresAt != 0 && entry.expiresAt <= block.timestamp) _settleEntry(player);
     }
-
 }

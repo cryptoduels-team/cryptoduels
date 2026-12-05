@@ -27,11 +27,11 @@ abstract contract CryptoDuelsVaultAdmin is
     UUPSUpgradeable
 {
     // ─── Admin Constants ───────────────────────────────────────────────
-    uint16 public constant MAX_FEE_BPS = 1000;                 // 10% hard cap
-    uint256 private constant MIN_EMERGENCY_TIMEOUT = 75;       // 150s @ 2s = 1.25× max game duration — floor vs operator-compromise abuse
-    uint256 private constant MAX_EMERGENCY_TIMEOUT = 6000;     // ceiling preserves prior safety budget
+    uint16 public constant MAX_FEE_BPS = 1000; // 10% hard cap
+    uint256 private constant MIN_EMERGENCY_TIMEOUT = 75; // 150s @ 2s = 1.25× max game duration — floor vs operator-compromise abuse
+    uint256 private constant MAX_EMERGENCY_TIMEOUT = 6000; // ceiling preserves prior safety budget
     uint256 internal constant MIN_VRF_FEE_FALLBACK = 0.001 ether; // 0.001 RON floor — prevents dust misconfig
-    uint256 internal constant MAX_VRF_FEE_FALLBACK = 1 ether;     // 1 RON ceiling — operational sanity bound
+    uint256 internal constant MAX_VRF_FEE_FALLBACK = 1 ether; // 1 RON ceiling — operational sanity bound
     uint256 public constant MIN_UPGRADE_DELAY = 0; // 0 = testnet
     uint256 public constant MAX_UPGRADE_DELAY = 30 days;
     uint256 internal constant MAX_DUEL_EXPIRATION_BLOCKS = 30 days; // ceiling — far above any sane SLA
@@ -55,22 +55,40 @@ abstract contract CryptoDuelsVaultAdmin is
     uint256 internal constant MAX_EXPIRATION_BOUNTY = 500_000;
 
     // ─── Enums & Structs ────────────────────────────────────────────────
-    enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED }
-    struct TierConfig { uint256 amount; uint16 feeBps; bool active; }
+    enum DuelStatus {
+        NONE,
+        ACTIVE,
+        RESOLVED,
+        CANCELLED,
+        EXPIRED
+    }
+
+    struct TierConfig {
+        uint256 amount;
+        uint16 feeBps;
+        bool active;
+    }
 
     /// @notice ADR-0036 queue entry: stake, expiry, tier, game. Declared here (not in a new
     ///         base) so the __gap stays put; gap 22→21.
-    struct QueueEntry { uint96 amount; uint64 expiresAt; uint8 tier; uint8 gameType; }
+    struct QueueEntry {
+        uint96 amount;
+        uint64 expiresAt;
+        uint8 tier;
+        uint8 gameType;
+    }
+
     /// @notice Represents a pending duel offer from a single player.
     struct DuelIntent {
         address player1;
-        uint96 amount;      // tier entry amount — packed right after player1 (20+12=32)
-        uint64 expiresAt;   // block.timestamp + INTENT_TTL
-        uint8 tier;         // tier ID (0 = unset / invalid)
-        uint8 gameType;     // game type (0=CoinFlip,1=Dice,2=HigherLower,5=RPS)
-        bool open;          // false = cancelled/expired
+        uint96 amount; // tier entry amount — packed right after player1 (20+12=32)
+        uint64 expiresAt; // block.timestamp + INTENT_TTL
+        uint8 tier; // tier ID (0 = unset / invalid)
+        uint8 gameType; // game type (0=CoinFlip,1=Dice,2=HigherLower,5=RPS)
+        bool open; // false = cancelled/expired
         uint8 skillAtCreation; // 0 = legacy (read the mapping), 1 = chance, 2 = skill
     }
+
     struct Duel {
         address player1;
         address player2;
@@ -80,10 +98,10 @@ abstract contract CryptoDuelsVaultAdmin is
         DuelStatus status;
         uint256 createdBlock;
         bytes32 vrfRequestHash;
-        uint256 drawSeed;      // VRF seed, stored for skill duels until the game ends
-        bool drawSeedStored;   // true once the callback stored the seed above
-        uint16 feeBpsAtMatch;  // commission the players matched on; 0 = legacy duel
-        uint8 skillAtMatch;    // 0 = legacy duel, 1 = chance, 2 = skill
+        uint256 drawSeed; // VRF seed, stored for skill duels until the game ends
+        bool drawSeedStored; // true once the callback stored the seed above
+        uint16 feeBpsAtMatch; // commission the players matched on; 0 = legacy duel
+        uint8 skillAtMatch; // 0 = legacy duel, 1 = chance, 2 = skill
         // The commission is a term of the match, not a setting. Reading it from
         // the tier table at settlement let an admin change the rate inside a
         // duel's lifetime — including inside the ten-minute refund window — and
@@ -134,7 +152,9 @@ abstract contract CryptoDuelsVaultAdmin is
         return _isSkillClassification(duel.skillAtMatch, duel.gameType);
     }
 
-    /** Same rule for an intent, whose classification is frozen when it is opened. */
+    /**
+     * Same rule for an intent, whose classification is frozen when it is opened.
+     */
     function _isSkillIntent(DuelIntent storage intent) internal view returns (bool) {
         return _isSkillClassification(intent.skillAtCreation, intent.gameType);
     }
@@ -142,9 +162,9 @@ abstract contract CryptoDuelsVaultAdmin is
     // ─── Storage (append-only, order matters for upgrades) ──────────────
     IERC20 public usdc;
     address public gameResolver;
-    address public feeReceiverRON;       // immutable after init — 20% RON governance
-    address public feeReceiverTreasury;  // immutable after init — 20% treasury
-    address public feeReceiverOps;       // mutable — 60% operations
+    address public feeReceiverRON; // immutable after init — 20% RON governance
+    address public feeReceiverTreasury; // immutable after init — 20% treasury
+    address public feeReceiverOps; // mutable — 60% operations
     uint256 public duelCounter;
     mapping(address => uint256) public balances;
     mapping(uint256 => Duel) public duels;
@@ -152,8 +172,8 @@ abstract contract CryptoDuelsVaultAdmin is
     mapping(uint8 => TierConfig) public tiers;
     mapping(address => bool) public inDuel;
     uint256 public totalEscrow;
-    mapping(address => uint256) public accumulatedFees;   // pull pattern — blacklist-safe
-    mapping(uint8 => bool) public isSkillGameType;        // skill (operator) vs VRF (chance)
+    mapping(address => uint256) public accumulatedFees; // pull pattern — blacklist-safe
+    mapping(uint8 => bool) public isSkillGameType; // skill (operator) vs VRF (chance)
     /// @notice slot 14 — VRF priority-fee buffer added to `block.basefee` (L2 post-hardfork). Admin-tunable (engram #1543).
     uint256 public vrfGasPriceOffset;
     /// @notice slot 15 — last duelId that set inDuel[player]=true; guards forceClearInDuel against replay (engram #1566).
@@ -234,21 +254,28 @@ abstract contract CryptoDuelsVaultAdmin is
     /// @notice Tune the VRF priority-fee offset. Bounded `[1, 500 gwei]` to reject misconfigurations.
     function setVrfGasPriceOffset(uint256 newOffset) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newOffset == 0 || newOffset > 500 gwei) revert OffsetOutOfRange(newOffset, 1, 500 gwei);
-        uint256 old = vrfGasPriceOffset; vrfGasPriceOffset = newOffset;
+        uint256 old = vrfGasPriceOffset;
+        vrfGasPriceOffset = newOffset;
         emit VrfGasPriceOffsetUpdated(old, newOffset);
     }
 
     /// @notice Tune the worker-side VRF fee fallback. Bounded `[0.001, 1] RON` to reject dust/misconfigs.
     function setVrfFeeFallback(uint256 newFallback) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (newFallback < MIN_VRF_FEE_FALLBACK || newFallback > MAX_VRF_FEE_FALLBACK) revert FallbackOutOfRange(newFallback, MIN_VRF_FEE_FALLBACK, MAX_VRF_FEE_FALLBACK);
-        uint256 old = vrfFeeFallback; vrfFeeFallback = newFallback;
+        if (newFallback < MIN_VRF_FEE_FALLBACK || newFallback > MAX_VRF_FEE_FALLBACK) {
+            revert FallbackOutOfRange(newFallback, MIN_VRF_FEE_FALLBACK, MAX_VRF_FEE_FALLBACK);
+        }
+        uint256 old = vrfFeeFallback;
+        vrfFeeFallback = newFallback;
         emit VrfFeeFallbackUpdated(old, newFallback, msg.sender);
     }
 
     /// @notice Tune `emergencyCancel` timeout. Bounded `[75, 6000]` blocks (150s..~3.3h @ 2s/block).
     function setEmergencyTimeoutBlocks(uint256 newValue) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (newValue < MIN_EMERGENCY_TIMEOUT || newValue > MAX_EMERGENCY_TIMEOUT) revert EmergencyTimeoutOutOfRange(newValue, MIN_EMERGENCY_TIMEOUT, MAX_EMERGENCY_TIMEOUT);
-        uint256 old = emergencyTimeoutBlocks; emergencyTimeoutBlocks = newValue;
+        if (newValue < MIN_EMERGENCY_TIMEOUT || newValue > MAX_EMERGENCY_TIMEOUT) {
+            revert EmergencyTimeoutOutOfRange(newValue, MIN_EMERGENCY_TIMEOUT, MAX_EMERGENCY_TIMEOUT);
+        }
+        uint256 old = emergencyTimeoutBlocks;
+        emergencyTimeoutBlocks = newValue;
         emit EmergencyTimeoutUpdated(old, newValue, msg.sender);
     }
 
@@ -268,9 +295,11 @@ abstract contract CryptoDuelsVaultAdmin is
     }
 
     function setDuelExpirationBlocks(uint256 newValue) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (newValue != 0 && (newValue < MIN_DUEL_EXPIRATION_BLOCKS || newValue > MAX_DUEL_EXPIRATION_BLOCKS))
+        if (newValue != 0 && (newValue < MIN_DUEL_EXPIRATION_BLOCKS || newValue > MAX_DUEL_EXPIRATION_BLOCKS)) {
             revert DuelExpirationOutOfRange(newValue, MIN_DUEL_EXPIRATION_BLOCKS, MAX_DUEL_EXPIRATION_BLOCKS);
-        uint256 old = duelExpirationBlocks; duelExpirationBlocks = newValue;
+        }
+        uint256 old = duelExpirationBlocks;
+        duelExpirationBlocks = newValue;
         emit DuelExpirationBlocksUpdated(old, newValue, msg.sender);
     }
 
@@ -281,17 +310,23 @@ abstract contract CryptoDuelsVaultAdmin is
         uint256 trackedId = lastActiveDuelId[player];
         if (trackedId != 0 && trackedId != expectedDuelId) revert ForceClearInvalidDuelId(expectedDuelId);
         Duel storage duel = duels[expectedDuelId];
-        if (duel.player1 != player && duel.player2 != player) revert ForceClearPlayerNotParticipant(player, expectedDuelId);
+        if (duel.player1 != player && duel.player2 != player) {
+            revert ForceClearPlayerNotParticipant(player, expectedDuelId);
+        }
         if (duel.status == DuelStatus.ACTIVE) revert ForceClearDuelStillActive(expectedDuelId);
         inDuel[player] = false;
         emit PlayerInDuelForceCleared(player, expectedDuelId, msg.sender);
     }
 
     /// @notice Pause deposit and createDuel. withdraw/cancelDuel remain active.
-    function pause() external onlyRole(DEFAULT_ADMIN_ROLE) { _pause(); }
+    function pause() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        _pause();
+    }
 
     /// @notice Unpause deposit and createDuel.
-    function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) { _unpause(); }
+    function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        _unpause();
+    }
 
     /// @notice Permanently disable the operator's ability to create duels.
     ///        After this call, `createDuel` reverts with `OperatorDuelCreationDisabledError`.
@@ -321,7 +356,9 @@ abstract contract CryptoDuelsVaultAdmin is
 
     /// @notice Execute a scheduled upgrade after timelock delay. Only DEFAULT_ADMIN_ROLE.
     function executeUpgrade(address newImpl) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (nextScheduledUpgrade == 0 || block.timestamp < nextScheduledUpgrade) revert UpgradeDelayNotMet(block.timestamp, nextScheduledUpgrade == 0 ? 0 : nextScheduledUpgrade);
+        if (nextScheduledUpgrade == 0 || block.timestamp < nextScheduledUpgrade) {
+            revert UpgradeDelayNotMet(block.timestamp, nextScheduledUpgrade == 0 ? 0 : nextScheduledUpgrade);
+        }
         if (pendingUpgradeImpl == address(0)) revert UpgradeNotScheduled();
         if (newImpl != pendingUpgradeImpl) revert UpgradeNotScheduled();
         if (activeDuelCount > 0) revert ActiveDuelsExist();

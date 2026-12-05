@@ -125,6 +125,12 @@ describe('createIntegrationConfig chain selection', () => {
     const config = getWagmiConfig();
 
     expect(config.chains.map((chain) => chain.id)).toEqual([2020, 202601]);
+    // Flashblocks preconfirmations (R12): both chains carry the Experimental
+    // preconfirmation flag — reads default to the 'pending' block tag and
+    // resolve against the sequencer's ~250ms partial blocks.
+    expect(config.chains.map((chain) => chain.experimental_preconfirmationTime)).toEqual([
+      250, 250,
+    ]);
     // Both explicit transports. Omitting one sends reads to the sunset Skynet
     // default that viem would otherwise use, which fails with no error.
     expect(getDefaultConfig).toHaveBeenCalledWith(

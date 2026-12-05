@@ -36,7 +36,7 @@ contract InDuelConsistencyTest is VaultInvariantBase {
             bool hasActive = false;
             uint256 totalDuels = vault.duelCounter();
             for (uint256 d = 1; d <= totalDuels; d++) {
-                (address player1, address player2, , , , CryptoDuelsVaultAdmin.DuelStatus status, , , , , , ) = vault.duels(d);
+                (address player1, address player2,,,, CryptoDuelsVaultAdmin.DuelStatus status,,,,,,) = vault.duels(d);
                 if (status == CryptoDuelsVaultAdmin.DuelStatus.ACTIVE) {
                     if (player1 == player || player2 == player) {
                         hasActive = true;

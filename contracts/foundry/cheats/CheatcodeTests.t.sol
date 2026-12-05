@@ -34,11 +34,10 @@ contract CheatcodeTests is Test {
         CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
         ERC1967Proxy proxy = new ERC1967Proxy(
             address(impl),
-            abi.encodeCall(CryptoDuelsVaultSkill.initialize, (
-                deployer, deployer, deployer, deployer, deployer,
-                address(mockResolver),
-                address(usdc)
-            ))
+            abi.encodeCall(
+                CryptoDuelsVaultSkill.initialize,
+                (deployer, deployer, deployer, deployer, deployer, address(mockResolver), address(usdc))
+            )
         );
         vault = CryptoDuelsVault(payable(address(proxy)));
         vault.setTier(1, ENTRY_AMOUNT, 200, true);

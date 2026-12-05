@@ -20,8 +20,7 @@ contract ProxiableUUIDTest is Test {
     /// @notice ERC-1967 implementation slot (EIP-1967: 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc).
     ///         This is the storage slot where the proxy stores the implementation address;
     ///         it is NOT an EIP-1822 UUID — the name proxiableUUID() is historical.
-    bytes32 internal constant ERC1967_IMPL_SLOT =
-        0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
+    bytes32 internal constant ERC1967_IMPL_SLOT = 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
 
     CryptoDuelsVault public vault;
     MockUSDC public usdc;
@@ -55,9 +54,7 @@ contract ProxiableUUIDTest is Test {
         // The bare impl constructor calls _disableInitializers() which sets _initialized = 255.
         // Calling initialize() should revert with InvalidInitialization (the contract is already "initialized").
         vm.expectRevert();
-        vault.initialize(
-            owner, operator, feeRON, feeTreasury, feeOps, gameResolver, address(usdc)
-        );
+        vault.initialize(owner, operator, feeRON, feeTreasury, feeOps, gameResolver, address(usdc));
     }
 
     function test_proxiableUUID_returns_ERC1967_slot() public view {

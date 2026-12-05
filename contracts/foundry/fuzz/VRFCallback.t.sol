@@ -34,7 +34,7 @@ contract VRFCallbackTest is Test {
         // Create a test consumer and request
         TestConsumer consumer = new TestConsumer();
         bytes32 reqHash = mockVRF.requestRandomSeed(300000, 0);
-        
+
         // Explicitly set the consumer for this request (2-param requestRandomSeed doesn't set it)
         mockVRF.setRequestConsumer(reqHash, address(consumer));
 

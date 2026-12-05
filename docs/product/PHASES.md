@@ -235,8 +235,11 @@ calendario externo: la auditoría externa, la multisig y custodia (decisión de 
 la base legal.
 
 **No entra en esta fase.** Abrir todos los tiers, campañas de incentivos, ni leaderboard con
-premio — bloqueado por la colusión sin mitigar ([`SECURITY.md`](SECURITY.md) §Colusión): un premio
-por volumen se fabrica con dos wallets propias.
+premio — bloqueado por la colusión sin mitigar DE PUNTA A PUNTA ([`SECURITY.md`](SECURITY.md)
+§Colusión): un premio por volumen se fabrica con dos wallets propias. El detector de colusión
+(T1, 2026-12-05) cubre la DETECCIÓN (P-BW) y la revisión humana está normada (P-BX), pero la
+mitigación solo cuenta cuando un caso real ha pasado por las tres revisiones con decisión
+registrada.
 
 ---
 

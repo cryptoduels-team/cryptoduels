@@ -58,6 +58,30 @@
       "runbook": "docs/runbooks/alerts-axiom.md#vrf-sla-missed"
     },
     {
+      "name": "operator-break-glass-low",
+      "severity": "critical",
+      "why": "The absolute break-glass floor (B7): emergencyCancel must never depend on the duelsServable alert, because the scenario it guards (operator nearly dry while disputes pend) is precisely where fulfilment well-being says nothing about the cancel path. Crossing event, emitted once per state change by the balance monitor (balance:break_glass_lost / _regained), so this fires once and not once per minute.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] == 'balance:break_glass_lost' | summarize count() by bin(_time, 1h)",
+      "frequencyMinutes": 5,
+      "rangeMinutes": 60,
+      "threshold": 0,
+      "comparison": "above",
+      "runbook": "docs/runbooks/operator-wallet-custody.md#3-alerta-de-saldo-en-duelos-servibles-no-en-ron"
+    },
+    {
+      "name": "collusion-report",
+      "severity": "warning",
+      "why": "Pattern P-BW/P-BX (R21): repeated-pair detector flagged pairs worth human review. Not fund-loss: the risk is paying incentives on fabricated volume (SECURITY.md gating leaderboard/campaigns). severity=warning because detection is evidence, the human decides; fires only when a repeated pair crosses the review threshold so the inbox stays clean.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] == 'collusion:report' | summarize count() by bin(_time, 1h)",
+      "frequencyMinutes": 60,
+      "rangeMinutes": 1440,
+      "threshold": 0,
+      "comparison": "above",
+      "runbook": "docs/runbooks/collusion-review.md"
+    },
+    {
       "name": "operator-balance-low",
       "severity": "warning",
       "why": "The operator pays for its own gas; if it runs dry, fulfilments stop and chance duels fall to the fallback ladder. Expressed on duelsServable rather than a RON threshold so it does not go stale when gas moves, and measured against the calibration in docs/runbooks/vrf-fee-calibration.md. Requires the worker build that emits duelsServable to be deployed first: Axiom rejects a query on a field it has never ingested.",
@@ -71,6 +95,18 @@
       "requiresDeployedField": [
         "attributes.duelsServable"
       ]
+    },
+    {
+      "name": "operator-balance-blind",
+      "severity": "warning",
+      "why": "The monitor cannot see the balance: repeated balance:check_failed rounds. A blind watchdog is not a healthy watchdog — without this, the only signal would be the ABSENCE of balance alerts, which nobody alerts on. Pairs with the R1.11 fix (pre-first-success state is now UNKNOWN, not HEALTHY): visibility first, thresholds second.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] == 'balance:check_failed' | summarize count() by bin(_time, 30m)",
+      "frequencyMinutes": 15,
+      "rangeMinutes": 60,
+      "threshold": 2,
+      "comparison": "above",
+      "runbook": "docs/runbooks/operator-wallet-custody.md"
     }
   ]
 }

@@ -44,11 +44,7 @@ contract GameResolver is IGameResolver {
      * @return p1Value  Player 1's assigned value.
      * @return p2Value  Player 2's assigned value (guaranteed != p1Value).
      */
-    function getAssignment(uint8 gameType, uint256 seed)
-        external
-        pure
-        returns (uint8 p1Value, uint8 p2Value)
-    {
+    function getAssignment(uint8 gameType, uint256 seed) external pure returns (uint8 p1Value, uint8 p2Value) {
         if (gameType == 0) {
             return _coinFlipAssignment(seed);
         } else if (gameType == 1) {
@@ -75,12 +71,8 @@ contract GameResolver is IGameResolver {
     /**
      * @notice Coin Flip assignment: returns the face and each player's assigned side.
      */
-    function _coinFlipAssignment(uint256 seed)
-        internal
-        pure
-        returns (uint8 p1Side, uint8 p2Side)
-    {
-        uint8 face = uint8(seed % 2);      // 0 = HEADS, 1 = TAILS
+    function _coinFlipAssignment(uint256 seed) internal pure returns (uint8 p1Side, uint8 p2Side) {
+        uint8 face = uint8(seed % 2); // 0 = HEADS, 1 = TAILS
         uint8 holder = uint8((seed >> 8) % 2); // 0 = player 1 holds it, 1 = player 2
         if (holder == 0) {
             return (face, face == 0 ? 1 : 0);
@@ -93,11 +85,7 @@ contract GameResolver is IGameResolver {
      * @dev Maps seed % (options * (options - 1)) into the permutation space of
      *      ordered pairs with distinct elements.
      */
-    function _distinctPair(uint256 seed, uint256 options)
-        internal
-        pure
-        returns (uint8 a, uint8 b)
-    {
+    function _distinctPair(uint256 seed, uint256 options) internal pure returns (uint8 a, uint8 b) {
         uint256 pairs = options * (options - 1);
         uint256 n = seed % pairs;
         uint256 first = n / (options - 1);
@@ -145,11 +133,7 @@ contract GameResolver is IGameResolver {
     /**
      * @notice Rock-Paper-Scissors assignment: returns two distinct values from [0,2].
      */
-    function _rpsAssignment(uint256 seed)
-        internal
-        pure
-        returns (uint8 p1Value, uint8 p2Value)
-    {
+    function _rpsAssignment(uint256 seed) internal pure returns (uint8 p1Value, uint8 p2Value) {
         return _distinctPair(seed, 3);
     }
 }

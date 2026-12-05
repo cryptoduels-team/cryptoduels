@@ -94,26 +94,31 @@ contract TestnetVRFCoordinator {
     /// @return reqHash The request identifier.
     function requestRandomSeed(
         uint256 callbackGasLimit,
-        uint256 /* gasPrice */,
+        uint256,
+        /* gasPrice */
         address consumer,
         address refundAddr
-    ) external payable returns (bytes32 reqHash) {
+    )
+        external
+        payable
+        returns (bytes32 reqHash)
+    {
         // @security The reqHash is ONLY a request identifier (commit). The seed
         // is derived at FULFILL time from that block's prevrandao/parent hash —
         // unknowable when the duel is created, so there is nothing to leak and
         // no cancel-griefing window. Mainnet uses Ronin VRF Coordinator.
         ++_nonce;
-        reqHash = keccak256(abi.encode(
-            block.timestamp, block.prevrandao, msg.sender, _nonce
-        ));
+        reqHash = keccak256(abi.encode(block.timestamp, block.prevrandao, msg.sender, _nonce));
 
-        pendingRequests.push(PendingRequest({
-            consumer: consumer,
-            refundAddr: refundAddr,
-            fee: msg.value,
-            reqHash: reqHash,
-            callbackGasLimit: callbackGasLimit
-        }));
+        pendingRequests.push(
+            PendingRequest({
+                consumer: consumer,
+                refundAddr: refundAddr,
+                fee: msg.value,
+                reqHash: reqHash,
+                callbackGasLimit: callbackGasLimit
+            })
+        );
 
         emit RandomnessRequested(reqHash, consumer);
         return reqHash;
@@ -168,19 +173,12 @@ contract TestnetVRFCoordinator {
     function _deliver(PendingRequest memory req) private {
         // Reveal: the seed exists only from this block onward. prevrandao + the
         // parent hash + the unique reqHash give a per-request, per-block draw.
-        uint256 randomSeed = uint256(keccak256(
-            abi.encode(block.prevrandao, blockhash(block.number - 1), req.reqHash)
-        ));
-        uint256 gasForward = req.callbackGasLimit > MAX_CALLBACK_GAS_LIMIT
-            ? MAX_CALLBACK_GAS_LIMIT
-            : req.callbackGasLimit;
+        uint256 randomSeed = uint256(keccak256(abi.encode(block.prevrandao, blockhash(block.number - 1), req.reqHash)));
+        uint256 gasForward =
+            req.callbackGasLimit > MAX_CALLBACK_GAS_LIMIT ? MAX_CALLBACK_GAS_LIMIT : req.callbackGasLimit;
 
         (bool ok,) = req.consumer.call{gas: gasForward}(
-            abi.encodeWithSignature(
-                "rawFulfillRandomSeed(bytes32,uint256)",
-                req.reqHash,
-                randomSeed
-            )
+            abi.encodeWithSignature("rawFulfillRandomSeed(bytes32,uint256)", req.reqHash, randomSeed)
         );
         if (ok) {
             emit RandomnessFulfilled(req.reqHash, randomSeed);
@@ -217,9 +215,7 @@ contract TestnetVRFCoordinator {
     ///         Owner-only; testnet dust recovery.
     /// @param to Destination for the stuck amount.
     function sweepStuckRefunds(address payable to) external onlyOwner {
-        uint256 amount = totalStuckRefunds > address(this).balance
-            ? address(this).balance
-            : totalStuckRefunds;
+        uint256 amount = totalStuckRefunds > address(this).balance ? address(this).balance : totalStuckRefunds;
         if (amount == 0) return; // nothing stuck — nothing to sweep
         // CEI: counter + event BEFORE the transfer — a reentrant `to` must see
         // the updated counter or it could drain more than is actually stuck.

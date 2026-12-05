@@ -2,7 +2,7 @@
 pragma solidity 0.8.38;
 
 /**
-
+ *
  * @title cast-events Verification Script
  * @notice Demonstrates using Foundry's `cast events` subcommand to query
  *         on-chain events post-deploy on Saigon testnet.

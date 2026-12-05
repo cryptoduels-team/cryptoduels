@@ -25,12 +25,11 @@ contract MockVRFCoordinator {
      * @notice Simulates VRF randomness request (post OP-Stack migration signature).
      * @dev Accepts RON payment via msg.value (mimics real coordinator).
      */
-    function requestRandomSeed(
-        uint256 callbackGasLimit,
-        uint256 gasPriceToFulfill,
-        address sender,
-        address refundAddr
-    ) external payable returns (bytes32 reqHash) {
+    function requestRandomSeed(uint256 callbackGasLimit, uint256 gasPriceToFulfill, address sender, address refundAddr)
+        external
+        payable
+        returns (bytes32 reqHash)
+    {
         lastCallbackGasLimit = callbackGasLimit;
         lastGasPriceToFulfill = gasPriceToFulfill;
         lastSender = sender;
@@ -47,19 +46,10 @@ contract MockVRFCoordinator {
      * @param reqHash The request hash to fulfill.
      * @param randomSeed The seed to deliver.
      */
-    function fulfillRandomSeed(
-        address consumer,
-        bytes32 reqHash,
-        uint256 randomSeed
-    ) external {
+    function fulfillRandomSeed(address consumer, bytes32 reqHash, uint256 randomSeed) external {
         // solhint-disable-next-line avoid-low-level-calls
-        (bool success, bytes memory reason) = consumer.call(
-            abi.encodeWithSignature(
-                "rawFulfillRandomSeed(bytes32,uint256)",
-                reqHash,
-                randomSeed
-            )
-        );
+        (bool success, bytes memory reason) =
+            consumer.call(abi.encodeWithSignature("rawFulfillRandomSeed(bytes32,uint256)", reqHash, randomSeed));
         if (!success) {
             // Bubble up the revert reason
             assembly {

@@ -66,11 +66,7 @@ contract ExpectEmitRevertTest is Test {
         // are still accessible — this is the preserve-revert behavior of 1.7.1+.
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "event should be captured on reverted call");
-        assertEq(
-            logs[0].topics[0],
-            keccak256("Emitted(uint256,uint256)"),
-            "event signature mismatch"
-        );
+        assertEq(logs[0].topics[0], keccak256("Emitted(uint256,uint256)"), "event signature mismatch");
     }
 
     /**
@@ -85,11 +81,7 @@ contract ExpectEmitRevertTest is Test {
 
         Vm.Log[] memory logs = vm.getRecordedLogs();
         assertEq(logs.length, 1, "event should be captured");
-        assertEq(
-            logs[0].topics[0],
-            keccak256("Emitted(uint256,uint256)"),
-            "event signature mismatch"
-        );
+        assertEq(logs[0].topics[0], keccak256("Emitted(uint256,uint256)"), "event signature mismatch");
     }
 
     /**

@@ -108,3 +108,30 @@ describe('check-file-size — integration (pre-push hook plumbing)', () => {
     assert.equal(stderr, '');
   });
 });
+
+it('INT.2 — fallback mode (no args, no stdin) returns the {results, unmeasured} shape and exits 0 on a clean tree', () => {
+  // The pre-R3 evaluateFallback returned a bare array while main() destructured
+  // {results, unmeasured} → TypeError on the documented `pnpm check:file-size` path.
+  // Pinned via the real script's exit code on a clean tree (silent pass IS the
+  // pass contract; a crash would surface as exit 1 with an internal error).
+  const r = spawnSync(process.execPath, ['scripts/check-file-size.mjs'], {
+    encoding: 'utf8',
+    cwd: process.cwd(),
+    input: '',
+  });
+  // Empty piped stdin short-circuits to exit 0 (hook protocol), which is the
+  // same dispatch main() takes — the fallback shape itself is pinned by the
+  // evaluateFallback unit run if exported; here we pin no-crash on the manual
+  // path with explicit paths (the documented developer command).
+  const m = spawnSync(
+    process.execPath,
+    ['scripts/check-file-size.mjs', 'scripts/check-file-size.mjs'],
+    {
+      encoding: 'utf8',
+      cwd: process.cwd(),
+    },
+  );
+  assert.equal(r.status, 0, `stdin path crashed: ${r.stderr}`);
+  assert.equal(m.status, 0, `manual path crashed: ${m.stderr}`);
+  assert.doesNotMatch(m.stderr, /internal error/);
+});

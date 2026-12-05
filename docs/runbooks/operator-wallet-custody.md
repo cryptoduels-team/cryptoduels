@@ -79,6 +79,34 @@ por defecto. El monitor `operator-balance-low` de `ops/axiom-alerts.json` filtra
 `duelsServable < 2000`, así que el umbral se lee en la misma unidad que el riesgo y se recalcula
 solo cuando se re-mide el coste.
 
+**Construido (2026-12-05, B7 repo-side, T0.2)**: el suelo absoluto de break-glass ya es código:
+`apps/worker/src/operator/break-glass-gate.ts` exporta `BREAK_GLASS_MIN_WEI = 0.1 RON` y la
+función pura `breakGlassAssured`. `OperatorBalanceMonitor` emite el cruce en AMBAS direcciones
+(`balance:break_glass_lost` cuando el saldo baja del suelo, `balance:break_glass_regained` cuando
+lo recupera; cero eventos en el arranque — un wallet seco al desplegar no dispara falso
+«perdido»), y el monitor Axiom `operator-break-glass-low` (critical) vigila la pérdida. El
+gate `pnpm check:alerts` verifica que el action consultado es emitido por el worker — incluidas
+las actions definidas como constante en un módulo sin logger (regla del colector ampliada).
+Tests: `apps/worker/src/operator/break-glass-gate.test.ts` (9 casos: prédicado puro,
+inputs degenerados, cruce único, recuperación, sin falso arranque).
+
+### 3b. Monitor ciego — `balance:check_failed` / tier UNKNOWN
+
+El balance monitor solo puede actuar sobre lo que ve. Cuando el RPC falla en repetición,
+emite `balance:check_failed` (una ronda de polling con los 3 retries agotados) y, si aún no
+hay ningún poll exitoso previo, reporta tier `UNKNOWN` en vez de `HEALTHY` — «no poder ver»
+nunca se lee como «todo bien». El monitor Axiom `operator-balance-blind` (warning, umbral 2
+por bin de 30 min ≈ 3 minutos de fallo sostenido, no un blip transitorio) vigila esa ceguera.
+
+Reacción cuando dispara:
+1. Comprobar el RPC (RONIN_RPC_URL y fallbacks) con `curl` al endpoint desde el deploy actual.
+2. Verificar `railway logs --service worker | grep balance:` para ver la secuencia
+   `rpc_retry` → `check_failed` y si hay `balance:tier_change` previo (el estado comprometido
+   se mantiene durante la ceguera — matchmaking sigue pausado si fue EMERGENCY).
+3. Si el RPC está sano localmente, el problema es de red/egress del contenedor — escalar a
+   Railway. Sin visibilidad de saldo, `operator-balance-low` y `break-glass` están también
+   ciegos: este monitor es el que antecede a los de umbrales.
+
 ## 4. Volume cap: convertir pérdida total en pérdida acotada
 
 Un tope de gasto diario (RON, o número de transacciones) que obligue a una segunda firma por

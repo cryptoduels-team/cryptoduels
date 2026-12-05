@@ -17,6 +17,7 @@ import type {
   PlayerEntry,
 } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import { createDetector, recordPairingBestEffort } from './collusion-detector.js';
 import { pickRandomInstantGame } from './instant-game-picker.js';
 import { queueKey } from './queue-keys.js';
 
@@ -43,6 +44,8 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   private readonly inDuel = new Map<string, DuelEntry>();
   /** In-flight match protection — released by clearDuel() per player, or by clear() as a full reset (GAP-D / CONC.1) */
   private readonly matchedPlayers = new Set<string>();
+  /** P-BW collusion rolling detector (T1) — telemetry only, never affects pairing */
+  private readonly collusion = createDetector();
   /** Disconnected players holding their position during grace period */
   private readonly gracePeriod = new Map<string, GracePeriodEntry>();
 
@@ -279,6 +282,10 @@ export class MatchmakingQueue implements IMatchmakingQueue {
       p2WaitMs: Date.now() - p2.joinedAt,
     });
 
+    // P-BW collusion telemetry (T1): same rolling detector as the Redis path —
+    // best-effort, the in-memory hot path never pays the detector's penalty.
+    recordPairingBestEffort(this.collusion, p1.address, p2.address, Date.now(), logger);
+
     return {
       player1: p1.address,
       player2: p2.address,
@@ -336,11 +343,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   async getTotalInDuel(): Promise<number> {
     return this.inDuel.size;
   }
-
-  /**
-   * Tries to match two players, falling back to adjacent tiers when no
-   * same-tier pair exists. Delegates to the shared tiered seam.
-   */
 
   /** Clear all queues (used during shutdown). */
   async clear(): Promise<void> {

@@ -19,7 +19,7 @@ auto_invoke:
   - "verificar en Sourcify"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  lastVerified: "2026-12-01"
+  lastVerified: "2026-12-05"
   filePattern:
     - "contracts/**/*.sol"
     - "**/hardhat.config.*"
@@ -383,6 +383,14 @@ bash scripts/security-slither-wsl.sh "$PWD" "$PWD/skellier-results.json"
 
 Ver `slither-analysis` skill para configuracion avanzada de detectores, false positive handling para UUPS + OZ v5, Ronin-specific patterns, y triage-by-severity.
 Ver `aderyn-analysis` skill para configuracion centralization risks, report interpretation, y auditor-mode — aunque Aderyn está retirado, la skill existe como referencia histórica.
+
+## Solidity Format — `forge fmt` (K&R, strict)
+
+La casa usa **`forge fmt`** (K&R de Foundry), adoptado globalmente 2026-12-05 con
+bytecode verificado intacto. El gate (`pnpm check:forge-fmt`) es ESTRICTO:
+cualquier diff bloquea, y una ejecución rota (forge ausente, rc=1 sin diffs
+parseables) falla cerrado. `forge fmt` en local antes del commit — segundos.
+Reglas completas y fail-closed: [references/forge-fmt.md](references/forge-fmt.md).
 
 ## Deploy & Verify
 

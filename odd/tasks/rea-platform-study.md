@@ -1,6 +1,6 @@
 # Feature: REA Platform Study — aprender de plataformas existentes
 
-**Creado:** 2026-11-26 · **Estado:** T1-T7 completadas 2026-11-26 (hallazgos en odd/rea-intelligence/, gitignored)
+**Creado:** 2026-11-26 · **Estado:** T1-T7 completadas 2026-11-26 (hallazgos en `rea-research/studies/`, gitignored — carpeta consolidada 2026-12-03)
 **Objetivo:** aplicar REA (ingeniería inversa) y lectura de proyectos open source
 referentes para resolver los tres cuellos de botella actuales de CryptoDuels:
 **matchmaking, VRF/aleatoriedad y pagos por duelo (escrow/settlement)**.
@@ -9,14 +9,18 @@ Los hallazgos se guardan como conocimiento local (gitignored) + Engram.
 
 ## Artefactos
 
-- Hallazgos: `odd/rea-intelligence/` (gitignored, estructura screaming architecture)
+- Hallazgos: **`rea-research/studies/`** (gitignored, estructura screaming
+  architecture — consolidada 2026-12-03 desde la antigua `odd/rea-intelligence/`;
+  índice, roadmap y mapa de plataformas en `rea-research/README.md` y
+  `rea-research/roadmap.md`)
   - `matchmaking/` — colas, emparejamiento, gracia por desconexión
   - `vrf-randomness/` — VRF, commit-reveal, beacons, provably fair
   - `duel-payments/` — escrow, settlement off/on-chain, liquidez de premios
   - `duel-lifecycle/` — ciclos de vida de duelo/draw e incentivos de trigger
   - `README.md` — índice y síntesis final
-- Nota: `odd/` está versionado; solo `odd/rea-intelligence/` se excluye.
-  La evidencia persistente vive en Engram (topic_key `rea-platform-study`).
+- Nota: `odd/` está versionado; el conocimiento REA vive todo en `rea-research/`
+  (raíz, gitignored). La evidencia persistente vive en Engram (topic_key
+  `rea-platform-study`).
 
 ## Tareas
 
