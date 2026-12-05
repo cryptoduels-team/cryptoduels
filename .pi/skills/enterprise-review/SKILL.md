@@ -1,7 +1,7 @@
 ---
 name: enterprise-review
-version: "3.6.0"
-verified: 2026-11-28
+version: "3.6.1"
+verified: 2026-12-05
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
   Discovery, Hardening, Polish. R1-R3 despachan el toolkit de 6 subagentes personales
@@ -10,11 +10,11 @@ description: >-
   con dedupe. Al salir limpio, R4-K: el ledger de permanencia y la knowledge factory
   (flags `knowledge-gap` → curador único → jueces ciegos). Puerta de evidencia del
   autor en R0 y refutación de findings ≥ HIGH por `finding-refuter` antes de tocar
-  código. Review independiente y propia del repo: NO invoca
-  ni gestiona la review nativa de gentle-shell — ese es un flujo aparte que el director
-  ejecuta por separado. Paths críticos → sugerir judgment-day standalone.
+  código. Review independiente: NO gestiona la review nativa de gentle-shell (flujo aparte
+  del director). Paths críticos → sugerir judgment-day standalone.
   Diff incremental, Semgrep Pro gate en R0, rollback protocol, AUTO-FIX con dry-run +
-  ASK checkpoint, métricas objetivas, senior gate final. Usar como
+  ASK checkpoint, métricas objetivas, senior gate verificado por jueces ciegos
+  (jd-judge-a/b), narrativa final FIJA por ronda en términos simples. Usar como
   /enterprise-review [PR-number o branch].
 trigger: "cuando hagas review de PR enterprise o necesites validacion production-ready"
 scope: root
@@ -141,7 +141,7 @@ Los 6 agentes del equipo viven en `.pi/agents/` (scope del proyecto), son estric
 |-------|--------|---------|
 | R1 Discovery | **THOROUGH** (todos en paralelo) | code-reviewer, silent-failure-hunter, pr-test-analyzer, type-design-analyzer, code-simplifier, comment-analyzer |
 | R2 Hardening | **STANDARD** (incremental) | code-reviewer, silent-failure-hunter, pr-test-analyzer, code-simplifier |
-| R3 Polish | **STANDARD + senior gate** | code-reviewer, silent-failure-hunter, pr-test-analyzer, code-simplifier + filtro senior (9 preguntas) |
+| R3 Polish | **STANDARD + senior gate (jueces ciegos)** | code-reviewer, silent-failure-hunter, pr-test-analyzer, code-simplifier + las 9 preguntas las VERIFICAN `jd-judge-a` + `jd-judge-b` (véase Paso 3.3) |
 | Rx (si aplica) | **STANDARD** | code-reviewer, silent-failure-hunter, pr-test-analyzer, code-simplifier |
 | R4-K Knowledge (tras salida limpia) | curador + jueces | knowledge-curator + jd-judge-a/b (ciegos sobre su diff) |
 
@@ -529,9 +529,16 @@ Modo autónomo: aplicar con sanity check, registrar en Engram + dashboard final.
 
 ### Paso 3.3: Senior gate (cierre formal)
 
-Las 9 preguntas del Senior Gate sobre CADA archivo del diff. Ver sección original de v2.6.0 (Paso 3.3) — no ha cambiado.
+Las 9 preguntas del Senior Gate sobre CADA archivo del diff. **Quien responde no es el
+orquestador**: se pasan el diff (o su stat con los puntos de decisión) a `jd-judge-a` y
+`jd-judge-b` — los mismos jueces ciegos del protocolo judgment-day, contexto fresco, sin los
+hallazgos previos para no heredar sesgo — y cada uno emite un veredicto por pregunta
+(PASS/FINDINGS con file:line). El orquestador sintetiza: divergencia A≠B en la misma
+pregunta → la pregunta se resuelve con evidencia antes de cerrar la ronda; cualquier `no`
+ confluye en la pregunta adicional.
 
-Pregunta adicional obligatoria (la única que puede invalidar una ronda limpia):
+Pregunta adicional obligatoria (la única que puede invalidar una ronda limpia) — la responden
+ los mismos jueces, y un `no` de cualquiera de los dos cuenta:
 
 > **¿El enfoque es el correcto?** Si mañana aparece otro defecto de la misma familia, ¿el
 > diseño lo impide o vuelve a pasar?
@@ -708,17 +715,40 @@ Si R4-K no corrió, la fila dice `R4-K | {ISO} | {s} | N/A | {motivo}`.
 
 Persistir en `review/{branch}/{HEAD-SHA-7}/state`.
 
-## Narrativa final
+## Narrativa final (OUTPUT FIJO)
 
-Estructura fija de 5 secciones antes de Fase Final (ver `references/narrative-example.md` para ejemplo completo):
+Al terminar todo el trabajo, la narrativa en términos simples es **obligatoria y fija**. No
+es un extra: si falta, el review no está cerrado. Formato: **una entrada por ronda
+ejecutada, en orden (R0, R1, R2, …, R4-K)**, cada una contando en lenguaje llano qué
+encontraron los agentes en esa ronda y cómo se arregló — antes vs. después, con el impacto
+concreto para CryptoDuels:
 
-1. **Contexto**: qué diff se revisó, rama, complejidad, paths críticos, por qué importaba para CryptoDuels.
-2. **Cómo se abordó**: rondas ejecutadas con el equipo del toolkit (listar agents que corrieron), qué encontró cada uno (1 línea), qué fixes se aplicaron; R4-K (si corrió): ledger de permanencia resumido (filas y verificadas) y conocimiento compartido actualizado por el curador — qué aprovechará el próximo review (gates nuevos, skills corregidas).
-3. **Qué se arregló**: ejemplos concretos — antes vs ahora, qué findings se encontraron, qué impacto tenía.
-4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, judgment-day APPROVED si aplica.
-5. **Fuentes consultadas**: docs oficiales (URL concreto), web (URL concreto), skills cargadas.
+> R1: Los agentes encontraron que un botón que debía estar centrado se salía de la pantalla
+> porque el contenedor tenía un ancho fijo que no contemplaba pantallas pequeñas; lo arreglé
+> haciendo el ancho relativo [fichero] y lo verifiqué con el test X.
+>
+> R2: Había un bug en el selector de wallets que permitía que un atacante… y lo arreglé
+> mirando las skills de seguridad que tenemos (cita skills: blockchain-game-security,
+> siwe-authentication) y la propia documentación oficial de… [URL].
 
-La narrativa es un relato, no un listado técnico. Si el director puede leerla y explicársela a otro humano, cumple su propósito. Ver tabla diferenciación con dashboard en `references/narrative-example.md`.
+Reglas de la narrativa (sintetizadas de [`references/narrative-example.md`](references/narrative-example.md)):
+
+1. **Por ronda, en orden cronológico** — cada ronda empieza con `R{n}:` y va seguida de lo
+   suyo. Nada de la ronda A se cuenta dentro de la ronda B.
+2. **Qué encontraron los agentes** — «los agentes encontraron que…» con el síntoma visible.
+3. **Antes vs. después** — qué pasaba antes y cómo queda ahora, con escenario concreto.
+4. **Cómo se arregló y con qué fuentes** — la skill del área consultada (nombre exacto), la
+   doc oficial (URL), el test que lo pinnea. «Lo arreglé mirando las skills de X y la doc
+   oficial de Y».
+5. **Lenguaje simple** — todo término técnico se explica entre paréntesis la primera vez
+   (Semgrep = escáner estático de seguridad, oklch = modelo de color moderno, etc.).
+6. **El director puede recontarla** — si la lee y no puede explicársela a otro humano en
+   dos frases, no cumple: se reescribe más simple.
+
+La narrativa es un relato, no un listado técnico. El dashboard (tabla de arriba) suma
+números; la narrativa cuenta la historia; cumplen los dos, y la narrativa va SIEMPRE detrás
+del dashboard y antes de la Fase Final. Ver ejemplo completo en
+[`references/narrative-example.md`](references/narrative-example.md).
 
 ## Fase Final: Sprint Journal + Interactive Decision
 

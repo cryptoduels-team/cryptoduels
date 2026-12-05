@@ -1,6 +1,6 @@
 # Ejemplo de narrativa final del review
 
-Referencia para `enterprise-review/SKILL.md` sección "Narrativa final en lenguaje simple". Muestra cómo debe verse la narrativa que el director recibe después del dashboard y antes de la Fase Final: Ship.
+Referencia para `enterprise-review/SKILL.md` sección "Narrativa final (OUTPUT FIJO)". Muestra cómo debe verse la narrativa que el director recibe después del dashboard y antes de la Fase Final: Ship. Empieza SIEMPRE por la versión corta POR RONDA y puede extenderse con las secciones de detalle.
 
 ## Ejemplo (basado en PR #730 — 14 NOT_IMPL design items)
 
@@ -79,3 +79,30 @@ estructurado y el banner falla silenciosamente sin romper la página.
 - **Ejemplos antes vs. ahora**: cada finding se explica con un escenario concreto de CryptoDuels — qué pasaba antes y cómo queda después.
 - **Evidencia verificable**: la sección "Cómo se verificó" contiene datos que el director puede comprobar (tests N/N, Semgrep 0, etc.).
 - **Fuentes concretas**: docs oficiales, web, y skills con qué aportó cada una.
+
+## Versión corta POR RONDA (el formato fijo obligatorio)
+
+Antes de las secciones de detalle, la narrativa abre con el conteo ronda a ronda. Ejemplo
+(mismo caso ficticio de un fix de UI + seguridad):
+
+> R0: El escáner de seguridad (Semgrep) y el auditor de dependencias (pnpm audit) salieron
+> limpios: 0 problemas. El PR clasificó como SUBSTANTIAL tocaba worker aunque no contratos.
+>
+> R1: Los agentes encontraron que un botón que debía estar centrado se salía de la pantalla
+> porque el contenedor tenía un ancho fijo que no contemplaba móviles. Lo arreglé haciendo el
+> ancho relativo (`apps/web/src/components/Foo.tsx`) y el test `foo.test.tsx` lo pinnea.
+>
+> R2: Había un bug en el selector de wallets que permitía a un atacante… Lo arreglé mirando
+> las skills de seguridad que tenemos (blockchain-game-security, siwe-authentication) y la
+> documentación oficial de WalletConnect ([URL]). El hook de pre-commit ahora lo atrapa.
+>
+> R3: Los jueces ciegos respondieron las 9 preguntas del senior gate: 8 PASS y 1 con
+> hallazgo (comentario de código que decía lo contrario de lo que hace el código) —
+> corregido en ronda.
+>
+> R4-K: Quedó registrado en el ledger permanente: cada fix tiene gate visto fallar
+> (test/hook). El curador actualizó 2 skills para que el próximo review no vuelva a pisar
+> el mismo hueso.
+
+Solo después viene el detalle ampliado (las 5 secciones de contexto/abordado/arreglado/
+verificación/fuentes) si hubo contenido que la versión corta no alcanza a explicar.
