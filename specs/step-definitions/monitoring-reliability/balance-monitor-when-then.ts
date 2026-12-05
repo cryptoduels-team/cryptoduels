@@ -255,16 +255,17 @@ Then(/lastObservedTier cambia a "([^"]*)"/, function (this: BDDWorld, expectedTi
 });
 
 /**
- * Then consecutiveAgree = <n> (primera observacion de HEALTHY)
+ * Then se retorna el tier comprometido anterior sin cambios
+ * (o UNKNOWN si nunca hubo uno — R1.11: "blind ≠ healthy")
  */
 Then(/se retorna el tier comprometido anterior sin cambios$/, function (this: BDDWorld) {
   const monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
   const committed = monitor.getCommittedTier();
   if (committed === null) {
-    // First check with RPC failure: default to HEALTHY
-    if (this.state.balanceMonitorTier !== 'HEALTHY') {
+    // First check with RPC failure: UNKNOWN (never a healthy default)
+    if (this.state.balanceMonitorTier !== 'UNKNOWN') {
       throw new Error(
-        `Expected HEALTHY on RPC failure with no prior tier, got "${this.state.balanceMonitorTier}"`,
+        `Expected UNKNOWN on RPC failure with no prior tier, got "${this.state.balanceMonitorTier}"`,
       );
     }
   }

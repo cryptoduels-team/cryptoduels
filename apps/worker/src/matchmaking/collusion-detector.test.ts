@@ -54,15 +54,19 @@ describe('CollusionDetector', () => {
   it('C.4 — the 7-day window excludes stale pairings (TTL decay)', () => {
     // Both stamps are PAST but STRICTLY beyond the PAIR_TTL_MS window: the
     // TTL bound alone excludes them, so a mutant deleting `<= PAIR_TTL_MS`
-    // reports the pair → RED. The FUTURE stamp pins the `now - t >= 0`
-    // guard separately — deleting that guard alone also goes red.
+    // reports the pair → RED. TWO future stamps pin the `now - t >= 0`
+    // guard: one absorbs into PAIR_MIN_REPEATS, two reach it — deleting the
+    // guard makes the pair reportable → RED. The exact-recording assertion
+    // also kills the recount-site mutant at collusion-detector.ts:128.
     const clock = 10 * PAIR_TTL_MS;
     const d: CollusionDetector = createDetector(() => clock);
     d.record(A, B, at(0));
     d.record(A, B, at(1));
     d.record(A, B, at(clock + 100_000));
+    d.record(A, B, at(clock + 200_000));
     const report = d.detect();
     expect(report.topPairs).toHaveLength(0);
+    expect(report.totalObservations).toBe(0);
   });
 
   it('C.5 — the LRU cap evicts the oldest observations deterministically', () => {

@@ -228,7 +228,10 @@ function buildConfig() {
 
     // --- Orphan duel keeper ---
     /** Expire duels this worker never saw. Off only to stop a keeper during an incident. */
-    orphanKeeperEnabled: raw.ORPHAN_KEEPER_ENABLED === 'true',
+    // Fail toward enabled: only an explicit 'false' disables. A preserved-but-
+    // unset Railway variable materializes as '' — reading it as disabled would
+    // silently kill the funds-stuck safety net with no log line (R2 finding).
+    orphanKeeperEnabled: raw.ORPHAN_KEEPER_ENABLED !== 'false',
     orphanKeeperIntervalMs: raw.ORPHAN_KEEPER_INTERVAL_MS,
     orphanKeeperScanWindow: raw.ORPHAN_KEEPER_SCAN_WINDOW,
 

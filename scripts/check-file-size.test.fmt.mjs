@@ -118,3 +118,19 @@ test('F3-G7.11 — pre-push mode: whitespace-only carve-out applies with a remot
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('F3-G7.12 — forge-fmt brace expansion (balanced {} growth) is accepted, identifier growth is not', async () => {
+  const { formattingInvariantOutgrowth, tokenize } = await import('./file-size-baseline.mjs');
+  // forge fmt expands a single-statement if into braces — measured behavior
+  // (K&R adoption): tokens grow ONLY in balanced '{' '}'.
+  const base = 'if (x) y();';
+  const expanded = 'if (x) {\n    y();\n}';
+  assert.equal(formattingInvariantOutgrowth(tokenize(base), tokenize(expanded)), true);
+  // Any non-brace token growth (a new statement) still blocks.
+  assert.equal(
+    formattingInvariantOutgrowth(tokenize(base), tokenize('if (x) {\n    y();\n    z();\n}')),
+    false,
+  );
+  // Unbalanced brace growth is not formatter output.
+  assert.equal(formattingInvariantOutgrowth(tokenize(base), tokenize('if (x) {\n    y();')), false);
+});

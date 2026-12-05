@@ -24,15 +24,16 @@
 import { pathToFileURL } from 'node:url';
 import {
   batchLocAtSha,
-  countTokens,
   defaultRemoteHead,
   filesChangedBetween,
   filesInRef,
+  formattingInvariantOutgrowth,
   locAtSha,
   locInWorkingTree,
   refExists,
   textAtSha,
   textInWorkingTree,
+  tokenize,
 } from './file-size-baseline.mjs';
 import { PIPELINE_SKILLS } from './skills/validate-skills.mjs';
 
@@ -354,7 +355,7 @@ function evaluatePrePush(stdin) {
         if (
           baseText !== null &&
           curText !== null &&
-          countTokens(curText) <= countTokens(baseText)
+          formattingInvariantOutgrowth(tokenize(baseText), tokenize(curText))
         ) {
           results.push({ ...result, status: 'ok', whitespaceOnly: true });
           continue;
@@ -428,7 +429,7 @@ function evaluateManual(paths) {
         if (
           baseText !== null &&
           curText !== null &&
-          countTokens(curText) <= countTokens(baseText)
+          formattingInvariantOutgrowth(tokenize(baseText), tokenize(curText))
         ) {
           return { ...result, status: 'ok', whitespaceOnly: true };
         }

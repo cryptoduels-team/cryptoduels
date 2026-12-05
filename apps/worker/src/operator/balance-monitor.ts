@@ -6,6 +6,7 @@
  *   WARNING  (< 5 RON)   — log warning, no action
  *   CRITICAL (< 1 RON)   — log error
  *   EMERGENCY(< 0.1 RON) — fires callback so caller can pause matchmaking
+ *   UNKNOWN  (no successful check yet) — blind, never read as healthy
  *
  * Debounces transitions: only acts after 2 consecutive checks in the same tier.
  * Uses committedTier (what we acted on) vs observed tier (what RPC returned)
@@ -235,8 +236,9 @@ export class OperatorBalanceMonitor {
       });
     }
 
-    // Break-glass floor (B7): an absolute check independent of the tiers.
-    // Emitted on EVERY state transition (crossing in either direction), not
+    // Break-glass floor (B7): same floor as the EMERGENCY tier boundary
+    // (BREAK_GLASS_MIN_WEI — one definition), but a separate crossing latch
+    // that emits once per transition (either direction), not
     // per poll, so the Axiom alert fires once per crossing and not once per
     // minute. Lost = the operator can no longer be trusted with
     // emergencyCancel; regained = the operator is fit again.
@@ -255,12 +257,19 @@ export class OperatorBalanceMonitor {
     }
     this.breakGlassWasAssured = assured;
 
+    // committedTier is non-null here by flow: the first-check path above
+    // returned early and the catch path exits before this point. A null here
+    // would be an internal invariant break — fail loud, never read as healthy
+    // (R1.11 posture).
+    const tier = this.committedTier;
+    if (tier === null)
+      throw new Error('balance-monitor invariant: committedTier null on success path');
     return {
-      tier: this.committedTier ?? 'HEALTHY',
+      tier,
       operatorRon: operatorWei,
       vaultRon: 0n,
       vrfReserveNeeded: 0n,
-      matchmakingPaused: this.committedTier === 'EMERGENCY',
+      matchmakingPaused: tier === 'EMERGENCY',
       checkedAt: Date.now(),
     };
   }

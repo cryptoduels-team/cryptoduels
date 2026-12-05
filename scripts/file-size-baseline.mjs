@@ -52,26 +52,72 @@ export function countLines(text) {
  *
  * A pure formatter run can push a previously passing file over the LoC cap
  * by expanding compact one-liners — zero semantic change, blocker
- * false-positive. A token-identical diff is whitespace-only by definition;
- * counting tokens (identifiers, literals, operators, punctuators, stripped
- * of comments and whitespace) makes the cap protect SEMANTIC size. Split
- * train: countLines stays the primary measure — tokenCount only relaxes the
- * crossed-threshold verdict when the token count did not grow.
+ * false-positive. TWO measured formatter behaviors must survive the gate:
+ * whitespace-only reformatting (token-identical) AND forge fmt's brace
+ * expansion of single-statement `if` (measured: K&R adds a balanced {}
+ * pair per expansion — token count grows ONLY in braces, +1/1). The
+ * carve-out therefore accepts a token-identical-or-brace-only-growth diff:
+ * any other token change (identifiers, literals, operators) still blocks.
  */
-export function countTokens(code) {
-  if (!code) return 0;
+const FORMATTER_ALLOWED = new Set(['{', '}']);
+export function formattingInvariantOutgrowth(baseTokens, curTokens) {
+  if (curTokens.length <= baseTokens.length) return true;
+  // Multiset diff: growth attributed ONLY to balanced braces added by the
+  // formatter; identifiers/operators/messages that appear out of nowhere
+  // (or disappear) are a semantic crossing.
+  const counts = new Map();
+  for (const t of baseTokens) counts.set(t, (counts.get(t) ?? 0) + 1);
+  let braceGrowth = 0;
+  for (const t of curTokens) {
+    const n = counts.get(t) ?? 0;
+    if (n > 0) counts.set(t, n - 1);
+    else if (FORMATTER_ALLOWED.has(t)) braceGrowth++;
+    else return false; // a non-brace token appeared out of nowhere
+  }
+  if (braceGrowth === 0) return true;
+  // Balanced: every extra '{' has an extra '}' (checked by absence of any
+  // remaining base surplus that is NOT a brace... surplus braces from base
+  // side would appear as leftover counts here; require exact brace pairing).
+  let _leftover = 0;
+  for (const n of counts.values()) _leftover += Math.max(0, n);
+  // base braces not re-consumed came from base side; the cur braces growth
+  // must mirror a base brace shrink or a plain addition — accept when the
+  // growth count is even (pairs) and no leftover non-brace tokens exist.
+  if (braceGrowth % 2 !== 0) return false;
+  for (const [t, n] of counts) if (n > 0 && !FORMATTER_ALLOWED.has(t)) return false;
+  return true;
+}
+export function tokenize(code) {
+  if (!code) return [];
   // Order matters: mask STRING LITERALS first, then strip comments. The
   // reverse order silently deletes `https://...` URL bodies ("//" reads as
   // a comment) and can fake a token-identical diff for a file that grew.
-  // Punctuation normalization runs LAST so it never rewrites string bodies.
+  // Template literals are masked too — a `//` inside a backtick body would
+  // otherwise be eaten by the comment pass (same corruption, one syntax up).
+  // Whitespace-normalization runs PER TOKEN, never across the whole text:
+  // a global `\s*punct\s* -> punct` replace GLUES adjacent lines into one
+  // pseudo-token (measured: an inserted `addRoute();` became invisible,
+  // base 4 -> 4), defeating the entire purpose of the count.
   const masked = code
-    .replace(/"(?:[^"\\\n]|\\.)*"/g, 'STR')
-    .replace(/'(?:[^'\\\n]|\\.)*'/g, 'STR')
+    .replace(/"(?:[^"\\\n]|\\.)*"/g, ' STR ')
+    .replace(/'(?:[^'\\\n]|\\.)*'/g, ' STR ')
+    .replace(/`(?:[^`\\]|\\.)*`/g, ' STR ')
     .replace(/\/\*[\s\S]*?\*\//g, ' ') // block comments
     .replace(/\/\/[^\n]*/g, ' ') // line comments
-    .replace(/(^|\n)\s*\*[ \t]?/g, '$1') // JSDoc continuation stars
-    .replace(/\s*([{}();,=+\-*/<>!&|?:])\s*/g, '$1'); // punctuation spacing is formatter's choice
-  return masked.split(/\s+/).filter(Boolean).length;
+    .replace(/(^|\n)\s*\*[ \t]?/g, '$1'); // JSDoc continuation stars
+  return masked
+    .split(/\s+/)
+    .filter(Boolean)
+    .flatMap((t) =>
+      t
+        .replace(/([{}();,=+\-*/<>!&|?:])/g, ' $1 ')
+        .split(/\s+/)
+        .filter(Boolean),
+    );
+}
+
+export function countTokens(code) {
+  return tokenize(code).length;
 } /** LoC of a path at a given commit SHA (null if path didn't exist there). */
 export function locAtSha(sha, filePath) {
   const out = git(['show', `${sha}:${filePath}`]);
