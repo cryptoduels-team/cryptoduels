@@ -93,7 +93,16 @@ export class OperatorBalanceMonitor {
   /** Start periodic polling. Runs an immediate check first. */
   start(): void {
     if (this.timer) return;
-    this.check(); // fire-and-forget; first check completes asynchronously
+    // Fail-loud must not crash the worker: an escaped rejection (invariant
+    // break, callback throw) is logged as a wide event before rethrowing —
+    // the node-level unhandled-rejection default would kill WS + matchmaking
+    // with only the CLI stack trace to show for it.
+    void this.check().catch((err: unknown) => {
+      logger.error('balance:check_crashed', {
+        error: err instanceof Error ? err.message : String(err),
+        operator: this.operatorAddress,
+      });
+    });
     this.timer = setInterval(() => void this.check(), POLL_INTERVAL_MS);
     this.timer.unref();
     logger.info('balance:monitor_started', {

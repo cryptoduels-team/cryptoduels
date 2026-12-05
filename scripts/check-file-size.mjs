@@ -343,24 +343,15 @@ function evaluatePrePush(stdin) {
       if (currentLoc === null || currentLoc === undefined) continue;
       const baselineLoc = baselineMeasure.locs.get(path) ?? null;
       const result = evaluateFile({ filePath: path, currentLoc, baselineLoc });
-      // Formatting-invariant carve-out (forge fmt adoption, 2026-12-05): if the
-      // LoC crossed the cap but the TOKEN count did not grow, the change is
-      // whitespace-only — reclassify as ok-with-note, not blocked.
-      if (result.status === 'crossed-threshold' && baselineLoc !== null) {
-        // Both token texts MUST come from git: the pushed commit decides, not
-        // a working tree that may be dirty (a local revert would whitewash a
-        // real crossing in the pushed bytes).
-        const baseText = textAtSha(baselineSha, path);
-        const curText = textAtSha(ref.localSha, path);
-        if (
-          baseText !== null &&
-          curText !== null &&
-          formattingInvariantOutgrowth(tokenize(baseText), tokenize(curText))
-        ) {
-          results.push({ ...result, status: 'ok', whitespaceOnly: true });
-          continue;
-        }
-      }
+      // Both token texts MUST come from git: the pushed commit decides, not a
+      // working tree that may be dirty (a local revert would whitewash a real
+      // crossing in the pushed bytes).
+      const carved = formattingCarveOut(
+        result,
+        textAtSha(baselineSha, path),
+        textAtSha(ref.localSha, path),
+      );
+      if (carved.formattingOnly) continue; // reclassified — do not push the original
       results.push(result);
     }
   }
@@ -396,11 +387,35 @@ function evaluateFallback() {
         const currentLoc = locInWorkingTree(path);
         if (currentLoc === null) return null;
         const baselineLoc = locAtSha(base, path);
-        return evaluateFile({ filePath: path, currentLoc, baselineLoc });
+        const result = evaluateFile({ filePath: path, currentLoc, baselineLoc });
+        // Same carve-out as manual (both sides read the working tree here):
+        // without it a formatter expansion would block in the developer's shell
+        // while passing pre-push — the inconsistency the carve-out avoids.
+        const carved = formattingCarveOut(result, textAtSha(base, path), textInWorkingTree(path));
+        return carved.formattingOnly ? carved : result;
       })
       .filter(Boolean),
     unmeasured: [],
   };
+}
+
+/**
+ * Formatting-invariant carve-out shared by all three modes (forge fmt K&R
+ * adoption): a LoC crossing may be token-identical reformatting or the
+ * formatter's balanced brace expansion of a single-statement `if` —
+ * formatting-only, never a semantic crossing. Returns the reclassified
+ * `{...result, status:'ok', formattingOnly:true}` or the original.
+ */
+function formattingCarveOut(result, baseText, curText) {
+  if (
+    result.status !== 'crossed-threshold' ||
+    baseText === null ||
+    curText === null ||
+    !formattingInvariantOutgrowth(tokenize(baseText), tokenize(curText))
+  ) {
+    return result;
+  }
+  return { ...result, status: 'ok', formattingOnly: true };
 }
 
 /** Manual mode — evaluate the given paths against the working tree LoC. */
@@ -421,20 +436,14 @@ function evaluateManual(paths) {
       if (currentLoc === null) return null;
       const baselineLoc = baseSha ? locAtSha(baseSha, path) : null;
       const result = evaluateFile({ filePath: path, currentLoc, baselineLoc });
-      if (result.status === 'crossed-threshold' && baselineLoc !== null && baseSha) {
-        const baseText = textAtSha(baseSha, path);
-        // Manual mode is working-tree by definition (both sides): current here
-        // is the file on disk, so its tokens must be too.
-        const curText = textInWorkingTree(path);
-        if (
-          baseText !== null &&
-          curText !== null &&
-          formattingInvariantOutgrowth(tokenize(baseText), tokenize(curText))
-        ) {
-          return { ...result, status: 'ok', whitespaceOnly: true };
-        }
-      }
-      return result;
+      // Manual-mode semantics: BOTH sides read the working tree (the file on
+      // disk IS the commit under review here).
+      const carved = formattingCarveOut(
+        result,
+        baseSha ? textAtSha(baseSha, path) : null,
+        textInWorkingTree(path),
+      );
+      return carved.formattingOnly ? carved : result;
     })
     .filter(Boolean);
   return { results, unmeasured: [] };
