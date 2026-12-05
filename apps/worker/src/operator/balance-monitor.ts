@@ -16,7 +16,11 @@ import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/types/watch
 import { Cause, Duration, Effect } from 'effect';
 import { type PublicClient, parseEther } from 'viem';
 import { logger } from '../logger.js';
-import { BREAK_GLASS_LOST_ACTION, breakGlassAssured } from './break-glass-gate.js';
+import {
+  BREAK_GLASS_LOST_ACTION,
+  BREAK_GLASS_MIN_WEI,
+  breakGlassAssured,
+} from './break-glass-gate.js';
 import {
   buildOperatorRetrySchedule,
   DEFAULT_OPERATOR_RETRY_MAX,
@@ -28,7 +32,10 @@ const BALANCE_RETRY_MAX = DEFAULT_OPERATOR_RETRY_MAX - 1;
 
 const HEALTHY_THRESHOLD = parseEther('5');
 const CRITICAL_THRESHOLD = parseEther('1');
-const EMERGENCY_THRESHOLD = parseEther('0.1');
+// The break-glass floor IS the EMERGENCY tier boundary: one constant, one
+// definition (break-glass-gate.ts). Two independent 0.1 RON literals with
+// no link drift apart the first time somebody calibrates either (R1.10).
+const EMERGENCY_THRESHOLD = BREAK_GLASS_MIN_WEI;
 
 const POLL_INTERVAL_MS = 60_000;
 const DEBOUNCE_COUNT = 2;
@@ -149,9 +156,12 @@ export class OperatorBalanceMonitor {
         error: redactRpcUrl(err instanceof Error ? err.message : String(err)),
         operator: this.operatorAddress,
       });
-      // On RPC failure, return last known state without changing anything
+      // On RPC failure, return last known state without changing anything.
+      // No committed tier yet → UNKNOWN: "cannot see" is not "all good" —
+      // mirroring the blind-monitor default to HEALTHY reported blind wallets
+      // as healthy (R1.11).
       return {
-        tier: this.committedTier ?? 'HEALTHY',
+        tier: this.committedTier ?? 'UNKNOWN',
         operatorRon: 0n,
         vaultRon: 0n,
         vrfReserveNeeded: 0n,

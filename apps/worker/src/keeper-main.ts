@@ -26,7 +26,14 @@
  *   node --import tsx apps/worker/src/keeper-main.ts
  */
 
-import { createPublicClient, createWalletClient, defineChain, formatUnits, http } from 'viem';
+import {
+  createPublicClient,
+  createWalletClient,
+  defineChain,
+  formatUnits,
+  http,
+  isAddress,
+} from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { OrphanDuelKeeper } from './duels/orphan-duel-keeper.js';
 import type { WorkerDuel } from './duels/state.js';
@@ -55,10 +62,15 @@ function required(name: string): string {
 
 async function main(): Promise<void> {
   const pk = required('KEEPER_PRIVATE_KEY');
-  if (!/^0x[0-9a-fA-F]{64}$/.test(pk)) {
+  if (!/^0x[0-9a-fA-F]{64}$/i.test(pk)) {
     throw new Error('KEEPER_PRIVATE_KEY must be 0x followed by 64 hex characters');
   }
-  const vaultAddress = required('VAULT_ADDRESS') as `0x${string}`;
+  const vaultAddress = required('VAULT_ADDRESS');
+  // Fail at boot like the key check does: a malformed vault address is a
+  // config error, not a runtime surprise.
+  if (!isAddress(vaultAddress)) {
+    throw new Error('VAULT_ADDRESS must be a valid hex address');
+  }
 
   const account = privateKeyToAccount(pk as `0x${string}`);
   const transport = http(process.env.RONIN_RPC_URL ?? undefined, {
@@ -98,12 +110,15 @@ async function main(): Promise<void> {
   }
 
   const keeper = new OrphanDuelKeeper({
+    // Typed adapters over the bound methods — no `as never`: viem's
+    // PublicClient already satisfies the Pick surface, and binding keeps the
+    // ABI typechecking live on the one call path that moves refunds.
     publicClient: {
-      readContract: read as never,
+      readContract: read,
       getBlockNumber: publicClient.getBlockNumber.bind(publicClient),
-    } as never,
+    },
     // No in-memory state: this process has none by design, so nothing is skipped.
-    duelState: { hasDuel: () => false } as never,
+    duelState: { hasDuel: () => false },
     // No Redis either. A single keeper needs no lock, and if a second is ever
     // started the contract arbitrates: the loser's expireDuel reverts with
     // DuelNotActive, which the keeper already treats as a benign race.

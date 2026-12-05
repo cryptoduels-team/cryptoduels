@@ -159,6 +159,14 @@ export default defineRailway(() => {
       OTEL_EXPORTER_OTLP_METRICS_HEADERS: preserve(),
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: preserve(),
       OTEL_EXPORTER_OTLP_TRACES_HEADERS: preserve(),
+      // /metricsz + /slosz bearer — read at runtime (health/access.ts); its
+      // absence 404s the endpoints silently, so it must be IaC-owned (R1: a
+      // variable declared live but undeclared here gets destroyed on apply).
+      METRICS_TOKEN: preserve(),
+      // Keeper rollback/incident flag (runbook keeper-service.md §Rollback):
+      // flipped to false on the dashboard during an incident; IaC must not
+      // destroy it on the next apply (R1.13).
+      ORPHAN_KEEPER_ENABLED: preserve(),
       RONIN_RPC_FALLBACK_URLS: preserve(),
       OTEL_RESOURCE_ATTRIBUTES: preserve(),
       RAILWAY_ENVIRONMENT: preserve(),

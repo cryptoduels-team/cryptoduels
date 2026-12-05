@@ -98,6 +98,18 @@
       "requiresDeployedField": [
         "attributes.duelsServable"
       ]
+    },
+    {
+      "name": "operator-balance-blind",
+      "severity": "warning",
+      "why": "The monitor cannot see the balance: repeated balance:check_failed rounds. A blind watchdog is not a healthy watchdog — without this, the only signal would be the ABSENCE of balance alerts, which nobody alerts on. Pairs with the R1.11 fix (pre-first-success state is now UNKNOWN, not HEALTHY): visibility first, thresholds second.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] == 'balance:check_failed' | summarize count() by bin(_time, 30m)",
+      "frequencyMinutes": 15,
+      "rangeMinutes": 60,
+      "threshold": 2,
+      "comparison": "above",
+      "runbook": "docs/runbooks/operator-wallet-custody.md"
     }
   ]
 }
