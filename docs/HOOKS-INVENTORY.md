@@ -278,8 +278,9 @@ El techo es el gate más lento del lote (biome, ~1,5 s), no la suma.
 9. **.only/.skip/.todo policy** — `scripts/check-skip-todo-markers.mjs`. Bloquea `.only` sin remediar, `it.todo` sin marker `// TODO-SPEC:`, `test.skip(true,...)` sin marker `// BLOCKED-BY:`.
 10. **Storage-drift gate** — `scripts/check-storage-on-dep-bump.mjs`. Si el commit bupa una dependency `@openzeppelin/*`, ejecuta el storage check para detectar AST drift.
 11. **Solhint** — Si hay archivos `.sol` staged (`--diff-filter=ACMR`), corre `solhint` sobre staged files. (Aderyn retirado 2026-11-30: tool des-publicado 2026-11-13; el gate local y el cron CI se retiran juntos. Opinión estática: Slither + revisión de dominio.)
-12. **GGA review** — `gga run` (provider leído de `.gga`, hoy `pi:nan/qwen3.6`). Si GGA CLI no está instalado → skip + warn. Si provider CLI no está → skip + warn. Si RULES_FILE no existe → skip + warn. Si falla → block.
-13. **TruffleHog staged scan** — Solo si hay staged files (`--diff-filter=ACMR`). Usa `collect_staged` preservando estructura de directorios, `-x .trufflehogignore` (single exclude file). Si no hay staged → skip silencioso. Si collection falla → block. Si encuentra secreto verificado → block.
+12. **forge fmt** — Tras Solhint, con los mismos `.sol` staged no-vendor: `scripts/check-forge-fmt.mjs` (baseline diferencial sobre `forge fmt --check`). Bloquea solo ficheros NUEVOS sin el formato de forge; los 39 grandfathered de la medición inicial (2026-12-05) esperan la decisión de estilo global del director (ADR-input R21: Allman actual vs K&R de forge). También en el cron de 4 días de `contracts-tests.yml` como paso extra de ~5 s (foundry ya instalado). Skip si no hay `.sol` staged no-vendor.
+13. **GGA review** — `gga run` (provider leído de `.gga`, hoy `pi:nan/qwen3.6`). Si GGA CLI no está instalado → skip + warn. Si provider CLI no está → skip + warn. Si RULES_FILE no existe → skip + warn. Si falla → block.
+14. **TruffleHog staged scan** — Solo si hay staged files (`--diff-filter=ACMR`). Usa `collect_staged` preservando estructura de directorios, `-x .trufflehogignore` (single exclude file). Si no hay staged → skip silencioso. Si collection falla → block. Si encuentra secreto verificado → block.
 
 **pre-push** (`scripts/hooks/pre-push.sh`):
 
