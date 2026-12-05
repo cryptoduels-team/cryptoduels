@@ -130,3 +130,13 @@ jobs:
       # already exists, and fails on a clean checkout with unresolved imports.
       - name: Type-check contracts (needs compiled artifacts)
         run: pnpm exec turbo run type-check --filter=./contracts
+
+      # Solidity format gate — `forge fmt --check` en modo baseline diferencial
+      # (scripts/check-forge-fmt.mjs): bloquea ficheros NUEVOS sin formatear;
+      # los 39 ya medida quedan grandfathered hasta que el director decida el
+      # estilo global (Allman actual vs K&R de forge — decisión estética, no
+      # mecánica). Vive aquí DENTRO del cron de 4 días (reutilizando el Foundry ya
+      # instalado, coste ~5 s — AGENTS.md: sin minutos nuevos de runner para
+      # gates de segundos) y en LOCAL como `pnpm contracts:fmt:check` por PR.
+      - name: Solidity format gate (forge fmt, baseline mode)
+        run: pnpm exec node scripts/check-forge-fmt.mjs

@@ -222,6 +222,7 @@ fi
 # (Aderyn retirado 2026-11-13 — binario des-publicado; gate local y cron CI
 # retirados en el review de skills 2026-11-30. La opinión estática es
 # Slither + revisión de dominio. Ver aderyn-analysis SKILL.md.)
+
 SOL_FILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.sol')
 if [ -z "$SOL_FILES" ]; then
   gate_skip solhint "no staged .sol files"
@@ -241,6 +242,21 @@ if [ -n "$SOL_FILES" ]; then
     exit 1
   fi
   echo "Solhint passed."
+fi
+
+# === forge fmt (staged .sol, segundos) ===
+# Gate de formato Solidity en LOCAL (AGENTS.md: gates de segundos no van a
+# Actions). Baseline-diferencial: solo ficheros NUEVOS sin formatear bloquean;
+# los 39 grandfathered de la medicion inicial esperan la decision global del
+# director (estetica Allman vs K&R — ADR-input del review R21).
+if [ -n "$SOL_FILES" ]; then
+  REL_NON_VENDOR=$(echo "$SOL_FILES" | awk '{ sub(/^contracts\//, ""); print }' | grep -v '^contracts/vendor/' || true)
+  if [ -n "$REL_NON_VENDOR" ]; then
+    if ! gate_run forge-fmt node scripts/check-forge-fmt.mjs; then
+      echo "forge fmt encontró ficheros nuevos sin formatear. Arreglo: 'forge fmt contracts/<ruta>' en local."
+      exit 1
+    fi
+  fi
 fi
 
 # ======== GGA START ========
