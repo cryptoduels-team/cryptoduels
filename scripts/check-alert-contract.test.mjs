@@ -175,3 +175,32 @@ test('an empty spec fails loudly instead of passing silently', () => {
     ['spec has no monitors'],
   );
 });
+
+test('R6: rejects attributes.action — R1 already guarantees it for every queried action', () => {
+  const problems = validateAlerts(
+    { monitors: [monitor({ requiresDeployedField: ['attributes.action'] })] },
+    EMITTED,
+    () => true,
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /tautology/);
+});
+
+test('R6: rejects the tautology inside a mixed list (membership, not exact-length)', () => {
+  const problems = validateAlerts(
+    { monitors: [monitor({ requiresDeployedField: ['attributes.action', 'attributes.x'] })] },
+    EMITTED,
+    () => true,
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /tautology/);
+});
+
+test('R6: accepts a non-tautological field (duelsServable — never guaranteed by R1)', () => {
+  const problems = validateAlerts(
+    { monitors: [monitor({ requiresDeployedField: ['attributes.duelsServable'] })] },
+    EMITTED,
+    () => true,
+  );
+  assert.deepEqual(problems, []);
+});

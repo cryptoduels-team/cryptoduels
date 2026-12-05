@@ -67,10 +67,7 @@
       "rangeMinutes": 60,
       "threshold": 0,
       "comparison": "above",
-      "runbook": "docs/runbooks/operator-wallet-custody.md#3-alerta-de-saldo-en-duelos-servibles-no-en-ron",
-      "requiresDeployedField": [
-        "attributes.action"
-      ]
+      "runbook": "docs/runbooks/operator-wallet-custody.md#3-alerta-de-saldo-en-duelos-servibles-no-en-ron"
     },
     {
       "name": "collusion-report",

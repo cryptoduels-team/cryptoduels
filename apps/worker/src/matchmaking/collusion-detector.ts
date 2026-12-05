@@ -20,7 +20,7 @@
  * - NO ORDERING EFFECT: nothing here feeds back into `atomic-pair.lua`
  *   selection. It is calibration-free telemetry.
  *
- * Memory bounds: `MEMORY_PAIR_CAP` observations total (LRU evict oldest),
+ * Memory bounds: `MEMORY_PAIR_CAP` observations total (FIFO evict oldest-by-insertion),
  * `PAIR_TTL_MS` rolling window. On the director's scale target (miles of
  * concurrents, tens of thousands of players daily), the worst case is a
  * bounded Map of pair→deque — single-digit MB — and the eviction is

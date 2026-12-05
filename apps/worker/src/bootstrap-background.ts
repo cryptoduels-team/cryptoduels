@@ -130,8 +130,9 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
   // The reaper only sees duels whose events this worker observed. This sweeps the
   // chain for the ones it did not — a duel created while the worker was down, or
   // before it pointed at this vault — so a player's money is not left waiting for
-  // a human. It shares the operator wallet and the nonce queue, which is why it
-  // runs here rather than as a separate service.
+  // a human. The standalone keeper service (ADR-0042: own key, own nonce path)
+  // is the primary sweeper; this in-worker copy is the rollback and shares the
+  // operator wallet — enabled until the keeper is documented healthy (ADR-0042 §3).
   const orphanKeeper = deps.config.orphanKeeperEnabled
     ? new OrphanDuelKeeper({
         publicClient: deps.publicClient,

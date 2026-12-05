@@ -134,3 +134,42 @@ test('F3-G7.12 — forge-fmt brace expansion (balanced {} growth) is accepted, i
   // Unbalanced brace growth is not formatter output.
   assert.equal(formattingInvariantOutgrowth(tokenize(base), tokenize('if (x) {\n    y();')), false);
 });
+
+test('F3-G7.13 — pre-push carve-out reads the pushed blob, not a dirty working tree', () => {
+  const compact = `${Array.from({ length: 190 }, (_, i) => `function f${i}() { return ${i}; }`).join('\n')}\n`;
+  const { dir, file } = initRepoOneFile(0, compact);
+  try {
+    // Commit a SEMANTIC crossing (token growth) past the cap…
+    const expanded = `${Array.from(
+      { length: 190 },
+      (_, i) => `function f${i}() {\n    return ${i};\n}`,
+    ).join('\n')}\nfunction g99() { return 1; }\n`;
+    writeFileSync(file, expanded);
+    execFileSync('git', ['add', '.'], { cwd: dir });
+    execFileSync('git', ['commit', '-qm', 'crossing'], { cwd: dir });
+    execFileSync('git', ['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main'], {
+      cwd: dir,
+    });
+    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD~1'], { cwd: dir });
+    const localSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: dir,
+      encoding: 'utf8',
+    }).trim();
+    const remoteSha = execFileSync('git', ['rev-parse', 'HEAD~1'], {
+      cwd: dir,
+      encoding: 'utf8',
+    }).trim();
+    // …then DIRTY the working tree back to the compact form. The pushed bytes
+    // still cross: the gate must read the blobs, not the disk.
+    writeFileSync(file, compact);
+    const stdin = `refs/heads/main ${localSha} refs/heads/main ${remoteSha}\n`;
+    try {
+      execFileSync('node', [GATE], { cwd: dir, input: stdin, stdio: ['pipe', 'ignore', 'pipe'] });
+      assert.fail('dirty-tree whitewash must not hide a semantic crossing');
+    } catch (e) {
+      assert.ok(String(e.status) === '1', `expected exit 1, got ${e.status}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

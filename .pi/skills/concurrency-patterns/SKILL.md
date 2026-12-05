@@ -8,14 +8,14 @@ description: >-
   concurrent WebSocket message ordering, inDuel on-chain lock pattern,
   pessimistic vs optimistic locking strategies, fencing tokens,
   serialized nonce queue for operator wallet, in-flight request dedupe,
-  debounce for balance refresh, VRF callback status double-check,
   await using / Symbol.asyncDispose for deterministic mutex release.
   Triggers on mutex, lock, race condition, concurrent, parallel,
   SETNX, Redlock, p-limit, async-mutex, matchmaking, double-join,
   bounded concurrency, atomic, Lua script, pessimistic, optimistic,
   nonce, vrf, debounce, dedupe, using, Symbol.dispose, Symbol.asyncDispose,
   z.validate, hot path, boolean validation, Effect migration, maxPendingAutoPongs,
-  ping flood, control frame DoS.
+  ping flood, control frame DoS, collusion detector, bounded telemetry store,
+  FIFO eviction, memory cap, fail-open observer.
 trigger: "cuando se manejan operaciones concurrentes o se previenen race conditions"
 scope: backend
 auto_invoke:
@@ -497,6 +497,14 @@ When `async-mutex` adds native support: replace `acquireUsing(m)` with `m.acquir
 En Effect 4.1.x la garantía ya es nativa: `Semaphore.takeScoped` retiene el permiso hasta cerrar el
 scope y siempre lo devuelve, sin wrapper ([CHANGELOG 4.1.0](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). `async-mutex` no está en las
 dependencias del worker (§4), así que este patrón solo aplica si se adopta esa lib o se migra a Effect.
+
+## 17. Bounded In-Memory Telemetry Store (collusion-detector pattern)
+
+An observer on a hot path must never be able to break it. The shape — FIFO cap with deterministic
+eviction, fail-open wrapper, no ordering effect, no I/O, and the inverse anti-pattern of an
+unbounded `Map` feeding the pairing decision — lives at full detail in
+[`references/17-cryptoduels-specific-patterns.md` §17b](references/17-cryptoduels-specific-patterns.md).
+Pinned by `collusion-detector.test.ts` (cap eviction) and `collusion-wiring.test.ts` (W.4, S2).
 
 ## Reference material
 

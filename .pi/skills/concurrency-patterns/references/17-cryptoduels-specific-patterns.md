@@ -78,6 +78,18 @@ async function onVrfFulfilled(duelId: string, randomness: bigint): Promise<void>
 
 Full class with structured JSON logs → `references/cryptoduels-patterns.md` → `vrf-double-check.ts`.
 
+### 17b. Bounded In-Memory Telemetry Store (collusion-detector pattern)
+
+An observer on a hot path must never be able to break it. Shape future detectors copy:
+
+- **FIFO cap, deterministic** — `MEMORY_PAIR_CAP = 10_000` plus a TTL window; eviction is FIFO by insertion (`order[]`, one entry per observation), so worst-case memory and p99 are bounded and testable, and the entries evicted are the ones the abuse pattern never needs.
+- **Fail-open wrapper** — `recordPairingBestEffort()` catches and logs; a throw from the store must never fail a pairing (same posture as `expireStaleBestEffort` in `match-telemetry.ts`).
+- **No ordering effect** — nothing the store returns feeds `atomic-pair.lua` selection. It is evidence for a human, never an input to who gets matched.
+- **No I/O** — no Redis, no chain, no network inside the store.
+- **Anti-pattern inverso**: an unbounded `Map` keyed per pair, or a detector whose output reaches the pairing decision, is a leak plus a fairness regression — cap it and keep it calibration-free.
+
+Pinned by `collusion-detector.test.ts` (cap eviction) and `collusion-wiring.test.ts` (W.4, S2).
+
 ## 18. Reference Map
 
 | Topic | Reference |

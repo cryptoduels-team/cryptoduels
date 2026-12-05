@@ -82,7 +82,7 @@
       "why": "sanitizeUrlValue hardened per JD r1 (KG-followups): scheme set + substring scan + hash + credential-shape heuristics carry the security decision records for the URL-value mask layer."
     },
     "apps/worker/src/bootstrap-background.ts": {
-      "max": 23,
+      "max": 24,
       "why": "D+R 2026-12-05 (T1 collusion wiring): the reporter block comment is a decision record — the feed always reads the detector owned by the queue that paired (multiple implementations), fail-open posture mirroring expireStaleBestEffort; without it the wiring choice looks arbitrary."
     },
     "apps/worker/src/bootstrap.ts": {
@@ -98,8 +98,16 @@
       "why": "D+R 2026-12-05 (T1 + GGA split): the P-BW comment records that recording happens AFTER atomicPair result (post-Lua) and the depth-scan extraction reason (400-line cap) — removal invites re-inlining past the cap."
     },
     "apps/worker/src/operator/balance-monitor.ts": {
-      "max": 13,
-      "why": "D+R 2026-12-05 (T0.2 break-glass): the crossing-latch comments are decision records — latch seeded on first real check (no false lost-at-boot), one event per state transition not per poll (the do-not-train-ignoring-alerts rule), crossing in BOTH directions."
+      "max": 28,
+      "why": "D+R 2026-12-05 (PR #1819 R1/R3): UNKNOWN-tier rationale (\"cannot see\" is not \"all good\"), single-definition EMERGENCY_THRESHOLD = BREAK_GLASS_MIN_WEI (drift impossible), and the check().catch posture (fail-loud must not crash the worker) — each is a state-machine invariant the code cannot express."
+    },
+    "apps/worker/src/keeper-main.ts": {
+      "max": 25,
+      "why": "D+R 2026-12-05 (enterprise-review PR #1819): the keeper boot comments are decision records — verifyChainId placement rationale (viem chain object is a static declaration; the only fund-adjacent surface without the guard), isAddress-at-boot, and the no-`as never` typed-adapter note. Removal invites re-inlining the bare-address shape that produced the RPC-400 live bug."
+    },
+    "apps/worker/src/config/env-validator.ts": {
+      "max": 27,
+      "why": "D+R 2026-12-05 (PR #1819 R2): the ORPHAN_KEEPER_ENABLED comment pins the fail-toward-enabled direction decision (preserved-but-unset Railway variable materializes as \"\" and would silently kill the funds-stuck safety net) — the exact trap env-validator.keeper.test.ts pins. Removal invites reverting to === \"true\"."
     }
   }
 }

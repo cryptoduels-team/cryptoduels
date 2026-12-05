@@ -16,8 +16,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-const GATE = 'Y:/cryptoduels/scripts/check-forge-fmt.mjs';
+const GATE = fileURLToPath(new URL('./check-forge-fmt.mjs', import.meta.url));
 
 /** Run the gate with a fake `forge` on PATH. */
 function runGate({ stdout = [], exit = 0 }) {
@@ -35,7 +36,7 @@ function runGate({ stdout = [], exit = 0 }) {
   } else {
     writeFileSync(join(bin, 'forge'), `#!/bin/sh\n${lines.join('\n')}\nexit ${exit}\n`);
   }
-  const r = spawnSync('node', [GATE], {
+  const r = spawnSync(process.execPath, [GATE], {
     encoding: 'utf8',
     env: {
       ...process.env,

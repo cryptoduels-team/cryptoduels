@@ -13,16 +13,16 @@
  * the most recent few, and expire the ones past the window that the reaper does not
  * already own.
  *
- * Why it lives inside the worker and not in its own service: expiring needs the
- * operator wallet, the Redis-backed nonce queue and the RPC circuit breaker, all of
- * which the worker already owns. A second process would have to duplicate nonce
- * management and would race this one for nonces — the classic way to get two
- * transactions with the same nonce and one of them silently dropped.
+ * Why two callers exist (ADR-0042): `bootstrap-background.ts` keeps the
+ * in-worker copy as a one-line rollback (`ORPHAN_KEEPER_ENABLED`), and
+ * `keeper-main.ts` runs it as its own Railway service with its own
+ * `KEEPER_PRIVATE_KEY` — separate key, so no nonce queue is shared and the two
+ * cannot race for nonces. `expireDuel` is permissionless, so the keeper needs no
+ * fund-moving permission and must not hold one.
  *
- * The honest limit, written down rather than hidden: if the worker is down, so is
- * the keeper. It solves duels the worker never saw while it was up; it does not
- * solve "the worker has been down for a day". That needs a process outside the
- * worker, and it is recorded as open work rather than pretended away.
+ * The limit that the standalone service exists to close: the in-worker copy dies
+ * with the worker. It solves duels the worker never saw while it was up; only
+ * the standalone keeper covers "the worker has been down for a day".
  */
 
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';

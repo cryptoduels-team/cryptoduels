@@ -15,6 +15,12 @@
  *   R3  monitor names are unique and kebab-case; severity is critical|warning
  *   R4  every runbook anchor exists in the referenced file
  *   R5  the dataset default is used; a monitor may override it explicitly
+ *   R6  requiresDeployedField is a DEPLOY-ORDERING gate for fields the worker
+ *       has not shipped yet (Axiom rejects a query on a never-ingested field —
+ *       operator-balance-low/duelsServable): sync-axiom-monitors skips the
+ *       monitor until the build lands. It is NOT a general annotation: the
+ *       tautology attributes.action is always rejected here, because R1 above
+ *       already guarantees that field for every action a query names.
  *
  * Exit 1 with the offending monitor named. Pure: reads two paths, writes stdout.
  */
@@ -179,6 +185,15 @@ export function validateAlerts(spec, emittedActions, runbookExists = () => true)
           );
         }
       }
+    }
+
+    // R6: requiresDeployedField documenting attributes.action is a tautology —
+    // R1 above guarantees every queried action reaches attributes.action.
+    const rdf = monitor?.requiresDeployedField;
+    if (Array.isArray(rdf) && rdf.includes('attributes.action')) {
+      problems.push(
+        `${name}: requiresDeployedField ["attributes.action"] is a tautology — that field exists for every emitted action (R1); drop the annotation`,
+      );
     }
 
     const runbook = monitor?.runbook;

@@ -308,7 +308,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | Documento | Cubre | Último cambio |
 |---|---|---|
 | [verify-resolution-2026-09-30.md](verify-resolution-2026-09-30.md) | **X** — Verificacion de resolucion de #1263 (2026-09-30) | 2026-10-27 |
-| [escaped-defects.md](escaped-defects.md) | **X** — Defectos que se escaparon del review: síntoma, causa raíz, punto ciego y regla que los atrapa | 2026-11-14 |
+| [escaped-defects.md](escaped-defects.md) | **X** — Defectos que se escaparon del review: síntoma, causa raíz, punto ciego y regla que los atrapa | 2026-12-05 |
 
 ## Stale / a vigilar
 

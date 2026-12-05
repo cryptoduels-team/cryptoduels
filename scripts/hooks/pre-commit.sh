@@ -246,9 +246,8 @@ fi
 
 # === forge fmt (staged .sol, segundos) ===
 # Gate de formato Solidity en LOCAL (AGENTS.md: gates de segundos no van a
-# Actions). Baseline-diferencial: solo ficheros NUEVOS sin formatear bloquean;
-# los 39 grandfathered de la medicion inicial esperan la decision global del
-# director (estetica Allman vs K&R — ADR-input del review R21).
+# Actions). ESTRICTO desde la adopción K&R global (2026-12-05): cualquier diff
+# de formato bloquea; una ejecución rota (forge ausente) también falla cerrado.
 if [ -n "$SOL_FILES" ]; then
   REL_NON_VENDOR=$(echo "$SOL_FILES" | awk '{ sub(/^contracts\//, ""); print }' | grep -v '^contracts/vendor/' || true)
   if [ -n "$REL_NON_VENDOR" ]; then
