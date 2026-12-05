@@ -80,6 +80,26 @@
     "apps/worker/src/infra/logger-redaction.ts": {
       "max": 15,
       "why": "sanitizeUrlValue hardened per JD r1 (KG-followups): scheme set + substring scan + hash + credential-shape heuristics carry the security decision records for the URL-value mask layer."
+    },
+    "apps/worker/src/bootstrap-background.ts": {
+      "max": 23,
+      "why": "D+R 2026-12-05 (T1 collusion wiring): the reporter block comment is a decision record — the feed always reads the detector owned by the queue that paired (multiple implementations), fail-open posture mirroring expireStaleBestEffort; without it the wiring choice looks arbitrary."
+    },
+    "apps/worker/src/bootstrap.ts": {
+      "max": 30,
+      "why": "D+R 2026-12-05 (T0.1/T1): the compacted destructuring comment pins the 400-line cap decision (single-line shape is the point, GGA finding); the collusion feed rationale moved to bootstrap-background."
+    },
+    "apps/worker/src/matchmaking/queue.ts": {
+      "max": 16,
+      "why": "D+R 2026-12-05 (T1): the P-BW record comment states the fail-open invariant (never pays the detector penalty) and that BOTH queue implementations must record — the invariant the wiring test W.1/W.3 pins."
+    },
+    "apps/worker/src/matchmaking/redis-queue.ts": {
+      "max": 34,
+      "why": "D+R 2026-12-05 (T1 + GGA split): the P-BW comment records that recording happens AFTER atomicPair result (post-Lua) and the depth-scan extraction reason (400-line cap) — removal invites re-inlining past the cap."
+    },
+    "apps/worker/src/operator/balance-monitor.ts": {
+      "max": 13,
+      "why": "D+R 2026-12-05 (T0.2 break-glass): the crossing-latch comments are decision records — latch seeded on first real check (no false lost-at-boot), one event per state transition not per poll (the do-not-train-ignoring-alerts rule), crossing in BOTH directions."
     }
   }
 }

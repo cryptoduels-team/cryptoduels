@@ -56,12 +56,6 @@ export interface CollusionReport {
   readonly totalObservations: number;
 }
 
-export interface PairObservation {
-  readonly p1: `0x${string}`;
-  readonly p2: `0x${string}`;
-  readonly recordedAt: number;
-}
-
 /** What the detector needs to satisfy: record + detect. Minimal on purpose. */
 export interface CollusionDetector {
   record(p1: `0x${string}`, p2: `0x${string}`, at: number): void;

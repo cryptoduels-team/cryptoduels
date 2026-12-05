@@ -24,12 +24,15 @@
 import { pathToFileURL } from 'node:url';
 import {
   batchLocAtSha,
+  countTokens,
   defaultRemoteHead,
   filesChangedBetween,
   filesInRef,
   locAtSha,
   locInWorkingTree,
   refExists,
+  textAtSha,
+  textInWorkingTree,
 } from './file-size-baseline.mjs';
 import { PIPELINE_SKILLS } from './skills/validate-skills.mjs';
 
@@ -338,7 +341,23 @@ function evaluatePrePush(stdin) {
       // like it had crossed the threshold.
       if (currentLoc === null || currentLoc === undefined) continue;
       const baselineLoc = baselineMeasure.locs.get(path) ?? null;
-      results.push(evaluateFile({ filePath: path, currentLoc, baselineLoc }));
+      const result = evaluateFile({ filePath: path, currentLoc, baselineLoc });
+      // Formatting-invariant carve-out (forge fmt adoption, 2026-12-05): if the
+      // LoC crossed the cap but the TOKEN count did not grow, the change is
+      // whitespace-only — reclassify as ok-with-note, not blocked.
+      if (result.status === 'crossed-threshold' && baselineLoc !== null) {
+        const baseText = textAtSha(baselineMeasure.sha, path);
+        const curText = textInWorkingTree(path);
+        if (
+          baseText !== null &&
+          curText !== null &&
+          countTokens(curText) <= countTokens(baseText)
+        ) {
+          results.push({ ...result, status: 'ok', whitespaceOnly: true });
+          continue;
+        }
+      }
+      results.push(result);
     }
   }
   return { results, unmeasured };
@@ -378,11 +397,34 @@ function evaluateFallback() {
 
 /** Manual mode — evaluate the given paths against the working tree LoC. */
 function evaluateManual(paths) {
+  // Manual mode still resolves a baseline when it can (origin/main, the same
+  // fallback the ratchet gates use): without it a formatter expansion would
+  // read as a new file and the whitespace-only carve-out could never apply.
+  let baseSha = null;
+  try {
+    const remote = defaultRemoteHead();
+    if (refExists(remote)) baseSha = remote;
+  } catch {
+    // no git / fresh clone → new-file semantics, as before
+  }
   const results = paths
     .map((path) => {
       const currentLoc = locInWorkingTree(path);
       if (currentLoc === null) return null;
-      return evaluateFile({ filePath: path, currentLoc, baselineLoc: null });
+      const baselineLoc = baseSha ? locAtSha(baseSha, path) : null;
+      const result = evaluateFile({ filePath: path, currentLoc, baselineLoc });
+      if (result.status === 'crossed-threshold' && baselineLoc !== null && baseSha) {
+        const baseText = textAtSha(baseSha, path);
+        const curText = textInWorkingTree(path);
+        if (
+          baseText !== null &&
+          curText !== null &&
+          countTokens(curText) <= countTokens(baseText)
+        ) {
+          return { ...result, status: 'ok', whitespaceOnly: true };
+        }
+      }
+      return result;
     })
     .filter(Boolean);
   return { results, unmeasured: [] };

@@ -17,11 +17,7 @@ import {IGameResolver} from "./interfaces/IGameResolver.sol";
  * @dev Abstract base that inherits CryptoDuelsVaultAdmin; all state lives in
  *      the admin parent so no additional storage slots are introduced.
  */
-abstract contract CryptoDuelsVaultSkill is
-    CryptoDuelsVaultAdmin,
-    ReentrancyGuard,
-    VRFConsumer
-{
+abstract contract CryptoDuelsVaultSkill is CryptoDuelsVaultAdmin, ReentrancyGuard, VRFConsumer {
     using StorageSlot for bytes32;
 
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
@@ -44,8 +40,12 @@ abstract contract CryptoDuelsVaultSkill is
         keccak256("SkillResult(uint256 duelId,uint8 winner,bytes32 replayHash)");
 
     // ─── Events ─────────────────────────────────────────────────────────
-    event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee);
-    event SkillDuelResolved(uint256 indexed duelId, address indexed winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee);
+    event DuelResolved(
+        uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee
+    );
+    event SkillDuelResolved(
+        uint256 indexed duelId, address indexed winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee
+    );
     event FeesAccumulated(address indexed receiver, uint256 amount);
 
     // ─── Errors ─────────────────────────────────────────────────────────
@@ -102,10 +102,18 @@ abstract contract CryptoDuelsVaultSkill is
         /// @param _feeOps Address for 60% operations fee receiver
         /// @param _gameResolver Address of the IGameResolver contract
         /// @param _usdc Address of the USDC ERC-20 token
-        address _owner, address _operator, address _feeRON,
-        address _feeTreasury, address _feeOps, address _gameResolver, address _usdc
+        address _owner,
+        address _operator,
+        address _feeRON,
+        address _feeTreasury,
+        address _feeOps,
+        address _gameResolver,
+        address _usdc
     ) external reinitializer(1) {
-        if (_owner == address(0) || _operator == address(0) || _feeRON == address(0) || _feeTreasury == address(0) || _feeOps == address(0) || _gameResolver == address(0) || _usdc == address(0)) revert ZeroAddress();
+        if (
+            _owner == address(0) || _operator == address(0) || _feeRON == address(0) || _feeTreasury == address(0)
+                || _feeOps == address(0) || _gameResolver == address(0) || _usdc == address(0)
+        ) revert ZeroAddress();
         __Pausable_init();
         __AccessControl_init();
         _grantRole(DEFAULT_ADMIN_ROLE, _owner);
@@ -155,10 +163,7 @@ abstract contract CryptoDuelsVaultSkill is
      * @return prize Winner credit (pot minus fee).
      * @return fee Operator fee charged on the pot (0 when tier feeBps is 0).
      */
-    function _settleDuel(
-        Duel storage duel,
-        address winnerAddr
-    ) internal returns (uint256 prize, uint256 fee) {
+    function _settleDuel(Duel storage duel, address winnerAddr) internal returns (uint256 prize, uint256 fee) {
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotSettleable(duel.status);
         TierConfig memory tier = tiers[duel.tier];
         uint256 pot = duel.amount * 2;
@@ -194,9 +199,11 @@ abstract contract CryptoDuelsVaultSkill is
      * @notice Resolve a skill-based duel with a winner determined off-chain.
      *         operator-only, status==ACTIVE guard, replayHash audit, tier-based fee.
      */
-    function resolveSkillDuel(
-        uint256 duelId, uint8 winner, bytes32 replayHash
-    ) external onlyRole(OPERATOR_ROLE) nonReentrant {
+    function resolveSkillDuel(uint256 duelId, uint8 winner, bytes32 replayHash)
+        external
+        onlyRole(OPERATOR_ROLE)
+        nonReentrant
+    {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
         if (!_isSkillDuel(duel)) revert NotSkillGame(duelId);
@@ -221,12 +228,10 @@ abstract contract CryptoDuelsVaultSkill is
      *      Reverts with `InvalidAttestation` if recovery fails, the role is
      *      missing, or the domain/struct does not match the submitted values.
      */
-    function settleSkillDuel(
-        uint256 duelId,
-        uint8 winner,
-        bytes32 replayHash,
-        bytes memory attestation
-    ) external nonReentrant {
+    function settleSkillDuel(uint256 duelId, uint8 winner, bytes32 replayHash, bytes memory attestation)
+        external
+        nonReentrant
+    {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
         if (!_isSkillDuel(duel)) revert NotSkillGame(duelId);
@@ -237,13 +242,10 @@ abstract contract CryptoDuelsVaultSkill is
         bytes32 _nameHash = keccak256("CryptoDuels");
         bytes32 _versionHash = keccak256("1");
         // Domain separator: keccak256(typeHash || nameHash || versionHash || chainId || address)
-        bytes32 _domainSeparator = keccak256(abi.encode(
-            DOMAIN_TYPE_HASH, _nameHash, _versionHash, block.chainid, address(this)
-        ));
+        bytes32 _domainSeparator =
+            keccak256(abi.encode(DOMAIN_TYPE_HASH, _nameHash, _versionHash, block.chainid, address(this)));
         // Struct hash
-        bytes32 _structHash = keccak256(abi.encode(
-            SKILL_RESULT_TYPE_HASH, duelId, winner, replayHash
-        ));
+        bytes32 _structHash = keccak256(abi.encode(SKILL_RESULT_TYPE_HASH, duelId, winner, replayHash));
         // Full EIP-712 digest: keccak256("\x19\x01" || domainSeparator || structHash)
         bytes32 _digest = keccak256(abi.encodePacked("\x19\x01", _domainSeparator, _structHash));
 
@@ -301,16 +303,10 @@ abstract contract CryptoDuelsVaultSkill is
 
         uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
         // Invariant: unused RON refunds to msg.sender (the payer), never the vault.
-        bytes32 reqHash = _requestRandomness(
-            msg.value,
-            VRF_CALLBACK_GAS_LIMIT,
-            gasPriceToFulfill,
-            address(this),
-            msg.sender
-        );
+        bytes32 reqHash =
+            _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
         duel.vrfRequestHash = reqHash;
         vrfRequestToDuelId[reqHash] = duelId;
         emit DuelSeedRequested(duelId, reqHash);
     }
-
 }

@@ -27,10 +27,11 @@ contract MockVRFCoordinator {
      * @param _gasPriceToFulfill Gas price (ignored in mock).
      * @return reqHash The request identifier.
      */
-    function requestRandomSeed(
-        uint256 _callbackGasLimit,
-        uint256 _gasPriceToFulfill
-    ) external payable returns (bytes32 reqHash) {
+    function requestRandomSeed(uint256 _callbackGasLimit, uint256 _gasPriceToFulfill)
+        external
+        payable
+        returns (bytes32 reqHash)
+    {
         uint256 id = ++nextRequestId;
         reqHash = bytes32(id);
         emit RandomSeedRequested(reqHash, msg.sender);
@@ -41,12 +42,11 @@ contract MockVRFCoordinator {
      * @dev The vault calls requestRandomSeed with 4 params (sender+refundAddr).
      *      We record the sender as the consumer for VRF callback routing.
      */
-    function requestRandomSeed(
-        uint256 _callbackGasLimit,
-        uint256 _gasPriceToFulfill,
-        address _sender,
-        address
-    ) external payable returns (bytes32 reqHash) {
+    function requestRandomSeed(uint256 _callbackGasLimit, uint256 _gasPriceToFulfill, address _sender, address)
+        external
+        payable
+        returns (bytes32 reqHash)
+    {
         uint256 id = ++nextRequestId;
         reqHash = bytes32(id);
         requestConsumers[reqHash] = _sender;
@@ -111,11 +111,9 @@ contract MockVRFCoordinator {
         if (consumer == address(0)) revert MockVRFulfillFailed();
 
         // solhint-disable-next-line avoid-low-level-calls
-        (bool success, ) = consumer.call(abi.encodeWithSelector(
-            bytes4(keccak256("rawFulfillRandomSeed(bytes32,uint256)")),
-            reqHash,
-            seed
-        ));
+        (bool success,) = consumer.call(
+            abi.encodeWithSelector(bytes4(keccak256("rawFulfillRandomSeed(bytes32,uint256)")), reqHash, seed)
+        );
         require(success, MockVRFulfillFailed());
         emit RandomSeedFulfilled(reqHash, seed);
     }

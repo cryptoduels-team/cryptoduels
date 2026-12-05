@@ -47,10 +47,46 @@ export function countLines(text) {
   return n;
 }
 
-/** LoC of a path at a given commit SHA (null if path didn't exist there). */
+/**
+ * Formatting-invariant token count (2026-12-05, forge fmt K&R adoption).
+ *
+ * A pure formatter run can push a previously passing file over the LoC cap
+ * by expanding compact one-liners — zero semantic change, blocker
+ * false-positive. A token-identical diff is whitespace-only by definition;
+ * counting tokens (identifiers, literals, operators, punctuators, stripped
+ * of comments and whitespace) makes the cap protect SEMANTIC size. Split
+ * train: countLines stays the primary measure — tokenCount only relaxes the
+ * crossed-threshold verdict when the token count did not grow.
+ */
+export function countTokens(code) {
+  if (!code) return 0;
+  const normalized = code.replace(/\s*([{}();,=+\-*/<>!&|?:])\s*/g, '$1'); // punctuation spacing is formatter's choice
+  const stripped = normalized
+    .replace(/\/\*[\s\S]*?\*\//g, ' ') // block comments
+    .replace(/\/\/[^\n]*/g, ' ') // line comments
+    .replace(/(^|\n)\s*\*[ \t]?/g, '$1') // JSDoc continuation stars
+    .replace(/"(?:[^"\\\n]|\\.)*"/g, 'STR')
+    .replace(/'(?:[^'\\\n]|\\.)*'/g, 'STR');
+  return stripped.split(/\s+/).filter(Boolean).length;
+} /** LoC of a path at a given commit SHA (null if path didn't exist there). */
 export function locAtSha(sha, filePath) {
   const out = git(['show', `${sha}:${filePath}`]);
   return out === '' ? null : countLines(out);
+}
+
+/** Raw text of a path at a given SHA — enables token comparison across SHAs. */
+export function textAtSha(sha, filePath) {
+  try {
+    return git(['show', `${sha}:${filePath}`]);
+  } catch {
+    return null;
+  }
+}
+
+/** Raw text of a working-tree path (null if missing). */
+export function textInWorkingTree(filePath) {
+  if (!existsSync(filePath)) return null;
+  return readFileSync(filePath, 'utf8');
 }
 
 /** LoC of a path in the working tree (null if missing). */

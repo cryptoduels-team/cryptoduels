@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.38;
 
-import { Test } from "forge-std/Test.sol";
-import { VRF } from "../../contracts/vendor/VRF.sol";
+import {Test} from "forge-std/Test.sol";
+import {VRF} from "../../contracts/vendor/VRF.sol";
 
 /**
  * @title Ronin mainnet VRF proof — gating test for ADR-0034
@@ -24,67 +24,66 @@ import { VRF } from "../../contracts/vendor/VRF.sol";
  * the chain delivered".
  */
 contract RoninMainnetProofTest is Test, VRF {
-  // Proof as published on mainnet — verbatim.
-  uint256 private constant PK_X = 0x140e7a6e1c671bffd298f2dd27a8d3cdb6678264f9eb8b6ea3e9b4523a7635aa;
-  uint256 private constant PK_Y = 0x784bc8995b6301a6be22909e2a14d65301f5d421efc1fb8bc38d7bad8d5d1735;
-  uint256 private constant GAMMA_X = 0x60f043c616bfa82204350af516eaa1d4db170020823a5485c248f30c01b79dcd;
-  uint256 private constant GAMMA_Y = 0xe494d8527bc167e3df61e1ecd39448bc1ddd0d39c8fd2a2c9a0a5650b7f59a84;
-  uint256 private constant C = 0x483a2bb3e7b569e679b457ded698df7484298dc754eaca5c09180a7e87a5fe6d;
-  uint256 private constant S = 0xd41087da7aa354a18a41624f5224b385a637b7132c6e9d7c5cbf892429d17b42;
-  uint256 private constant SEED_INPUT = 0x9b719552ab5d959928fd2e53a9b1f280abdc9ec1880e6c18f820b65bd11cd6b6;
-  address private constant U_WITNESS = 0x4EDC3107e817fDcac644E16EDd7333F383140430;
-  uint256 private constant CGAMMA_X = 0x42bc549e1fd2707e6b422f4eea873a6926aaf064d7ea4bdd41bf864566b1b8bb;
-  uint256 private constant CGAMMA_Y = 0xfa8d833215603c54e8a9e12668d7c69dae91106e5e5aac46a25ab59b6a49012c;
-  uint256 private constant SHASH_X = 0x4b5f01024fd1788cf59bfc06868d1f98243e31fe5db6f147acfda459d0fe38f7;
-  uint256 private constant SHASH_Y = 0x8884af237cbe61ef2963b95ee48ce5551c5f0976110609317b1a9ecfc63c7e6a;
-  uint256 private constant Z_INV = 0xc7d3e517fe74fc8a534213e0aa05e5480a0babf0fd671dc418841b081ca070d0;
+    // Proof as published on mainnet — verbatim.
+    uint256 private constant PK_X = 0x140e7a6e1c671bffd298f2dd27a8d3cdb6678264f9eb8b6ea3e9b4523a7635aa;
+    uint256 private constant PK_Y = 0x784bc8995b6301a6be22909e2a14d65301f5d421efc1fb8bc38d7bad8d5d1735;
+    uint256 private constant GAMMA_X = 0x60f043c616bfa82204350af516eaa1d4db170020823a5485c248f30c01b79dcd;
+    uint256 private constant GAMMA_Y = 0xe494d8527bc167e3df61e1ecd39448bc1ddd0d39c8fd2a2c9a0a5650b7f59a84;
+    uint256 private constant C = 0x483a2bb3e7b569e679b457ded698df7484298dc754eaca5c09180a7e87a5fe6d;
+    uint256 private constant S = 0xd41087da7aa354a18a41624f5224b385a637b7132c6e9d7c5cbf892429d17b42;
+    uint256 private constant SEED_INPUT = 0x9b719552ab5d959928fd2e53a9b1f280abdc9ec1880e6c18f820b65bd11cd6b6;
+    address private constant U_WITNESS = 0x4EDC3107e817fDcac644E16EDd7333F383140430;
+    uint256 private constant CGAMMA_X = 0x42bc549e1fd2707e6b422f4eea873a6926aaf064d7ea4bdd41bf864566b1b8bb;
+    uint256 private constant CGAMMA_Y = 0xfa8d833215603c54e8a9e12668d7c69dae91106e5e5aac46a25ab59b6a49012c;
+    uint256 private constant SHASH_X = 0x4b5f01024fd1788cf59bfc06868d1f98243e31fe5db6f147acfda459d0fe38f7;
+    uint256 private constant SHASH_Y = 0x8884af237cbe61ef2963b95ee48ce5551c5f0976110609317b1a9ecfc63c7e6a;
+    uint256 private constant Z_INV = 0xc7d3e517fe74fc8a534213e0aa05e5480a0babf0fd671dc418841b081ca070d0;
 
-  /// @dev What the mainnet coordinator delivered for that request.
-  uint256 private constant EXPECTED_SEED =
-    0x54b170096bb0b265783971c9824ca813082044b1e03089572420cc71e1314af1;
+    /// @dev What the mainnet coordinator delivered for that request.
+    uint256 private constant EXPECTED_SEED = 0x54b170096bb0b265783971c9824ca813082044b1e03089572420cc71e1314af1;
 
-  function _proof() private pure returns (VRF.Proof memory p) {
-    p.pk = [PK_X, PK_Y];
-    p.gamma = [GAMMA_X, GAMMA_Y];
-    p.c = C;
-    p.s = S;
-    p.seed = SEED_INPUT;
-    p.uWitness = U_WITNESS;
-    p.cGammaWitness = [CGAMMA_X, CGAMMA_Y];
-    p.sHashWitness = [SHASH_X, SHASH_Y];
-    p.zInv = Z_INV;
-  }
+    function _proof() private pure returns (VRF.Proof memory p) {
+        p.pk = [PK_X, PK_Y];
+        p.gamma = [GAMMA_X, GAMMA_Y];
+        p.c = C;
+        p.s = S;
+        p.seed = SEED_INPUT;
+        p.uWitness = U_WITNESS;
+        p.cGammaWitness = [CGAMMA_X, CGAMMA_Y];
+        p.sHashWitness = [SHASH_X, SHASH_Y];
+        p.zInv = Z_INV;
+    }
 
-  /// @notice The gating assertion: a real mainnet proof verifies and yields the
-  ///         exact seed the production network delivered.
-  function test_mainnetProof_verifiesAndYieldsDeliveredSeed() public view {
-    uint256 seed = VRF.randomValueFromVRFProof(_proof(), SEED_INPUT);
-    assertEq(seed, EXPECTED_SEED, "seed mismatch: the vendored verifier is not the one Ronin runs");
-  }
+    /// @notice The gating assertion: a real mainnet proof verifies and yields the
+    ///         exact seed the production network delivered.
+    function test_mainnetProof_verifiesAndYieldsDeliveredSeed() public view {
+        uint256 seed = VRF.randomValueFromVRFProof(_proof(), SEED_INPUT);
+        assertEq(seed, EXPECTED_SEED, "seed mismatch: the vendored verifier is not the one Ronin runs");
+    }
 
-  /// @notice Determinism: verification is pure, so the same proof cannot yield two
-  ///         different seeds — the property a coordinator's idempotency relies on.
-  function test_mainnetProof_isDeterministic() public view {
-    uint256 first = VRF.randomValueFromVRFProof(_proof(), SEED_INPUT);
-    uint256 second = VRF.randomValueFromVRFProof(_proof(), SEED_INPUT);
-    assertEq(first, second, "verifier must be deterministic");
-  }
+    /// @notice Determinism: verification is pure, so the same proof cannot yield two
+    ///         different seeds — the property a coordinator's idempotency relies on.
+    function test_mainnetProof_isDeterministic() public view {
+        uint256 first = VRF.randomValueFromVRFProof(_proof(), SEED_INPUT);
+        uint256 second = VRF.randomValueFromVRFProof(_proof(), SEED_INPUT);
+        assertEq(first, second, "verifier must be deterministic");
+    }
 
-  /// @notice Tampering with the delivered seed's inputs must fail closed: a
-  ///         coordinator that accepted an altered proof would hand out an
-  ///         attacker-chosen outcome.
-  function test_tamperedProof_reverts() public {
-    VRF.Proof memory p = _proof();
-    p.gamma[0] = p.gamma[0] ^ 1;
-    vm.expectRevert();
-    VRF.randomValueFromVRFProof(p, SEED_INPUT);
-  }
+    /// @notice Tampering with the delivered seed's inputs must fail closed: a
+    ///         coordinator that accepted an altered proof would hand out an
+    ///         attacker-chosen outcome.
+    function test_tamperedProof_reverts() public {
+        VRF.Proof memory p = _proof();
+        p.gamma[0] = p.gamma[0] ^ 1;
+        vm.expectRevert();
+        VRF.randomValueFromVRFProof(p, SEED_INPUT);
+    }
 
-  /// @notice A different input seed with the same proof must also fail: the proof
-  ///         commits to the request it answered, so it cannot be replayed onto a
-  ///         different request (per-request anti-replay at the verifier level).
-  function test_replayedOntoDifferentInput_reverts() public {
-    vm.expectRevert();
-    VRF.randomValueFromVRFProof(_proof(), SEED_INPUT + 1);
-  }
+    /// @notice A different input seed with the same proof must also fail: the proof
+    ///         commits to the request it answered, so it cannot be replayed onto a
+    ///         different request (per-request anti-replay at the verifier level).
+    function test_replayedOntoDifferentInput_reverts() public {
+        vm.expectRevert();
+        VRF.randomValueFromVRFProof(_proof(), SEED_INPUT + 1);
+    }
 }

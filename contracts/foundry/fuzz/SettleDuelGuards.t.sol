@@ -88,9 +88,7 @@ contract SettleDuelGuardsTest is VaultInvariantBase {
         // Place the vault in the corrupted state the guard defends against.
         stdstore.target(address(vault)).sig(vault.totalEscrow.selector).checked_write(pot - 1);
 
-        vm.expectRevert(
-            abi.encodeWithSelector(CryptoDuelsVaultSkill.EscrowUnderflow.selector, pot, pot - 1)
-        );
+        vm.expectRevert(abi.encodeWithSelector(CryptoDuelsVaultSkill.EscrowUnderflow.selector, pot, pot - 1));
         vault.resolveSkillDuel(1, 1, REPLAY_HASH);
     }
 }

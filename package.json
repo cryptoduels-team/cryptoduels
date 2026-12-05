@@ -35,7 +35,7 @@
     "test:run": "turbo run test:run",
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "turbo run test:e2e",
-    "test:file-size": "node --test scripts/check-file-size.test.mjs scripts/file-size-alignment.test.mjs",
+    "test:file-size": "node --test scripts/check-file-size.test.mjs scripts/check-file-size.test.fmt.mjs scripts/file-size-alignment.test.mjs",
     "test:comments": "node --test scripts/check-comments.test.mjs",
     "test:env-format": "node --test scripts/check-env-format.test.mjs",
     "check:comments": "node scripts/check-comments.mjs",

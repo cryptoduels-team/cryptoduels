@@ -36,8 +36,9 @@ contract ProofBuilder is VRF {
             uint256[2] memory u = _mul([GX, GY], nonce);
             p.uWitness = address(uint160(uint256(keccak256(abi.encodePacked(u)))));
             uint256[2] memory v = _mul(h, nonce);
-            p.c =
-                uint256(keccak256(abi.encodePacked(SCALAR_FROM_CURVE_POINTS_HASH_PREFIX, h, pk, p.gamma, v, p.uWitness)));
+            p.c = uint256(
+                keccak256(abi.encodePacked(SCALAR_FROM_CURVE_POINTS_HASH_PREFIX, h, pk, p.gamma, v, p.uWitness))
+            );
             p.s = addmod(nonce, N - mulmod(sk, p.c, N), N);
             // Witnesses must be verified EC multiples with distinct x (the
             // verifier rejects equal x-coordinates) — otherwise retry.
@@ -48,7 +49,8 @@ contract ProofBuilder is VRF {
                 // projective denominator (affine = x/z, y/z), NOT the jacobian
                 // one this file's internal arithmetic uses. Mixing conventions
                 // makes the verifier reject invZ.
-                (, , uint256 sz) = projectiveECAdd(p.cGammaWitness[0], p.cGammaWitness[1], p.sHashWitness[0], p.sHashWitness[1]);
+                (,, uint256 sz) =
+                    projectiveECAdd(p.cGammaWitness[0], p.cGammaWitness[1], p.sHashWitness[0], p.sHashWitness[1]);
                 p.zInv = _inv(sz);
                 return p;
             }

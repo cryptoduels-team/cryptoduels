@@ -132,6 +132,9 @@ export default defineRailway(() => {
       // Secrets and environment-specific values — values live only in
       // Railway's encrypted store; `preserve()` keeps them out of git.
       ALLOWED_ORIGINS: preserve(),
+      ATTESTOR_PRIVATE_KEY: preserve(),
+      INTERNAL_RATE_LIMIT_SECRET: preserve(),
+      MM_WIDEN_CAP: preserve(),
       BOT_ADDRESS: preserve(),
       BOT_CONSENT_ENABLED: preserve(),
       BOT_ENABLED: preserve(),
@@ -152,6 +155,11 @@ export default defineRailway(() => {
       // references Railway's own `${RAILWAY_GIT_COMMIT_SHA}` template.
       OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://eu-central-1.aws.edge.axiom.co/v1/logs',
       OTEL_EXPORTER_OTLP_LOGS_HEADERS: preserve(),
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: preserve(),
+      OTEL_EXPORTER_OTLP_METRICS_HEADERS: preserve(),
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: preserve(),
+      OTEL_EXPORTER_OTLP_TRACES_HEADERS: preserve(),
+      RONIN_RPC_FALLBACK_URLS: preserve(),
       OTEL_RESOURCE_ATTRIBUTES: preserve(),
       RAILWAY_ENVIRONMENT: preserve(),
       RAILWAY_ENVIRONMENT_ID: preserve(),
@@ -176,6 +184,14 @@ export default defineRailway(() => {
       VRF_ADDRESS: preserve(),
       VRF_AUTO_FULFILL: preserve(),
       VRF_AUTO_FULFILL_QA: preserve(),
+      // Self-operated VRF oracle (ADR-0034): the keeper-operated oracle key +
+      // coordinator pair. All five are required together when the oracle is
+      // enabled; empty = oracle disabled (worker logs vrf_oracle_disabled).
+      VRF_COORDINATOR_ADDRESS: preserve(),
+      VRF_COORDINATOR_OWNER: preserve(),
+      VRF_ORACLE_KEY: preserve(),
+      VRF_ORACLE_PUBKEY_X: preserve(),
+      VRF_ORACLE_PUBKEY_Y: preserve(),
     },
   });
 

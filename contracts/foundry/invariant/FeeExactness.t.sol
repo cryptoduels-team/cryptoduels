@@ -31,8 +31,7 @@ contract FeeExactnessTest is VaultInvariantBase {
         totalAccumulated += vault.accumulatedFees(deployer);
 
         // Ghost variable tracks the expected total
-        assertEq(totalAccumulated, handler.ghost_expectedFees(),
-            "INV3: accumulated fees mismatch with expected");
+        assertEq(totalAccumulated, handler.ghost_expectedFees(), "INV3: accumulated fees mismatch with expected");
     }
 
     /**
@@ -44,16 +43,15 @@ contract FeeExactnessTest is VaultInvariantBase {
         uint256 totalDuels = vault.duelCounter();
         uint256 expectedFees;
         for (uint256 duelId = 1; duelId <= totalDuels; duelId++) {
-            (, , uint256 amount, , uint8 tier, CryptoDuelsVaultAdmin.DuelStatus status, , , , , , ) = vault.duels(duelId);
+            (,, uint256 amount,, uint8 tier, CryptoDuelsVaultAdmin.DuelStatus status,,,,,,) = vault.duels(duelId);
             if (status == CryptoDuelsVaultAdmin.DuelStatus.RESOLVED) {
-                (, uint16 feeBps, ) = vault.tiers(tier);
+                (, uint16 feeBps,) = vault.tiers(tier);
                 expectedFees += (amount * 2 * feeBps) / 10_000;
             }
         }
 
         uint256 actualFees = vault.accumulatedFees(vault.feeReceiverRON())
-            + vault.accumulatedFees(vault.feeReceiverTreasury())
-            + vault.accumulatedFees(vault.feeReceiverOps());
+            + vault.accumulatedFees(vault.feeReceiverTreasury()) + vault.accumulatedFees(vault.feeReceiverOps());
 
         assertLe(actualFees, expectedFees, "INV3a: accumulated fees exceeded expected");
     }

@@ -39,11 +39,7 @@ contract AccountingInvariantTest is VaultInvariantBase {
         }
 
         uint256 vaultBalance = usdc.balanceOf(address(vault));
-        assertEq(
-            sumBalances + vault.totalEscrow(),
-            vaultBalance,
-            "INV1: balances + escrow must equal the vault's USDC"
-        );
+        assertEq(sumBalances + vault.totalEscrow(), vaultBalance, "INV1: balances + escrow must equal the vault's USDC");
     }
 
     /**

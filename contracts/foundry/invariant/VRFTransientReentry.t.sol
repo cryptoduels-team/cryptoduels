@@ -54,7 +54,7 @@ contract TransientReentrancyAttacker is Test {
         assembly { tstore(lockKey, 1) }
 
         // Call the VRF consumer's callback
-        (bool ok, ) = consumer.call{gas: gas}(
+        (bool ok,) = consumer.call{gas: gas}(
             abi.encodeWithSelector(
                 bytes4(keccak256("rawFulfillRandomSeed(bytes32,uint256)")),
                 bytes32(0), // dummy requestId
@@ -98,8 +98,7 @@ contract TransientReentrancyAttacker is Test {
 
         // After an external call, the slot must be zeroed (EIP-1153).
         // If the caller had set it, it would have been cleared by now.
-        require(val == bytes32(0),
-            "TransientReentrancyAttacker: EIP-1153 cross-tx clearing");
+        require(val == bytes32(0), "TransientReentrancyAttacker: EIP-1153 cross-tx clearing");
     }
 }
 
@@ -111,6 +110,7 @@ contract TransientReentrancyAttacker is Test {
  */
 contract DummyConsumer {
     uint256 public callbackCount;
+
     function rawFulfillRandomSeed(bytes32, uint256) external {
         callbackCount++;
     }
@@ -251,8 +251,11 @@ contract VRFTransientReentryTest is VaultInvariantBase {
         mockVRF.fulfill(reqHash, 99);
 
         // Verify vault accounting still balanced after both callbacks.
-        assertEq(usdc.balanceOf(address(vault)), postCreateBalance,
-            "Vault USDC balance unchanged after fulfill + double-fulfill");
+        assertEq(
+            usdc.balanceOf(address(vault)),
+            postCreateBalance,
+            "Vault USDC balance unchanged after fulfill + double-fulfill"
+        );
     }
 
     // ============ Test: Handler reentryAttack call residue ============
@@ -294,8 +297,7 @@ contract VRFTransientReentryTest is VaultInvariantBase {
         }
 
         uint256 vaultBalance = usdc.balanceOf(address(vault));
-        assertEq(sumBalances + sumEscrows, vaultBalance,
-            "Vault accounting invariant holds");
+        assertEq(sumBalances + sumEscrows, vaultBalance, "Vault accounting invariant holds");
     }
 
     function _verifyInDuelConsistency() internal {

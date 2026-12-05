@@ -179,9 +179,7 @@ contract CoordinatorTest is Test {
 
     // 9. The requester must be the consumer itself (production parity).
     function testRequesterMustBeConsumer() public {
-        vm.expectRevert(
-            abi.encodeWithSelector(VRFCoordinator.UnauthorizedConsumer.selector, address(this), address(m))
-        );
+        vm.expectRevert(abi.encodeWithSelector(VRFCoordinator.UnauthorizedConsumer.selector, address(this), address(m)));
         c.requestRandomSeed{value: 1 ether}(200_000, 1, address(m), address(this));
     }
 

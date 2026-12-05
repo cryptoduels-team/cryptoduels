@@ -33,7 +33,12 @@ contract VRFCoordinator is Ownable, VRF {
 
     event OracleKeySet(uint256[2] pk);
     event RandomSeedRequested(
-        bytes32 indexed reqHash, address indexed consumer, uint256 nonce, uint256 callbackGasLimit, uint256 gasPrice, uint256 fee
+        bytes32 indexed reqHash,
+        address indexed consumer,
+        uint256 nonce,
+        uint256 callbackGasLimit,
+        uint256 gasPrice,
+        uint256 fee
     );
     event RandomSeedFulfilled(
         bytes32 indexed reqHash, uint256 seed, uint256 paymentAmount, uint256 refundAmount, bool callbackSucceeded
@@ -71,12 +76,11 @@ contract VRFCoordinator is Ownable, VRF {
     ///         refunded everything the fulfiller does not spend.
     /// @return reqHash The request id — also the ECVRF input the proof must
     ///         commit to, binding each proof to exactly one request (S3).
-    function requestRandomSeed(
-        uint256 callbackGasLimit,
-        uint256 gasPrice,
-        address consumer,
-        address refundAddress
-    ) external payable returns (bytes32 reqHash) {
+    function requestRandomSeed(uint256 callbackGasLimit, uint256 gasPrice, address consumer, address refundAddress)
+        external
+        payable
+        returns (bytes32 reqHash)
+    {
         if (msg.sender != consumer) revert UnauthorizedConsumer(msg.sender, consumer);
         if (msg.value == 0) revert ZeroFee();
         if (callbackGasLimit == 0) revert ZeroGasLimit();
@@ -149,9 +153,9 @@ contract VRFCoordinator is Ownable, VRF {
         }
 
         bool callbackSucceeded;
-        (callbackSucceeded,) = request.consumer.call{
-            gas: request.callbackGasLimit
-        }(abi.encodeWithSignature("rawFulfillRandomSeed(bytes32,uint256)", reqHash, seed));
+        (callbackSucceeded,) = request.consumer.call{gas: request.callbackGasLimit}(
+            abi.encodeWithSignature("rawFulfillRandomSeed(bytes32,uint256)", reqHash, seed)
+        );
 
         emit RandomSeedFulfilled(reqHash, seed, paymentAmount, refundAmount, callbackSucceeded);
     }
