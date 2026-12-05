@@ -43,7 +43,8 @@ const SEVERITIES = new Set(['critical', 'warning']);
 const COMPARISONS = new Set(['above', 'above or equal', 'below', 'below or equal']);
 
 /** Every action the worker can emit, in either call style. */
-export function collectEmittedActions(sourceFiles) {
+export function collectEmittedActions(sourceFiles, opts = {}) {
+  const { root, execGit } = opts;
   const emitted = new Set();
   // `logger.info('action:name', details)` — the documented signature: the first
   // argument IS the action and lands in the `action` field.
@@ -54,6 +55,46 @@ export function collectEmittedActions(sourceFiles) {
     for (const pattern of [positional, field]) {
       pattern.lastIndex = 0;
       for (const match of text.matchAll(pattern)) emitted.add(match[1]);
+    }
+  }
+  // Constant-held actions: `logger.warn(ACTION_CONST, …)` where the module
+  // exports `ACTION_CONST = 'name:string'`. The gate walks the same corpus and
+  // resolves each `logger.<level>(X)` whose first arg is an identifier bound
+  // in the tree to a single string literal — the Axiom monitor queries the
+  // VALUE, not the identifier, so an unresolved constant would make a real
+  // alert look like a dead one.
+  const constNames = new Map();
+  const constDef = /(?:const|let|var)\s+([A-Z][A-Z0-9_]+)\s*=\s*'([^']+)'/g;
+  for (const { text } of sourceFiles) {
+    for (const m of text.matchAll(constDef)) constNames.set(m[1], m[2]);
+  }
+  // Constants may also be DEFINED in a module the direct grep misses (a pure
+  // helper that never logs, e.g. break-glass-gate.ts): the emit site imports
+  // the constant, so resolving it needs the defining file in the corpus. The
+  // pure function stays pure: the widening happens here, best-effort — if the
+  // git grep fails (no git, exotic checkout), the vocabulary degrades to what
+  // the logging corpus could resolve, and unresolved constants fail the gate
+  // loudly in validateAlerts instead of failing silently here.
+  if (typeof root === 'string' && typeof execGit === 'function') {
+    try {
+      const extra = execGit(['grep', '-lE', 'balance:', '--', 'apps/worker/src']);
+      for (const f of extra) {
+        if (f.endsWith('.ts') && !f.includes('.test.')) {
+          sourceFiles.push({ text: readFileSync(join(root, f), 'utf8') });
+        }
+      }
+    } catch {
+      // degraded corpus — see comment above
+    }
+  }
+  for (const { text } of sourceFiles) {
+    for (const m of text.matchAll(constDef)) constNames.set(m[1], m[2]);
+  }
+  const usedAsArg = /logger\.(?:info|warn|error|debug)\(\s*([A-Z][A-Z0-9_]+)\b/g;
+  for (const { text } of sourceFiles) {
+    for (const m of text.matchAll(usedAsArg)) {
+      const value = constNames.get(m[1]);
+      if (value !== undefined) emitted.add(value);
     }
   }
   return emitted;
@@ -190,7 +231,11 @@ if (isMain(import.meta.url)) {
     // which keeps the vocabulary from becoming a superset of everything named
     // "action" in the tree.
     .filter(({ text }) => text.includes('logger.'));
-  const emitted = collectEmittedActions(sourceFiles);
+  const emitted = collectEmittedActions(sourceFiles, {
+    root,
+    execGit: (args) =>
+      execFileSync('git', args, { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean),
+  });
 
   const runbookExists = (file) => existsSync(join(root, file));
   runbookExists.read = (file) => readFileSync(join(root, file), 'utf8');

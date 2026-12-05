@@ -16,6 +16,7 @@ import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/types/watch
 import { Cause, Duration, Effect } from 'effect';
 import { type PublicClient, parseEther } from 'viem';
 import { logger } from '../logger.js';
+import { BREAK_GLASS_LOST_ACTION, breakGlassAssured } from './break-glass-gate.js';
 import {
   buildOperatorRetrySchedule,
   DEFAULT_OPERATOR_RETRY_MAX,
@@ -71,6 +72,9 @@ export class OperatorBalanceMonitor {
   private lastObservedTier: BalanceTier | null = null;
   /** Consecutive checks that saw `lastObservedTier`. */
   private consecutiveAgree = 0;
+  /** Break-glass crossing latch: null until the first real check lands NUL —
+   * it avoids a false 'lost' alert on boot with a dry wallet. */
+  private breakGlassWasAssured: boolean | null = null;
 
   constructor(
     private readonly publicClient: PublicClient,
@@ -177,6 +181,9 @@ export class OperatorBalanceMonitor {
         tier: newTier,
         duelsServable: servableDuels(operatorWei),
       });
+      // Break-glass latch: seed on the first REAL check without alerting (see
+      // the full rationale in the crossing block below).
+      this.breakGlassWasAssured = breakGlassAssured(operatorWei);
       return {
         tier: newTier,
         operatorRon: operatorWei,
@@ -217,6 +224,26 @@ export class OperatorBalanceMonitor {
         duelsServable: servableDuels(operatorWei),
       });
     }
+
+    // Break-glass floor (B7): an absolute check independent of the tiers.
+    // Emitted on EVERY state transition (crossing in either direction), not
+    // per poll, so the Axiom alert fires once per crossing and not once per
+    // minute. Lost = the operator can no longer be trusted with
+    // emergencyCancel; regained = the operator is fit again.
+    const assured = breakGlassAssured(operatorWei);
+    if (this.breakGlassWasAssured !== null && assured !== this.breakGlassWasAssured) {
+      if (assured) {
+        logger.info('balance:break_glass_regained', {
+          balanceWei: operatorWei.toString(),
+        });
+      } else {
+        logger.warn(BREAK_GLASS_LOST_ACTION, {
+          balanceWei: operatorWei.toString(),
+          note: 'emergencyCancel capacity NO LONGER assured — break-glass needs a top-up',
+        });
+      }
+    }
+    this.breakGlassWasAssured = assured;
 
     return {
       tier: this.committedTier ?? 'HEALTHY',

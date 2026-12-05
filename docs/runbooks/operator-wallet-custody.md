@@ -79,6 +79,17 @@ por defecto. El monitor `operator-balance-low` de `ops/axiom-alerts.json` filtra
 `duelsServable < 2000`, así que el umbral se lee en la misma unidad que el riesgo y se recalcula
 solo cuando se re-mide el coste.
 
+**Construido (2026-12-05, B7 repo-side, T0.2)**: el suelo absoluto de break-glass ya es código:
+`apps/worker/src/operator/break-glass-gate.ts` exporta `BREAK_GLASS_MIN_WEI = 0.1 RON` y la
+función pura `breakGlassAssured`. `OperatorBalanceMonitor` emite el cruce en AMBAS direcciones
+(`balance:break_glass_lost` cuando el saldo baja del suelo, `balance:break_glass_regained` cuando
+lo recupera; cero eventos en el arranque — un wallet seco al desplegar no dispara falso
+«perdido»), y el monitor Axiom `operator-break-glass-low` (critical) vigila la pérdida. El
+gate `pnpm check:alerts` verifica que el action consultado es emitido por el worker — incluidas
+las actions definidas como constante en un módulo sin logger (regla del colector ampliada).
+Tests: `apps/worker/src/operator/break-glass-gate.test.ts` (9 casos: prédicado puro,
+inputs degenerados, cruce único, recuperación, sin falso arranque).
+
 ## 4. Volume cap: convertir pérdida total en pérdida acotada
 
 Un tope de gasto diario (RON, o número de transacciones) que obligue a una segunda firma por
