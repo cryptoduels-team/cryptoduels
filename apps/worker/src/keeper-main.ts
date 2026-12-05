@@ -32,6 +32,7 @@ import { OrphanDuelKeeper } from './duels/orphan-duel-keeper.js';
 import type { WorkerDuel } from './duels/state.js';
 import { logger } from './logger.js';
 import { vaultAbi } from './operator/abi.js';
+import { verifyChainId } from './operator/clients.js';
 
 const CHAIN_ID = Number(process.env.CHAIN_ID ?? 202601);
 
@@ -67,6 +68,10 @@ async function main(): Promise<void> {
   });
 
   const publicClient = createPublicClient({ chain: ronin, transport });
+  // Fail fast on chain mismatch — the worker's rule for every fund-adjacent
+  // surface (operator/clients.verifyChainId). viem's `chain` object is a static
+  // declaration: it does NOT validate what the RPC actually serves.
+  await verifyChainId(publicClient, CHAIN_ID);
   const walletClient = createWalletClient({ account, chain: ronin, transport });
 
   const read = publicClient.readContract.bind(publicClient);

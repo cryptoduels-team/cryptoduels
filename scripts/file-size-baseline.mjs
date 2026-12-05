@@ -60,14 +60,18 @@ export function countLines(text) {
  */
 export function countTokens(code) {
   if (!code) return 0;
-  const normalized = code.replace(/\s*([{}();,=+\-*/<>!&|?:])\s*/g, '$1'); // punctuation spacing is formatter's choice
-  const stripped = normalized
+  // Order matters: mask STRING LITERALS first, then strip comments. The
+  // reverse order silently deletes `https://...` URL bodies ("//" reads as
+  // a comment) and can fake a token-identical diff for a file that grew.
+  // Punctuation normalization runs LAST so it never rewrites string bodies.
+  const masked = code
+    .replace(/"(?:[^"\\\n]|\\.)*"/g, 'STR')
+    .replace(/'(?:[^'\\\n]|\\.)*'/g, 'STR')
     .replace(/\/\*[\s\S]*?\*\//g, ' ') // block comments
     .replace(/\/\/[^\n]*/g, ' ') // line comments
     .replace(/(^|\n)\s*\*[ \t]?/g, '$1') // JSDoc continuation stars
-    .replace(/"(?:[^"\\\n]|\\.)*"/g, 'STR')
-    .replace(/'(?:[^'\\\n]|\\.)*'/g, 'STR');
-  return stripped.split(/\s+/).filter(Boolean).length;
+    .replace(/\s*([{}();,=+\-*/<>!&|?:])\s*/g, '$1'); // punctuation spacing is formatter's choice
+  return masked.split(/\s+/).filter(Boolean).length;
 } /** LoC of a path at a given commit SHA (null if path didn't exist there). */
 export function locAtSha(sha, filePath) {
   const out = git(['show', `${sha}:${filePath}`]);

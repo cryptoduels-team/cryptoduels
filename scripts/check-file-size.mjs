@@ -346,8 +346,11 @@ function evaluatePrePush(stdin) {
       // LoC crossed the cap but the TOKEN count did not grow, the change is
       // whitespace-only — reclassify as ok-with-note, not blocked.
       if (result.status === 'crossed-threshold' && baselineLoc !== null) {
+        // Both token texts MUST come from git: the pushed commit decides, not
+        // a working tree that may be dirty (a local revert would whitewash a
+        // real crossing in the pushed bytes).
         const baseText = textAtSha(baselineSha, path);
-        const curText = textInWorkingTree(path);
+        const curText = textAtSha(ref.localSha, path);
         if (
           baseText !== null &&
           curText !== null &&
@@ -385,14 +388,18 @@ function evaluateFallback() {
     };
   }
   const changed = filesChangedBetween(base, 'HEAD');
-  return changed
-    .map((path) => {
-      const currentLoc = locInWorkingTree(path);
-      if (currentLoc === null) return null;
-      const baselineLoc = locAtSha(base, path);
-      return evaluateFile({ filePath: path, currentLoc, baselineLoc });
-    })
-    .filter(Boolean);
+  // One shape everywhere — main() destructures { results, unmeasured }.
+  return {
+    results: changed
+      .map((path) => {
+        const currentLoc = locInWorkingTree(path);
+        if (currentLoc === null) return null;
+        const baselineLoc = locAtSha(base, path);
+        return evaluateFile({ filePath: path, currentLoc, baselineLoc });
+      })
+      .filter(Boolean),
+    unmeasured: [],
+  };
 }
 
 /** Manual mode — evaluate the given paths against the working tree LoC. */
@@ -415,6 +422,8 @@ function evaluateManual(paths) {
       const result = evaluateFile({ filePath: path, currentLoc, baselineLoc });
       if (result.status === 'crossed-threshold' && baselineLoc !== null && baseSha) {
         const baseText = textAtSha(baseSha, path);
+        // Manual mode is working-tree by definition (both sides): current here
+        // is the file on disk, so its tokens must be too.
         const curText = textInWorkingTree(path);
         if (
           baseText !== null &&

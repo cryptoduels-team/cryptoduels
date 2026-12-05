@@ -50,6 +50,18 @@ if (rc === null || rc < 0 || rc > 1) {
   process.exit(1);
 }
 
+// Fail-closed: un rc=1 SIN diffs parseables no es "sin formato" sino una
+// ejecución rota (forge crasheado, foundry.toml inválido, binario ausente vía
+// cmd.exe — que devuelve status 1 y jamás r.status=null en Windows). Tratarlo
+// como OK sería ver en verde exactamente cuando el gate no pudo medir;
+// y el ratchet (verdict.ok) borraría la baseline con [].
+if (rc === 1 && files.length === 0) {
+  console.error(
+    'forge fmt --check salió 1 sin diffs parseables — ejecución rota, no un diff real — gate FAIL-CLOSED',
+  );
+  process.exit(1);
+}
+
 if (rc === 0) {
   if (existsSync(BASELINE_FILE)) writeFileSync(BASELINE_FILE, `${JSON.stringify([], null, 2)}\n`);
   console.log('forge fmt --check PASS (0 diffs — repo 100% formateado)');

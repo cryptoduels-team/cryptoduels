@@ -64,6 +64,14 @@ describe('emitCollusionReport (fail-open logging)', () => {
     expect(infos).toHaveLength(1);
   });
 
+  it('R.4b — an EMPTY report is not emitted (Axiom monitor fires on action count)', () => {
+    const d = createDetector(() => PAIR_TTL_MS);
+    d.record(a(9), b(9), 0); // single observation → topPairs empty
+    emitCollusionReport({ detector: d, now: () => PAIR_TTL_MS });
+    const infos = vi.mocked(logger.info).mock.calls.filter((c) => c[0] === 'collusion:report');
+    expect(infos).toHaveLength(0);
+  });
+
   it('R.5 — a detector error degrades to a warn (P-BX feed failure is not a pairing failure)', () => {
     const broken = {
       detect: () => {
@@ -89,7 +97,20 @@ describe('startCollusionReporting (lifecycle)', () => {
     vi.useFakeTimers();
     try {
       const d = createDetector(() => PAIR_TTL_MS);
-      const handle = startCollusionReporting({ detector: d }, 100);
+      // Two repeats so every tick carries a non-empty report (emission is
+      // silent when topPairs is empty — see emitCollusionReport). The report
+      // clock is fake Date.now (0→250), so the stamps must be relative to it,
+      // not to the detector's injected clock.
+      const _t = 0;
+      const handle = startCollusionReporting(
+        {
+          detector: d,
+          now: () => 250,
+        },
+        100,
+      );
+      d.record(a(1), b(1), 0);
+      d.record(a(1), b(1), 50);
       vi.advanceTimersByTime(250);
       expect(
         vi.mocked(logger.info).mock.calls.filter((c) => c[0] === 'collusion:report'),

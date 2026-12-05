@@ -46,10 +46,17 @@ export function buildCollusionReport(
   };
 }
 
-/** Emit one report (logging is the delivery; Axiom alerts on the action). */
+/** Emit one report (logging is the delivery; Axiom alerts on the action).
+ *
+ * An empty report is NOT emitted: the Axiom monitor fires on the action count
+ * (above 0), so a daily empty heartbeat would cry wolf — the exact pattern the
+ * `duels-expiring` monitor's `why` documents. A quiet interval means "running,
+ * nothing flagged", matching docs/runbooks/collusion-review.md.
+ */
 export function emitCollusionReport(deps: CollusionReportDeps): void {
   try {
     const payload = buildCollusionReport(deps);
+    if (payload.topPairs.length === 0) return; // empty = silent (see docstring)
     // Stryker disable next-line CallExpression: logging-only — the payload IS
     // the feature; removal alters no return value (void) but kills the P-BX feed.
     logger.info('collusion:report', payload);

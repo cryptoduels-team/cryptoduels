@@ -52,25 +52,43 @@ describe('CollusionDetector', () => {
   });
 
   it('C.4 — the 7-day window excludes stale pairings (TTL decay)', () => {
-    const d: CollusionDetector = createDetector(() => PAIR_TTL_MS + 1_000_000);
+    // Both stamps are PAST but STRICTLY beyond the PAIR_TTL_MS window: the
+    // TTL bound alone excludes them, so a mutant deleting `<= PAIR_TTL_MS`
+    // reports the pair → RED. The FUTURE stamp pins the `now - t >= 0`
+    // guard separately — deleting that guard alone also goes red.
+    const clock = 10 * PAIR_TTL_MS;
+    const d: CollusionDetector = createDetector(() => clock);
     d.record(A, B, at(0));
-    d.record(A, B, at(PAIR_TTL_MS + 1));
+    d.record(A, B, at(1));
+    d.record(A, B, at(clock + 100_000));
     const report = d.detect();
     expect(report.topPairs).toHaveLength(0);
   });
 
   it('C.5 — the LRU cap evicts the oldest observations deterministically', () => {
     const d: CollusionDetector = createDetector(() => 300_000_000);
-    // Fill the cap with unique pairs, then confirm the oldest one is gone.
+    // Seed a REPEAT pair so identity (not just the count) is observable, then
+    // fill the cap with unique pairs. FIFO must evict OLD observations — the
+    // abuse pattern this module exists for is a pair that repeats, and a
+    // newest-first eviction would destroy that signal first.
+    d.record(A, B, at(0));
+    d.record(A, B, at(1));
+    d.record(A, B, at(2));
     for (let i = 0; i < MEMORY_PAIR_CAP + 5; i++) {
       const p1 = addressOf(BASE_0 + i);
       const p2 = addressOf(BASE_1 + i);
       d.record(p1, p2, at(i));
     }
     const report = d.detect(at(MEMORY_PAIR_CAP + 5));
-    expect(report).toBeDefined();
-    // No observation may exceed the corrected cap count (ODD invariant).
-    expect(report.totalObservations).toBeLessThanOrEqual(MEMORY_PAIR_CAP);
+    // Eviction is FIFO by insertion: every seeded observation of {A,B} must
+    // have been evicted before recent uniques (kills a shift→pop mutant).
+    const stillReported = report.topPairs.some(
+      (p) => p.p1 === A.toLowerCase() && p.p2 === B.toLowerCase(),
+    );
+    expect(stillReported).toBe(false);
+    // The cap invariant is EXACT — an off-by-one (`>` → `>=`) mutant trims the
+    // store to CAP-1 and must fail here.
+    expect(report.totalObservations).toBe(MEMORY_PAIR_CAP);
   });
 
   it('C.6 — detect() ignores a pair with only one observation (no false positives)', () => {
