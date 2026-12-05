@@ -53,7 +53,7 @@ settlement (regla 5: el detector es telemetría).
 | 3 | **AOF en Railway** (ventana 60s→1s, con el procedimiento seguro del runbook) | `redis-loss.md` §4.1 + R21.5 (redis.io snapshot) | decisión: CONFIG SET en caliente → merge → persistir flag (NUNCA `--appendonly yes` desde cero) |
 | 4 | **Sentry Crons** (complemento alerta-push del OTLP propio) | `platform-ops-map.md` §2 (R21) | elegir mantener solo OTLP+Pino+Axiom, o integrar Sentry como capa de push |
 | 5 | **forge fmt estilo global** (Allman actual vs K&R de forge) | R21.3 (CI oficial de Foundry) | si director elige K&R: `forge fmt` + borrar baseline + cerrar ADR-input |
-| 6 | **PostHog analytítica** (solo con VISION §5/§6 resuelta) | `platform-ops-map.md` §7 (R21) | decisión: mandar behaviour a un tercero behavior en un tercero, o no-track (hoy el repo no manda nada) |
+| 6 | **PostHog analítica** (solo con VISION §5/§6 resuelta) | `platform-ops-map.md` §7 (R21) | decisión: mandar behaviour a un tercero behavior en un tercero, o no-track (hoy el repo no manda nada) |
 | 7 | **Chess.com/Arkham residuales** (remain sin atribución) | R21.1 residuales | si algún día importan, re-verificar con round REA propio |
 | 8 | **Mapa de ensamblaje**: ¿docs/product o skill? | `assembly-kit-map.md` (R22) | si el mapa alimenta el plan, decidir su home en `docs/product/` |
 
