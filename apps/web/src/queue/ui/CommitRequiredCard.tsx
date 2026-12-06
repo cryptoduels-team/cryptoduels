@@ -1,24 +1,21 @@
 /**
- * CommitRequiredCard — auto-commit UX (odd/tasks/auto-commit-flow.md S2/S3/S4).
+ * CommitRequiredCard — auto-commit UX (odd/tasks/auto-commit-flow.md S2/S3/S4/S6).
  *
- * The commit step used to be a manual CTA with a dominant 90 s countdown
- * (commit-required-ux.md S1/S2). The player already chose to play when they
- * signed `enterQueue`, so the manual "Crear duelo" button and the countdown
- * as the primary surface are removed: the card fires `createDuelFromQueue`
- * automatically once on mount and renders what the player actually needs to
- * know — that their wallet is about to ask for confirmation, and a secondary
- * "waiting for opponent" line with the window that remains.
+ * The card fires `createDuelFromQueue` automatically when a pairing arrives:
+ * the player already chose to play when they signed `enterQueue`, so a manual
+ * CTA and a dominant 90 s countdown are unnecessary steps. What remains pinned
+ * here:
+ *  - fires exactly once per pairing, with the exact pairing args;
+ *  - a NEW pairing (or a route remount) fires again — the fired stamp is keyed
+ *    by pairing identity (opponent+expiresAt), not by component instance;
+ *  - an expired commit window never fires (the worker re-queues the pair);
+ *  - a wallet rejection renders as a deliberate decline, never a system error.
  *
- * Invariants kept: the signing path is the SAME hook (`useCreateDuelFromQueue`)
- * — exactly one commit implementation; each signature still pays its own gas +
- * VRF fee from the player's account (ADR-0022/0036, S5 of the feature doc);
- * first-creator-wins on-chain.
+ * The signing path is still the single hook (`useCreateDuelFromQueue`); this
+ * card adds the auto-trigger, no new signing logic.
  */
 
-'use client';
-
 import { GAME_META } from '@cryptoduels/shared/constants/games';
-import type { GameType } from '@cryptoduels/shared/types/duel';
 import { CheckCircleIcon, ClockIcon } from '@phosphor-icons/react';
 import { useEffect, useRef } from 'react';
 import { truncateAddress, useRemainingSeconds } from '@/queue/ui/QueueCountdown';
@@ -28,44 +25,38 @@ import { cn } from '@/shared/lib/cn';
 import { useWallet } from '@/wallet/context/WalletContext';
 import type { CommitRequired } from '@/ws/state/game-state';
 
+const COMMIT_FIRED_PREFIX = 'cd-commit-fired';
+
+function commitFiredKey(c: CommitRequired): string {
+  return `${COMMIT_FIRED_PREFIX}:${c.opponent}:${c.expiresAt}`;
+}
+
 export function CommitRequiredCard({ commitRequired }: { commitRequired: CommitRequired }) {
   const { address } = useWallet();
   const createDuel = useCreateDuelFromQueue();
   const commitRemaining = useRemainingSeconds(commitRequired.expiresAt);
 
-  const isCreating = createDuel.step === 'signing' || createDuel.step === 'pending';
-  const canCreate = address != null;
-  const commitGameLabel = GAME_META[commitRequired.gameType as GameType]?.name ?? 'Juego';
+  const commitGameLabel = GAME_META[commitRequired.gameType]?.name ?? 'Juego';
 
-  // Auto-commit once per pairing (S2). The ref guards StrictMode's
-  // double-effect: two fires would race the wallet prompt and the
-  // in-flight lock inside the hook. An expired window never fires —
-  // the worker's sweeper re-queues the pair, and the
-  // createDuelFromQueue would revert NotReady on-chain (S6).
-  const firedRef = useRef(false);
+  // Fire exactly once per pairing identity (S2/S6 — R1 enterprise-review #1823:
+  // the fire must survive route remounts AND a second pairing replacing this
+  // one in place, so a boolean ref keyed to the component instance is wrong on
+  // both sides; sessionStorage stamps keyed opponent+expiresAt are the repo's
+  // established pattern). An expired window never fires — the worker re-queues.
+  const firedKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (firedRef.current || !canCreate || commitRemaining <= 0) return;
-    if (createDuel.step !== 'idle') return;
-    firedRef.current = true;
+    if (!address || commitRemaining <= 0) return;
+    const key = commitFiredKey(commitRequired);
+    if (firedKeyRef.current === key || sessionStorage.getItem(key) != null) return;
+    firedKeyRef.current = key;
+    sessionStorage.setItem(key, key);
     createDuel.create({
-      p1: address as `0x${string}`,
-      p2: commitRequired.opponent as `0x${string}`,
+      p1: address,
+      p2: commitRequired.opponent,
       gameType: commitRequired.gameType,
       tierId: commitRequired.tier,
     });
-    // commitRequired is the pairing identity: a NEW pairing remounts the
-    // card (keyed upstream), so the fire-once ref resets with it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- commitRequired is the pairing identity; create is stable from the hook
-  }, [
-    canCreate,
-    createDuel.create,
-    commitRequired.tier,
-    commitRemaining,
-    createDuel.step,
-    commitRequired.opponent,
-    commitRequired.gameType,
-    address,
-  ]);
+  }, [address, commitRequired, commitRemaining, createDuel.create]);
 
   return (
     <article
@@ -87,7 +78,7 @@ export function CommitRequiredCard({ commitRequired }: { commitRequired: CommitR
         <div>
           <dt className="text-text-dimmed">Rival</dt>
           <dd className="font-mono text-[13px] text-foreground">
-            {truncateAddress(commitRequired.opponent as `0x${string}`)}
+            {truncateAddress(commitRequired.opponent)}
           </dd>
         </div>
         <div>
@@ -103,21 +94,21 @@ export function CommitRequiredCard({ commitRequired }: { commitRequired: CommitR
       <TxStatusNotice step={createDuel.step} error={createDuel.error} txHash={createDuel.txHash} />
 
       {/* S3: the 90 s window is a secondary status, not the primary surface.
-          It only shows while waiting (own signature in flight or done) and
-          the window is the worker's re-queue timer, not a manual deadline. */}
-      {!isCreating && createDuel.step !== 'failed' && commitRemaining > 0 && (
+          It shows once the write has settled (not while signing/pending, not
+          on failure) and the window is still open. */}
+      {!createDuel.isBusy && createDuel.step !== 'failed' && commitRemaining > 0 && (
         <div className="mt-2 flex items-center gap-2">
           <ClockIcon size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
           <p className="text-[13px] text-text-secondary">Esperando confirmación del rival.</p>
         </div>
       )}
-      {commitRemaining <= 0 && (
+      {commitRemaining <= 0 && !createDuel.isBusy && (
         <p className="mt-3 text-center text-[13px] text-text-dimmed">
           Emparejamiento expirado. Volviendo a la cola…
         </p>
       )}
 
-      {isCreating && (
+      {createDuel.isBusy && (
         <p
           className={cn(
             'mt-3 text-center text-[13px] font-medium text-foreground',

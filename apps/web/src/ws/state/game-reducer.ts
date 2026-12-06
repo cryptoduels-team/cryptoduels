@@ -135,12 +135,17 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // the player from the queue (the contract's docblock always promised
       // the client clears the matching UI on this message; the H2 fix of
       // enterprise-review #1752 made the eviction visible instead of silent).
+      // commitRequired must clear too (R1 enterprise-review #1823): the
+      // commit window IS this timeout — leaving it set renders the dead
+      // "Emparejamiento expirado. Volviendo a la cola…" card forever and the
+      // stale value blocks the next auto-join (LiveMatchmaking firstJoin gate).
       if (state.matchPhase !== 'searching') return state;
       return {
         ...state,
         matchPhase: 'idle',
         queuePosition: null,
         lastError: null,
+        commitRequired: null,
       };
     case 'match:pending':
       // guard: valid from 'searching' (human match arriving).
