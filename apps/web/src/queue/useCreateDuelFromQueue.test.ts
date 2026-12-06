@@ -175,7 +175,9 @@ describe('useCreateDuelFromQueue', () => {
       await result.current.create({ p1: P1, p2: P2, gameType: 0, tierId: 1 });
     });
     expect(result.current.step).toBe('failed');
-    expect(result.current.error).toBe('No puedes crear el duelo ahora. Espera a ser emparejado.');
+    expect(result.current.error).toBe(
+      'La entrada de alguno de los dos jugadores ya expiró. Se re-encolará automáticamente — no tienes que hacer nada.',
+    );
   });
 
   it('CQ.6 — reset returns to idle', async () => {

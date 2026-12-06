@@ -50,7 +50,14 @@ El matchmaking es el **árbitro neutral** que coordina dos jugadores que quieren
                          (match:commit_required) y CUALQUIERA de los dos firma
                          `createDuelFromQueue` (lleva el gas y el msg.value del
                          VRF). El segundo en llegar revierte: la pareja se
-                         consume atómicamente, sin doble creación.
+                         consume atómicamente, sin doble creación. AUTO-COMMIT
+                         (2026-12-06, odd/tasks/auto-commit-flow.md): el cliente
+                         dispara esa firma automáticamente — sin botón ni
+                         cuenta atrás visible; el jugador confirma en su wallet.
+                         La propiedad del flujo no cambia: quien firma paga su
+                         gas + VRF (ADR-0022); cualquiera-de-los-dos sigue
+                         presente (si el auto-commit falla, el rival puede
+                         crear el duelo con la misma transacción).
 
 [4] CONFIRMAR            al minarse el join, el contrato emite `DuelCreated`
                          → ahí (y solo ahí) los dos jugadores reciben

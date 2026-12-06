@@ -614,9 +614,11 @@ describe('LiveMatchmaking — commit CTA follows the player (commit-ux U1)', () 
     };
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
 
-    // The same commit card the lobby renders (aria-label shared by design).
+    // The same commit card the lobby renders (aria-label shared by design);
+    // auto-commit (auto-commit-flow.md S2): no manual CTA exists anymore —
+    // the card fires the wallet prompt itself.
     expect(screen.getByLabelText('Emparejamiento encontrado')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Crear duelo' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Crear duelo' })).not.toBeInTheDocument();
   });
 
   it('the searching state wins over a stale commit when a match is found', () => {
