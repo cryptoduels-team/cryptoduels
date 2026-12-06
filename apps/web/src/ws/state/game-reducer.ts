@@ -128,19 +128,22 @@ export function gameReducer(state: GameState, action: Action): GameState {
       return state;
     case 'queue:timeout':
       // H2 (bot-consent-settlement-fix): the sweeper evicts stale entries and
-      // now NOTIFIES (the contract's docblock always promised the client
-      // clears the matching UI on this message — the case never existed and
-      // the eviction was invisible: the player sat on a dead searching UI).
+      // now NOTIFIES — the contract's docblock always promised the client
+      // clears the matching UI on this message; the H2 fix of enterprise
+      // review #1752 made the eviction visible instead of silent.
       // Reset the search the way queue:left does — the server has removed
-      // the player from the queue (the contract's docblock always promised
-      // the client clears the matching UI on this message; the H2 fix of
-      // enterprise-review #1752 made the eviction visible instead of silent).
+      // the player from the queue.
+      // commitRequired must clear too (R1 enterprise-review #1823): the
+      // commit window IS this timeout — leaving it set renders the dead
+      // "Emparejamiento expirado. Volviendo a la cola…" card forever and the
+      // stale value blocks the next auto-join (LiveMatchmaking firstJoin gate).
       if (state.matchPhase !== 'searching') return state;
       return {
         ...state,
         matchPhase: 'idle',
         queuePosition: null,
         lastError: null,
+        commitRequired: null,
       };
     case 'match:pending':
       // guard: valid from 'searching' (human match arriving).

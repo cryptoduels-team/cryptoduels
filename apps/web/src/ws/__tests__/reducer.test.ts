@@ -365,6 +365,30 @@ describe('WS Game Reducer', () => {
       expect(s.queuePosition).toBeNull();
     });
 
+    it('R.8h -- queue:timeout clears a pending commitRequired (auto-commit R1 #1823)', () => {
+      // The commit window IS this timeout: without the clear, the expired
+      // "Volviendo a la cola…" card renders forever and the stale value
+      // blocks the next auto-join (LiveMatchmaking firstJoin gate).
+      let s: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
+      s = gameReducer(
+        s,
+        wsMsg({
+          type: 'match:commit_required',
+          payload: {
+            role: 'creator',
+            opponent: '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+            gameType: 3,
+            tier: 1,
+            expiresAt: Math.floor(Date.now() / 1000) + 30,
+          },
+        } as never),
+      );
+      expect(s.commitRequired).not.toBeNull();
+
+      s = gameReducer(s, wsMsg(queueTimeout({ tier: 1 })));
+      expect(s.commitRequired).toBeNull();
+    });
+
     it('R.8g -- queue:timeout during matched/resolving is absorbed (stale sweep note)', () => {
       const prev: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'matched', activeDuelId: '7' };
       expect(gameReducer(prev, wsMsg(queueTimeout({ tier: 1 })))).toBe(prev);

@@ -120,6 +120,10 @@
     "apps/web/src/queue/ui/CommitRequiredCard.tsx": {
       "max": 7,
       "why": "D+R 2026-12-06 (auto-commit-flow): the auto-commit useEffect carries the fire-once contractual notes (StrictMode double-effect guard, expired-window no-fire reason, pairing-identity deps rationale). Deleting any invites a reintroduced double wallet prompt or a NotReady revert on expired windows — the exact failure class the screenshot showed."
+    },
+    "apps/web/src/ws/state/game-reducer.ts": {
+      "max": 121,
+      "why": "D+R 2026-12-06 (enterprise-review #1823 R1): the queue:timeout case now documents the commitRequired clear rationale (the commit window IS this timeout; stale value blocks auto-join and renders the dead expiry card) — the decision record for a confirmed HIGH lifecycle defect."
     }
   }
 }
