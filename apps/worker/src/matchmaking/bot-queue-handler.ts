@@ -62,14 +62,13 @@ export async function handleBotAlreadyInQueue(
   const { matchmaking } = botDeps;
   const key = queueKey(tierId, gameType);
 
-  // S4c (bot-consent-settlement-fix): the retryCounters / skip_busy gate is
-  // DELETED. With the scheduled-inject retired (scheduleBotMatch is a logged
-  // no-op), an incremented counter never unlocked — one compensation
-  // permanently disarmed the bot for the queue key while it kept consuming
-  // human consents at debug level (the R2-1 livelock, confirmed by three
-  // independent agents). The bot is always retried here: the only re-entry
-  // is the next queue:timeout fire, and the desync branch below stays
-  // bounded by MAX_DESYNC_RECOVERIES.
+  // S4c (bot-consent-settlement-fix) retry/skip gates stay deleted: retries
+  // are bounded instead by MAX_DESYNC_RECOVERIES per (tier, game) and the
+  // scheduler's own idempotency (one pending timer per queue key).
+  // bot-dev-autoplay S2: scheduleBotMatch RE-RUNS executeBotMatch after
+  // botMatchDelayMs — the desync branch no longer waits for the next human
+  // queue:timeout to resurrect the pairing (the bot completes its own
+  // recovery like a regular player).
   logger.info('bot:already_in_queue_trying_match', { tierId, gameType });
   const match = await matchmaking.tryMatch(tierId, gameType);
   if (match) {

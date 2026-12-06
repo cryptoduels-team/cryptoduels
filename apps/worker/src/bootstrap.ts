@@ -38,7 +38,7 @@ import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { wireExhaustionHandler } from './matchmaking/exhaustion-wiring.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
-import { makeSweepBotOffer, wireSweepNotifier } from './matchmaking/sweep-notifier.js';
+import { wireSweepNotifier } from './matchmaking/sweep-notifier.js';
 import { createClients, createReaperChainClient } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { createShutdownHandler } from './shutdown.js';
@@ -136,7 +136,7 @@ export async function main(): Promise<void> {
   const siweVerifier = new SiweVerifier(nonceManager, config);
 
   // H2: sweep → queue:timeout (sweep-notifier.ts); in-memory queue skipped.
-  wireSweepNotifier(matchmaking, sessions, makeSweepBotOffer(config.botEnabled, sessions));
+  wireSweepNotifier(matchmaking, sessions);
   wireExhaustionHandler(matchmaking, sessions);
   const duelState = new DuelStateManager({ redis });
   // ELO: skill duels only, best-effort in the store; no Redis = no ratings.

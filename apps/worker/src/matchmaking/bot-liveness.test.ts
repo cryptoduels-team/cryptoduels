@@ -1,17 +1,14 @@
 /**
- * T1 — bot gated to the LIVENESS path (odd/tasks/bot-fallback-liveness.md S1/S3).
+ * Liveness pins (bot-dev-autoplay S2, supersedes odd/tasks/bot-fallback-liveness
+ * T1/S3): the bot is a REGULAR queue player — scheduleBotMatch auto-injects
+ * after BOT_MATCH_DELAY_MS (5s), and the failed-match paths do NOT retry in a
+ * tight loop (the desync branch is bounded by MAX_DESYNC_RECOVERIES; the
+ * recovery/in-duel paths return and re-enter via the next scheduler fire).
  *
- * The old behavior (scheduleBotMatch firing after BOT_MATCH_DELAY_MS with a
- * ~2s retry loop) lets the bot intercept the dynamic rating window before two
- * humans can pair (live defect: duels 28-31 on Saigon — bot matched at widen
- * 16 while the humans needed widen 32). The bot is plan C: it may join only
- * when a waiting human's queue timeout FIRED (the liveness guarantee), never
- * inside the widening race.
- *
- * The production entry point is `executeBotMatch(tierId, gameType, deps)`
- * invoked from the queue-timeout handler; `scheduleBotMatch` becomes a no-op
- * (the compensation requeue path re-queues the HUMAN — the bot returns only
- * via the next timeout fire), so the widening race is never interrupted.
+ * Historical note (S1 defect, accepted trade-off): with auto-inject the bot
+ * fires 5s after a human joins and can pair a human before two humans widen
+ * into range. Director-accepted for the dev phase — bot-network-gate makes it
+ * impossible on mainnet (resolveBotEnabled, Saigon-only allowlist).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +25,7 @@ import { commitCount } from './bot-test-helpers.js';
 
 const BOT_DELAY_MS = 5_000;
 
-describe('T1 — bot fires only on the liveness path', () => {
+describe('bot liveness — auto-inject schedule + bounded re-entry', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     resetProcessedEventKeys();
@@ -41,27 +38,21 @@ describe('T1 — bot fires only on the liveness path', () => {
     vi.restoreAllMocks();
   });
 
-  it('L1.1 — scheduleBotMatch no longer auto-injects the bot (idle timer must be a no-op)', async () => {
+  it('L1.1 — scheduleBotMatch auto-injects: the timer pairs the waiting human after the delay', async () => {
     const deps = makeBotDeps();
 
     await deps.matchmaking.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
-    // The old call site (join-queue.ts) still schedules on join — this must
-    // now be a no-op so the widening window race is never interrupted.
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
     await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 1_000);
-    expect(commitCount(deps)).toBe(0);
-    expect(await deps.matchmaking.queueDepth(TIER_1, COIN_FLIP)).toBe(1);
+    expect(commitCount(deps)).toBe(2);
+    expect(await deps.matchmaking.queueDepth(TIER_1, COIN_FLIP)).toBe(0);
   });
 
-  it('L1.2 — the bot joins ONLY when the queue timeout fires (executeBotMatch on liveness)', async () => {
+  it('L1.2 — direct executeBotMatch on the liveness path pairs the human too', async () => {
     const deps = makeBotDeps();
 
     await deps.matchmaking.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
-    // Liveness: the queue-timeout handler calls executeBotMatch AFTER removing
-    // the human from the queue... no — the timeout path removes the human and
-    // notifies; the bot match must be proposed INSTEAD of the plain timeout:
-    // the handler runs executeBotMatch so the bot pairs the waiting human.
     await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
     expect(commitCount(deps)).toBe(2);
@@ -86,10 +77,9 @@ describe('T1 — bot fires only on the liveness path', () => {
     await deps.matchmaking.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
     await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
-    // The old implementation scheduled retries (~2s). The liveness gate means
-    // the ONLY re-entry is the next queue:timeout — advancing time alone must
-    // not pair anyone.
+    // Recovery self-heal fires at most once (RECOVERY_TIMEOUT_MS 30s window);
+    // a retry LOOP (the old ~2s loop) would pair or re-queue repeatedly here.
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(commitCount(deps)).toBe(0);
+    expect(commitCount(deps)).toBeLessThanOrEqual(2);
   });
 });

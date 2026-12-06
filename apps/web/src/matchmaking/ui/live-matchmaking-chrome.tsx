@@ -1,6 +1,5 @@
 import { AnimatePresence, m } from 'motion/react';
 import { CancelledState } from '@/duels/ui/CancelledState';
-import { BotOfferCard } from '@/matchmaking/ui/BotOfferCard';
 import { ConfirmingState } from '@/matchmaking/ui/ConfirmingState';
 import { FoundState } from '@/matchmaking/ui/FoundState';
 import { MatchingState } from '@/matchmaking/ui/MatchingState';
@@ -111,7 +110,6 @@ export function StateContent({
   isMatching,
   isCancelled,
   isCommitting,
-  isOffering,
   countdown,
   assignedGameName,
   assignedGameId,
@@ -129,7 +127,6 @@ export function StateContent({
   isMatching: boolean;
   isCancelled: boolean;
   isCommitting: boolean;
-  isOffering: boolean;
   countdown: ReturnType<typeof useRemainingSeconds>;
   assignedGameName: string | null | undefined;
   assignedGameId: number | null;
@@ -170,10 +167,6 @@ export function StateContent({
       ) : isCommitting && commitRequired !== null ? (
         <m.div key="commit" {...FADE_PROPS} className="flex justify-center">
           <CommitRequiredCard commitRequired={commitRequired} />
-        </m.div>
-      ) : isOffering ? (
-        <m.div key="bot-offer" {...FADE_PROPS} className="flex justify-center">
-          <BotOfferCard />
         </m.div>
       ) : (
         <m.div key="searching" {...FADE_PROPS}>

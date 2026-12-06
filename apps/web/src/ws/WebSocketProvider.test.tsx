@@ -462,7 +462,6 @@ describe('WebSocketProvider exports', () => {
       pongOpponentDisconnect: null,
       lastDuelId: null,
       commitRequired: null,
-      botOffer: null,
     });
   });
 });

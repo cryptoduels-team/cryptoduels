@@ -1,9 +1,10 @@
 /**
- * Liveness contract (odd/tasks/bot-fallback-liveness.md T1): join-queue must NOT
- * schedule a bot on join. The bot fires ONLY from the queue-timeout handler
- * (executeBotMatch), which receives the same fast-path deps contract that
- * scheduleBotMatch used to receive (PR #1053 regression guard, kept against
- * the new call site).
+ * Bot wiring contract (bot-dev-autoplay S1/S2 — director 2026-12-05,
+ * supersedes the old liveness-only gate): handleJoinQueue MUST schedule the
+ * bot on join (the bot is a regular queue player, pairing after
+ * BOT_MATCH_DELAY_MS with no consent step). The call site receives the typed
+ * BotMatchDeps adapter (toBotMatchDeps) — PR #1053's fast-path regression
+ * guard, kept against the new contract.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +25,7 @@ vi.mock('../../matchmaking/bot.js', async (importOriginal) => {
 
 import { handleJoinQueue } from './join-queue.js';
 
-describe('handleJoinQueue → bot wiring (fast-path deps)', () => {
+describe('handleJoinQueue → bot wiring (regular-player contract)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     scheduleBotMatchMock.mockReset();
@@ -36,13 +37,14 @@ describe('handleJoinQueue → bot wiring (fast-path deps)', () => {
     vi.restoreAllMocks();
   });
 
-  it('W1 — sole player in queue → NO scheduled bot on join (liveness gate T1)', async () => {
+  it('W1 — sole player in queue → bot scheduled on join (regular player, no consent)', async () => {
     const ws = makeWs(PLAYER_A);
     const deps = makeHandlerDeps({});
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps as never);
 
-    // T1: the widening window race must never be interrupted — no timer.
-    expect(scheduleBotMatchMock).not.toHaveBeenCalled();
+    // bot-dev-autoplay S2: the join schedules the bot (it joins the queue
+    // like a player after the delay and pairs the waiting human directly).
+    expect(scheduleBotMatchMock).toHaveBeenCalledTimes(1);
   });
 });

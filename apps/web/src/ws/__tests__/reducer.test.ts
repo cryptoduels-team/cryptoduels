@@ -5,7 +5,7 @@
  * Other concerns live in sibling files:
  * - reducer-guards.test.ts (stale message guards, S11, P4.4)
  * - reducer-play-again.test.ts (play-again, rapid sequences, disconnect/reconnect)
- * - reducer-edge-cases.test.ts (cross-game, error, race, force_cancelled, chess buffering, idempotency, queue:bot_offered)
+ * - reducer-edge-cases.test.ts (cross-game, error, race, force_cancelled, chess buffering, idempotency)
  */
 
 import { GameType } from '@cryptoduels/shared/types/duel';
@@ -354,25 +354,15 @@ describe('WS Game Reducer', () => {
       expect(s.commitRequired?.opponent).toBe('0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB');
     });
 
-    it('R.8f -- queue:timeout resets searching to idle and clears the stale bot offer (R2 H2)', () => {
+    it('R.8f -- queue:timeout resets searching to idle (H2 sweep eviction)', () => {
       // H2: the sweep's queue:timeout is the only exit for a sweep-evicted
-      // player. It must behave like queue:left (reset to idle) and MUST clear
-      // botOffer — the server consumed/expired the offer before this message;
-      // a dead card here invites a 4048 on the next accept click.
+      // player. It must behave like queue:left (reset to idle). Plain timeout:
+      // no bot offer since bot-dev-autoplay (the consent flow is gone).
       let s: GameState = { ...INITIAL_GAME_STATE, matchPhase: 'searching' };
-      s = gameReducer(s, {
-        type: 'WS_MESSAGE',
-        payload: {
-          type: 'queue:bot_offered',
-          payload: { tier: 1, gameType: GameType.COIN_FLIP, expiresInMs: 30_000 },
-        } as ServerMessage,
-      });
-      expect(s.botOffer).not.toBeNull();
 
       s = gameReducer(s, wsMsg(queueTimeout({ tier: 1 })));
       expect(s.matchPhase).toBe('idle');
       expect(s.queuePosition).toBeNull();
-      expect(s.botOffer).toBeNull();
     });
 
     it('R.8g -- queue:timeout during matched/resolving is absorbed (stale sweep note)', () => {

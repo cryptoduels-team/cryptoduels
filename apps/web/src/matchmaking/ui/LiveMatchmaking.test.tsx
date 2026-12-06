@@ -47,7 +47,6 @@ const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
     isOpponentBot: false,
     lastError: null as WsErrorNumber | null,
     commitRequired: null as import('@/ws/state/game-state').CommitRequired | null,
-    botOffer: null as { tier: number; gameType: number | undefined; expiresAt: number } | null,
     forceCancelledDuel: null as { duelId: string; reason: string } | null,
     send: vi.fn(),
     dispatch: vi.fn(),
@@ -138,7 +137,6 @@ beforeEach(() => {
   mockWs.isOpponentBot = false;
   mockWs.lastError = null;
   mockWs.commitRequired = null;
-  mockWs.botOffer = null;
   mockWs.forceCancelledDuel = null;
   mockWs.send.mockReset();
   mockWs.dispatch.mockReset();
@@ -403,7 +401,8 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
 
     // After consent removal, 'offered' phase is gone — the UI should NOT
-    // render the BotOfferState. The player should see the found state (matching
+    // After consent removal (bot-dev-autoplay): the offer UI is gone — the
+    // player should see the found state (matching
     // directly) without any bot label.
     // 'Bot' text from PlayerVsPlayer (OpponentCircleFound) must not render.
     expect(screen.queryAllByText('Bot')).toHaveLength(0);
@@ -428,7 +427,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     expect(screen.queryByText('Cancelar búsqueda')).not.toBeInTheDocument();
   });
 
-  it('BOT-LM.3 — phase "found" renders FoundState but NOT BotOfferState', () => {
+  it('BOT-LM.3 — phase "found" renders FoundState with no offer UI', () => {
     // Found state should show the game countdown, not a bot offer.
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.matchPhase = 'matched';
@@ -444,7 +443,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
       screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
     ).toBeInTheDocument();
 
-    // BotOfferState must NOT be present
+    // The (removed) offer dialog must NOT be present
     expect(screen.queryAllByRole('timer', { name: /Decisión automática en/ })).toHaveLength(0);
   });
 

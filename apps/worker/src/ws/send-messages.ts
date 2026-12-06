@@ -1,9 +1,8 @@
 /**
  * Outbound WebSocket message helpers.
  *
- * Extracted from `handlers.ts`, which had crossed the 400-line cap for
- * production source. `handlers.ts` re-exports both functions, so the existing
- * importers are unaffected.
+ * Extracted from `handlers.ts` when it crossed the 400-line cap for
+ * production source; importers use direct module imports.
  */
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 import { WsErrorCode, type WsErrorCodeValue } from '@cryptoduels/shared/types/ws-error-codes';
@@ -55,8 +54,6 @@ export const ERROR_CODE_MAP: Record<ErrorCode, WsErrorCodeValue> = {
   SETTLE_NOT_SKILL_DUEL: WsErrorCode.SETTLE_NOT_SKILL_DUEL,
   // Generic duel-not-found (settlement guard) — maps to the existing 4040 wire code.
   DUEL_NOT_FOUND: WsErrorCode.DUEL_NOT_FOUND,
-  // Constitution #8 — single-use bot consent; a replayed accept is an error, never an injection.
-  BOT_NO_PENDING_OFFER: WsErrorCode.BOT_NO_PENDING_OFFER,
 };
 
 /** Send an error message to a WebSocket — maps internal codes to wire-format WsErrorCodeValue. */

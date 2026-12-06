@@ -15,7 +15,6 @@ import { logger, WideEvent } from '../logger.js';
 // Session re-validation threshold used by _handleMessageBody.
 import { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
 import { CLOSE_CODES } from './close-codes.js';
-import { handleBotAccepted } from './commands/bot-accepted.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
 import { handleChessResign } from './commands/chess-resign.js';
@@ -300,9 +299,6 @@ async function _handleMessageBody(
         break;
       case 'queue:leave':
         await handleLeaveQueue(ws, deps);
-        break;
-      case 'queue:bot_accepted':
-        await handleBotAccepted(ws, deps);
         break;
       case 'duel:choose':
         handleChoose(ws, {

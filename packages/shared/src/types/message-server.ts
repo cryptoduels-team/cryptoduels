@@ -81,23 +81,6 @@ export type ServerMessage =
       readonly payload: { readonly tier: number; readonly gameType?: GameType };
     }
   | {
-      /**
-       * Constitution #8 (consentimiento del bot): the worker OFFERS a bot
-       * opponent — never injects one. Sent together with `queue:timeout` when
-       * the player's max-wait expires. The client DECIDES:
-       * `queue:bot_accepted` proceeds (the bot joins the offered tier/game),
-       * `queue:leave` or silence declines (silence after `expiresInMs` is a
-       * decline server-side). The offer is single-use.
-       */
-      readonly type: 'queue:bot_offered';
-      readonly payload: {
-        readonly tier: number;
-        readonly gameType?: GameType;
-        /** Offer decision window (ms). Silence past it is a decline. */
-        readonly expiresInMs: number;
-      };
-    }
-  | {
       readonly type: 'match:pending';
       /** No correlationId — fire-and-forget progress notification. Indicates match found,
        *  waiting for on-chain DuelCreated confirmation before sending match:found with duelId. */

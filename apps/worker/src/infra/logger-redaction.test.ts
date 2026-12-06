@@ -170,13 +170,13 @@ describe('sanitizeUrlValue — JD r2 residuals', () => {
 
   it('REAL tx hashes (0x + 66 chars) stay readable for triage', () => {
     const hash = '0x9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b';
-    const out = sanitizeUrlValue('https://explorer.roninchain.com/tx/' + hash);
+    const out = sanitizeUrlValue(`https://explorer.roninchain.com/tx/${hash}`);
     expect(out).toContain(hash);
   });
 
   it('0x-address segments (40 hex) stay readable too', () => {
     const addr = '0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52';
-    const out = sanitizeUrlValue('https://explorer.roninchain.com/address/' + addr);
+    const out = sanitizeUrlValue(`https://explorer.roninchain.com/address/${addr}`);
     expect(out).toContain(addr);
   });
 });

@@ -1,21 +1,21 @@
 /**
- * Sweep → bot-offer liveness seam (PR #1814): the pre-match sweep evicts a
- * tier-1 player (30s) BEFORE the 60s max-wait timer fires, so the sweep must
- * OFFER the bot itself (constitution #8) — makeSweepBotOffer builds the
- * gated offer and the queue forwards it through the sweep path. A regression
- * that drops the offer must fail here (JD-F5-1814: this seam had zero unit
- * coverage and CI went green).
+ * Sweep notifier seam (PR #1814, liveness H2): the pre-match sweep evicts a
+ * tier-1 player (30s) BEFORE the 60s max-wait timer fires — without the
+ * notifier the eviction is silent (a dead searching UI with no exit).
+ *
+ * bot-dev-autoplay S2 (2026-12-05): the sweep delivers a PLAIN queue:timeout
+ * — no bot offer (the consent flow is gone; the bot schedules itself on
+ * join, 5s, and pairs like a regular player). A regression that drops the
+ * queue:timeout must fail here.
  */
 
 import type { Redis } from 'ioredis';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetLocalState, setBotDisabled } from './bot-recovery-shared-state.js';
+import { describe, expect, it, vi } from 'vitest';
 import { expireStaleQueueEntries } from './queue-timeout.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
-import { makeSweepBotOffer, wireSweepNotifier } from './sweep-notifier.js';
+import { wireSweepNotifier } from './sweep-notifier.js';
 
 const PLAYER = `0x${'aa'.repeat(20)}`;
-const BOT_DISABLED_ADDR = `0x${'b0'.repeat(20)}`;
 
 const makeSessions = () => ({ notifyPlayer: vi.fn() });
 
@@ -34,68 +34,26 @@ const makeStaleRedis = (stale: string) =>
     atomicPair: vi.fn().mockResolvedValue(null),
   }) as unknown as Redis;
 
-describe('sweep-notifier — constitution #8 sweep bot offer seam', () => {
-  beforeEach(() => {
-    resetLocalState();
-  });
-
-  afterEach(() => {
-    resetLocalState();
-    vi.clearAllMocks();
-  });
-
-  it('sn.1 — makeSweepBotOffer returns a gated offer when the bot is enabled and ready', () => {
-    const sessions = makeSessions();
-    const offer = makeSweepBotOffer(true, sessions);
-    expect(offer).toBeDefined();
-
-    offer!(PLAYER, 1, 0);
-
-    expect(sessions.notifyPlayer).toHaveBeenCalledTimes(1);
-    const [addr, message] = sessions.notifyPlayer.mock.calls[0] as [
-      string,
-      { type: string; payload: { tier: number; gameType: number } },
-    ];
-    expect(addr).toBe(PLAYER);
-    expect(message.type).toBe('queue:bot_offered');
-    expect(message.payload.tier).toBe(1);
-    expect(typeof message.payload.gameType).toBe('number');
-  });
-
-  it('sn.2 — makeSweepBotOffer returns undefined when the bot is disabled', () => {
-    expect(makeSweepBotOffer(false, makeSessions())).toBeUndefined();
-  });
-
-  it('sn.3 — a bot disabled by recovery is never offered (self-heal gate)', async () => {
-    const sessions = makeSessions();
-    await setBotDisabled(BOT_DISABLED_ADDR);
-
-    const offer = makeSweepBotOffer(true, sessions);
-    expect(offer).toBeDefined();
-
-    offer!(PLAYER, 1, 0);
-
-    expect(sessions.notifyPlayer).not.toHaveBeenCalled();
-  });
-
-  it('sn.4 — expireStaleQueueEntries forwards the bot offer for each evicted address', async () => {
+describe('sweep-notifier — plain queue:timeout on sweep eviction', () => {
+  it('sn.1 — expireStaleQueueEntries notifies each evicted address and offers nothing', async () => {
     const notifyPlayer = vi.fn();
-    const botOffer = vi.fn();
+    const unexpectedOffer = vi.fn(
+      (_address: unknown, _tier: unknown, _gameType: unknown) => void 0,
+    );
+    void unexpectedOffer; // signature gone from the function — a visitor would crash
 
-    await expireStaleQueueEntries(makeStaleRedis(PLAYER), 0, 1, notifyPlayer, botOffer);
+    await expireStaleQueueEntries(makeStaleRedis(PLAYER), 0, 1, notifyPlayer);
 
     expect(notifyPlayer).toHaveBeenCalledWith(PLAYER, {
       type: 'queue:timeout',
       payload: { tier: 1, gameType: 0 },
     });
-    expect(botOffer).toHaveBeenCalledTimes(1);
-    expect(botOffer).toHaveBeenCalledWith(PLAYER, 1, 0);
   });
 
-  it('sn.5 — late wiring: a wired sweep notifier + bot offer reach a sweep-evicted player', async () => {
+  it('sn.2 — late wiring: a wired sweep notifier reaches a sweep-evicted player (plain timeout)', async () => {
     const sessions = makeSessions();
     const queue = new RedisMatchmakingQueue(makeStaleRedis(PLAYER) as never);
-    wireSweepNotifier(queue, sessions, makeSweepBotOffer(true, sessions));
+    wireSweepNotifier(queue, sessions);
 
     await queue.tryMatch(1, 0);
 
@@ -103,6 +61,6 @@ describe('sweep-notifier — constitution #8 sweep bot offer seam', () => {
       sessions.notifyPlayer.mock.calls as [string, { type: string; payload?: { tier?: number } }][]
     ).filter(([addr]) => addr === PLAYER);
     expect(calls.some(([, m]) => m.type === 'queue:timeout' && m.payload?.tier === 1)).toBe(true);
-    expect(calls.some(([, m]) => m.type === 'queue:bot_offered')).toBe(true);
+    expect(calls.some(([, m]) => m.type === 'queue:bot_offered')).toBe(false);
   });
 });

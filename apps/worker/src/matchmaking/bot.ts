@@ -25,6 +25,7 @@ import {
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
 import { buildBotSagaDeps } from './bot-saga-deps.js';
+import { queueKey } from './queue-keys.js';
 import { cancelQueueTimeout } from './queue-timeout.js';
 
 /**
@@ -36,18 +37,23 @@ import { cancelQueueTimeout } from './queue-timeout.js';
  */
 const desyncRecoveryCounters = new Map<string, number>();
 
+/** Pending bot timers per queue key (bot-dev-autoplay T1/S2). */
+const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
 export type BotDeps = BotMatchDeps;
 
 /**
- * Retired scheduler — bot auto-inject is GONE (odd/tasks/bot-fallback-liveness.md
- * T1/S3) and, since bot-consent-settlement-fix S4c, the compensation/requeue
- * call sites re-enter via the liveness path (next queue:timeout fire), so
- * nothing schedules anymore. Kept as a logged no-op ONLY because the desync
- * branch of handleBotAlreadyInQueue still passes it to buildBotSagaDeps —
- * the next cleanup deletes it together with that parameter.
+ * Schedule a bot join for a queue. Idempotent per queue key.
+ * Fires executeBotMatch after botMatchDelayMs (default 5s): the bot joins
+ * THE QUEUE like a regular player (bot-dev-autoplay S1/S2 — director decision
+ * 2026-12-05, supersedes the consent offer model of constitution #8; the
+ * consent window blocked fluid dev testing and the modal itself failed).
+ * Safety unchanged: botEnabled config gate + testnet network gate
+ * (resolveBotEnabled — Saigon 202601 only) + recovery self-heal disable.
  *
- * @security The empty body is the fix: any accidental call site fails the
- * bot-liveness tests (L1.1/L1.4) instead of silently pairing a bot.
+ * The liveness path (queue:timeout) no longer offers anything: a plain
+ * timeout remains (constitution #6) as the exit when the bot cannot pair
+ * (disabled, in-duel, insufficient balance, on-chain entry failure).
  */
 export function scheduleBotMatch(
   tierId: number,
@@ -55,27 +61,39 @@ export function scheduleBotMatch(
   deps: Readonly<BotDeps>,
 ): void {
   if (!deps.config.botEnabled || !deps.config.botAddress?.startsWith('0x')) return;
-  logger.debug('bot:schedule_retired', {
-    tierId,
-    gameType,
-    note: 'bot auto-inject removed — executeBotMatch fires only from the queue-timeout path',
-  });
+  if (isBotDisabledByRecovery()) return;
+
+  const key = queueKey(tierId, gameType);
+  if (pendingTimers.has(key)) return; // already scheduled for this queue
+
+  const timer = setTimeout(() => {
+    pendingTimers.delete(key);
+    void executeBotMatch(tierId, gameType, deps);
+  }, deps.config.botMatchDelayMs);
+  // Do not keep the process alive just for the bot timer.
+  timer.unref();
+  pendingTimers.set(key, timer);
+
+  logger.debug('bot:scheduled', { tierId, gameType, delayMs: deps.config.botMatchDelayMs });
+}
+
+/**
+ * Cancel a pending bot join for a queue (real match found or player left).
+ */
+export function cancelBotMatch(tierId: number, gameType: GameType | undefined): void {
+  const key = queueKey(tierId, gameType);
+  const timer = pendingTimers.get(key);
+  if (timer) {
+    clearTimeout(timer);
+    pendingTimers.delete(key);
+  }
 }
 
 /** Reset all bot scheduling state (graceful shutdown). */
 export function cancelAllBotTimers(): void {
+  for (const timer of pendingTimers.values()) clearTimeout(timer);
+  pendingTimers.clear();
   desyncRecoveryCounters.clear();
-}
-
-/**
- * S4c (bot-consent-settlement-fix): the pending scheduler map is gone, so
- * there is nothing to cancel. Kept as a no-op for the remaining call sites
- * (server close, leave/rejoin paths) until they are pruned — deleting the
- * call sites and the export together is one separate pure-motion commit.
- */
-export function cancelBotMatch(_tierId: number, _gameType: GameType | undefined): void {
-  void _tierId;
-  void _gameType;
 }
 
 /** Reset recovery state — exposed for testing (delegates to bot-recovery) */
@@ -241,10 +259,11 @@ export async function executeBotMatch(
 
   // B1 (bot-consent-settlement-fix S1; R2 hardcore guard from enterprise
   // review #1752): the bot escrows for the SAME concrete (gameType, tier) the
-  // saga will announce. An offerless/undefined gameType must never reach the
+  // saga will announce. An undefined gameType must never reach the from the
   // on-chain entry (viem cannot encode undefined for a uint8 — the old `as
-  // GameType` cast made the type lie). Callers pass offer.gameType, which
-  // offerBot resolves to a concrete game at offer time.
+  // GameType` cast made the type lie). Callers resolve first (tryMatch
+  // resolves the instant bucket internally; scheduled callers pass what the
+  // joiner chose).
   if (gameType === undefined) {
     logger.error('bot:skip_undefined_game_type', {
       action: 'bot_skip_undefined_game_type',

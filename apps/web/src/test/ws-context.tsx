@@ -44,7 +44,6 @@ export function makeWsValue(overrides: Partial<WsContextValue> = {}): WsContextV
     pendingPongGameStart: null,
     pongOpponentDisconnect: null,
     commitRequired: null,
-    botOffer: null,
     clearForceCancelled: () => {},
     dispatch: () => {},
     ...overrides,

@@ -64,7 +64,7 @@ export interface WsContextValue {
   matchedGameType: GameType | null;
   /** Tier ID for the active duel */
   matchedTierId: number | null;
-  /** Match phase: 'idle' | 'searching' | 'offered' | 'pending' | 'matched' | 'resolving' | 'resolved' */
+  /** Match phase: 'idle' | 'searching' | 'pending' | 'matched' | 'resolving' | 'resolved' */
   matchPhase: MatchPhase;
   /** Duel result data from duel:resolved */
   duelResult: DuelResolvedPayload | null;
@@ -80,8 +80,6 @@ export interface WsContextValue {
   pongOpponentDisconnect: PongOpponentDisconnect | null;
   /** Commit required: paired by matchmaking, client must call createDuelFromQueue */
   commitRequired: CommitRequired | null;
-  /** Live `queue:bot_offered` proposal (constitution #8) — null when none. */
-  botOffer: BotOffer | null;
   /** Clear the force-cancelled banner (user dismissed or auto-timeout) */
   clearForceCancelled: () => void;
   /** Dispatch actions to the game reducer (e.g., clear_pending_game_start) */
@@ -274,7 +272,7 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
   );
 }
 
-import type { BotOffer, CommitRequired } from '@/ws/state/game-state';
+import type { CommitRequired } from '@/ws/state/game-state';
 
 /**
  * Access WebSocket context. Must be used inside WebSocketProvider.

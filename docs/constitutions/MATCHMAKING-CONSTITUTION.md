@@ -109,7 +109,7 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes que se p
 | Recuperabilidad (#4) | Grace period en reconnect | Replay de eventos al arrancar el worker | `emergencyCancel` on-chain tras timeout configurable |
 | Honestidad observable (#5) | Counters derivados de tamaños reales (`Map.size`) | Property tests (INV-5) verifican exactitud | Audit log estructurado (`wideLogger`) cross-checkable |
 | Liveness (#6) | Per-player `queueTimeout` configurable | Bot match offer (post-consent) tras timeout | `DuelReaper` periódico para duelos huérfanos |
-| Consentimiento del bot (#8) | Mensaje explícito de oferta del bot | Cliente DEBE responder accept para proceder | Sin accept, no se firma `createDuel` (no hay match) |
+| Bot dev-only (#8 REVOCADA — bot-dev-autoplay) | `resolveBotEnabled` sólo permite Saigon (202601) | `botEnabled` config gate + recovery self-heal | En mainnet el bot es imposible por configuración, no por consentimiento |
 
 > *Si una capa cae por bug, la siguiente atrapa. Nunca confiar en una sola defensa cuando hay dinero.*
 
@@ -131,7 +131,7 @@ Lo que un casino hace y CryptoDuels **NO** hace:
 ## 5. Validación senior
 
 **Validan (Apple / Microsoft / Google):**
-- Cada propiedad de las 8 con **test que falle** si se viola, en caso adversarial (no happy path). La #8 (consentimiento del bot) es spec ejecutable a satisfacer cuando se implemente el flujo de oferta — INV-Consent (matchmaking-invariants-isolation.property.test.ts:28, comment heading solo) bloquea el contrato hasta que se implemente el flujo de consentimiento WS
+- Cada propiedad de las 8 con **test que falle** si se viola, en caso adversarial (no happy path). La #8 (consentimiento del bot) fue REVOCADA como decisión de producto (bot-dev-autoplay, 2026-12-05): el bot es dev/testnet-only y empareja como jugador regular — los mensajes `queue:bot_offered` / `queue:bot_accepted` NO EXISTEN en el protocolo. La barrera de seguridad es `resolveBotEnabled` (bot-network-gate, permit-list de Saigon) + `botEnabled`. No reintroduzcas el flujo de consentimiento.
 - Flujo observable: log estructurado por paso con `playerA`, `playerB`, `gameType`, `tier`, `phase`, `latencyMs`
 - Crash a mitad del flujo testeado explícitamente (matar el worker entre [3] y [4] y verificar recovery)
 - Autoridad on-chain claramente delimitada: nadie en el código asume que Redis dice la verdad final
@@ -261,7 +261,7 @@ Las decisiones arquitecturales del matchmaking no son obvias. Documentadas aquí
 | **Redis sorted set + Lua** (no in-memory map) | Map en memoria del worker | Worker se reinicia → estado se pierde. Redis sobrevive restart, soporta multi-instance horizontal scale (propiedad #7), y `ZPOPMIN`+Lua dan atomicidad cross-process. Trade-off: latencia de red ~1-3ms por op. Aceptable. |
 | **Operator hot wallet** (no auto-firma cliente-side) | Cliente firma `createDuel` directamente | Cliente firmando = el cliente decide cuándo se mueve dinero, sin que el matchmaker pueda ofrecer atomicidad. El operator centraliza la decisión de firma post-match, manteniendo la frontera [3]→[4] limpia. Trade-off: operator es punto de centralización (mitigado por nonce queue + emergencyCancel). |
 | **Notificación post-confirmación** (`match:found` después de `DuelCreated`) | Notificación optimista al match en Redis | Optimista = miente: el cliente ve "¡emparejado!" pero el dinero podría no estar comprometido aún. Si `createDuel` falla, hay que des-notificar (UX rota). Esperar confirmación on-chain es la propiedad #7 hecha visible. |
-| **Bot consent explícito** (no auto-bot al timeout) | Auto-match con bot tras N segundos | Auto-match es la línea casino: el sistema decide por el jugador. La oferta explícita respeta la propiedad #8. Trade-off: una hop extra de UX. Aceptable — el dinero del jugador es prioritario. |
+| ~~Bot consent explícito~~ → **REVERTIDO (bot-dev-autoplay, 2026-12-05)**: auto-match con bot tras BOT_MATCH_DELAY_MS (5s) | Oferta explícita de consentimiento (queue:bot_offered) | El consent window bloqueaba las pruebas de emparejamiento del director (30s de espera + el modal fallaba) y podía quedar colgado. El bot es herramienta DEV de testnet con wallet propia: el gate de red (`resolveBotEnabled`, sólo Saigon 202601) es lo que lo excluye de mainnet, no el consentimiento. La propiedad #8 queda RECHAZADA conscientemente en §10; en mainnet no hay bot (fondos reales). |
 | **Grace period en disconnect** (no immediate remove) | Remover al primer disconnect | Las redes móviles tienen micro-disconnects (~3-5s) constantes. Remover de inmediato = el jugador legítimo pierde su sitio en la cola. Grace period configurable mitiga sin abrir loophole de "reconnect infinito". |
 
 **Cuándo revisitar**: si alguna alternativa descartada se vuelve viable (ej. cliente firma directo cuando account abstraction esté maduro en Ronin), revisar la fila correspondiente y actualizar el "Por qué".

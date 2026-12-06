@@ -20,8 +20,6 @@ export interface GameEventProps {
   deposit_confirmed: { amount: number };
   withdraw_confirmed: { amount: number };
   match_pending_timeout: { tier: number };
-  bot_consent_accepted: { tier: number; gameType: number };
-  bot_consent_declined: { tier: number; gameType: number };
 }
 
 export type ValidEvent = keyof GameEventProps;
@@ -33,8 +31,6 @@ const VALID_EVENTS: readonly ValidEvent[] = [
   'deposit_confirmed',
   'withdraw_confirmed',
   'match_pending_timeout',
-  'bot_consent_accepted',
-  'bot_consent_declined',
 ];
 
 /**

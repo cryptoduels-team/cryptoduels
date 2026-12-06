@@ -49,7 +49,6 @@ export function gameReducer(state: GameState, action: Action): GameState {
       pongOpponentDisconnect: null,
       commitRequired: null,
       // A stale bot offer must never survive an explicit start-over (#8).
-      botOffer: null,
       // Clear lastError: derivePhase() freezes UI on stale errors (RESET_MATCH = explicit start-over).
       lastError: null,
       // NOTE: lastDuelId is intentionally NOT cleared here. It persists through
@@ -62,7 +61,6 @@ export function gameReducer(state: GameState, action: Action): GameState {
   if (action.type === 'CLEAR_FORCE_CANCELLED') return { ...state, forceCancelledDuel: null };
   // S5d: the offer countdown expired — the server has already consumed or
   // expired the offer; a dead card must not linger in the UI.
-  if (action.type === 'CLEAR_BOT_OFFER') return { ...state, botOffer: null };
   if (action.type === 'CLEAR_PENDING_PONG_GAME_START')
     return { ...state, pendingPongGameStart: null };
   if (action.type !== 'WS_MESSAGE') return state;
@@ -97,9 +95,6 @@ export function gameReducer(state: GameState, action: Action): GameState {
         duelResult: null,
         lastError: null,
         commitRequired: null,
-        // A new search invalidates any pending bot offer (#8): the player is
-        // in the queue again, not deciding on a bot.
-        botOffer: null,
       };
     }
     case 'queue:left':
@@ -137,34 +132,16 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // clears the matching UI on this message — the case never existed and
       // the eviction was invisible: the player sat on a dead searching UI).
       // Reset the search the way queue:left does — the server has removed
-      // the player from the queue. R2 (enterprise-review #1752 M): clear
-      // botOffer too — the server consumed or expired the offer before this
-      // timeout; a dead card here invites a 4048 on the next accept click.
+      // the player from the queue (the contract's docblock always promised
+      // the client clears the matching UI on this message; the H2 fix of
+      // enterprise-review #1752 made the eviction visible instead of silent).
       if (state.matchPhase !== 'searching') return state;
       return {
         ...state,
         matchPhase: 'idle',
         queuePosition: null,
         lastError: null,
-        botOffer: null,
       };
-    case 'queue:bot_offered': {
-      // Constitution #8: the worker offered a bot after the player's max-wait
-      // expired. Store the offer for the UI (accept/decline); matchPhase stays
-      // 'searching' — the player is visibly still waiting, now with a choice.
-      // The deadline is client-derived (CM.9-11 semantics: relative window
-      // wins; 0 stays the honest floor).
-      const nowSec = Math.floor(Date.now() / 1000);
-      const expiresAt = nowSec + Math.max(0, Math.floor(msg.payload.expiresInMs / 1000));
-      return {
-        ...state,
-        botOffer: {
-          tier: msg.payload.tier,
-          gameType: msg.payload.gameType,
-          expiresAt,
-        },
-      };
-    }
     case 'match:pending':
       // guard: valid from 'searching' (human match arriving).
       // All phase transitions clear lastError (P4.4: stale errors freeze UI).

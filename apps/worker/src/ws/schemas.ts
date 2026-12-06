@@ -89,11 +89,6 @@ export const QueueLeaveSchema = z.object({
   correlationId: optionalCorrelationId,
 });
 
-export const QueueBotAcceptedSchema = z.object({
-  type: z.literal('queue:bot_accepted'),
-  correlationId: optionalCorrelationId,
-});
-
 export const DuelChooseSchema = z.object({
   type: z.literal('duel:choose'),
   correlationId: optionalCorrelationId,
@@ -245,7 +240,6 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   AuthMessageSchema,
   QueueJoinSchema,
   QueueLeaveSchema,
-  QueueBotAcceptedSchema,
   DuelChooseSchema,
   AckSchema,
   PingSchema,

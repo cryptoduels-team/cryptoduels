@@ -108,6 +108,14 @@
     "apps/worker/src/config/env-validator.ts": {
       "max": 27,
       "why": "D+R 2026-12-05 (PR #1819 R2): the ORPHAN_KEEPER_ENABLED comment pins the fail-toward-enabled direction decision (preserved-but-unset Railway variable materializes as \"\" and would silently kill the funds-stuck safety net) — the exact trap env-validator.keeper.test.ts pins. Removal invites reverting to === \"true\"."
+    },
+    "apps/worker/src/matchmaking/bot.ts": {
+      "max": 40,
+      "why": "D+R 2026-12-05 (bot-dev-autoplay): scheduleBotMatch restored with its safety contract doc (gates: config + network + recovery); the timer map rationale and the MAX_DESYNC recovery cap note are decision records — deleting invites a reintroduced consent flow or an unbounded desync loop."
+    },
+    "apps/worker/src/ws/commands/join-queue.ts": {
+      "max": 49,
+      "why": "D+R 2026-12-05 (bot-dev-autoplay): the join else-branch documents the bot-as-regular-player contract (schedule on join, plain queue:timeout as liveness exit) — the pairing-contract decision the director took this session. Deleting invites re-introducing the consent offer at the call site."
     }
   }
 }
