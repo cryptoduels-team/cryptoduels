@@ -1,17 +1,18 @@
 /**
- * CommitRequiredCard — the commit CTA wherever the player is (T-U1,
- * odd/tasks/commit-required-ux.md S1/S2).
+ * CommitRequiredCard — auto-commit UX (odd/tasks/auto-commit-flow.md S2/S3/S4).
  *
- * The commit step used to live only in the lobby `QueueSection`; a player
- * waiting on /matchmaking never saw the "Crear duelo" CTA when
- * `match:commit_required` arrived. This card extracts that exact commit UI
- * (opponent, game/tier, countdown, CTA, tx-status notice) so both pages can
- * render it. The signing path is the SAME hook (`useCreateDuelFromQueue`) —
- * there is exactly one commit implementation in the codebase.
+ * The commit step used to be a manual CTA with a dominant 90 s countdown
+ * (commit-required-ux.md S1/S2). The player already chose to play when they
+ * signed `enterQueue`, so the manual "Crear duelo" button and the countdown
+ * as the primary surface are removed: the card fires `createDuelFromQueue`
+ * automatically once on mount and renders what the player actually needs to
+ * know — that their wallet is about to ask for confirmation, and a secondary
+ * "waiting for opponent" line with the window that remains.
  *
- * The 'sent' latch semantics (clear on a NEW pairing) live in QueueSection
- * because they are tied to its pairing-key ref; this card keeps the simpler
- * contract: render what the reducer holds, let the countdown gate the CTA.
+ * Invariants kept: the signing path is the SAME hook (`useCreateDuelFromQueue`)
+ * — exactly one commit implementation; each signature still pays its own gas +
+ * VRF fee from the player's account (ADR-0022/0036, S5 of the feature doc);
+ * first-creator-wins on-chain.
  */
 
 'use client';
@@ -19,7 +20,8 @@
 import { GAME_META } from '@cryptoduels/shared/constants/games';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { CheckCircleIcon, ClockIcon } from '@phosphor-icons/react';
-import { CommitCountdown, truncateAddress, useRemainingSeconds } from '@/queue/ui/QueueCountdown';
+import { useEffect, useRef } from 'react';
+import { truncateAddress, useRemainingSeconds } from '@/queue/ui/QueueCountdown';
 import { TxStatusNotice } from '@/queue/ui/TxStatusNotice';
 import { useCreateDuelFromQueue } from '@/queue/useCreateDuelFromQueue';
 import { cn } from '@/shared/lib/cn';
@@ -34,6 +36,36 @@ export function CommitRequiredCard({ commitRequired }: { commitRequired: CommitR
   const isCreating = createDuel.step === 'signing' || createDuel.step === 'pending';
   const canCreate = address != null;
   const commitGameLabel = GAME_META[commitRequired.gameType as GameType]?.name ?? 'Juego';
+
+  // Auto-commit once per pairing (S2). The ref guards StrictMode's
+  // double-effect: two fires would race the wallet prompt and the
+  // in-flight lock inside the hook. An expired window never fires —
+  // the worker's sweeper re-queues the pair, and the
+  // createDuelFromQueue would revert NotReady on-chain (S6).
+  const firedRef = useRef(false);
+  useEffect(() => {
+    if (firedRef.current || !canCreate || commitRemaining <= 0) return;
+    if (createDuel.step !== 'idle') return;
+    firedRef.current = true;
+    createDuel.create({
+      p1: address as `0x${string}`,
+      p2: commitRequired.opponent as `0x${string}`,
+      gameType: commitRequired.gameType,
+      tierId: commitRequired.tier,
+    });
+    // commitRequired is the pairing identity: a NEW pairing remounts the
+    // card (keyed upstream), so the fire-once ref resets with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- commitRequired is the pairing identity; create is stable from the hook
+  }, [
+    canCreate,
+    createDuel.create,
+    commitRequired.tier,
+    commitRemaining,
+    createDuel.step,
+    commitRequired.opponent,
+    commitRequired.gameType,
+    address,
+  ]);
 
   return (
     <article
@@ -68,48 +100,30 @@ export function CommitRequiredCard({ commitRequired }: { commitRequired: CommitR
         </div>
       </dl>
 
-      {/* Countdown to expiry */}
-      <div className="mt-2 flex items-center gap-2">
-        <ClockIcon size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
-        <p className="text-[13px] text-text-secondary">
-          Tiempo restante:
-          <CommitCountdown remainingSeconds={commitRemaining} />
-        </p>
-      </div>
-
       <TxStatusNotice step={createDuel.step} error={createDuel.error} txHash={createDuel.txHash} />
 
-      {/* CTA — Create duel. Same args as QueueSection: p1 = self,
-          p2 = the paired opponent; first-creator-wins on-chain. */}
-      {canCreate && (
-        <button
-          type="button"
-          onClick={() => {
-            if (address == null) return;
-            createDuel.create({
-              p1: address as `0x${string}`,
-              p2: commitRequired.opponent as `0x${string}`,
-              gameType: commitRequired.gameType,
-              tierId: commitRequired.tier,
-            });
-          }}
-          disabled={isCreating || commitRemaining <= 0 || !createDuel.canRetry}
-          className={cn(
-            'mt-4 flex w-full h-[48px] items-center justify-center gap-2 rounded-full',
-            'bg-accent font-display text-[15px] font-semibold text-accent-foreground',
-            'hover:bg-accent/90 active:scale-[0.98]',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-            'transition-[transform,background-color] duration-[var(--motion-interaction)]',
-            'disabled:cursor-not-allowed disabled:opacity-50',
-          )}
-          aria-label="Crear duelo"
-        >
-          {isCreating ? 'Creando…' : 'Crear duelo'}
-        </button>
+      {/* S3: the 90 s window is a secondary status, not the primary surface.
+          It only shows while waiting (own signature in flight or done) and
+          the window is the worker's re-queue timer, not a manual deadline. */}
+      {!isCreating && createDuel.step !== 'failed' && commitRemaining > 0 && (
+        <div className="mt-2 flex items-center gap-2">
+          <ClockIcon size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
+          <p className="text-[13px] text-text-secondary">Esperando confirmación del rival.</p>
+        </div>
+      )}
+      {commitRemaining <= 0 && (
+        <p className="mt-3 text-center text-[13px] text-text-dimmed">
+          Emparejamiento expirado. Volviendo a la cola…
+        </p>
       )}
 
       {isCreating && (
-        <p className="mt-2 text-center text-[12px] text-text-dimmed">
+        <p
+          className={cn(
+            'mt-3 text-center text-[13px] font-medium text-foreground',
+            'animate-pulse',
+          )}
+        >
           Confirma la transacción en tu billetera…
         </p>
       )}

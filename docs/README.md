@@ -163,7 +163,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | **N** — [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-11-06 |
 | **N** — [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-11-06 |
 | **N** — [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-10-14 |
-| **N** — [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-11-18 |
+| **N** — [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador; auto-commit 2026-12-06) | 2026-12-06 |
 | **N** — [constitutions/NONCE-QUEUE-CONSTITUTION.md](constitutions/NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-11-06 |
 | **N** — [constitutions/WS-SAGA-CONSTITUTION.md](constitutions/WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-11-06 |
 | **N** — [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-11-23 |
@@ -266,7 +266,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/vrf-coordinator-deploy.md](runbooks/vrf-coordinator-deploy.md) | **R** — Poner en marcha el coordinador VRF propio: clave del oráculo, deploy, upgrade del vault, calibración del coste y comprobación de punta a punta | 2026-11-30 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-27 |
 | [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | **R** — Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-27 |
-| [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | **R** — Consent flip de bots | 2026-10-27 |
+| [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | **R** — Consent flip de bots (RETIRED 2026-12-06) | 2026-12-06 |
 | [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | **R** — Salida del shadow mode de detección de motores | 2026-10-27 |
 | [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | **R** — Provision/upgrade del binary de Stockfish | 2026-11-10 |
 | [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | **R** — Dónde viven los logs y cómo consultarlos | 2026-11-23 |
@@ -276,7 +276,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | **R** — Expiración de duelos (refund permissionless, ADR-0021/0037) | 2026-11-17 |
 | [runbooks/keeper-service.md](runbooks/keeper-service.md) | **R** — Servicio Railway del keeper (segundo servicio, ADR-0042): despliegue, chequeo post-deploy, rollback | 2026-12-05 |
 | [runbooks/collusion-review.md](runbooks/collusion-review.md) | **R** — Revisión de colusión (P-BW/P-BX): cómo juzgar pares marcados, escalera de revisión, calibración | 2026-12-05 |
-| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-11-30 |
+| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway (bot auto-play 2026-12-06) | 2026-12-06 |
 | [runbooks/vercel-preview-domain.md](runbooks/vercel-preview-domain.md) | **R** — Dominio propio (`preview.cryptoduels.gg`) para los previews de Vercel, para que QA inicie sesión sin abrir el dominio de autenticación | 2026-11-15 |
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | **R** — Cache build de Vercel envenenada (stub pnpm) | 2026-10-27 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | **T** — Plantilla de postmortem | 2026-10-27 |

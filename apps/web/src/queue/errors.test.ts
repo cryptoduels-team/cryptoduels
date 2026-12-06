@@ -98,9 +98,15 @@ describe('parseQueueError', () => {
     );
   });
 
-  it('QE.11 — NotReady is mapped', () => {
+  it('QE.11 — NotReady is mapped to the auto-requeue copy (auto-commit-flow S6)', () => {
     expect(parseQueueError(new Error("execution reverted: custom error 'NotReady()'"))).toBe(
-      'No puedes crear el duelo ahora. Espera a ser emparejado.',
+      'La entrada de alguno de los dos jugadores ya expiró. Se re-encolará automáticamente — no tienes que hacer nada.',
+    );
+  });
+
+  it('QE.20 — QueueAmountMismatch is mapped to the auto-requeue copy', () => {
+    expect(parseQueueError(new Error("custom error 'QueueAmountMismatch(0x1, 0x2)'"))).toBe(
+      'El nivel de la apuesta ya no coincide. Se re-encolará automáticamente — no tienes que hacer nada.',
     );
   });
 

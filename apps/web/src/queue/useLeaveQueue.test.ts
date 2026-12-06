@@ -103,7 +103,9 @@ describe('useLeaveQueue', () => {
       await result.current.execute();
     });
     expect(result.current.step).toBe('failed');
-    expect(result.current.error).toBe('No puedes crear el duelo ahora. Espera a ser emparejado.');
+    expect(result.current.error).toBe(
+      'La entrada de alguno de los dos jugadores ya expiró. Se re-encolará automáticamente — no tienes que hacer nada.',
+    );
     expect(result.current.canRetry).toBe(true);
   });
 

@@ -36,7 +36,10 @@ const QUEUE_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   PlayerInDuel: 'Ya tienes un duelo activo.',
   TierNotActive: 'Este nivel está desactivado ahora mismo.',
   EnforcedPause: 'El sistema está en pausa temporalmente. Inténtalo de nuevo más tarde.',
-  NotReady: 'No puedes crear el duelo ahora. Espera a ser emparejado.',
+  NotReady:
+    'La entrada de alguno de los dos jugadores ya expiró. Se re-encolará automáticamente — no tienes que hacer nada.',
+  QueueAmountMismatch:
+    'El nivel de la apuesta ya no coincide. Se re-encolará automáticamente — no tienes que hacer nada.',
   InvalidGameType: 'Tipo de juego no válido. Elige otro.',
 };
 

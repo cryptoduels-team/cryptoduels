@@ -116,6 +116,10 @@
     "apps/worker/src/ws/commands/join-queue.ts": {
       "max": 49,
       "why": "D+R 2026-12-05 (bot-dev-autoplay): the join else-branch documents the bot-as-regular-player contract (schedule on join, plain queue:timeout as liveness exit) — the pairing-contract decision the director took this session. Deleting invites re-introducing the consent offer at the call site."
+    },
+    "apps/web/src/queue/ui/CommitRequiredCard.tsx": {
+      "max": 7,
+      "why": "D+R 2026-12-06 (auto-commit-flow): the auto-commit useEffect carries the fire-once contractual notes (StrictMode double-effect guard, expired-window no-fire reason, pairing-identity deps rationale). Deleting any invites a reintroduced double wallet prompt or a NotReady revert on expired windows — the exact failure class the screenshot showed."
     }
   }
 }
