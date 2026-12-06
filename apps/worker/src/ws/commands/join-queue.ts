@@ -17,12 +17,14 @@ import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
+import { scheduleBotMatch } from '../../matchmaking/bot.js';
 import { makeMaxWaitCallback } from '../../matchmaking/max-wait-callback.js';
 import { hasLivePairing } from '../../matchmaking/pending-match.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
 import { sendError, sendMessage } from '../send-messages.js';
 import type { AuthenticatedWebSocket, HandlerDeps } from '../types.js';
+import { toBotMatchDeps } from './bot-deps-from-handler.js';
 import { pushPositionToPlayer, pushPositionUpdatesToQueue } from './position-updates.js';
 import { proposeCommit } from './propose-commit.js';
 
@@ -354,16 +356,18 @@ async function doJoinQueue(
     // Push position updates to all remaining players in the queue.
     pushPositionUpdatesToQueue(tierId, gameType, deps);
   } else {
-    // Bot = plan C (odd/tasks/bot-fallback-liveness.md T1/T2, study §5.4): NO
-    // scheduled injection on join — the timer used to intercept the dynamic
-    // rating window before two humans could pair (live defect, duels 28-31).
-    // The bot fires ONLY when this human's max-wait expires (below), and only
-    // with the player's explicit consent (constitution #8, T2).
+    // Bot = a regular queue player (bot-dev-autoplay S1/S2, director decision
+    // 2026-12-05 — supersedes the consent offer of the old constitution #8,
+    // which blocked fluid dev testing). After BOT_MATCH_DELAY_MS (5s) the bot
+    // joins this queue like a human and tryMatch pairs a plain match:found.
+    // Safety unchanged: botEnabled config gate + testnet network gate +
+    // recovery disable all live inside scheduleBotMatch/executeBotMatch.
+    scheduleBotMatch(tierId, gameType, toBotMatchDeps(deps));
 
     // Max-wait timeout — the liveness guarantee (constitution #6): when it
-    // fires, remove the player, tell them (`queue:timeout`), and OFFER the bot
-    // (`queue:bot_offered`). The bot joins only on `queue:bot_accepted` (T2) —
-    // silence or leave declines, and the bot never pairs without consent.
+    // fires, remove the player and tell them (`queue:timeout`). PLAIN timeout:
+    // no bot offer attached — it is the exit when the bot cannot pair
+    // (disabled, in-duel, insufficient balance, on-chain entry failure).
     const address = ws.address;
     restartQueueTimeout(
       address,

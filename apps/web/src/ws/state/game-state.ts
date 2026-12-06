@@ -87,25 +87,6 @@ export interface GameState {
    * `RESET_MATCH` / `RESET`.
    */
   readonly commitRequired: CommitRequired | null;
-  /**
-   * Constitution #8 (bot consent): a live `queue:bot_offered` proposal. The
-   * UI renders accept/decline; a fresh queue:joined, RESET and RESET_MATCH
-   * clear it (a stale offer must never survive a new pairing). The deadline
-   * is client-derived at receipt (CM.9-11 semantics) from the relative
-   * `expiresInMs` so a skewed clock never shows a dead window.
-   */
-  readonly botOffer: BotOffer | null;
-}
-
-/**
- * Payload of the `queue:bot_offered` WS message, with the client-derived
- * deadline (unix seconds) for the countdown.
- */
-export interface BotOffer {
-  readonly tier: number;
-  readonly gameType: GameType | undefined;
-  /** Unix seconds when the offer window expires (client clock). */
-  readonly expiresAt: number;
 }
 
 /**
@@ -144,7 +125,6 @@ export const INITIAL_GAME_STATE: GameState = Object.freeze({
   pongOpponentDisconnect: null,
   lastDuelId: null,
   commitRequired: null,
-  botOffer: null,
 });
 
 /** Human-readable descriptions for server error codes. */
@@ -172,12 +152,6 @@ export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<WsErrorNumber, string>>
     'Este consenso ya terminó: el duelo está liquidándose o se ha anulado.',
   [WsErrorCode.SETTLE_NOT_SKILL_DUEL]:
     'Este tipo de duelo no admite reportes manuales: se liquida automáticamente en cadena.',
-  // S5c (bot-consent-settlement-fix): the replay/expiry path of the bot offer.
-  // Before this entry the user who accepted a stale offer saw the generic
-  // "Error del servidor" — an uninterpretable response to their explicit
-  // consent action.
-  [WsErrorCode.BOT_NO_PENDING_OFFER]:
-    'La oferta del bot ya no está activa. Pulsa "Buscar oponente" de nuevo.',
 } as const);
 
 export type Action =
@@ -186,5 +160,4 @@ export type Action =
   | { type: 'RESET_MATCH' }
   | { type: 'CLEAR_PENDING_GAME_START' }
   | { type: 'CLEAR_FORCE_CANCELLED' }
-  | { type: 'CLEAR_BOT_OFFER' }
   | { type: 'CLEAR_PENDING_PONG_GAME_START' };

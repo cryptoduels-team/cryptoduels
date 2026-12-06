@@ -270,13 +270,13 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
     // After compensation, the saga calls onCompensationRequeue -> scheduleBotMatch.
-    // T1: that scheduler is a logged no-op ('bot:schedule_retired') — the saga's
-    // requeue path re-queues the HUMAN; the bot returns only via the next
-    // queue:timeout fire. The requeue callback must still run without a timer.
-    const retiredCalls = vi
+    // bot-dev-autoplay S2: the scheduler is live again (a real bot timer per
+    // queue key), so the compensation re-entry arms a pending 'bot:scheduled'
+    // timer instead of being a retired no-op.
+    const scheduledCalls = vi
       .mocked(logger.debug)
-      .mock.calls.filter((c) => c[0] === 'bot:schedule_retired');
-    expect(retiredCalls.length).toBeGreaterThanOrEqual(1);
+      .mock.calls.filter((c) => c[0] === 'bot:scheduled');
+    expect(scheduledCalls.length).toBeGreaterThanOrEqual(1);
   });
 
   it('C1.6 -- Bot saga sends match:commit_required with correct opponent for each player', async () => {

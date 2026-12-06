@@ -23,10 +23,9 @@ export async function expireStaleBestEffort(
   tierId: number,
   gameType: GameType | undefined,
   notifyPlayer?: (address: string, message: ServerMessage) => void,
-  botOffer?: (address: string, tier: number, gameType: GameType | undefined) => void,
 ): Promise<void> {
   try {
-    await expireStaleQueueEntries(redis, gameType, tierId, notifyPlayer, botOffer);
+    await expireStaleQueueEntries(redis, gameType, tierId, notifyPlayer);
   } catch (err) {
     logger.warn('queue:expire_stale_failed', {
       tierId,

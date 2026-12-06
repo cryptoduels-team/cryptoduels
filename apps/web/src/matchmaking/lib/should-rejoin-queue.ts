@@ -22,13 +22,9 @@
  *     that can clear the in-flight saga (fund-integrity hazard). The client's
  *     PENDING_TIMEOUT_MS fires after 30 s and derives a 'confirming' phase
  *     (not 'error') — see derive-phase.ts for the full precedence.
- *   - `'offered'` — bot consent flow. `offerBotMatch` already removed the player
- *     from the queue and armed a silence timer in `pendingOffers` (worker
- *     bot-consent.ts). A naive re-join would re-add the player while that timer
- *     stays live, so it would later clear the freshly re-joined player. Proper
- *     recovery needs server-side offer coordination — see tech-debt note.
- *     With defaults this is moot: offer window (10s) < queue grace (15s) and
- *     consent is off by default.
+ *   - The removed bot-consent `'offered'` phase (bot-dev-autoplay) has no
+ *     re-join semantics: no consent timers exist anymore, and the bot pairs
+ *     itself as a regular queue player (scheduleBotMatch, 5s).
  */
 
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';

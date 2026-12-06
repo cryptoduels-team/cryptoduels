@@ -1,11 +1,13 @@
-# Runbook — Flip `BOT_CONSENT_ENABLED=true` en producción
+# Runbook — Flip `BOT_CONSENT_ENABLED=true` en producción (RETIRED)
 
-> **Clase: R (recetario)**
+> **Clase: R (recetario) — RETIRED 2026-12-05 (bot-dev-autoplay)**
 >
-> **Constitución**: `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1.8 (Property #8).
-> **Chain implementing**: PR #407 (foundation) · #408 (worker) · #409 (frontend) · #410 (hardening).
+> La propiedad #8 (consentimiento del bot) fue revocada como decisión de producto —
+> no existe flujo de consentimiento y el bot empareja como jugador regular
+> (testnet-only). Este runbook es referencia histórica de la cadena PR #407-#410.
+> No ejecutar.
 
-Property #8 prohíbe emparejar a un humano contra un bot sin consentimiento explícito. La chain ya está mergeada en `main` y dormita detrás del flag `BOT_CONSENT_ENABLED=false` (default prod). Este runbook describe cómo flipear a `true` y validar.
+[HISTÓRICO] La propiedad #8 prohibía emparejar a un humano contra un bot sin consentimiento explícito.
 
 ---
 

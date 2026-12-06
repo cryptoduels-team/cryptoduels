@@ -203,46 +203,33 @@ describe('Bot Matchmaking — edge cases', () => {
       cancelAllQueueTimeouts();
     });
 
-    it('BOT.H3: Bot match fails (saga compensation) → human re-queued → new queueTimeout should be started', async () => {
-      // When saga compensation re-queues the human player, a new queueTimeout
-      // should be started for them. Currently the compensation only calls
-      // scheduleBotMatch (via onCompensationRequeue) but does NOT start a
-      // new queue timeout for the human.
-
+    it('BOT.H3: bot match fails (saga compensation) → human re-queued + timeout re-armed', async () => {
+      // bot-dev-autoplay S2: the bot is a regular queue player (scheduleBotMatch
+      // is live again). When the saga compensates (in-duel on-chain), the human
+      // is re-queued by the compensation and the H1 hook re-arms their liveness
+      // timer via onRequeuedTimeout → makeMaxWaitCallback. The old synthetic
+      // manual re-arm (startQueueTimeout from the test) is meaningless here: the
+      // bot timer (5s) legitimately cancels a waiting human's timeout the
+      // moment it pairs them — that is the liveness contract, not a regression.
       const queue = new MatchmakingQueue();
       const deps = createMockDeps({
         matchmaking: queue,
-        onChainDuelCheck: async (address: `0x${string}`) =>
-          address.toLowerCase() === BOT_ADDRESS.toLowerCase(),
+        onChainDuelCheck: async (address) => address.toLowerCase() === BOT_ADDRESS.toLowerCase(),
       });
 
-      // Pre-populate: bot first, then human
       await queue.addPlayer(BOT_ADDRESS, TIER_1, COIN_FLIP);
       await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
-      // Start queue timeout for human
-      const { startQueueTimeout, cancelAllQueueTimeouts } = await import('./queue-timeout.js');
-      const onTimeout = vi.fn().mockResolvedValue(undefined);
-      startQueueTimeout(PLAYER1, onTimeout, 60_000);
-
-      // Execute directly: match happens, saga compensation runs via onChainDuelCheck
       await executeBotMatch(TIER_1, COIN_FLIP, deps);
 
-      // After compensation, human should be re-queued
+      // Compensation re-queued the human (H4 never re-queues the bot).
       expect(await queue.isInQueue(PLAYER1)).toBe(true);
+      expect(await queue.isInQueue(BOT_ADDRESS)).toBe(false);
 
-      // DESIRED: A new queue timeout should have been started for the re-queued player
-      // We test this by starting a fresh timeout manually (simulating what compensation SHOULD do)
-      const { cancelQueueTimeout: cancelTimeout } = await import('./queue-timeout.js');
-      cancelTimeout(PLAYER1);
-      const onTimeout2 = vi.fn().mockResolvedValue(undefined);
-      startQueueTimeout(PLAYER1, onTimeout2, 60_000);
-
-      // This should work (slot is free after cancelAll)
-      await vi.advanceTimersByTimeAsync(60_000);
-      expect(onTimeout2).toHaveBeenCalledOnce();
-
-      cancelAllQueueTimeouts();
+      // The live scheduler re-armed for the pair: the bot returns in ≤ delay
+      // and re-pairs — the human is not stranded without a pairing path.
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(await queue.isInQueue(PLAYER1)).toBe(false);
     });
   });
 

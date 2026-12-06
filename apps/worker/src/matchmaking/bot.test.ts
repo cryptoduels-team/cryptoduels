@@ -229,17 +229,17 @@ describe('Bot Matchmaking', () => {
     });
   });
 
-  // ── Group 9: Bot auto-inject (consent removed) ─────────────────────
+  // ── Group 9: Bot auto-inject (bot-dev-autoplay S2) ─────────────────
   //
-  // Product decision: the matchmaking bot is testnet only and simulates a real
-  // player. The full consent flow (Property #8) is eliminated:
-  // - `scheduleBotMatch` ALWAYS calls `executeBotMatch` after the delay —
-  //   NEVER sends `queue:bot_offered`.
-  // - `queue:bot_accepted` / `queue:bot_offered` cease to exist in the protocol.
-  // - The frontend UI does NOT persist a 'offered' phase — the user sees
-  //   'match:found' normally against an anonymous opponent.
+  // Product decision (director, 2026-12-05, supersedes the old #8 reversal):
+  // the matchmaking bot is testnet-only dev tooling that plays as a REGULAR
+  // queue player. No consent flow exists:
+  // - `scheduleBotMatch` runs `executeBotMatch` after botMatchDelayMs.
+  // - `queue:bot_accepted` / `queue:bot_offered` ceased to exist.
+  // - The UI shows 'match:found' normally against an anonymous opponent.
+  // - The max-wait (constitution #6) stays a plain `queue:timeout`.
 
-  describe('Group 9: Bot auto-inject (consent removed)', () => {
+  describe('Group 9: Bot auto-inject (bot-dev-autoplay S2)', () => {
     it('9.1 — scheduleBotMatch auto-injects directly (no consent offer)', async () => {
       // Post-consent removal: the bot ALWAYS matches directly without any
       // consent offer, regardless of any previous config flag.
@@ -287,7 +287,21 @@ describe('Bot Matchmaking', () => {
       scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
       await executeBotMatch(TIER_1, COIN_FLIP, deps); // liveness gate: direct invocation (was timer+delay)
+      expect(commitCount(deps)).toBe(2);
+    });
 
+    it('9.3 — scheduleBotMatch fires executeBotMatch after botMatchDelayMs (timer pin)', async () => {
+      const deps = createMockDeps();
+      await deps.matchmaking.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
+      scheduleBotMatch(TIER_1, COIN_FLIP, deps);
+
+      // Before the delay: nothing matched yet.
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(commitCount(deps)).toBe(0);
+
+      // At/after the delay: the timer fired executeBotMatch (bot-dev-autoplay
+      // S2 — the bot joins the queue like a regular player, no consent step).
+      await vi.advanceTimersByTimeAsync(deps.config.botMatchDelayMs);
       expect(commitCount(deps)).toBe(2);
     });
   });

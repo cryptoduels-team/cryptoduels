@@ -20,14 +20,12 @@
  *           before the operator signs createDuel, every player retains
  *           full control over their commitment.
  *
- * INV-Consent — Bot consent contract (Property #8 — consentimiento):
- *         a human is NEVER matched against a bot without explicitly
- *         accepting the bot offer. The matchmaker must OFFER (queue:
- *         bot_offered), receive ACCEPT (queue:bot_accepted), and only
- *         then proceed to the match. Auto-injection is the casino path.
- *           NOTE: declared as `it.todo` because the consent flow does
- *           not yet exist in the WS protocol. The declaration locks the
- *           contract for whoever implements the bot offer mechanism.
+ * INV-AutoInject — bot as regular queue player (bot-dev-autoplay S2):
+ *         the consent messages no longer exist in the protocol (removed
+ *         with the constitution #8 reversal). The property suite covers
+ *         the bucket-isolation and cancel invariants; the bot's pairing
+ *         path is pinned in bot.test.ts (scheduleBotMatch →
+ *         executeBotMatch, testnet gate).
  *
  * Part of the matchmaking invariant suite. See sibling files:
  *   matchmaking-invariants.property.test.ts             — INV-1, INV-2
@@ -36,8 +34,7 @@
  */
 
 import fc from 'fast-check';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { consumeBotOffer, offerBot, resetBotOffers } from './bot-offer.js';
+import { describe, expect, it } from 'vitest';
 import {
   arbAddr,
   arbGameType,
@@ -216,56 +213,9 @@ describe('INV-Cancel — joined players can always be cancelled before tryMatch 
   });
 });
 
-// ─── INV-Consent: Bot consent contract (Property #8) ───────────────
-// T2 un-blocked the contract: the consent flow EXISTS (bot-offer.ts). The
-// property holds at the module seam — an offer is single-use, expires into a
-// decline, and no offer means no injection decision can ever be derived.
-
-describe('INV-Consent — a human is never bot-matched without an explicit accept (Property #8)', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-    resetBotOffers();
-  });
-
-  it('an offer is consumed exactly once and only inside its window', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        arbAddr,
-        arbTierId,
-        arbGameType,
-        fc.integer({ min: 0, max: 3 }), // decided-after-ms jitter
-        async (address, tierId, gameType, decidedAfterMs) => {
-          vi.useFakeTimers();
-          resetBotOffers();
-          const before = Date.now();
-          offerBot(address, tierId, gameType);
-
-          // Decision inside the window → the offer is returned exactly once.
-          if (decidedAfterMs <= 30_000) {
-            vi.setSystemTime(before + decidedAfterMs);
-            const first = consumeBotOffer(address);
-            expect(first).not.toBeNull();
-            // Single-use: replayed accept finds nothing.
-            expect(consumeBotOffer(address)).toBeNull();
-          } else {
-            // Silence past the window → declined; the consume returns null.
-            vi.setSystemTime(before + decidedAfterMs);
-            expect(consumeBotOffer(address)).toBeNull();
-          }
-          vi.useRealTimers();
-        },
-      ),
-      { numRuns: 50 },
-    );
-  });
-
-  it('a player with no pending offer can never produce an accept decision', async () => {
-    await fc.assert(
-      fc.asyncProperty(arbAddr, async (address) => {
-        resetBotOffers();
-        expect(consumeBotOffer(address)).toBeNull();
-      }),
-      { numRuns: 20 },
-    );
-  });
-});
+// ─── INV-AutoInject: bot is a regular queue player (bot-dev-autoplay S2) ───
+// INV-AutoInject (bot-dev-autoplay S2): the consent contract is GONE —
+// the bot is a regular queue player. The inviolable property now: the bot
+// adapter never derives a pairing decision from a consent message, because
+// the protocol no longer carries one (queue:bot_offered /
+// queue:bot_accepted cease to exist — pinned by schemas.property.test.ts).

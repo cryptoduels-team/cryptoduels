@@ -61,8 +61,6 @@ export const WsErrorCode = {
   SETTLE_CONSENSUS_FINAL: 4046,
   /** 4047 — settle:report on a non-skill duel (VRF instant games are auto-settled on-chain) */
   SETTLE_NOT_SKILL_DUEL: 4047,
-  /** 4048 — queue:bot_accepted without a live offer (constitution #8: single-use consent) */
-  BOT_NO_PENDING_OFFER: 4048,
   /** 4500 — Internal server error (unexpected failure) */
   INTERNAL_ERROR: 4500,
 } as const;
@@ -93,7 +91,6 @@ export const WsErrorName: Record<WsErrorCodeValue, string> = {
   [WsErrorCode.SETTLE_PROPOSAL_LOCKED]: 'SETTLE_PROPOSAL_LOCKED',
   [WsErrorCode.SETTLE_CONSENSUS_FINAL]: 'SETTLE_CONSENSUS_FINAL',
   [WsErrorCode.SETTLE_NOT_SKILL_DUEL]: 'SETTLE_NOT_SKILL_DUEL',
-  [WsErrorCode.BOT_NO_PENDING_OFFER]: 'BOT_NO_PENDING_OFFER',
   [WsErrorCode.CHOICE_INVALID]: 'CHOICE_INVALID',
   [WsErrorCode.CHOICE_TIMEOUT]: 'CHOICE_TIMEOUT',
   [WsErrorCode.INTERNAL_ERROR]: 'INTERNAL_ERROR',

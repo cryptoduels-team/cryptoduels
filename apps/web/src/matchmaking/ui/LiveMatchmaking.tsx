@@ -326,7 +326,6 @@ function LiveMatchmakingInner() {
   const isMatching = phase === 'matching';
   const isCancelled = phase === 'cancelled';
   // The bot offer replaces the searching state while live.
-  const isOffering = ws.botOffer !== null && !isFound && !isError && !isConfirming && !isCancelled;
   // Commit UX: a commit_required on /matchmaking renders the same create-duel card the lobby shows.
   const isCommitting =
     ws.commitRequired !== null && !isFound && !isError && !isConfirming && !isCancelled;
@@ -367,7 +366,6 @@ function LiveMatchmakingInner() {
           isMatching={isMatching}
           isCancelled={isCancelled}
           isCommitting={isCommitting}
-          isOffering={isOffering}
           countdown={countdown}
           assignedGameName={assignedGameName}
           assignedGameId={assignedGameId}

@@ -124,16 +124,17 @@ Por tanto, en Saigon debes:
 |----------|-------|-------|
 | `BOT_ENABLED` | `true` | Se ignora en mainnet por el gate anti-mainnet |
 | `BOT_PRIVATE_KEY` | 0x + 64 hex | **Se deriva `BOT_ADDRESS` de ella al arrancar si no se setea** (`botAddress` derived). Genérala con `setup-bot-wallet.ts` (abajo) |
-| `BOT_CONSENT_ENABLED` | `true` | Constitución Property #8: el worker OFRECE (`queue:bot_offered`) tras el `queue:timeout` y el jugador ACEPTA (`queue:bot_accepted`) o declina (`queue:leave`/silencio 30s). **El bot solo se inyecta con consentimiento** (restaurado 2026-11-22; el auto-inject de #1066 fue retirado). Nota 2026-11-22: la variable no se lee hoy — el consent es el ÚNICO camino (no hay flag de apagado); la conservamos para el flip documentado en `bot-consent-flip.md` |
+| `BOT_CONSENT_ENABLED` | *(sin efecto)* | La propiedad #8 fue REVOCADA (bot-dev-autoplay, 2026-12-05): no existe flujo de consentimiento. La variable no se lee; si está en Railway, es inerte — puede retirarse. El runbook `bot-consent-flip.md` queda como referencia histórica |
 
-### Liveness del bot (T1, 2026-11-22)
+### Liveness del bot (bot-dev-autoplay, 2026-12-05)
 
-El bot ya NO se auto-inyecta a los 5 s (`scheduleBotMatch` es un no-op registrado,
-`bot:schedule_retired`). Es el **plan C** del estudio lichess (`odd/rea-intelligence/
-matchmaking/lichess-pool-study.md` §5.4): se ofrece solo cuando el `queue:timeout`
-del jugador humano dispara (`MAX_QUEUE_WAIT_MS`, default 60 s). Sin oferta aceptada,
-nunca hay emparejamiento contra bot — la ventana ELO dinámica ya no puede ser
-interceptada por el bot (defecto de los duelos 28-31 en Saigon).
+El bot se **auto-inyecta a los 5 s** (`BOT_MATCH_DELAY_MS`): al unirte a la cola se
+programa `scheduleBotMatch`, el bot entra a la cola como un jugador regular y
+`tryMatch` empareja — sin ventana de consentimiento (ver §Bot arriba). El
+`queue:timeout` (`MAX_QUEUE_WAIT_MS`, default 60 s) sigue siendo la salida cuando
+el bot NO puede emparejar (disabled, en duelo, fondos insuficientes, fallo on-chain
+del `enterQueue`). El bot jamás existe en mainnet: el gate `resolveBotEnabled`
+sólo permite Saigon (202601).
 
 ### Ventana dinámica (MM_WIDEN_*)
 
