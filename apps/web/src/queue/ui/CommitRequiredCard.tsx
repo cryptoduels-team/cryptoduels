@@ -17,7 +17,7 @@
 
 import { GAME_META } from '@cryptoduels/shared/constants/games';
 import { CheckCircleIcon, ClockIcon } from '@phosphor-icons/react';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { truncateAddress, useRemainingSeconds } from '@/queue/ui/QueueCountdown';
 import { TxStatusNotice } from '@/queue/ui/TxStatusNotice';
 import { useCreateDuelFromQueue } from '@/queue/useCreateDuelFromQueue';
@@ -43,13 +43,13 @@ export function CommitRequiredCard({ commitRequired }: { commitRequired: CommitR
   // one in place, so a boolean ref keyed to the component instance is wrong on
   // both sides; sessionStorage stamps keyed opponent+expiresAt are the repo's
   // established pattern). An expired window never fires — the worker re-queues.
-  const firedKeyRef = useRef<string | null>(null);
+  // The stamp is written BEFORE create: the worker may replay this exact
+  // pairing (sweeper re-pair), and a double commit prompt must be impossible.
   useEffect(() => {
     if (!address || commitRemaining <= 0) return;
     const key = commitFiredKey(commitRequired);
-    if (firedKeyRef.current === key || sessionStorage.getItem(key) != null) return;
-    firedKeyRef.current = key;
-    sessionStorage.setItem(key, key);
+    if (sessionStorage.getItem(key) != null) return;
+    sessionStorage.setItem(key, '1');
     createDuel.create({
       p1: address,
       p2: commitRequired.opponent,

@@ -105,6 +105,21 @@ describe('CommitRequiredCard — auto-commit al emparejar', () => {
     view.unmount();
   });
 
+  it('AC.5 — remount con el MISMO emparejamiento NO re-dispara (invariante del stamp)', async () => {
+    // This is why the stamp exists at all: the boolean-ref fix fired again on
+    // every route remount. Unmount + remount with identical pairing = no fire.
+    const first = wrappers(COMMIT);
+    const view = render(<CommitRequiredCard commitRequired={COMMIT} />, { wrapper: first.Wrapper });
+    await first.settle();
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+    view.unmount();
+
+    const second = wrappers(COMMIT);
+    render(<CommitRequiredCard commitRequired={COMMIT} />, { wrapper: second.Wrapper });
+    await second.settle();
+    expect(createSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('AC.3 — rechazo en la wallet: decline deliberado, nunca error de sistema', async () => {
     const { parseQueueError } = await import('@/queue/errors');
     const rejected = new Error('User rejected the request.');
